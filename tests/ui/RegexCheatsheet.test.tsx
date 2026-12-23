@@ -54,6 +54,11 @@ test("routes only reference activations to the host", async () => {
   expect(app.openedUrls()).toEqual([])
   await app.paste("id:tools-search", { text: "" })
   await app.scroll("id:tools-regex-cheatsheet", 5500)
+  const doc = app.layout("id:regex-cheatsheet-document")!
+  const mdn = app.layout("role:link[MDN]")!
+  const explained = app.layout("role:link[RegExplained]")!
+  expect(mdn.x - doc.x).toBe(32)
+  expect(explained.y - mdn.y).toBe(36)
   const tabsToSecondLink = app.shows("id:tools-detail-header") ? 4 : 3
   for (let i = 0; i < tabsToSecondLink; i++) await app.keyboard.press("tab")
   await app.keyboard.press("return")

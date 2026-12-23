@@ -14,7 +14,9 @@ try child.run()
 child.waitUntilExit()
 let observed = board.changeCount
 guard observed != change else { print("System pasteboard unchanged"); exit(2) }
-let match = board.string(forType: .string)?.contains("carriage") == true
+let text = board.string(forType: .string)
+let match = ProcessInfo.processInfo.environment["FLYENV_EXPECTED_CLIPBOARD"].map { text == $0 }
+    ?? (text?.contains("carriage") == true)
 guard match else { print("System pasteboard changed to text outside the probe"); exit(3) }
 if board.changeCount == observed {
     let restored = items.map { original in
@@ -25,5 +27,5 @@ if board.changeCount == observed {
     board.clearContents()
     if !restored.isEmpty && !board.writeObjects(restored) { fatalError("Pasteboard restore failed") }
 }
-print("Verified selected text on the system pasteboard and restored previous representations")
+print("Verified text on the system pasteboard and restored previous representations")
 exit(child.terminationStatus)

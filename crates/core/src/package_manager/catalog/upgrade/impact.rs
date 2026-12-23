@@ -1,8 +1,8 @@
 //! Upgrade may rebuild installed dependents. Traverse forward only through
 //! changing dependencies, so a current shared library cannot connect services.
 use super::{
-    Snapshot, fingerprint, formula_name,
-    inspect::{flag, text, versions},
+    LinkConflict, Snapshot, component, fingerprint, formula_name,
+    inspect::{flag, matches_receipt, receipt, text, versions},
     malformed, rack,
 };
 use flyenv_shared::{Error, Result};
@@ -115,6 +115,65 @@ fn connected<'a>(graph: &'a Graph, selected: &'a str) -> Result<BTreeSet<&'a str
     Ok(changed)
 }
 
+// Match Homebrew FormulaInstaller.check_conflicts for the selected formula.
+// An opt link alone is normal for keg-only installs and does not imply a conflict.
+fn linked_conflicts(row: &Snapshot, target: &Value, graph: &Graph) -> Result<Vec<LinkConflict>> {
+    let selected = text(target, "name")?;
+    // Upgrade preserves the current opt keg's linked state.
+    let opt = row.identity.prefix.join("opt").join(selected);
+    if target["linked_keg"].is_null()
+        && (flag(target, "keg_only")? == Some(true)
+            || (opt.try_exists()? && row.kegs.contains(&opt.canonicalize()?)))
+    {
+        return Ok(vec![]);
+    }
+    let mut conflicts = vec![];
+    let Some(declared) = target.get("conflicts_with") else {
+        return Ok(conflicts);
+    };
+    let mut seen = BTreeSet::new();
+    for entry in declared.as_array().ok_or_else(incomplete)? {
+        let label = entry.as_str().ok_or_else(incomplete)?;
+        let expected = formula_name(label)?;
+        let name = expected.rsplit('/').next().ok_or_else(incomplete)?;
+        if name == selected || !seen.insert(name.to_owned()) {
+            continue;
+        }
+        let Some(other) = graph.get(name) else {
+            continue;
+        };
+        let prefix = &row.identity.prefix;
+        let linked = prefix.join("var/homebrew/linked").join(name);
+        let opt = prefix.join("opt").join(name);
+        if !linked.try_exists()? || !opt.try_exists()? {
+            continue;
+        }
+        let formula = formula_name(text(&other.raw, "full_name")?)?;
+        let tap = text(&other.raw, "tap")?;
+        let version = text(&other.raw, "linked_keg")?;
+        let keg = row.identity.cellar.join(name).join(version);
+        if !component(version)
+            || !other.installed
+            || !versions(&other.raw)?.iter().any(|v| v == version)
+            || formula != expected
+            || formula != format!("{tap}/{name}")
+            || !receipt(&keg).is_some_and(|value| matches_receipt(&value, tap, &row.identity))
+            || linked.canonicalize()? != keg
+            || opt.canonicalize()? != keg
+        {
+            return Err(Error::new(
+                "catalogChanged",
+                "Cannot verify conflicting Homebrew links",
+            ));
+        }
+        conflicts.push(LinkConflict {
+            formula,
+            version: version.into(),
+        });
+    }
+    Ok(conflicts)
+}
+
 pub(super) fn verify(
     row: &mut Snapshot,
     installed: Vec<Value>,
@@ -134,6 +193,7 @@ pub(super) fn verify(
             "Cannot confirm the selected Homebrew installation",
         ));
     }
+    row.conflicts = linked_conflicts(row, &target.raw, &graph)?;
     for depth in 0..=12 {
         let changed = connected(&graph, selected)?;
         let missing: BTreeSet<_> = changed
@@ -147,8 +207,12 @@ pub(super) fn verify(
                 .iter()
                 .map(|name| graph.get(*name).map(|n| &n.raw).ok_or_else(incomplete))
                 .collect::<Result<Vec<_>>>()?;
-            row.fingerprint = fingerprint(&(&row.fingerprint, metadata))?;
-            row.affected_racks = changed
+            row.fingerprint = fingerprint(&(&row.fingerprint, metadata, &row.conflicts))?;
+            let mut affected = changed;
+            for conflict in &row.conflicts {
+                affected.insert(conflict.formula.rsplit('/').next().ok_or_else(incomplete)?);
+            }
+            row.affected_racks = affected
                 .into_iter()
                 .map(|name| row.identity.cellar.join(name))
                 .collect();

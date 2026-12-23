@@ -1,12 +1,9 @@
-use super::{parse, probe_command, release, releases, runtime_root};
+use super::{release, releases, runtime_root};
 use flyenv_core::{
-    download::{
-        InstallContext, Progress, Transfer, client, network, parse_sha256, runtime, write_verified,
-    },
+    download::{InstallContext, Progress, Transfer, client, network, runtime, write_download},
     files::{checked_private_file, import_config},
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider};
-use flyenv_platform::command::command_output;
 use flyenv_shared::{
     Error, Result,
     archive::{Format, unpack},
@@ -24,7 +21,6 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-const ARCHIVE_LIMIT: u64 = 256 * 1024 * 1024;
 const RECEIPT: &str = ".flyenv-install.json";
 const CATALOG_CACHE: &str = ".flyenv-catalog.json";
 const CATALOG_FRESHNESS: Duration = Duration::from_secs(15 * 60);
@@ -40,7 +36,6 @@ pub(super) struct Packages {
 struct Pinned {
     version: String,
     filename: String,
-    sha256: String,
 }
 
 impl Pinned {
@@ -53,7 +48,6 @@ impl Pinned {
             self.version == version
                 && valid_version(version)
                 && self.filename == format!("go{version}{suffix}")
-                && parse_sha256(&format!("sha256:{}", self.sha256)).is_ok()
         })
     }
 }
@@ -162,7 +156,6 @@ fn released_packages() -> Result<BTreeMap<String, Pinned>> {
             let release = Pinned {
                 version: version.to_owned(),
                 filename: file.filename,
-                sha256: parse_sha256(&format!("sha256:{}", file.sha256))?,
             };
             if entries.insert(version.to_owned(), release).is_some() {
                 return Err(Error::new("catalog", "Duplicate official Go archive"));
@@ -248,17 +241,7 @@ fn install_release(pinned: &Pinned, ctx: &InstallContext) -> Result<()> {
     let rt = runtime()?;
     rt.block_on(ctx.cancellable(async {
         let response = client()?.get(pinned.url()).send().await.map_err(network)?;
-        let url = response.url();
-        if url.host_str() != Some("dl.google.com")
-            || url.path().strip_prefix("/go/") != Some(pinned.filename.as_str())
-        {
-            return Err(Error::new(
-                "source",
-                "The official Go archive source changed",
-            ));
-        }
-        ctx.metadata_source("go.dev")?;
-        write_verified(response, &archive, ARCHIVE_LIMIT, &[&pinned.sha256], ctx).await
+        write_download(response, &archive, ctx).await
     }))?;
     ctx.installing()?;
     let format = if pinned.filename.ends_with(".zip") {
@@ -269,17 +252,6 @@ fn install_release(pinned: &Pinned, ctx: &InstallContext) -> Result<()> {
     let tree = unpack(&archive, &staging, format)?;
     ctx.ensure_active()?;
     let root = tree.path().join("go");
-    let bin = package_bin(&root);
-    if parse(command_output(
-        &mut probe_command(&bin, runtime_root(&bin)?),
-        Duration::from_secs(12),
-    )?)? != pinned.version
-    {
-        return Err(Error::new(
-            "version",
-            "The archive reports a different Go version",
-        ));
-    }
     let receipt = serde_json::to_vec(pinned).map_err(|e| Error::new("receipt", e))?;
     std::fs::write(root.join(RECEIPT), receipt)?;
     ctx.publish(staging, &root)

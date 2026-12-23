@@ -193,15 +193,14 @@ impl InstallContext {
         &self,
         requests: [F; 2],
         paths: [&Path; 2],
-        max_bytes: u64,
-    ) -> Result<[Result<String>; 2]> {
+    ) -> Result<[Result<()>; 2]> {
         let children = paths.map(|path| Self {
             transfer: Arc::default(),
             cancel: self.cancel.clone(),
             destination: path.into(),
         });
         let write = async |request: F, child: &Self| {
-            super::write_verified(request.await?, &child.destination, max_bytes, &[], child).await
+            super::http::write_archive(request.await?, &child.destination, child).await
         };
         let [first, second] = requests;
         let both = async {
@@ -213,7 +212,7 @@ impl InstallContext {
             let a = children[0].transfer.snapshot()?;
             let b = children[1].transfer.snapshot()?;
             let percent = |item: &Progress| {
-                if item.sha256.is_some() {
+                if item.state == TransferState::Installing {
                     100.0
                 } else {
                     item.percent.unwrap_or_default()
@@ -231,7 +230,6 @@ impl InstallContext {
                 tokio::select! {
                     results = &mut both => {
                         sample()?;
-                        self.update(|p|p.state=TransferState::Verifying)?;
                         return Ok(results);
                     },
                     _ = tokio::time::sleep(Duration::from_millis(100)) => sample()?,
@@ -303,7 +301,7 @@ impl InstallContext {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::download::{network, runtime, write_verified};
+    use crate::download::{network, runtime};
     use std::{
         io::{Read, Write},
         net::TcpListener,
@@ -398,7 +396,7 @@ mod tests {
         Ok(())
     }
 
-    fn response(raw: &'static [u8], expected: Option<&str>) -> (Result<String>, Progress) {
+    fn response(raw: &'static [u8]) -> (Result<()>, Progress) {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let server = thread::spawn(move || {
@@ -414,14 +412,13 @@ mod tests {
             cancel,
             destination: temp.path().join("installed"),
         };
-        let hashes: Vec<_> = expected.into_iter().collect();
         let result = runtime().unwrap().block_on(async {
             let response = reqwest::Client::new()
                 .get(url)
                 .send()
                 .await
                 .map_err(network)?;
-            write_verified(response, &temp.path().join("download"), 10, &hashes, &ctx).await
+            super::super::http::write_archive(response, &temp.path().join("download"), &ctx).await
         });
         server.join().unwrap();
         (result, ctx.transfer.snapshot().unwrap())
@@ -431,40 +428,33 @@ mod tests {
     fn unknown_length_uses_actual_bytes_without_percentage() {
         let (result, progress) = response(
             b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n",
-            Some("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"),
         );
         assert!(result.is_ok());
         assert_eq!(progress.bytes, 5);
         assert_eq!(progress.total, None);
         assert_eq!(progress.percent, None);
-        assert_eq!(progress.state, TransferState::Verifying);
+        assert_eq!(progress.state, TransferState::Installing);
     }
 
     #[test]
-    fn rejects_http_error_corruption_interrupted_body_and_size_limit() {
-        for (raw, expected, code) in [
-            (
-                &b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"[..],
-                None,
-                "network",
-            ),
-            (
-                &b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello"[..],
-                Some("bad"),
-                "checksum",
-            ),
-            (
-                &b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nshort"[..],
-                None,
-                "network",
-            ),
-            (
-                &b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\n"[..],
-                None,
-                "size",
-            ),
+    fn static_download_has_no_digest_size_or_empty_response_gate() {
+        for raw in [
+            &b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello"[..],
+            &b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\n\r\nhello world"[..],
+            &b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"[..],
         ] {
-            assert_eq!(response(raw, expected).0.unwrap_err().code, code);
+            let (result, _) = response(raw);
+            assert!(result.is_ok(), "unexpected download error: {result:?}");
+        }
+    }
+
+    #[test]
+    fn rejects_http_error_and_interrupted_body() {
+        for raw in [
+            &b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"[..],
+            &b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nshort"[..],
+        ] {
+            assert_eq!(response(raw).0.unwrap_err().code, "network");
         }
     }
 }

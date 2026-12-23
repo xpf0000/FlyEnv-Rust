@@ -1,17 +1,12 @@
-//! Only the matching macOS release asset and its publisher SHA-256 are eligible.
-use super::discovery;
+//! Official Qdrant macOS release archives.
 use flyenv_core::{
     download::{InstallContext, github_release, managed_zip},
     files::checked_private_file,
 };
-use flyenv_platform::command::isolated_output;
 use flyenv_shared::{Error, Result, archive::Format};
-use reqwest::{Client, Response};
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 const SOURCE: github_release::Source = github_release::Source {
@@ -25,12 +20,10 @@ fn filename(_version: &str) -> String {
 }
 
 #[derive(Default)]
-pub(super) struct Publisher(github_release::Pins);
+pub(super) struct Publisher;
 impl managed_zip::Publisher for Publisher {
     const BIN: &'static str = "qdrant";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
-    const METADATA_SOURCE: &'static str = "GitHub release asset digest";
-    type Asset = u64;
     fn url(version: &str) -> String {
         SOURCE.url(version)
     }
@@ -40,37 +33,11 @@ impl managed_zip::Publisher for Publisher {
     fn catalog(root: &Path) -> Result<Vec<String>> {
         SOURCE.catalog(root)
     }
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        SOURCE.verified_asset(&self.0, client, version).await
-    }
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SOURCE.asset(client, id).await
-    }
+
     fn root(tree: &Path, _version: &str) -> PathBuf {
         tree.to_path_buf()
     }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        let bin = checked_private_file(&root.join(Self::BIN), root)?;
-        let mode = bin.metadata()?.permissions().mode();
-        if mode & 0o111 == 0 {
-            return Err(Error::new(
-                "version",
-                "Qdrant archive contains no executable",
-            ));
-        }
-        let mut command = discovery::probe(&bin, root);
-        let output = isolated_output(&mut command, Duration::from_secs(8), || {
-            ctx.ensure_active().map_err(std::io::Error::other)
-        });
-        ctx.ensure_active()?;
-        if discovery::parse(output?)? != version {
-            return Err(Error::new(
-                "version",
-                "The archive reports another Qdrant version",
-            ));
-        }
-        Ok(())
-    }
+
     fn prepare(ctx: &InstallContext, bin: &Path, cache: &Path) -> Result<Option<String>> {
         let dashboard = super::static_dir(bin)?;
         // A pre-existing tree was not created by this repair. Never claim it.
@@ -164,7 +131,7 @@ mod tests {
     use managed_zip::Publisher as _;
     use serde_json::json;
     use std::{
-        os::unix::fs::{MetadataExt, symlink},
+        os::unix::fs::{MetadataExt, PermissionsExt, symlink},
         sync::Mutex,
     };
 
@@ -188,15 +155,6 @@ mod tests {
         ] {
             assert!(list(&wrong).is_err());
         }
-        let hash = "ab".repeat(32);
-        let resolve =
-            |tag: &str| {
-                SOURCE.resolve("1.18.3",json!({"tag_name":tag,"assets":[{
-            "name":name,"id":12,"browser_download_url":url,"digest":format!("sha256:{hash}")
-        }]}).to_string().as_bytes())
-            };
-        assert_eq!(resolve("v1.18.3").unwrap(), (12, hash.clone()));
-        assert!(resolve("v1.18.2").is_err());
     }
 
     fn managed(

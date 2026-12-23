@@ -14,6 +14,7 @@
 | 包管理与终端恢复 | [Homebrew controller](../src/components/VersionManager/brew/Controller.ts)、[终端会话](../src/components/Terminal/Sessions.ts) | [受控命令](../crates/core/src/package_manager/homebrew.rs)、[终端资源](../crates/application/src/terminal.rs)、[通用 PTY](../crates/terminal/src/session.rs) |
 | 工具箱 → Web → Keycode 信息 | [注册与键盘事件](../src/modules/Tools/Module.tsx)、[字段与复制](../src/modules/Tools/KeycodeInfo.tsx) | 按键只留在当前页。[AppKit 验收](v1/evidence/macos/keycode-info/README.md)使用隔离数据根，系统复制用 Swift 包装器保存并恢复剪贴板。 |
 | 偏好、通知、外观、语言 | [应用设置](../src/store/Preferences.ts)、[通知中心](../src/core/Notification.ts)、[主题](../src/theme/index.ts)、[词典注册](../src/lang/index.ts) | [应用偏好](../crates/application/src/settings.rs)、[模块偏好](../crates/modules/nginx/src/preferences.rs)、[持久化](../crates/shared/src/preferences.rs) |
+| Markdown 正文和预览 | [共享 Markdown](../src/components/UI/Markdown.tsx) | [表格适配](../src/components/UI/MarkdownTables.ts)、[代码块复制与 macOS 对照](v1/evidence/macos/tools-references.md#共享-markdown-复验) |
 
 [模块接入步骤](architecture/ADDING-A-MODULE.md) · [原版设计映射](architecture/LEGACY-MAPPING.md) · [功能对照](FEATURE-MAPPING.md)
 
@@ -102,10 +103,10 @@ Ruby 与 Perl 使用 `python3 -B tests/ui/verify-ruby-perl.py --screenshots-dir 
 
 Bun 与 Deno 使用 `python3 tests/ui/verify-bun-deno.py --bun <1.3.14/bun> <1.2.23/bun> --deno <2.9.9/deno> <2.4.5/deno> --screenshots-dir <临时目录>`。原程序只作复制来源。添加 `--bun-archive <官方 zip> --deno-archive <官方 zip>` 验证缓存安装及移除。原版对照按[同状态探针](v1/evidence/macos/original/bun-deno/README.md)操作。
 
-Qdrant 使用 `python3 tests/ui/verify-qdrant.py --releases <同时含 1.17.1/qdrant 和 1.18.3/qdrant 的目录> --dashboard <v0.2.13 的 dist-qdrant.zip> --archive <1.18.3 arm64 官方 tar.gz> --screenshots-dir <临时目录>`。仅复制程序。完整测试访问线上目录和摘要，使用系统剪贴板。`--service-only` 可单验离线服务，省略 --archive。见[窗口回放](v1/evidence/macos/qdrant-window.md)。
+Qdrant 使用 `python3 tests/ui/verify-qdrant.py --releases <同时含 1.17.1/qdrant 和 1.18.3/qdrant 的目录> --dashboard <v0.2.13 的 dist-qdrant.zip> --archive <1.18.3 arm64 官方 tar.gz> --screenshots-dir <临时目录>`。仅复制程序。完整测试访问线上版本目录，使用系统剪贴板。`--service-only` 可单验离线服务，省略 --archive。见[窗口回放](v1/evidence/macos/qdrant-window.md)。
 旧库登记、启动组、托盘、真实文件面板和浏览器按 [Qdrant 增量验收](v1/evidence/macos/qdrant-delta.md) 使用隔离副本。仅登记已停服、已备份的完整本地单节点安装，拒绝自定义存储和复合路径键。
 
-R-Nacos 使用 `python3 tests/ui/verify-rnacos.py --bin <0.8.6/rnacos> --screenshots-dir <临时目录>`。附加 `--archive <rnacos-0.8.9.tgz>` 验证预置完整包的安装和删除。真实版本目录和发行摘要需要联网。Homebrew 命令在临时前缀执行。服务配置和数据随测试根隔离，故障重试另见[回归记录](v1/evidence/macos/rnacos-window.md)。
+R-Nacos 使用 `python3 tests/ui/verify-rnacos.py --bin <0.8.6/rnacos> --screenshots-dir <临时目录>`。附加 `--archive <rnacos-0.8.9.tgz>` 验证预置完整包的安装和删除。真实版本目录需要联网。Homebrew 命令在临时前缀执行。服务配置和数据随测试根隔离，故障重试另见[回归记录](v1/evidence/macos/rnacos-window.md)。
 
 Consul 在 macOS 的普通入口使用 `python3 tests/ui/verify-consul.py --bin <consul> --screenshots-dir <临时目录>`。先复制二进制到私有目录，再运行 Web、DNS 和 KV 回归。版本页使用[官方 ZIP 与隔离管理器](v1/evidence/macos/consul-sources.md)，测试不会替换原版安装目录或系统命令。数据目录按程序选择，共享日志独立于版本选择。
 
@@ -217,7 +218,7 @@ Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgra
 
 语言项目编辑请按[抽屉和运行中修改验证](v1/evidence/macos/language-project-editor.md)在隔离目录运行。版本探测时允许并发读写，停服前再核对登记版本，实际重启时重验可执行文件。校验失败与已提交后的真实运行失败要分别验证磁盘和 PID。
 
-[.NET 双版本工作流](v1/evidence/macos/dotnet.md) 使用两个 Microsoft macOS SDK 执行版本查询和前台进程，DNT4 的实包用例支持预填已核验归档，产品仍向官方读取 SHA-512。静态目录与运行够用的 SDK 分开核对。
+[.NET 双版本工作流](v1/evidence/macos/dotnet.md) 使用两个 Microsoft macOS SDK 执行版本查询和前台进程，DNT4 的实包用例支持预填官方归档，产品按官方 URL 下载。静态目录与运行够用的 SDK 分开核对。
 
 [Gradle 双版本及 SDKMAN](v1/evidence/macos/gradle.md) 需要可用的 JAVA_HOME、两套本机预编译工具和单独的 GRADLE_USER_HOME。应用只执行 --version。verify-gradle-static.py 真实下载并在离线重开时移除临时探测缓存，使用无效 JAVA_HOME 验证失败行的受管卸载。verify-sdkman-gradle.py 使用私有管理器模拟命令。InstallationIssue.source 标识发现来源，失败项只能通过静态目录里的受管身份确认删除。
 

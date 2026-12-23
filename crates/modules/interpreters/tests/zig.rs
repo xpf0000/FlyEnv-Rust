@@ -179,7 +179,7 @@ fn official_toolchains_cancel_reopen_and_remove() {
                         v, state.bytes, state.sha256
                     );
                     assert_eq!(state.bytes == 0, cached);
-                    assert!(state.sha256.is_some());
+                    assert_eq!(state.sha256, None);
                     break;
                 }
                 assert!(

@@ -69,7 +69,7 @@
   },
   {
     "id": "tools.git-cheatsheet",
-    "owner": "Git 备忘录和逐行复制",
+    "owner": "Git 备忘录和共享代码块复制",
     "source": [
       "src/render/components/Tools/GitCheatsheet/Module.ts",
       "src/render/components/Tools/GitCheatsheet/index.vue",
@@ -78,17 +78,20 @@
     ],
     "implementation": [
       "src/modules/Tools/Cheatsheets.tsx",
+      "src/components/UI/Markdown.tsx",
+      "src/components/UI/MarkdownTables.ts",
       "src/modules/Tools/reference/git-en.json",
-      "src/modules/Tools/reference/git-vi.json"
+      "src/modules/Tools/reference/git-vi.json",
+      "src/modules/Tools/reference/git-highlights.json"
     ],
     "acceptance": "docs/v1/modules/tools.md",
     "depends": [
       "tools.converter-directory"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "IMPLEMENTED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "N/A",
       "linux": "N/A"
     },
@@ -96,10 +99,40 @@
       "pre": "docs/v1/reviews/tools-references-pre.md",
       "post": "docs/v1/reviews/tools-references-post.md"
     },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/regex_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/regex_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保留原版英文、越南文正文和着色，按用户决定统一复制整块。"
+      },
+      {
+        "stage": "post",
+        "resolution": "两档正常窗口复验代码框尺寸。独立复核确认表格兼容不会改写列表内代码，隔离剪贴板覆盖两行命令和带注释的三行代码。"
+      },
+      {
+        "stage": "post",
+        "resolution": "两档原生窗口与固定原版对照 Branching 列表。标记隐藏、缩进 32 点、块底至下一项 24 点。带注释三行代码块仍约高 4 点。"
+      }
+    ],
     "evidence": [
       "docs/v1/evidence/macos/tools-references.md",
       "docs/v1/evidence/macos/original/reference-tools/README.md"
     ],
-    "platformRuns": {}
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tools-reference.py --width 1200 && python3 tests/ui/verify-tools-reference.py --width 800 && nsh test tests/ui/Markdown.test.tsx --target macos",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tools-references.md"
+      }
+    }
   }
 ]

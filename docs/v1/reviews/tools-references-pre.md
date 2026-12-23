@@ -12,3 +12,9 @@
 MIME 在 9b23eb56 从渲染器导入改为异步主进程 IPC，73d84072 加入 LazyRuntime 与非 eager import 的打包断言。原版 `scripts/main-process-lazy-bundle-test.ts` 最后保留于 043533fa，在 885e2c2b 删除。已静态核对该测试，未执行旧打包命令。新版用嵌入数据与 Rust 首次请求缓存替代运行时 Node 依赖。Git 在 94291e9d 修复滚动，2cf0a25f 增加越南语、逐行高亮和剪贴板。独立审查已执行原版 HTTP、MIME 数据探针及 Markdown 解析。
 
 原版 1200×800 英文浅色详情 x563 y85，800×600 中文深色详情 x88 y85。搜索框高 30，MIME 下拉高 32，Git 按钮 30×24。新版在合法主窗尺寸内复验正常入口、滚动、键鼠、选择、复制及局部布局。原文正文与系统控件适配的差异由后审具体记录。
+
+## 共享 Markdown
+
+`/root/regex_pre` 从同一固定提交独立核对 `tools.git-cheatsheet`、正则备忘录、Skills 与 AI Memory 的 Markdown 调用链。前置核对通过。Git 与 Regex 共用原版 Slate 正文样式。Git 高亮采用 Shiki github-dark，首块由两条配置命令组成。用户确认所有 Markdown 代码块统一复制整块，包括注释和换行。Skills 与 AI Memory 沿用各自的链接和图片策略。
+
+Branching 列表修正的独立前审通过。原版全局重置隐藏普通列表标记，Slate 列表和条目分别贡献 26 与 6 点缩进，代码栏后的留白为 24 点。共享组件保留 Markdown 任务列表复选框。

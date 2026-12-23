@@ -14,3 +14,9 @@
 | BU8 | 退出含信号后独立刷新本模块 Installed、Brew 与新快照，等旧查询结算后重新查。已完成的命令不随刷新或后处理失败重放。未知不做成功刷新。保留选择、PATH、别名、站点、启动组、备注、配置和已停状态。 |
 
 主审已读 UpgradeCatalog、UpgradeTypes、Coordinator、ForkManager、brew 子组件、setupAll、UpgradeController 与既有 Rust catalog/operation、homebrew 及 TerminalSessions。历史 9714d00a、9a80af44、2fc22ce9、325e4fbf、a9c8714d、0304251e、cbdebb26。原版临时 HOME 与 TMPDIR 下 node_modules/.bin/tsx scripts/homebrew-upgrade-{catalog,query-failure,admission,lifecycle,php-stop,transport,controller,refresh}-test.ts 各退出 0，未设 FLYENV_TEST_PHP_FPM。原版探针另跑 ui 与 043533fa 的 brew-formula-conflict-test.ts 通过。885e2c2b 删除的 brew-formula-tap-installed-test.ts、brew-info-json-fallback-test.ts 按 043533fa 查断言。app-smoke、package-runner 和 extension-package 作为交互和异常基准。以上不计为新版验证。
+
+## 同版本与已链接配方冲突（BU2、BU3、BU4、BU6、BU7）
+
+本节覆盖上表同版和冲突部分。基线 d5928595，原版 c39c72df 的 9714d00a 要求 info 与 outdated 一致。Homebrew 7.0.17 的 Formula#outdated_kegs 还可能把未链接的当前 keg 判为过期。ADAPT 保留原有检查，任一已装版本精确命中 stable 加 revision 就不展示更新，多 keg 仍可清理。仅稳定版标签相同且存在修订更新时，表格展示完整目标，普通行提交仍用上游 stable。
+
+从原版 UpgradeDialog 和本机 upgrade.rb、formula_installer.rb 适配。只读预览复用已安装依赖图，核对目标声明、对方完整配方、tap、linked_keg 版本及同一 prefix 下 linked、opt 的实际落点。仅 opt 的共存包不解链。预览呈现解链名单、版本、影响及不自动恢复的后果。关闭或取消不执行。旧客户端缺少同意字段时只允许无冲突升级。全局 Homebrew 变更所有者消费一次性预览，守卫覆盖关联 rack，停服前后复核。PTY 内固定脚本通过位置参数接收后端快照，每项再次核对路径，依次 unlink 并验证链接移除，再 exec upgrade。失败即终止，保留终端输出和已完成操作，不强制重链或重放，退出沿用刷新与释放。预检查仅覆盖选中配方声明的直接冲突，外部变更及安装阶段其他冲突仍以 Homebrew 结果为准。

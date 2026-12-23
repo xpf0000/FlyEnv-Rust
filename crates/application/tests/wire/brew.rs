@@ -1,5 +1,6 @@
 use flyenv_core::package_manager::catalog::upgrade::{
-    Catalog, Failure, Identity, Preview, Selection, ServiceTarget, Snapshot, UpdatesRequest,
+    Catalog, Failure, Identity, LinkConflict, Preview, Selection, ServiceTarget, Snapshot,
+    UpdatesRequest,
 };
 use flyenv_core::package_manager::homebrew::upgrade::{
     Cancel, CleanupRequest, RelatedInstall, Session, UpgradeRequest,
@@ -14,7 +15,13 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
         cellar: "/prefix/Cellar".into(),
         arch: "arm64".into(),
     };
+    let conflict = LinkConflict {
+        formula: "homebrew/core/mysql".into(),
+        version: "9.6.0".into(),
+    };
+    common.insert("BrewLinkConflict", json!([conflict]));
     let row = Snapshot {
+        conflicts: vec![conflict],
         identity: identity.clone(),
         formula: "homebrew/core/php".into(),
         tap: "homebrew/core".into(),
@@ -96,7 +103,8 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
         json!([UpgradeRequest {
             session: session.clone(),
             preview_id: "preview".into(),
-            keep_old_versions: true
+            keep_old_versions: true,
+            unlink_conflicts: true
         }]),
     );
     common.insert(
@@ -109,6 +117,7 @@ pub(super) fn samples(common: &mut BTreeMap<&str, Value>) {
         json!([
             row,
             Snapshot {
+                conflicts: vec![],
                 eligible: false,
                 pinned: true,
                 reason: Some("pinned".into()),

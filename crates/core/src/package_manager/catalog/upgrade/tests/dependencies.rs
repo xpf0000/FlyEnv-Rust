@@ -130,3 +130,51 @@ fn conflicting_duplicate_metadata_cannot_hide_a_reverse_dependency() {
     )
     .unwrap();
 }
+
+#[test]
+fn link_conflicts_require_matching_prefix_keg_and_link_intent() {
+    let (_root, id) = fixture();
+    let mut selected = info();
+    selected["conflicts_with"] = json!(["mysql", "php", "mysql", "absent"]);
+    let mut other = library("mysql");
+    other["linked_keg"] = json!("1");
+    let build = |item: &Value, db: &Value| {
+        let mut snapshot = row(&id, item);
+        impact::verify(
+            &mut snapshot,
+            vec![item.clone(), db.clone()],
+            |_| unreachable!(),
+        )?;
+        Ok::<_, Error>(snapshot)
+    };
+    let keg = id.cellar.join("mysql/1");
+    fs::create_dir_all(&keg).unwrap();
+    let opt = id.prefix.join("opt/mysql");
+    let linked = id.prefix.join("var/homebrew/linked/mysql");
+    fs::create_dir_all(opt.parent().unwrap()).unwrap();
+    fs::create_dir_all(linked.parent().unwrap()).unwrap();
+    symlink(&keg, &opt).unwrap();
+    assert!(build(&selected, &other).unwrap().conflicts.is_empty());
+    symlink(&keg, &linked).unwrap();
+    let receipt = keg.join("INSTALL_RECEIPT.json");
+    assert!(build(&selected, &other).is_err());
+    fs::write(&receipt, r#"{"source":{"tap":"other/tap"}}"#).unwrap();
+    assert!(build(&selected, &other).is_err());
+    fs::write(
+        &receipt,
+        r#"{"source":{"tap":"homebrew/core"},"arch":"wrong"}"#,
+    )
+    .unwrap();
+    assert!(build(&selected, &other).is_err());
+    fs::write(&receipt, r#"{"source":{"tap":"homebrew/core"}}"#).unwrap();
+    let preview = build(&selected, &other).unwrap();
+    assert_eq!(preview.conflicts.len(), 1);
+    assert!(preview.affected_racks.contains(&id.cellar.join("mysql")));
+    other["linked_keg"] = json!("2");
+    assert!(build(&selected, &other).is_err());
+    selected["keg_only"] = json!(true);
+    assert!(build(&selected, &other).unwrap().conflicts.is_empty());
+    selected["keg_only"] = json!(false);
+    symlink(id.cellar.join("php/8.5.7"), id.prefix.join("opt/php")).unwrap();
+    assert!(build(&selected, &other).unwrap().conflicts.is_empty());
+}

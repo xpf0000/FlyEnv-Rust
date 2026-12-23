@@ -13,3 +13,13 @@
 ## 2026-12-19 增量后审结论
 
 `tools.json-converter` 的 Reviewer `json_source_review (independent agent)` 独立审阅本轮目标相关 diff、Rust 与 wire 回归、NSH 测试和 macOS AppKit 证据。确认四种同格式输出均经过格式化路径；整数索引识别仅接受规范十进制键并遵守 JavaScript 枚举顺序，递归处理嵌套对象且不改变数组元素顺序；`JsonSplit.hasSavedWidth` 区分默认值和显式保存的 `720`，并覆盖重启读回。未发现阻塞级或高优先级缺陷。结论 `APPROVED`。最终命令与结果见[JSON Parse macOS 证据](../evidence/macos/tools-json.md)。
+
+
+## 2026-12-19 输出格式菜单增量后审
+
+`json_source_review (independent agent)` 对照本轮 JSON Parse Select 修复、NSH UI 测试、AppKit 脚本及 800/1200 点展开截图进行定向复核。`popupClass`、`searchClass` 与 `itemClass` 沿用现有 Tools Select 主题样式，触发器宽度约束保留。两档截图中的搜索框和选项完整可见，没有遮挡或裁切。测试覆盖菜单展开、Escape 关闭和选择格式。`git diff --check` 通过。未发现阻塞级或高优先级问题，结论 `APPROVED`。
+
+
+## 2026-12-19 JSON Minify 显示增量后审
+
+`json_source_review (independent agent)` 对照输出编辑器 remount 实现、800/1200 点 NSH 测试和新鲜 AppKit 截图进行了定向复核。切换到或离开 JSON Minify 时重置输出编辑器的选区与滚动位置是合适的，输入和 tab 状态保留，重建后的输出仍可编辑。两档测试验证压缩结果、输入不变、输出编辑及切回 JSON，实窗截图中压缩内容完整可见。旧输出文件导出流程仍覆盖手工编辑内容。未发现遗留问题，结论 `APPROVED`。

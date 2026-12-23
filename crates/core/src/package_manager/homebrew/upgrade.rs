@@ -32,6 +32,8 @@ pub struct UpgradeRequest {
     pub session: Session,
     pub preview_id: String,
     pub keep_old_versions: bool,
+    #[serde(default)]
+    pub unlink_conflicts: bool,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -206,8 +208,8 @@ impl HomebrewCoordinator {
         stop: impl Fn(&ServiceTarget) -> Result<()>,
     ) -> Result<Opened> {
         let owner = format!(
-            "upgrade:{}:{}",
-            request.preview_id, request.keep_old_versions
+            "upgrade:{}:{}:{}",
+            request.preview_id, request.keep_old_versions, request.unlink_conflicts
         );
         self.submit(terminals, module, request.session, &owner, |options| {
             let PreparedUpgrade {
@@ -224,6 +226,12 @@ impl HomebrewCoordinator {
                     .ok_or_else(changed)?;
                 previews.remove(index).ok_or_else(changed)?
             };
+            if request.unlink_conflicts == preview.snapshot.conflicts.is_empty() {
+                return Err(Error::new(
+                    "confirmation",
+                    "Confirm the Homebrew link changes first",
+                ));
+            }
             let mut scope = preview.snapshot.installation();
             if !request.keep_old_versions {
                 scope.racks = None;
@@ -459,17 +467,64 @@ enum Action {
     Cleanup,
 }
 
+// Keep unlink and upgrade in the same reserved PTY so cancellation, partial
+// failures, output and refresh have a single owner. All data is positional.
+const UNLINK_AND_UPGRADE: &str = r#"
+brew=$1 target=$2 prefix=$3 cellar=$4
+shift 4
+while [ "$#" -gt 0 ]; do
+    name=${1##*/}
+    link="$prefix/var/homebrew/linked/$name"
+    keg="$cellar/$name/$2"
+    if ! [ "$link" -ef "$keg" ] || ! [ "$prefix/opt/$name" -ef "$keg" ]; then
+        echo "Homebrew links changed: $1 $2" >&2
+        exit 1
+    fi
+    echo "brew unlink --formula $1 ($2)"
+    "$brew" unlink --formula "$1" || exit $?
+    if [ -e "$link" ]; then
+        echo "Still linked: $1" >&2
+        exit 1
+    fi
+    echo "Unlinked: $1 $2"
+    shift 2
+done
+exec "$brew" upgrade --formula --verbose "$target"
+"#;
+
 fn command(row: &Snapshot, action: Action) -> CommandSpec {
-    let mut spec = CommandSpec::default();
-    let mut args = if action == Action::Cleanup {
-        vec!["cleanup".into()]
+    let program = if action == Action::Cleanup || row.conflicts.is_empty() {
+        let mut args = if action == Action::Cleanup {
+            vec!["cleanup".into()]
+        } else {
+            vec!["upgrade".into(), "--formula".into()]
+        };
+        args.extend(["--verbose".into(), row.formula.clone()]);
+        Program::Executable {
+            path: row.identity.bin.clone(),
+            args,
+        }
     } else {
-        vec!["upgrade".into(), "--formula".into()]
+        let mut args = vec![
+            "-c".into(),
+            UNLINK_AND_UPGRADE.into(),
+            "brew-upgrade".into(),
+            row.identity.bin.to_string_lossy().into_owned(),
+            row.formula.clone(),
+            row.identity.prefix.to_string_lossy().into_owned(),
+            row.identity.cellar.to_string_lossy().into_owned(),
+        ];
+        for conflict in &row.conflicts {
+            args.extend([&conflict.formula, &conflict.version].into_iter().cloned());
+        }
+        Program::Executable {
+            path: "/bin/sh".into(),
+            args,
+        }
     };
-    args.extend(["--verbose".into(), row.formula.clone()]);
-    spec.program = Program::Executable {
-        path: row.identity.bin.clone(),
-        args,
+    let mut spec = CommandSpec {
+        program,
+        ..CommandSpec::default()
     };
     for key in ["HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_NO_ANALYTICS"] {
         spec.env.insert(key.into(), "1".into());

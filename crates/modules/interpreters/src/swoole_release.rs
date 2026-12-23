@@ -12,15 +12,14 @@ use flyenv_shared::{
 use reqwest::{Client, Response};
 use std::{
     fs::{self, File},
-    io::{Read, Write},
+    io::Write,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    process::Command,
     time::Duration,
 };
 
 #[derive(Default)]
-pub(super) struct SwooleCli(github_release::Pins);
+pub(super) struct SwooleCli;
 
 const SOURCE: github_release::Source = github_release::Source {
     app: "swoole-cli",
@@ -164,8 +163,6 @@ impl Publisher for SwooleCli {
     const STAGING_MARKER: Option<&'static str> = Some(STAGING);
     const BIN: &'static str = "swoole-cli";
     const ARCHIVE: (Format, &'static str) = (Format::TarXz, "tar.xz");
-    const METADATA_SOURCE: &'static str = "GitHub release SHA256";
-    type Asset = String;
     fn url(version: &str) -> String {
         SOURCE.url(&tag(version))
     }
@@ -175,35 +172,7 @@ impl Publisher for SwooleCli {
     fn valid(version: &str) -> bool {
         github_release::valid(version)
     }
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(String, String)> {
-        let tag = tag(version);
-        let name = (SOURCE.filename)(&tag);
-        // Publisher digests and release-note hashes for the original macOS feed.
-        // Future versions still require a matching upstream asset and checksum.
-        let pinned = include_str!("swoole-sha256.txt")
-            .lines()
-            .filter_map(|line| line.split_once(' '))
-            .find(|(asset, _)| *asset == name);
-        let hash = match pinned {
-            Some((_, hash)) => hash.to_owned(),
-            None => SOURCE.verified_asset(&self.0, client, &tag).await?.1,
-        };
-        Ok((Self::url(version), hash))
-    }
-    async fn asset(client: &Client, url: String) -> Result<Response> {
-        let response = client
-            .get(&url)
-            .send()
-            .await
-            .and_then(Response::error_for_status)
-            .map_err(|error| network(error.without_url()))?;
-        if response.url().as_str() != url
-            && response.url().host_str() != Some("release-assets.githubusercontent.com")
-        {
-            return Err(Error::new("source", "Unexpected Swoole CLI asset redirect"));
-        }
-        Ok(response)
-    }
+
     fn extract(
         ctx: &InstallContext,
         archive: &Path,
@@ -217,45 +186,12 @@ impl Publisher for SwooleCli {
     fn root(tree: &Path, _: &str) -> PathBuf {
         tree.to_owned()
     }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
+    fn verify(ctx: &InstallContext, root: &Path, _version: &str) -> Result<()> {
         ctx.ensure_active()?;
         promote_binary(root)?;
-        let bin = checked_private_file(&root.join(Self::BIN), root)?;
-        let mut header = [0u8; 8];
-        File::open(&bin)?.read_exact(&mut header)?;
-        let cpu = if cfg!(target_arch = "aarch64") { 12 } else { 7 };
-        if header != [0xcf, 0xfa, 0xed, 0xfe, cpu, 0, 0, 1] {
-            return Err(Error::new(
-                "architecture",
-                "Unexpected Swoole CLI Mach-O architecture",
-            ));
-        }
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
-        let mut command = Command::new(&bin);
-        command
-            .current_dir(root)
-            .env_clear()
-            .env("HOME", root)
-            .args(["--ri", "swoole"]);
-        let output =
-            flyenv_platform::command::command_output(&mut command, Duration::from_secs(10))?;
-        let text = String::from_utf8_lossy(&output.stdout);
-        if !output.status.success()
-            || !text.contains("Swoole => enabled")
-            || super::swoole_probe::parse(&text).as_deref() != Some(version)
-        {
-            let detail = String::from_utf8_lossy(&output.stderr)
-                .chars()
-                .take(300)
-                .collect::<String>();
-            return Err(Error::new(
-                "version",
-                format!("Swoole CLI {version} verification failed: {detail}"),
-            ));
-        }
-        ctx.ensure_active()?;
         runtime_files(root, ctx.destination())
     }
+
     fn prepare(ctx: &InstallContext, bin: &Path, _: &Path) -> Result<Option<String>> {
         let root = bin
             .parent()

@@ -60,7 +60,7 @@ fn official_release_replaces_invalid_cache_and_reopens_without_redownloading() {
                     state.bytes, state.sha256
                 );
                 assert_eq!(state.bytes == 0, attempt == 1);
-                assert!(state.sha256.is_some());
+                assert_eq!(state.sha256, None);
                 break;
             }
             assert!(

@@ -26,7 +26,7 @@ fn open(root: &Path) -> InterpreterModule {
 
 #[test]
 #[ignore = "Downloads the official prebuilt .NET SDK to a temporary root"]
-fn official_sdk_installs_and_reopens_with_publisher_verification() {
+fn official_sdk_installs_and_reopens() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().canonicalize().unwrap();
     let app = open(&root);
@@ -71,7 +71,7 @@ fn official_sdk_installs_and_reopens_with_publisher_verification() {
             let status = source.progress().unwrap();
             if status.state == TransferState::Installed {
                 assert_eq!(status.bytes == 0, cached || verified.is_some());
-                assert_eq!(status.sha256.as_ref().unwrap().len(), 64);
+                assert_eq!(status.sha256, None);
                 println!(
                     "{version}: {} bytes, SHA-256 {:?}",
                     status.bytes, status.sha256

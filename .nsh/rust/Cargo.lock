@@ -1839,16 +1839,13 @@ dependencies = [
 name = "flyenv-composer"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
  "flyenv-core",
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
  "regex",
- "reqwest",
- "rsa",
  "serde_json",
- "sha2 0.11.3",
+ "tempfile",
 ]
 
 [[package]]
@@ -2361,8 +2358,6 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
- "html5ever",
- "markup5ever_rcdom",
  "reqwest",
  "serde",
  "serde_json",
@@ -2403,6 +2398,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "tokio",
 ]

@@ -95,12 +95,19 @@ def verify(base, output, width):
              + 'const left = app.layout("id:json-converter-input")!\n'
              + 'const right = app.layout("id:json-converter-output")!\n'
              + 'expect(right.x >= left.x + left.width).toBe(true)\n'
-             + replace(INPUT, '{"z":1,"a":{"y":2,"b":3}}')
+             + replace(INPUT, '{\n  "z": 1,\n  "a": { "y": 2, "b": 3 }\n}')
              + text('    "z": 1,') + 'await app.waitFor("id:json-converter-left >> text:JSON")\n'
              + shot(output, f"json-converter-{width}-en-light-json"))
-        step(press("sort-asc") + text('        "b": 3,')
+        step(press("target") + 'await app.waitFor("id:json-converter-target-search")\n'
+             + 'await app.waitFor("role:option[JSON Minify]")\n'
+             + shot(output, f"json-converter-{width}-target-open-en-light")
+             + 'await app.keyboard.press("Escape")\n'
+             + press("sort-asc") + text('        "b": 3,')
              + press("target") + 'await app.press("role:option[JSON Minify]")\n'
-             + text('{"z":1,"a":{"y":2,"b":3}}')
+             + 'await app.waitUntil(() => app.value(' + json.dumps(OUTPUT) + ') === ' + json.dumps('{"z":1,"a":{"y":2,"b":3}}') + ', {timeout: 16000})\n'
+             + 'expect(app.value(' + json.dumps(INPUT) + ')).toBe(' + json.dumps('{\n  "z": 1,\n  "a": { "y": 2, "b": 3 }\n}') + ')\n'
+             + 'await app.wait(300)\n'
+             + 'await app.screenshot(' + json.dumps(str(output / f"json-converter-{width}-minified-en-light.png")) + ')\n'
              + press("target") + 'await app.press("role:option[JSON]")\n'
              + text('    "z": 1,'))
         step(replace(INPUT, '{"z":1,"a":{"y":2,"b":3}}')

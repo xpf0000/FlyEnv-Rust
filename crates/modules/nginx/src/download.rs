@@ -1,15 +1,13 @@
 use super::*;
 use flyenv_core::download::{
-    InstallContext, Progress, client, network, read_bounded, request_io, runtime, write_verified,
+    InstallContext, Progress, client, network, request_io, runtime, write_download,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
 use flyenv_shared::archive::{Format, unpack};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-use std::process::Command;
 
 const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
-const MAX_PACKAGE: u64 = 128 * 1024 * 1024;
 
 #[derive(Deserialize)]
 struct Catalog {
@@ -34,37 +32,18 @@ struct CatalogRequest<'a> {
 struct InstallReceipt<'a> {
     url: &'a str,
     version: &'a str,
-    sha256: &'a str,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct Release {
     version: String,
     url: String,
-    #[serde(default)]
-    sha256: Option<String>,
 }
 fn descriptor(release: &Release) -> Result<Url> {
     if !super::scan::valid_version(&release.version) {
         return Err(Error::new("version", &release.version));
     }
-    let url = Url::parse(&release.url).map_err(|e| Error::new("url", e))?;
-    let ok = match url.host_str() {
-        Some("github.com") => {
-            url.path()
-                .starts_with("/jingjingxyk/build-static-nginx/releases/download/")
-                && url.path().ends_with(".tar.xz")
-        }
-        Some("nginx.org") => url.path() == format!("/download/nginx-{}.zip", release.version),
-        _ => false,
-    };
-    if !ok || url.scheme() != "https" {
-        return Err(Error::new(
-            "source",
-            format!("Unrecognized Nginx release URL {url}"),
-        ));
-    }
-    Ok(url)
+    Url::parse(&release.url).map_err(|e| Error::new("url", e))
 }
 fn owned_package(dir: &Path) -> bool {
     dir.symlink_metadata().is_ok_and(|m| m.is_dir())
@@ -251,65 +230,10 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
         Format::TarXz
     };
     let runtime = runtime()?;
-    let hash = runtime.block_on(context.cancellable(async {
-        let client = client()?;
-        let publisher = if url.host_str() == Some("github.com") {
-            let metadata = super::github::metadata(&client, &url).await?;
-            context.metadata_source(metadata.source)?;
-            metadata.digest
-        } else {
-            None
-        };
-        let expected: Vec<_> = [publisher.as_deref(), release.sha256.as_deref()]
-            .into_iter()
-            .flatten()
-            .collect();
-        let response = client.get(url.clone()).send().await.map_err(network)?;
-        write_verified(response, &archive, MAX_PACKAGE, &expected, context).await
+    runtime.block_on(context.cancellable(async {
+        let response = client()?.get(url.clone()).send().await.map_err(network)?;
+        write_download(response, &archive, context).await
     }))?;
-    context.ensure_active()?;
-    if format == Format::Zip {
-        // Windows nginx.org ZIP files are distributed with a detached PGP signature.
-        let ring = std::env::var_os("FLYENV_NGINX_KEYRING").ok_or_else(|| {
-            Error::new(
-                "signature",
-                "Set FLYENV_NGINX_KEYRING to a trusted nginx.org signing keyring",
-            )
-        })?;
-        let signature = staging.path().join("nginx.asc");
-        runtime.block_on(context.cancellable(async {
-            let response = client()?
-                .get(format!("{url}.asc"))
-                .send()
-                .await
-                .map_err(network)?
-                .error_for_status()
-                .map_err(network)?;
-            let bytes = read_bounded(
-                response,
-                64 * 1024,
-                Error::new("signature", "Oversized signature"),
-            )
-            .await?;
-            tokio::fs::write(&signature, bytes)
-                .await
-                .map_err(Error::from)
-        }))?;
-        let out = flyenv_platform::command::command_output(
-            Command::new("gpgv")
-                .arg("--keyring")
-                .arg(ring)
-                .arg(signature)
-                .arg(&archive),
-            std::time::Duration::from_secs(8),
-        )?;
-        if !out.status.success() {
-            return Err(Error::new(
-                "signature",
-                String::from_utf8_lossy(&out.stderr),
-            ));
-        }
-    }
     context.installing()?;
     let tree = unpack(&archive, &staging, format)?;
     context.ensure_active()?;
@@ -328,18 +252,11 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
     }
-    if super::scan::version(&bin)? != release.version {
-        return Err(Error::new(
-            "version",
-            "Installed binary reports a different version",
-        ));
-    }
     fs::write(
         root.join(".flyenv-install.json"),
         serde_json::to_vec(&InstallReceipt {
             url: &release.url,
             version: &release.version,
-            sha256: &hash,
         })
         .map_err(|e| Error::new("receipt", e))?,
     )?;
@@ -355,7 +272,6 @@ mod static_catalog_tests {
         let release = |v: &str| Release {
             version: v.to_owned(),
             url: format!("https://nginx.org/download/nginx-{v}.zip"),
-            sha256: None,
         };
         let releases = [release("1.2"), release("1.11.3.0")];
         let rows = || catalog_rows(temp.path(), &releases).unwrap();

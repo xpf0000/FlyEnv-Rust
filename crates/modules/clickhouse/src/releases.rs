@@ -1,16 +1,15 @@
 //! Official ClickHouse macOS releases are bare binaries on the original feed.
 use flyenv_core::download::{
     InstallContext,
-    github_release::{self, Pins, Source},
+    github_release::{self, Source},
     managed_zip::Publisher,
 };
 use flyenv_platform::{command::isolated_output, discovery::version_components};
 use flyenv_shared::{Error, Result, archive::Format};
-use reqwest::{Client, Response};
 use std::{fs, io, os::unix::fs::PermissionsExt, path::Path, time::Duration};
 
 #[derive(Default)]
-pub(super) struct ClickHouseRelease(Pins);
+pub(super) struct ClickHouseRelease;
 
 const SOURCE: Source = Source {
     app: "clickhouse",
@@ -37,8 +36,6 @@ impl Publisher for ClickHouseRelease {
     const BIN: &'static str = "clickhouse";
     const ARCHIVE: (Format, &'static str) = (Format::Zip, "bin");
     const MAX_PACKAGE: u64 = 384 * 1024 * 1024;
-    const METADATA_SOURCE: &'static str = "GitHub release asset SHA-256";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         SOURCE.url(version)
@@ -50,14 +47,6 @@ impl Publisher for ClickHouseRelease {
 
     fn valid(version: &str) -> bool {
         version_key(version).is_some()
-    }
-
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        SOURCE.verified_asset(&self.0, client, version).await
-    }
-
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SOURCE.asset(client, id).await
     }
 
     fn extract(

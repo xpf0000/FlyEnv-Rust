@@ -86,9 +86,9 @@ fn official_install_and_cached_reinstall() -> Result<()> {
         .join(format!("kafka_2.13-{version}.tgz"));
     let bytes = archive.metadata()?.len();
     assert!(bytes > 0 && bytes <= Publisher::MAX_PACKAGE);
-    let digest = first.sha256.expect("verified package digest");
+    assert_eq!(first.sha256, None);
     println!(
-        "Kafka {version}: {bytes} bytes, SHA-256 {digest}, transferred {}",
+        "Kafka {version}: {bytes} bytes, transferred {}",
         first.bytes
     );
     let identify = |module: &KafkaModule| -> Result<String> {
@@ -116,8 +116,8 @@ fn official_install_and_cached_reinstall() -> Result<()> {
     let reopened = create_module(&root)?;
     reopened.catalog()?;
     let second = install_and_wait(&reopened, version)?;
-    assert_eq!(second.bytes, 0, "reuse the verified Kafka tgz");
-    assert_eq!(second.sha256.as_deref(), Some(digest.as_str()));
+    assert_eq!(second.bytes, 0, "reuse the Kafka tgz");
+    assert_eq!(second.sha256, None);
     identify(&reopened)?;
     println!(
         "Cache hit, verified fresh Kafka installation. Archive {}",

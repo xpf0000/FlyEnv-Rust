@@ -20,7 +20,7 @@ registerMessages("tools", {
   all: ["All Tools", "全部工具"],
   favorite: ["Add to Favorites", "添加收藏"],
   unfavorite: ["Remove from Favorites", "取消收藏"],
-  favorites: ["Favorites", "收藏"],
+  favorites: ["Favorites", "我的收藏"],
   search: ["Search Tools", "搜索工具"],
   crypto: ["Crypto", "加密"],
   converter: ["Converter", "转换"],

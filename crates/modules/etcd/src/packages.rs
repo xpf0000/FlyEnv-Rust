@@ -4,8 +4,6 @@ use flyenv_core::{
     files::checked_private_file,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
-use flyenv_platform::command::isolated_output;
-use std::time::Duration;
 
 pub(super) type Packages = managed_zip::Packages<releases::Publisher>;
 pub(super) fn owned_bin(packages: &Path, bin: &Path) -> bool {
@@ -81,7 +79,6 @@ impl EtcdModule {
 
 impl managed_zip::Publisher for releases::Publisher {
     const BIN: &'static str = "etcd";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         releases::url(version)
@@ -92,33 +89,12 @@ impl managed_zip::Publisher for releases::Publisher {
     fn catalog(cache: &Path) -> Result<Vec<String>> {
         releases::catalog(cache)
     }
-    async fn verified_asset(
-        &self,
-        client: &reqwest::Client,
-        version: &str,
-    ) -> Result<(Self::Asset, String)> {
-        self.verified_asset(client, version).await
-    }
-    async fn asset(client: &reqwest::Client, asset: Self::Asset) -> Result<reqwest::Response> {
-        releases::asset(client, asset).await
-    }
+
     fn root(tree: &Path, version: &str) -> PathBuf {
         tree.join(releases::folder(version))
     }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        let bin = prepare_executables(root)?;
-        let mut cmd = discovery::probe(&bin, root);
-        let output = isolated_output(&mut cmd, Duration::from_secs(8), || {
-            ctx.ensure_active().map_err(std::io::Error::other)
-        });
-        ctx.ensure_active()?;
-        if discovery::parse(output?)? != version {
-            return Err(Error::new(
-                "version",
-                "The archive reports another Etcd version",
-            ));
-        }
-        Ok(())
+    fn verify(_ctx: &InstallContext, root: &Path, _version: &str) -> Result<()> {
+        prepare_executables(root).map(|_| ())
     }
 }
 

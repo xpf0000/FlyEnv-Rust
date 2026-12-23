@@ -2,7 +2,7 @@ use super::Distribution;
 use flyenv_core::{
     download::{
         InstallContext,
-        github_release::{self, Pins, Source},
+        github_release::{self, Source},
         managed_zip::Publisher,
     },
     files::checked_private_file,
@@ -12,7 +12,6 @@ use flyenv_shared::{
     Error, Result,
     archive::{Format, unpack_cancellable, unpack_targz_with_file_alias},
 };
-use reqwest::{Client, Response};
 use std::{
     fs,
     io::{self, Read},
@@ -29,9 +28,9 @@ const ARCH: &str = if cfg!(target_arch = "aarch64") {
 };
 
 #[derive(Default)]
-pub struct Server(Pins);
+pub struct Server;
 #[derive(Default)]
-pub struct Cli(Pins);
+pub struct Cli;
 
 const SERVER: Source = Source {
     app: "temporal",
@@ -94,8 +93,6 @@ fn verify<D: Distribution>(ctx: &InstallContext, root: &Path, version: &str) -> 
 impl Publisher for Server {
     const BIN: &'static str = "temporal-server";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
-    const METADATA_SOURCE: &'static str = "GitHub release asset SHA-256";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         SERVER.url(version)
@@ -106,12 +103,7 @@ impl Publisher for Server {
     fn catalog(cache: &Path) -> Result<Vec<String>> {
         SERVER.catalog(cache)
     }
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        SERVER.verified_asset(&self.0, client, version).await
-    }
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SERVER.asset(client, id).await
-    }
+
     fn extract(
         ctx: &InstallContext,
         archive: &Path,
@@ -142,8 +134,6 @@ impl Publisher for Server {
 impl Publisher for Cli {
     const BIN: &'static str = "temporal";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
-    const METADATA_SOURCE: &'static str = "GitHub release asset SHA-256";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         CLI.url(version)
@@ -154,12 +144,7 @@ impl Publisher for Cli {
     fn catalog(cache: &Path) -> Result<Vec<String>> {
         CLI.catalog(cache)
     }
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        CLI.verified_asset(&self.0, client, version).await
-    }
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        CLI.asset(client, id).await
-    }
+
     fn extract(
         ctx: &InstallContext,
         archive: &Path,

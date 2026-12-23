@@ -1,21 +1,15 @@
 //! Official Ollama macOS releases and their exact packaged contents.
-use super::discovery::{parse_version, probe_in, version_key};
+use super::discovery::version_key;
 use flyenv_core::{
     download::{
         InstallContext,
-        github_release::{self, Pins, Source},
+        github_release::{self, Source},
         managed_zip::{Publisher, RECEIPT},
     },
     files::checked_private_file,
 };
-use flyenv_platform::command::isolated_output;
 use flyenv_shared::{Error, Result, archive::Format};
-use reqwest::{Client, Response};
-use std::{
-    io,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::path::{Path, PathBuf};
 
 const SOURCE: Source = Source {
     app: "ollama",
@@ -25,14 +19,12 @@ const SOURCE: Source = Source {
 };
 
 #[derive(Default)]
-pub(super) struct OllamaRelease(Pins);
+pub(super) struct OllamaRelease;
 
 impl Publisher for OllamaRelease {
     const BIN: &'static str = "ollama";
     const MAX_PACKAGE: u64 = 512 * 1024 * 1024;
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tgz");
-    const METADATA_SOURCE: &'static str = "Ollama GitHub asset digest";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         SOURCE.url(version)
@@ -52,17 +44,6 @@ impl Publisher for OllamaRelease {
                 == 3
     }
 
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        if !Self::valid(version) {
-            return Err(Error::new("version", "Invalid Ollama release version"));
-        }
-        SOURCE.verified_asset(&self.0, client, version).await
-    }
-
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SOURCE.asset(client, id).await
-    }
-
     fn extract(
         ctx: &InstallContext,
         archive: &Path,
@@ -74,24 +55,6 @@ impl Publisher for OllamaRelease {
 
     fn root(tree: &Path, _version: &str) -> PathBuf {
         tree.to_owned()
-    }
-
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        ctx.ensure_active()?;
-        let bin = checked_private_file(&root.join(Self::BIN), root)?;
-        super::archive::identity(root)?;
-        let (_work, mut command) = probe_in(&bin, root)?;
-        let output = isolated_output(&mut command, Duration::from_secs(12), || {
-            ctx.ensure_active().map_err(io::Error::other)
-        });
-        ctx.ensure_active()?;
-        if parse_version(output?)? != version {
-            return Err(Error::new(
-                "version",
-                "Executable does not report the selected Ollama release",
-            ));
-        }
-        Ok(())
     }
 
     fn prepare(ctx: &InstallContext, bin: &Path, _cache: &Path) -> Result<Option<String>> {
@@ -123,8 +86,10 @@ fn official_url(version: &str, url: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::discovery::{parse_version, probe_in};
     use super::*;
-    use std::fs;
+    use flyenv_platform::command::isolated_output;
+    use std::{fs, time::Duration};
     #[test]
     fn only_accepts_the_official_cli_for_the_selected_tag() {
         let url = "https://github.com/ollama/ollama/releases/download/v0.40.23-rc0/ollama-darwin.tgz?download=1";

@@ -35,8 +35,28 @@ The three post-review findings were resolved and verified on macOS arm64, Apple 
 - Split persistence reports `hasSavedWidth` through Rust and the typed wire contract. The default and explicitly saved `720` cases are distinct. `nsh test tests/ui/JsonConverter.test.tsx --target macos` passed 3 of 3 tests at 800 and 1200 points, including saving 720.
 - `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$PATH" nsh check` passed. `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$PATH" python3 scripts/check-architecture.py --runtime --self-test` passed. `python3 -B -m py_compile tests/ui/verify-tools-json.py` passed.
 - `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$PATH" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-converter-goal` exited 0. Normal Tools navigation at 800 and 1200 points verified both panes, tabs, sort and format controls, AppKit open/save cancellation, populated and empty file import, byte-exact edited export, Finder selection, saving splitter width 720 to the isolated preference file, and relaunch readback at both window widths.
-- The [800- and 1200-point production captures](tools-json/) were refreshed from this run and inspected alongside the fixed-original captures. This code change adds no UI styling or layout changes. Windows and Linux are outside the macOS V1 acceptance platform. A signed package was not needed because the changes use the existing Rust tools preference route and do not alter packaging, permissions, application identity, or runtime loading.
+- The [800- and 1200-point production captures](tools-json/) were refreshed from this run and inspected alongside the fixed-original captures. Windows and Linux are outside the macOS V1 acceptance platform. A signed package was not needed because the changes use the existing Rust tools preference route and do not alter packaging, permissions, application identity, or runtime loading.
+
+## 2026-12-19 Select popup visual fix
+
+The user reported that the JSON output-format menu rendered as unstyled text over the editor. The page had supplied a custom Select trigger without styling the popup, search field or option rows. Added the same themed popup treatment used by the adjacent Tools Select controls, plus an accessible search field. The current debug host hot-reloaded the change.
+
+- `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH" nsh check` passed.
+- `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH" nsh test tests/ui/JsonConverter.test.tsx --target macos` passed 3 of 3 tests at 800 and 1200 points. Both test widths open the format selector, verify its accessible search field and JSON Minify option, then close it with Escape.
+- `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-select-style-fix` exited 0. The existing real AppKit import/export, tab, sorting and 720-point save/reopen flows passed at 800 and 1200 points. Menu-open captures were inspected and stored as [`800-point`](tools-json/json-converter-800-target-open-en-light.png) and [`1200-point`](tools-json/json-converter-1200-target-open-en-light.png) evidence.
+- The independent targeted post-review is recorded in [tools-json-post.md](../../reviews/tools-json-post.md) and passed. It confirmed the popup classes match the existing themed Tools Select, both menu-open screenshots are fully visible, and the tests exercise open, close, and choosing an option.
 
 The initial `nsh check` attempt selected system Rust 1.86 and failed its toolchain compatibility check. Re-running with the installed stable Rust 1.100.1 passed. No goal-relevant test remains open.
 
 `VERIFIED` — `tools.json-converter` only. This closes the JSON Parse goal and does not change the status of other Tools targets.
+
+
+## 2026-12-19 JSON Minify output display fix
+
+The user reported that JSON Minify left the output pane apparently empty while the input remained visible. The converter had returned the minified string, but the output editor retained a stale selection/viewport when its controlled content changed. The output editor now remounts when switching into or out of JSON Minify, resetting its selection and viewport to the start of the new output.
+
+- `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH" nsh check` passed.
+- `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH" nsh test tests/ui/JsonConverter.test.tsx --target macos` passed 3 of 3 tests at 800 and 1200 points. The format-switch regression starts with distinct pretty-printed input, chooses JSON Minify, verifies the editor value and unchanged input, edits the remounted output, then restores JSON.
+- `PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-minify-final` exited 0. The real AppKit workflow passed at both window sizes, including minify switching, tabs, sorting, import/export, and splitter save/reopen. The minified result is visible in the [800-point](tools-json/json-converter-800-minified-en-light.png) and [1200-point](tools-json/json-converter-1200-minified-en-light.png) captures.
+- `git diff --check` and `python3 -B scripts/check-migration.py --self-test` passed.
+- The output editor remount resets its cursor and scroll position on JSON Minify transitions. The regression confirms the editor remains enabled and editable after remounting. Independent targeted post-review is recorded in [tools-json-post.md](../../reviews/tools-json-post.md) and passed.

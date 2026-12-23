@@ -14,8 +14,6 @@ pub(crate) struct Release {
 #[derive(Deserialize)]
 pub(crate) struct Artifact {
     pub filename: String,
-    #[serde(default)]
-    pub sha256: String,
 }
 
 pub(crate) fn official() -> Result<Vec<Release>> {

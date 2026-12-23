@@ -1,14 +1,17 @@
 //! macOS NTP Server releases. A disk cache can populate the table, but only
 //! publisher metadata fetched by this process can authorize archive bytes.
 use flyenv_core::{
-    download::{InstallContext, managed_zip, network, parse_sha256, request_io},
+    download::{
+        InstallContext, managed_zip, network, parse_sha256, request_io, runtime, write_verified,
+    },
     files::{checked_private_file, import_config},
 };
 use flyenv_shared::{Error, Result, preferences};
-use reqwest::{Client, Response};
+use sha2::{Digest, Sha256};
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
+    io::{Read, Write},
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -102,14 +105,97 @@ pub(super) fn catalog_checked(
     Ok(releases.iter().map(|pin| pin.row.clone()).collect())
 }
 
+const PACKAGE_LIMIT: u64 = 32 * 1024 * 1024;
+
+fn cached_archive(
+    ctx: &InstallContext,
+    cached: &Path,
+    archive: &Path,
+    expected: &str,
+) -> Result<bool> {
+    if !cached.try_exists()? && !cached.is_symlink() {
+        return Ok(false);
+    }
+    let root = cached
+        .parent()
+        .ok_or_else(|| Error::new("ownership", cached.display()))?;
+    let mut input = fs::File::open(checked_private_file(cached, root)?)?;
+    let mut output = fs::File::create_new(archive)?;
+    let mut hash = Sha256::new();
+    let mut bytes = 0u64;
+    let mut buffer = [0u8; 65536];
+    loop {
+        ctx.ensure_active()?;
+        let count = input.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        bytes += count as u64;
+        if bytes > PACKAGE_LIMIT {
+            break;
+        }
+        hash.update(&buffer[..count]);
+        output.write_all(&buffer[..count])?;
+    }
+    let valid = bytes > 0
+        && bytes <= PACKAGE_LIMIT
+        && format!("{:x}", hash.finalize()).eq_ignore_ascii_case(expected);
+    if !valid {
+        drop(output);
+        fs::remove_file(archive)?;
+        let old = input.metadata()?;
+        let current = cached.symlink_metadata()?;
+        if old.dev() == current.dev() && old.ino() == current.ino() {
+            fs::remove_file(cached)?;
+        }
+    }
+    Ok(valid)
+}
+
+fn download(ctx: &InstallContext, version: &str, cache: &Path, archive: &Path) -> Result<String> {
+    let cached = cache.join(format!("{BIN}-{version}.zip"));
+    runtime()?.block_on(ctx.cancellable(async {
+        if !valid(version) {
+            return Err(Error::new("source", "Invalid NTP Server version"));
+        }
+        let pins = github::pins().await?;
+        let pin = pins
+            .iter()
+            .find(|p| p.row.version == version)
+            .ok_or_else(|| {
+                Error::new("source", "No verified NTP Server release for this version")
+            })?;
+        let expected = parse_sha256(&format!("sha256:{}", pin.digest))?;
+        if cached_archive(ctx, &cached, archive, &expected)? {
+            return ctx
+                .metadata_source("Cached GitHub release asset SHA-256")
+                .map(|_| expected);
+        }
+        ctx.metadata_source("GitHub release asset SHA-256")?;
+        let response = reqwest::Client::builder()
+            .https_only(true)
+            .user_agent("FlyEnv-Native-PoC")
+            .build()
+            .map_err(network)?
+            .get(&pin.row.url)
+            .timeout(Duration::from_secs(120))
+            .send()
+            .await
+            .map_err(network)?;
+        let hash = write_verified(response, archive, PACKAGE_LIMIT, &[&expected], ctx).await?;
+        if let Err(error) = fs::hard_link(archive, &cached) {
+            eprintln!("Could not retain NTP Server archive cache: {error}");
+        }
+        Ok(hash)
+    }))
+}
+
 #[derive(Default)]
 pub(super) struct Publisher;
 
 impl managed_zip::Publisher for Publisher {
     const BIN: &'static str = BIN;
-    const MAX_PACKAGE: u64 = 32 * 1024 * 1024;
-    const METADATA_SOURCE: &'static str = "GitHub release asset digest";
-    type Asset = String;
+    const MAX_PACKAGE: u64 = PACKAGE_LIMIT;
 
     fn dirname(version: &str) -> String {
         version.to_owned()
@@ -125,30 +211,13 @@ impl managed_zip::Publisher for Publisher {
     fn catalog(cache: &Path) -> Result<Vec<String>> {
         Ok(catalog(cache)?.into_iter().map(|row| row.version).collect())
     }
-    async fn verified_asset(&self, _: &Client, version: &str) -> Result<(String, String)> {
-        if !valid(version) {
-            return Err(Error::new("source", "Invalid NTP Server version"));
-        }
-        let pins = github::pins().await?;
-        let pin = pins
-            .iter()
-            .find(|p| p.row.version == version)
-            .ok_or_else(|| {
-                Error::new("source", "No verified NTP Server release for this version")
-            })?;
-        Ok((pin.row.url.clone(), pin.digest.clone()))
-    }
-    async fn asset(client: &Client, url: String) -> Result<Response> {
-        let tag = url.rsplit('/').nth(1).unwrap_or_default();
-        if !release(tag).is_some_and(|row| row.url == url) {
-            return Err(Error::new("source", "Unexpected NTP Server archive URL"));
-        }
-        client
-            .get(url)
-            .timeout(Duration::from_secs(120))
-            .send()
-            .await
-            .map_err(network)
+    fn download_archive(
+        ctx: &InstallContext,
+        version: &str,
+        cache: &Path,
+        archive: &Path,
+    ) -> Option<Result<String>> {
+        Some(download(ctx, version, cache, archive))
     }
     fn root(tree: &Path, _: &str) -> PathBuf {
         tree.to_owned()

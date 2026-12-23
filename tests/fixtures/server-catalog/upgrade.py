@@ -17,7 +17,18 @@ rack = base / "Cellar/composer"
 versions = sorted(item.name for item in rack.iterdir() if item.is_dir())
 row = dict(name="composer", full_name="composer", tap="homebrew/core", installed=[dict(version=v) for v in versions],
            versions=dict(stable="2.8.7"), outdated="2.8.7" not in versions, dependencies=[])
-if args == ["--prefix"]:
+linked = base / "var/homebrew/linked/mysql"
+installed = [row]
+if (base / "opt/mysql").exists():
+    row["conflicts_with"] = ["mysql"]
+    installed.append(dict(name="mysql", full_name="mysql", tap="homebrew/core", installed=[dict(version="9.6.0")],
+                          linked_keg="9.6.0" if linked.exists() else None, dependencies=[], outdated=False))
+if args == ["unlink", "--formula", "homebrew/core/mysql"]:
+    assert os.isatty(0) and linked.is_symlink()
+    if (base / "unlink-fail").exists():
+        sys.exit(9)
+    linked.unlink()
+elif args == ["--prefix"]:
     print(base)
 elif args == ["--cellar"]:
     if (base / "pause").exists() and (base / "queried").exists():
@@ -38,7 +49,7 @@ elif args == ["info", "--json", "--formula", "composer"]:
         sys.exit(14)
     print(json.dumps([row]))
 elif args == ["info", "--json=v2", "--installed", "--formula"]:
-    print(json.dumps(dict(formulae=[row])))
+    print(json.dumps(dict(formulae=installed)))
 elif args == ["info", "--json=v2", "--formula", name]:
     (base / "queried").touch()
     print(json.dumps(dict(formulae=[row])))

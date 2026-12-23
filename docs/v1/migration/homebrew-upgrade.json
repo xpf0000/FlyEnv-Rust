@@ -105,6 +105,7 @@
     ],
     "implementation": [
       "crates/core/src/package_manager/catalog/upgrade.rs",
+      "crates/core/src/package_manager/catalog/upgrade/inspect.rs",
       "crates/core/src/package_manager/catalog/upgrade/impact.rs"
     ],
     "acceptance": "docs/v1/modules/homebrew-upgrade.md",
@@ -133,7 +134,7 @@
     "findings": [
       {
         "stage": "pre",
-        "resolution": "见 homebrew-upgrade.md 的 BU3 与独立前审。"
+        "resolution": "见 homebrew-upgrade.md 的 BU3 与独立前审。补审覆盖已安装完整目标、修订和链接身份。"
       },
       {
         "stage": "post",
@@ -188,7 +189,7 @@
     "findings": [
       {
         "stage": "pre",
-        "resolution": "见 homebrew-upgrade.md 的 BU4 与独立前审。"
+        "resolution": "见 homebrew-upgrade.md 的 BU4 与独立前审。补审覆盖解链提示、取消与确认。"
       },
       {
         "stage": "post",
@@ -300,7 +301,7 @@
     "findings": [
       {
         "stage": "pre",
-        "resolution": "见 homebrew-upgrade.md 的 BU6 与独立前审。"
+        "resolution": "见 homebrew-upgrade.md 的 BU6 与独立前审。补审覆盖授权、守卫与重验。"
       },
       {
         "stage": "post",
@@ -356,7 +357,7 @@
     "findings": [
       {
         "stage": "pre",
-        "resolution": "见 homebrew-upgrade.md 的 BU7 与独立前审。"
+        "resolution": "见 homebrew-upgrade.md 的 BU7 与独立前审。补审覆盖同一 PTY 解链及失败短路。"
       },
       {
         "stage": "post",

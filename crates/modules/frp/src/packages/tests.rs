@@ -127,7 +127,7 @@ fn published<const CLIENT: bool>(module: &FrpModule<CLIENT>, value: &str) -> Res
 
 #[test]
 #[ignore = "Official FRP Darwin archive. Requires GitHub availability. No service startup."]
-fn official_pair_shares_one_archive() -> Result<()> {
+fn official_pair_downloads_independently() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let supplied = env::var_os("FLYENV_TEST_FRP_ROOT").map(PathBuf::from);
     let root = supplied.as_deref().unwrap_or(tmp.path()).canonicalize()?;
@@ -156,7 +156,7 @@ fn official_pair_shares_one_archive() -> Result<()> {
     let (a, b) = (a?, b?);
     assert_eq!(a.sha256, b.sha256);
     assert!(a.sha256.is_some());
-    assert_ne!(a.bytes == 0, b.bytes == 0);
+    assert!(a.bytes > 0 && b.bytes > 0);
     let mut files = Vec::new();
     for module in ["frpc", "frps"] {
         for entry in fs::read_dir(root.join(module).join("cache"))? {
@@ -166,8 +166,7 @@ fn official_pair_shares_one_archive() -> Result<()> {
             }
         }
     }
-    assert_eq!(files.len(), 1);
-    assert_eq!(files[0].metadata()?.len(), a.bytes + b.bytes);
+    assert!(files.is_empty());
     println!(
         "FRP {value} SHA-256 {:?}, frpc {} bytes, frps {} bytes",
         a.sha256, a.bytes, b.bytes
@@ -180,9 +179,9 @@ fn official_pair_shares_one_archive() -> Result<()> {
     assert!(!server.owner.path.join("packages").join(value).exists());
     published(&client, value)?;
     let again = install_and_wait(&server, value)?;
-    assert_eq!(again.bytes, 0);
+    assert!(again.bytes > 0);
     assert_eq!(again.sha256, a.sha256);
     published(&server, value)?;
-    println!("FRP cached reinstall and independent ownership verified");
+    println!("FRP independent reinstall and ownership verified");
     Ok(())
 }

@@ -125,10 +125,7 @@ fn official_distribution_verifies_reopens_and_removes() {
             if state.state == TransferState::Installed {
                 println!("Gradle {version} {} bytes {:?}", state.bytes, state.sha256);
                 assert_eq!(state.bytes, if cached { 0 } else { 137878901 });
-                assert_eq!(
-                    state.sha256.as_deref(),
-                    Some("2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb")
-                );
+                assert_eq!(state.sha256, None);
                 break;
             }
             assert!(

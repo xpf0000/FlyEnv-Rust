@@ -110,13 +110,13 @@ fn public_routes_verify_cleanup_and_upgrade_boundary() {
             json!({"session":session("clean"),"selection":row}),
         )
     };
-    let wait = |opened: Value| {
+    let wait_code = |opened: Value, expected: i32| {
         let id = json!({"id":opened["id"]});
         let until = Instant::now() + Duration::from_secs(10);
         loop {
             let batch = call("terminal.read", id.clone()).unwrap();
             if batch["finished"] == true {
-                assert_eq!(batch["code"], 0, "{batch}");
+                assert_eq!(batch["code"], expected, "{batch}");
                 call("terminal.close", id).unwrap();
                 break;
             }
@@ -124,6 +124,7 @@ fn public_routes_verify_cleanup_and_upgrade_boundary() {
             thread::sleep(Duration::from_millis(25));
         }
     };
+    let wait = |opened| wait_code(opened, 0);
     for args in [
         json!({"managerPath":"/bin/echo","names":["composer"]}),
         json!({"managerPath":brew,"names":["nginx"]}),
@@ -175,6 +176,48 @@ fn public_routes_verify_cleanup_and_upgrade_boundary() {
             && !calls.contains("search")
             && !calls.contains("info --json ")
     );
+    let keg = root.join("Cellar/mysql/9.6.0");
+    let linked = root.join("var/homebrew/linked/mysql");
+    fs::create_dir_all(&keg).unwrap();
+    fs::copy(receipt("2.7.1"), keg.join("INSTALL_RECEIPT.json")).unwrap();
+    for path in [&linked, &root.join("opt/mysql")] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&keg, path).unwrap();
+    }
+    let prepare = |key: &str| {
+        let preview = call("composer.brewPrepare", row.clone()).unwrap();
+        assert_eq!(
+            preview["snapshot"]["conflicts"],
+            json!([{"formula":"homebrew/core/mysql","version":"9.6.0"}])
+        );
+        json!({"session":session(key),"previewId":preview["previewId"],"keepOldVersions":true})
+    };
+    assert_eq!(
+        call("composer.brewUpgrade", prepare("legacy"))
+            .unwrap_err()
+            .code,
+        "confirmation"
+    );
+    let mut changed = prepare("stale");
+    changed["unlinkConflicts"] = json!(true);
+    fs::remove_file(&linked).unwrap();
+    assert_eq!(
+        call("composer.brewUpgrade", changed).unwrap_err().code,
+        "catalogChanged"
+    );
+    std::os::unix::fs::symlink(&keg, &linked).unwrap();
+    let mut failure = prepare("fail");
+    failure["unlinkConflicts"] = json!(true);
+    fs::write(root.join("unlink-fail"), "").unwrap();
+    wait_code(call("composer.brewUpgrade", failure).unwrap(), 9);
+    assert!(linked.exists() && !root.join("mutations").exists());
+    fs::remove_file(root.join("unlink-fail")).unwrap();
+    fs::write(root.join("upgrade-test"), "fail").unwrap();
+    let mut partial = prepare("partial");
+    partial["unlinkConflicts"] = json!(true);
+    wait_code(call("composer.brewUpgrade", partial).unwrap(), 7);
+    assert!(!linked.exists() && keg.is_dir());
+    fs::write(root.join("upgrade-test"), "success").unwrap();
     let preview = call("composer.brewPrepare", row.clone()).unwrap();
     let mut args = json!({"session":session("update"),"previewId":preview["previewId"],"keepOldVersions":false});
     args["session"]["confirmed"] = json!(false);
@@ -222,9 +265,63 @@ fn public_routes_verify_cleanup_and_upgrade_boundary() {
             .lines()
             .collect::<Vec<_>>(),
         [
+            "upgrade --formula --verbose homebrew/core/composer 1",
             "upgrade --formula --verbose homebrew/core/composer user-setting",
             "cleanup --verbose homebrew/core/composer 1"
         ]
     );
     assert_eq!(read()["rows"][0]["installedVersions"], json!(["2.8.7"]));
+}
+
+#[test]
+#[ignore = "Read-only check for a local MariaDB and linked MySQL installation"]
+fn mariadb_link_preview() {
+    let root = tempfile::tempdir().unwrap();
+    let app = AppContext::open(root.path().join("app")).unwrap();
+    let call = |route: &str, args: Value| -> Value {
+        serde_json::from_str(&app.request(route, &args.to_string()).unwrap()).unwrap()
+    };
+    let catalog = call("mariadb.packageCatalog", json!({"source":"brew"}));
+    let path = &catalog["program"]["path"];
+    let updates = call(
+        "mariadb.brewUpdates",
+        json!({"managerPath":path,"names":["mariadb","mariadb@12.3"]}),
+    );
+    let find = |name: &str| {
+        updates["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["formula"] == format!("homebrew/core/{name}"))
+            .unwrap()
+    };
+    let current = find("mariadb@12.3");
+    assert_eq!(current["reason"], "latest");
+    let main = find("mariadb");
+    let selected = catalog["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["name"] == "mariadb")
+        .unwrap();
+    eprintln!(
+        "Selected {selected}, full version {}",
+        main["availableVersion"]
+    );
+    let preview = call(
+        "mariadb.brewPrepare",
+        json!({"managerPath":path,"name":"mariadb","version":selected["version"],"fingerprint":main["fingerprint"]}),
+    );
+    let conflicts = &preview["snapshot"]["conflicts"];
+    eprintln!(
+        "Current {}. Upgrade conflicts {conflicts}",
+        current["availableVersion"]
+    );
+    assert!(
+        conflicts
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["formula"] == "homebrew/core/mysql")
+    );
 }

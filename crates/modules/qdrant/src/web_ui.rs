@@ -1,12 +1,11 @@
 //! The separately published dashboard is optional. Its failure must not undo
-//! a verified server installation or prevent the database from serving clients.
+//! a successful server installation or prevent the database from serving clients.
 use super::*;
 use flyenv_core::{
     download::{InstallContext, client, network, read_bounded, request_io},
     files::checked_private_file,
 };
 use flyenv_shared::archive::{Format, unpack};
-use sha2::{Digest, Sha256};
 use std::{
     io::{Read, Write},
     time::Duration,
@@ -15,13 +14,7 @@ use std::{
 const NAME: &str = "qdrant-web-ui-v0.2.13.zip";
 const URL: &str =
     "https://github.com/qdrant/qdrant-web-ui/releases/download/v0.2.13/dist-qdrant.zip";
-// GitHub release v0.2.13, asset 437336681.
-const SHA256: &str = "46bb39569f46dd578a8060e91ce972e4feb92f1b2439fc4e63b1909e055914b7";
 const LIMIT: usize = 16 * 1024 * 1024;
-
-fn valid(bytes: &[u8]) -> bool {
-    format!("{:x}", Sha256::digest(bytes)) == SHA256
-}
 
 async fn fetch() -> Result<Vec<u8>> {
     let response = client()?
@@ -38,40 +31,26 @@ async fn fetch() -> Result<Vec<u8>> {
     )
     .await
     .map_err(|_| Error::new("network", "Could not read the Qdrant dashboard archive"))?;
-    if !valid(&bytes) {
-        return Err(Error::new("checksum", "Qdrant dashboard SHA-256 mismatch"));
-    }
     Ok(bytes)
 }
 
 fn archive(cache: &Path, transfer: Option<&InstallContext>) -> Result<Vec<u8>> {
     let path = cache.join(NAME);
-    let previous = if path.try_exists()? || path.is_symlink() {
+    if path.try_exists()? || path.is_symlink() {
         checked_private_file(&path, cache)?;
-        let id = Fingerprint::read(&path)?;
         let mut bytes = Vec::new();
         fs::File::open(&path)?
             .take((LIMIT + 1) as u64)
             .read_to_end(&mut bytes)?;
-        if valid(&bytes) {
-            return Ok(bytes);
-        }
-        Some(id)
-    } else {
-        None
-    };
+        return Ok(bytes);
+    }
     let bytes = match transfer {
         Some(ctx) => request_io(ctx.cancellable(fetch()))?,
         None => request_io(fetch())?,
     };
     let mut tmp = tempfile::NamedTempFile::new_in(cache)?;
     tmp.write_all(&bytes)?;
-    if let Some(id) = previous {
-        if Fingerprint::read(&path)? != id {
-            return Err(Error::new("conflict", "Qdrant dashboard cache changed"));
-        }
-        tmp.persist(path).map_err(|e| e.error)?;
-    } else if let Err(err) = tmp.persist_noclobber(path)
+    if let Err(err) = tmp.persist_noclobber(path)
         && err.error.kind() != std::io::ErrorKind::AlreadyExists
     {
         return Err(err.error.into());
@@ -239,7 +218,6 @@ mod tests {
         let cache = root.join("cache");
         fs::create_dir(&cache).unwrap();
         let bytes = fs::read(std::env::var_os("FLYENV_QDRANT_WEB_UI").unwrap()).unwrap();
-        assert!(valid(&bytes));
         fs::write(cache.join(NAME), bytes).unwrap();
         let bin = root.join("qdrant");
         fs::write(&bin, "private").unwrap();

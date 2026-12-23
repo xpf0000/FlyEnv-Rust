@@ -229,7 +229,7 @@ fn lifecycle() {
 }
 
 #[test]
-#[ignore = "live catalog and GitHub digest, official archives"]
+#[ignore = "live catalog and official archives"]
 fn install() {
     if isolated_child("install") {
         return;

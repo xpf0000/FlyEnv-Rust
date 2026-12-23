@@ -1,17 +1,9 @@
-//! Only the matching macOS release asset and its publisher SHA-256 are eligible.
-use super::discovery;
-use flyenv_core::{
-    download::{InstallContext, github_release, managed_zip},
-    files::checked_private_file,
-};
-use flyenv_platform::command::isolated_output;
+//! Official R-Nacos macOS release archives.
+use flyenv_core::download::{github_release, managed_zip};
 use flyenv_shared::{Error, Result, archive::Format};
-use reqwest::{Client, Response};
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 const SOURCE: github_release::Source = github_release::Source {
@@ -28,13 +20,11 @@ fn filename(version: &str) -> String {
 }
 
 #[derive(Default)]
-pub(super) struct Publisher(github_release::Pins);
+pub(super) struct Publisher;
 impl managed_zip::Publisher for Publisher {
     const BIN: &'static str = "rnacos";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tgz");
     const BUNDLED_CONFIG: Option<&'static str> = Some(".env");
-    const METADATA_SOURCE: &'static str = "GitHub release asset digest";
-    type Asset = u64;
     fn url(version: &str) -> String {
         SOURCE.url(version)
     }
@@ -44,37 +34,11 @@ impl managed_zip::Publisher for Publisher {
     fn catalog(root: &Path) -> Result<Vec<String>> {
         SOURCE.catalog(root)
     }
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        SOURCE.verified_asset(&self.0, client, version).await
-    }
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SOURCE.asset(client, id).await
-    }
+
     fn root(tree: &Path, _version: &str) -> PathBuf {
         tree.to_path_buf()
     }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        let bin = checked_private_file(&root.join(Self::BIN), root)?;
-        let mode = bin.metadata()?.permissions().mode();
-        if mode & 0o111 == 0 {
-            return Err(Error::new(
-                "version",
-                "R-Nacos archive contains no executable",
-            ));
-        }
-        let mut command = discovery::probe(&bin, root);
-        let output = isolated_output(&mut command, Duration::from_secs(8), || {
-            ctx.ensure_active().map_err(std::io::Error::other)
-        });
-        ctx.ensure_active()?;
-        if discovery::parse(output?)? != version {
-            return Err(Error::new(
-                "version",
-                "The archive reports another R-Nacos version",
-            ));
-        }
-        Ok(())
-    }
+
     fn check_removal(root: &Path) -> Result<()> {
         for entry in fs::read_dir(root)? {
             let entry = entry?;
@@ -99,12 +63,15 @@ impl managed_zip::Publisher for Publisher {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::symlink;
+    use std::os::unix::fs::{PermissionsExt, symlink};
 
     use github_release::{CACHE, cached_versions};
     use managed_zip::Publisher as _;
     use serde_json::json;
-    use std::{sync::Mutex, time::SystemTime};
+    use std::{
+        sync::Mutex,
+        time::{Duration, SystemTime},
+    };
     fn entry(version: &str) -> serde_json::Value {
         json!({"version":version,"url":Publisher::url(version)})
     }
@@ -139,36 +106,7 @@ mod tests {
             assert!(catalog(vec![json!({"version":"0.8.9","url":url})]).is_err());
         }
     }
-    #[test]
-    fn release_requires_one_exact_asset_with_publisher_sha256() {
-        let hash = "b1".repeat(32);
-        let asset = || json!({"id":23,"name":filename("0.8.9"),"browser_download_url":Publisher::url("0.8.9"),"digest":format!("sha256:{hash}")});
-        let resolve = |tag: &str, assets: Vec<serde_json::Value>| {
-            SOURCE.resolve(
-                "0.8.9",
-                json!({"tag_name":tag,"assets":assets})
-                    .to_string()
-                    .as_bytes(),
-            )
-        };
-        assert_eq!(
-            resolve("v0.8.9", vec![asset()]).unwrap(),
-            (23, hash.clone())
-        );
-        assert!(resolve("v0.8.9", vec![asset(), asset()]).is_err());
-        assert!(resolve("v0.8.8", vec![asset()]).is_err());
-        for (key, value) in [
-            ("id", json!(0)),
-            ("name", json!(filename("0.7.10"))),
-            ("browser_download_url", json!(Publisher::url("0.7.10"))),
-            ("digest", json!(null)),
-            ("digest", json!("sha256:bad")),
-        ] {
-            let mut incorrect = asset();
-            incorrect[key] = value;
-            assert!(resolve("v0.8.9", vec![incorrect]).is_err());
-        }
-    }
+
     #[test]
     fn empty_invalid_linked_or_expired_catalog_is_not_a_hit() {
         let temp = tempfile::tempdir().unwrap();

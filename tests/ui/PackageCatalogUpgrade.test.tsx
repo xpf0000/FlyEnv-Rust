@@ -162,3 +162,10 @@ test("Chinese dark catalog and cleanup at 900 points", async () => {
   expect(app.layout(confirm)?.clipped).toBe(false)
   await shot("php-cleanup-zh-dark")
 })
+
+test("a revision-only update shows the exact target beside the installed stable version", async () => {
+  const { app } = await launch("revision")
+  await app.waitFor(update + "composer")
+  expect(app.texts()).toContain("2.9.0_1")
+  expect(app.texts()).toContain("2.9.0")
+})

@@ -1,15 +1,15 @@
 use super::*;
-use flyenv_core::download::{client, network, parse_sha256, read_bounded, request_io};
+use flyenv_core::download::{client, network, read_bounded, request_io};
 use flyenv_core::{
-    download::{InstallContext, Progress, managed_zip},
+    download::{Progress, managed_zip},
     files::checked_private_file,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
-use flyenv_platform::{command::isolated_output, discovery::version_components};
+use flyenv_platform::discovery::version_components;
 use managed_zip::Publisher;
-use reqwest::{Client, Response};
+use reqwest::Response;
 use serde::Deserialize;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 pub(super) type Packages = managed_zip::Packages<HashiCorp>;
 impl VersionProvider for ConsulModule {
@@ -151,29 +151,13 @@ fn endpoint(version: &str) -> String {
     format!("https://releases.hashicorp.com/consul/{version}")
 }
 
-fn checksum(bytes: &[u8], name: &str) -> Result<String> {
-    let content = std::str::from_utf8(bytes).map_err(|e| Error::new("checksum", e))?;
-    let mut hashes = content
-        .lines()
-        .filter_map(|line| line.split_once("  "))
-        .filter(|(_, file)| *file == name);
-    let (digest, _) = hashes
-        .next()
-        .ok_or_else(|| Error::new("checksum", "Consul ZIP missing from SHA256SUMS"))?;
-    if hashes.next().is_some() {
-        return Err(Error::new("checksum", "Duplicate Consul ZIP checksums"));
-    }
-    parse_sha256(&format!("sha256:{digest}"))
-}
-
 // Only publisher digests fetched by this instance are trusted. A restart
 // requires access to the checksum list even if the ZIP cache is intact.
 #[derive(Default)]
-pub(super) struct HashiCorp(Mutex<BTreeMap<String, (Instant, String)>>);
+pub(super) struct HashiCorp;
 
 impl Publisher for HashiCorp {
     const BIN: &'static str = "consul";
-    type Asset = String;
 
     fn url(version: &str) -> String {
         format!("{}/{}", endpoint(version), filename(version))
@@ -210,23 +194,6 @@ impl Publisher for HashiCorp {
         Ok(list)
     }
 
-    async fn verified_asset(&self, http: &Client, version: &str) -> Result<(Self::Asset, String)> {
-        let url = Self::url(version);
-        {
-            let mut pins = lock(&self.0)?;
-            pins.retain(|_, (time, _)| time.elapsed() < TTL);
-            if let Some((_, hash)) = pins.get(&url) {
-                return Ok((url, hash.clone()));
-            }
-        }
-        let sums = format!("{}/consul_{version}_SHA256SUMS", endpoint(version));
-        let hash = checksum(&metadata(http.get(&sums), &sums).await?, &filename(version))?;
-        lock(&self.0)?.insert(url.clone(), (Instant::now(), hash.clone()));
-        Ok((url, hash))
-    }
-    async fn asset(client: &Client, url: Self::Asset) -> Result<Response> {
-        exact(client.get(&url), &url).await
-    }
     fn root(tree: &Path, _version: &str) -> PathBuf {
         tree.to_path_buf()
     }
@@ -246,22 +213,6 @@ impl Publisher for HashiCorp {
                     ),
                 ));
             }
-        }
-        Ok(())
-    }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        let bin = checked_private_file(&root.join(Self::BIN), root)?;
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
-        let mut command = discovery::probe(&bin, root);
-        let output = isolated_output(&mut command, Duration::from_secs(8), || {
-            ctx.ensure_active().map_err(std::io::Error::other)
-        });
-        ctx.ensure_active()?;
-        if discovery::parse(output?)? != version {
-            return Err(Error::new(
-                "version",
-                "The archive reports another Consul version",
-            ));
         }
         Ok(())
     }
@@ -314,22 +265,6 @@ mod tests {
             );
         }
         assert!(rows(vec![]).unwrap().is_empty());
-    }
-
-    #[test]
-    fn require_one_unambiguous_publisher_digest_for_the_selected_asset() {
-        let hash = "12".repeat(32);
-        let name = filename("2.1.1");
-        let line = format!("{hash}  {name}\n");
-        assert_eq!(checksum(line.as_bytes(), &name).unwrap(), hash);
-        for bad in [
-            line.repeat(2),
-            line.replace(&name, &filename("1.22.7")),
-            line.replace(&hash, "missing"),
-            line.replace(ARCH, "other"),
-        ] {
-            assert!(checksum(bad.as_bytes(), &name).is_err());
-        }
     }
 
     fn fixture(root: &Path) -> (ConsulModule, PathBuf) {

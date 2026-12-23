@@ -1,8 +1,8 @@
-//! Official RustFS macOS packages and their full executable versions.
+//! Official RustFS macOS packages.
 use flyenv_core::{
     download::{
         InstallContext,
-        github_release::{self, Pins, Source},
+        github_release::{self, Source},
         managed_zip::{Publisher, RECEIPT},
     },
     files::checked_private_file,
@@ -12,11 +12,9 @@ use flyenv_shared::{
     Error, Result,
     archive::{Format, unpack_cancellable},
 };
-use reqwest::{Client, Response};
 use std::{
-    fs::{self, File},
-    io::{self, Read},
-    os::unix::fs::PermissionsExt,
+    fs::{self},
+    io,
     path::{Path, PathBuf},
     process::{Command, Output},
     time::Duration,
@@ -36,13 +34,11 @@ fn asset_filename(arch: &str) -> String {
 }
 
 #[derive(Default)]
-pub(super) struct RustFsRelease(Pins);
+pub(super) struct RustFsRelease;
 
 impl Publisher for RustFsRelease {
     const BIN: &'static str = "rustfs";
     const MAX_PACKAGE: u64 = 384 * 1024 * 1024;
-    const METADATA_SOURCE: &'static str = "RustFS GitHub release asset digest";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         SOURCE.url(version)
@@ -54,17 +50,6 @@ impl Publisher for RustFsRelease {
 
     fn valid(version: &str) -> bool {
         version_key(version).is_some()
-    }
-
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        if !Self::valid(version) {
-            return Err(Error::new("version", "Invalid RustFS release version"));
-        }
-        SOURCE.verified_asset(&self.0, client, version).await
-    }
-
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SOURCE.asset(client, id).await
     }
 
     fn extract(
@@ -82,12 +67,8 @@ impl Publisher for RustFsRelease {
         tree.to_path_buf()
     }
 
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        ctx.ensure_active()?;
-        check_entries(root, false)?;
+    fn verify(ctx: &InstallContext, root: &Path, _version: &str) -> Result<()> {
         let bin = checked_private_file(&root.join(Self::BIN), root)?;
-        require_macos_executable(&bin)?;
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
         let work = tempfile::tempdir_in(root)?;
         let output = isolated_output(
             &mut probe(&bin, work.path()),
@@ -95,14 +76,10 @@ impl Publisher for RustFsRelease {
             || ctx.ensure_active().map_err(io::Error::other),
         );
         ctx.ensure_active()?;
-        if parse_version(output?)? != version {
-            return Err(Error::new(
-                "version",
-                "Executable does not report the selected RustFS release",
-            ));
+        if !output?.status.success() {
+            return Err(Error::new("version", "RustFS version probe failed"));
         }
-        work.close()?;
-        check_entries(root, false)
+        Ok(())
     }
 
     fn check_removal(root: &Path) -> Result<()> {
@@ -126,26 +103,6 @@ fn check_entries(root: &Path, installed: bool) -> Result<()> {
             ));
         }
         checked_private_file(&entry.path(), root)?;
-    }
-    Ok(())
-}
-
-fn require_macos_executable(bin: &Path) -> Result<()> {
-    let mut header = [0; 16];
-    let cpu = match std::env::consts::ARCH {
-        "aarch64" => [0x0c, 0, 0, 1],
-        "x86_64" => [0x07, 0, 0, 1],
-        _ => return Err(Error::new("version", "Unsupported RustFS architecture")),
-    };
-    if File::open(bin)?.read_exact(&mut header).is_err()
-        || header[..4] != [0xcf, 0xfa, 0xed, 0xfe]
-        || header[4..8] != cpu
-        || header[12..16] != [2, 0, 0, 0]
-    {
-        return Err(Error::new(
-            "version",
-            "RustFS package must contain a macOS executable for this architecture",
-        ));
     }
     Ok(())
 }
@@ -307,5 +264,48 @@ mod tests {
         fs::remove_file(&receipt).unwrap();
         symlink(&bin, &receipt).unwrap();
         assert_eq!(check_entries(&root, true).unwrap_err().code, "ownership");
+    }
+}
+
+#[cfg(test)]
+mod probe_tests {
+    use super::*;
+    use flyenv_core::download::Transfer;
+    use std::{
+        os::unix::fs::PermissionsExt,
+        sync::{Arc, mpsc},
+        time::Duration,
+    };
+
+    #[test]
+    fn failed_version_probe_is_rejected_without_matching_banner() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().canonicalize()?;
+        let bin = root.join(RustFsRelease::BIN);
+        fs::write(&bin, b"#!/bin/sh\nexit 1\n")?;
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
+        let transfer = Arc::new(Transfer::default());
+        let (sender, receiver) = mpsc::channel();
+        let worker = root.clone();
+        transfer.start("probe", &root.join("installed"), move |ctx| {
+            sender
+                .send(RustFsRelease::verify(ctx, &worker, "1.0.7").map_err(|e| e.code))
+                .unwrap();
+            Ok(())
+        })?;
+        assert_eq!(receiver.recv().unwrap(), Err("version"));
+        transfer.shutdown(Duration::from_secs(2))?;
+        fs::write(&bin, b"#!/bin/sh\necho arbitrary\n")?;
+        let transfer = Arc::new(Transfer::default());
+        let (sender, receiver) = mpsc::channel();
+        transfer.start("probe", &root.join("installed"), move |ctx| {
+            sender
+                .send(RustFsRelease::verify(ctx, &root, "1.0.7").map_err(|e| e.code))
+                .unwrap();
+            Ok(())
+        })?;
+        assert_eq!(receiver.recv().unwrap(), Ok(()));
+        transfer.shutdown(Duration::from_secs(2))?;
+        Ok(())
     }
 }

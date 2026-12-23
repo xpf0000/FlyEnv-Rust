@@ -1,9 +1,7 @@
 //! Static Rust distributions retain the original catalog and run only the
 //! publisher's installer against a private staging tree.
 use flyenv_core::{
-    download::{
-        InstallContext, github_release, managed_zip::Publisher, network, parse_sha256, read_bounded,
-    },
+    download::{InstallContext, github_release, managed_zip::Publisher},
     files::checked_private_file,
 };
 use flyenv_platform::{command::isolated_output, discovery::version_components};
@@ -11,7 +9,6 @@ use flyenv_shared::{
     Error, Result,
     archive::{ArchiveLimits, Format, unpack_prefixed_toolchain_xz},
 };
-use reqwest::{Client, RequestBuilder, Response};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -57,19 +54,6 @@ fn upstream(version: &str, arch: &str) -> String {
     format!("{DIST}/{}.tar.xz", basename(version, arch))
 }
 
-async fn fetch(request: RequestBuilder, url: &str) -> Result<Response> {
-    let response = request
-        .send()
-        .await
-        .map_err(network)?
-        .error_for_status()
-        .map_err(network)?;
-    if response.url().as_str() != url {
-        return Err(Error::new("source", "Unexpected Rust distribution URL"));
-    }
-    Ok(response)
-}
-
 fn run(
     ctx: &InstallContext,
     command: &mut Command,
@@ -89,8 +73,6 @@ impl Publisher for RustRelease {
     const INSTALL_MARKER: Option<&'static str> = Some("bin/cargo");
     const ARCHIVE: (Format, &'static str) = (Format::TarXz, "tar.xz");
     const MAX_PACKAGE: u64 = 256 * 1024 * 1024;
-    const METADATA_SOURCE: &'static str = DIST;
-    type Asset = String;
 
     fn url(version: &str) -> String {
         upstream(version, release_arch(version))
@@ -104,35 +86,6 @@ impl Publisher for RustRelease {
         github_release::catalog_matching(cache, Self::BIN, key, |version, url| {
             url == Self::url(version) || (NATIVE == "aarch64" && url == upstream(version, "x86_64"))
         })
-    }
-
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(String, String)> {
-        let url = Self::url(version);
-        let checksum = format!("{url}.sha256");
-        let response = fetch(
-            client.get(&checksum).timeout(Duration::from_secs(30)),
-            &checksum,
-        )
-        .await?;
-        let bytes =
-            read_bounded(response, 512, Error::new("size", "Rust checksum too large")).await?;
-        let text = std::str::from_utf8(&bytes).map_err(|e| Error::new("metadata", e))?;
-        let mut words = text.split_ascii_whitespace();
-        let digest = words.next().unwrap_or_default();
-        let archive = basename(version, release_arch(version)) + ".tar.xz";
-        if words.next().map(|name| name.trim_start_matches('*')) != Some(archive.as_str())
-            || words.next().is_some()
-        {
-            return Err(Error::new(
-                "source",
-                "The Rust checksum did not name the requested archive",
-            ));
-        }
-        Ok((url, parse_sha256(&format!("sha256:{digest}"))?))
-    }
-
-    async fn asset(client: &Client, url: String) -> Result<Response> {
-        fetch(client.get(&url), &url).await
     }
 
     fn extract(
@@ -185,29 +138,5 @@ impl Publisher for RustRelease {
 
     fn root(tree: &Path, _version: &str) -> PathBuf {
         tree.to_owned()
-    }
-
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        checked_private_file(&root.join("bin/cargo"), root)?;
-        let rustc = checked_private_file(&root.join(Self::EXECUTABLE), root)?;
-        let mut command = Command::new(rustc);
-        command.arg("--version").env_clear().current_dir(root);
-        let seconds = if NATIVE != release_arch(version) {
-            45
-        } else {
-            8
-        };
-        let result = run(ctx, &mut command, Duration::from_secs(seconds))?;
-        let expected = format!("rustc {version}");
-        let text = String::from_utf8_lossy(&result.stdout);
-        if !result.status.success()
-            || text.split_once(" (").map_or(text.trim(), |(v, _)| v) != expected
-        {
-            return Err(Error::new(
-                "version",
-                "Rust did not report the selected toolchain",
-            ));
-        }
-        Ok(())
     }
 }

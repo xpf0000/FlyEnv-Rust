@@ -11,10 +11,4 @@ flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
 regex = "1"
 serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["native-tls", "stream"] }
-base64 = "0.22"
-rsa = "=0.10.0-rc.19"
-sha2 = { version = "0.11", features = ["oid"] }
-
-[dev-dependencies]
 tempfile = "3"

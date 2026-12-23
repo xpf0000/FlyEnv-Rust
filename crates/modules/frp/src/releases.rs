@@ -14,7 +14,6 @@ use flyenv_shared::{
     archive::{Format, unpack_cancellable},
     preferences,
 };
-use reqwest::{Client, Response};
 use std::{
     cmp::Ordering,
     fs,
@@ -130,7 +129,6 @@ impl<const CLIENT: bool> managed_zip::Publisher for Publisher<CLIENT> {
     const BIN: &'static str = if CLIENT { "frpc" } else { "frps" };
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
     const MAX_PACKAGE: u64 = LIMIT;
-    type Asset = ();
 
     fn dirname(value: &str) -> String {
         value.to_owned()
@@ -152,14 +150,6 @@ impl<const CLIENT: bool> managed_zip::Publisher for Publisher<CLIENT> {
         target: &Path,
     ) -> Option<Result<String>> {
         Some(archive::download::<CLIENT>(ctx, value, cache, target))
-    }
-
-    // Only the paired-archive path handles optional GitHub digest metadata.
-    async fn verified_asset(&self, _: &Client, _: &str) -> Result<((), String)> {
-        Err(Error::new("source", "Use the shared FRP download"))
-    }
-    async fn asset(_: &Client, _: ()) -> Result<Response> {
-        Err(Error::new("source", "Use the shared FRP download"))
     }
 
     fn extract(

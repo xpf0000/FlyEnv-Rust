@@ -106,12 +106,13 @@ function Catalog(p: { mode: string }) {
   locale.set(dark ? "zh-CN" : "en")
   const event = signal("idle")
   const busy = signal(false)
-  const compact = mode === "composer" || mode === "kept"
+  const compact = mode === "composer" || mode === "kept" || mode === "revision"
   let revision = 0
   const catalogs = sources(
     () => compact ? [composer] : [php, other, sibling],
     async () => {
       if (mode === "composer") return { rows: [snapshot(composer)], failures: [] }
+      if (mode === "revision") return { rows: [snapshot({ ...composer, installed: ["2.9.0"] })], failures: [] }
       if (mode === "kept") return { rows: [snapshot({ ...composer, installed: ["2.8.7", "2.9.0"] }, "latest")], failures: [] }
       if (mode === "partial") return { rows: [snapshot(php, "identity")], failures: [{ formula: tap, error: "metadata query timed out" }] }
       if (mode === "offline") throw Error("catalog worker exited")
@@ -154,7 +155,7 @@ function Probe() {
   return (
     <If when={!!mode()} else={
       <View class="flex-1">
-        <Each of={["php", "composer", "kept", "partial", "disabled", "offline", "ordinary", "refresh", "dark"]}>
+        <Each of={["php", "composer", "kept", "partial", "disabled", "offline", "ordinary", "refresh", "dark", "revision"]}>
           {item => <Action id={item()} label={item()} onPress={() => mode.set(item())} />}
         </Each>
         <Action id="contracts" label="Contracts"

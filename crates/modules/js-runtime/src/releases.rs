@@ -1,16 +1,11 @@
-//! The original FlyEnv feeds select macOS binaries. Only the corresponding
-//! publisher asset and its release digest are eligible for installation.
-use super::{Runtime, discovery};
-use flyenv_core::{
-    download::{InstallContext, github_release, managed_zip},
-    files::checked_private_file,
-};
+//! The original FlyEnv feeds select macOS binaries.
+use super::Runtime;
+use flyenv_core::download::{InstallContext, github_release, managed_zip};
 use flyenv_platform::command::isolated_output;
 use flyenv_shared::{Error, Result};
-use reqwest::{Client, Response};
 use std::{
     fs,
-    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
+    os::unix::fs::{MetadataExt, symlink},
     path::{Path, PathBuf},
     process::{Command, Output},
     time::Duration,
@@ -23,7 +18,7 @@ const BUN_DIR: &str = if cfg!(target_arch = "aarch64") {
 };
 
 #[derive(Default)]
-pub(super) struct Publisher<const BUN: bool>(github_release::Pins);
+pub(super) struct Publisher<const BUN: bool>;
 
 impl<const BUN: bool> Publisher<BUN> {
     const RUNTIME: Runtime = if BUN { Runtime::Bun } else { Runtime::Deno };
@@ -46,8 +41,6 @@ impl<const BUN: bool> Publisher<BUN> {
 
 impl<const BUN: bool> managed_zip::Publisher for Publisher<BUN> {
     const BIN: &'static str = Self::RUNTIME.id();
-    const METADATA_SOURCE: &'static str = "GitHub release asset digest";
-    type Asset = u64;
     fn url(version: &str) -> String {
         Self::SOURCE.url(version)
     }
@@ -57,12 +50,7 @@ impl<const BUN: bool> managed_zip::Publisher for Publisher<BUN> {
     fn catalog(cache: &Path) -> Result<Vec<String>> {
         Self::SOURCE.catalog(cache)
     }
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        Self::SOURCE.verified_asset(&self.0, client, version).await
-    }
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        Self::SOURCE.asset(client, id).await
-    }
+
     fn root(tree: &Path, _: &str) -> PathBuf {
         if BUN {
             tree.join(BUN_DIR)
@@ -70,20 +58,7 @@ impl<const BUN: bool> managed_zip::Publisher for Publisher<BUN> {
             tree.to_path_buf()
         }
     }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        let bin = checked_private_file(&root.join(Self::BIN), root)?;
-        // ZIP extraction creates fresh regular files without executable bits.
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
-        let home = tempfile::tempdir()?;
-        let out = run(ctx, &mut discovery::probe_command(&bin, home.path()))?;
-        if discovery::parse(Self::RUNTIME, out)? != version {
-            return Err(Error::new(
-                "version",
-                "Runtime version differs from the selected release",
-            ));
-        }
-        Ok(())
-    }
+
     fn prepare(ctx: &InstallContext, bin: &Path, _: &Path) -> Result<Option<String>> {
         if !BUN {
             return Ok(None);
@@ -194,20 +169,10 @@ mod tests {
     use super::*;
     use managed_zip::Publisher as _;
     use serde_json::json;
+    use std::os::unix::fs::PermissionsExt;
     #[test]
-    fn only_the_selected_macos_tag_filename_and_digest_are_trusted() {
-        for (source, tag, name) in [
-            (
-                Publisher::<true>::SOURCE,
-                "bun-v1.3.14",
-                format!("{BUN_DIR}.zip"),
-            ),
-            (
-                Publisher::<false>::SOURCE,
-                "v1.3.14",
-                format!("deno-{}-apple-darwin.zip", std::env::consts::ARCH),
-            ),
-        ] {
+    fn only_the_selected_macos_release_urls_are_used() {
+        for source in [Publisher::<true>::SOURCE, Publisher::<false>::SOURCE] {
             let version = "1.3.14";
             let url = source.url(version);
             let consume = |url: &str| {
@@ -219,22 +184,11 @@ mod tests {
             };
             assert_eq!(consume(&url).unwrap(), [version]);
             assert!(consume(&url.replace("darwin", "other")).is_err());
-            let resolve = |tag: &str, digest: &str| {
-                let body = json!({"tag_name":tag,"assets":[{
-                    "name":name,"id":5,"browser_download_url":url,"digest":digest
-                }]});
-                source.resolve(version, body.to_string().as_bytes())
-            };
-            let sha = "0b".repeat(32);
-            let digest = format!("sha256:{sha}");
-            assert_eq!(resolve(tag, &digest).unwrap(), (5, sha));
-            assert!(resolve("other", &digest).is_err());
-            assert!(resolve(tag, "").is_err());
         }
     }
 
     #[test]
-    fn wrong_version_or_failed_probe_aborts_and_only_bun_prepares_completions() {
+    fn only_bun_prepares_completions() {
         use flyenv_core::download::Transfer;
         use std::sync::{Arc, mpsc};
         let temp = tempfile::tempdir().unwrap();
@@ -263,9 +217,7 @@ echo deno 1.0.0
 exit 2
 ",
                 )?;
-                let mismatch = Publisher::<true>::verify(ctx, &root, "1.0.1").unwrap_err();
-                let failed = Publisher::<false>::verify(ctx, &root, "1.0.0").unwrap_err();
-                Publisher::<true>::verify(ctx, &root, "1.0.0")?;
+                fs::set_permissions(&bun, fs::Permissions::from_mode(0o755))?;
                 let warning = Publisher::<true>::prepare(ctx, &bun, &root).unwrap_err();
                 assert!(!root.join("bunx").is_symlink());
                 fs::write(root.join("ready"), "")?;
@@ -275,15 +227,13 @@ exit 2
                 assert!(Publisher::<true>::prepare(ctx, &bun, &root).is_err());
                 Publisher::<true>::check_resources(&root, Some(&receipt))?;
                 let skipped = Publisher::<false>::prepare(ctx, &deno, &root)?;
-                sender
-                    .send((mismatch.code, failed.code, warning.code, skipped))
-                    .unwrap();
-                Err(failed)
+                sender.send((warning.code, skipped)).unwrap();
+                Err(warning)
             })
             .unwrap();
         assert_eq!(
             receiver.recv_timeout(Duration::from_secs(10)).unwrap(),
-            ("version", "version", "completion", None)
+            ("completion", None)
         );
         transfer.shutdown(Duration::from_secs(3)).unwrap();
         assert_eq!(temp.path().read_dir().unwrap().count(), 0);

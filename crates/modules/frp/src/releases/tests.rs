@@ -149,7 +149,6 @@ fn manual_refresh_bypasses_disk_and_only_success_replaces_the_list() -> Result<(
             version: "0.70.0".into(),
             size: None,
             digest: None,
-            observed: Default::default(),
         }]))
     })?;
     assert_eq!(rows, ["0.70.0"]);

@@ -57,18 +57,7 @@ fn official_distribution_is_verified_and_removed() {
                 status.bytes, status.sha256
             );
             assert_eq!(status.bytes == 0, cached.is_some());
-            let expected = match (version, native) {
-                ("1.100.1", true) => {
-                    Some("d3ef86b9c27587497485824d8d485146c6759041c6f343e81f962213b3ea6752")
-                }
-                ("1.48.0", false) => {
-                    Some("33dabae51fbe01061c6ef0bffddc585a34516543e51ffff1e09e80b6245cee1b")
-                }
-                _ => None,
-            };
-            if let Some(expected) = expected {
-                assert_eq!(status.sha256.as_deref(), Some(expected));
-            }
+            assert_eq!(status.sha256, None);
             break;
         }
         assert!(

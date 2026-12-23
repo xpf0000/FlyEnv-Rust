@@ -1,8 +1,3 @@
----
-name: flyenv-migration
-description: Use for any FlyEnv-Rust business migration, common capability, architecture change, performance optimization, bug fix, module integration or plugin design. Trace the original FlyEnv source, history, consumers and regression tests before choosing the native implementation.
----
-
 # FlyEnv 迁移工作流
 
 **Behavior Parity First。** 先用原版正常路径、历史失败输入和已有性能数据确定纳入迁移的行为；验证新版正常入口继承这些语义和优化后，再进行额外优化。对本轮明确延期的能力，记录后续责任。
@@ -24,6 +19,7 @@ description: Use for any FlyEnv-Rust business migration, common capability, arch
 - 调查从固定提交的所有消费者双向追踪至系统效果。给每个独立行为稳定 ID，写入 `docs/v1/migration/` 中对应验收文档的同名 JSON。过长的清单按子功能拆成该工作包下的多个文件。参见[迁移清单说明](../../../docs/v1/migration/README.md)。链接适用源码、验收输入、成功和失败效果、owner、资源及平台。注明选择的策略、历史缺陷、已删除用例和 UI 对照依据。
 - 对初始化、缓存键与失效、并发代次、任务取消/迟到结果、跨页重开、持久化、部分失败、权限、平台/版本差异、键鼠/焦点/输入法、语言和主题逐项核对。记录适用边界以及不适用原因。
 - UI 以固定原版 Vue 单文件组件为迁移起点。先读 template、插槽与子组件、script/setup、样式和事件，查共享 SCSS、Tailwind、Element Plus 默认值与覆盖规则。按原有父子顺序、尺寸、间距、列、显隐、文案、绑定和状态逐段转成 TSX。语义相同的 Tailwind 类直接保留，先验证 NSH 对单位、继承和伪类的支持。公共组件应能承载对应的原版结构，避免为套用现有组件改动原版布局。
+- 用户从正式窗口进入的 UI，按 [从正式入口验收到内容区](../../../docs/v1/UI-BASELINE.md#从正式入口验收到内容区) 前置核对共享外框、入口、工具栏和受影响的页面。先判明固定尺寸、可用空间关系、断点与状态，再写回归断言。独立前审也覆盖这条路径。沿用的共享差异要记录处置，只有真实入口证据覆盖的范围才记为已验。
 - 对需要适配的 Vue 生命周期、Element Plus 控件、DOM、CSS 和 IPC，按 [UI 基准](../../../docs/v1/UI-BASELINE.md) 标出对应实现及必要差异。保留原版状态分支及事件先后顺序。独立审查从源模板逐项核对 TSX，查明新增、缺失和改序的元素及状态。
 - ui-reference 与原版实跑截图用于确认运行效果和验收。实现前用相同数据、语言、主题、尺寸核对源码理解，缺图时用隔离数据补图，保留可复拍入口和度量。后审复测相同状态。不得从截图猜测控件、布局或行为。原版暂时无法运行的状态写明缺口，继续能核对的独立项。
 - 复拍隔离原版页面时，保留生产祖先组件影响受测页面的上下文。Element Plus 的默认文案等状态沿原版 Main.vue 的 ElConfigProvider 和语言加载器提供，并以真实窗口断言。

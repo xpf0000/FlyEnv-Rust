@@ -1,5 +1,6 @@
 import { Image, keymap, Scroll, Text, View, windowSize } from "nsh"
-import { Button, Editor, ResizablePanel, ResizablePanelGroup, Sheet, TextView } from "nsh/base"
+import { Button, Editor, ResizablePanel, ResizablePanelGroup, Sheet } from "nsh/base"
+import { Markdown } from "../UI/Markdown"
 import { editorLook } from "../UI"
 import { icon } from "../UI/icons"
 import { registerMessages, t } from "../../lang"
@@ -72,8 +73,7 @@ export function SkillEditor(p: { model: EditorModel; title: string }) {
             </ResizablePanel>
             <ResizablePanel visible={model.mode() !== "code"} minSize={84} class="overflow-hidden rounded-md bg-card">
               <Scroll class="flex-1 min-h-0 p-5">
-                <TextView testID="ai-skill-markdown" class="text-foreground" markdown={model.text()} selectable
-                  options={{ html: false, images: false }} links="report" />
+                <Markdown testID="ai-skill-markdown" source={model.text()} links="report" />
               </Scroll>
             </ResizablePanel>
           </ResizablePanelGroup>

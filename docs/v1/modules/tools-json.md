@@ -11,4 +11,4 @@
 
 ## 当前单工具目标状态
 
-`tools.json-converter` 本轮缺陷闭环已验收。四类同格式目标继续走原版 formatter，数字索引键遵循 JavaScript 对象枚举，显式保存的 `720` 点分隔条在重启后恢复。独立前审和后审均通过，macOS arm64 正常入口、Rust、wire、NSH 与 AppKit 回归结果见[证据记录](../evidence/macos/tools-json.md)。
+`tools.json-converter` 本轮缺陷闭环已验收。四类同格式目标继续走原版 formatter，数字索引键遵循 JavaScript 对象枚举，显式保存的 `720` 点分隔条在重启后恢复。后续用户反馈的输出格式菜单裸文本显示已补上主题弹出层、搜索框和选项样式，并在两个窗口宽度实测。JSON Minify 切换时输出编辑器视口残留也已修复，并通过双宽度实际窗口截图验收。独立前审和后审均通过，macOS arm64 正常入口、Rust、wire、NSH 与 AppKit 回归结果见[证据记录](../evidence/macos/tools-json.md)。

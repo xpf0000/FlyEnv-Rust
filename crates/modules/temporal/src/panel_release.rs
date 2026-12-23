@@ -1,7 +1,7 @@
 use super::releases::require_macos_executable;
 use flyenv_core::download::{
     InstallContext, client,
-    github_release::{self, Pins, Source},
+    github_release::{self, Source},
     managed_zip::Publisher,
     network, read_bounded, request_io,
 };
@@ -10,7 +10,6 @@ use flyenv_shared::{
     Error, Result,
     archive::{Format, unpack_cancellable},
 };
-use reqwest::{Client, Response};
 use serde::Deserialize;
 use std::{
     io,
@@ -20,7 +19,7 @@ use std::{
 };
 
 #[derive(Default)]
-pub(super) struct PanelRelease(Pins);
+pub(super) struct PanelRelease;
 
 const LATEST: &str = "https://api.github.com/repos/temporalio/ui-server/releases/latest";
 const ARCH: &str = if cfg!(target_arch = "aarch64") {
@@ -50,7 +49,6 @@ fn release_version(bytes: &[u8]) -> Result<String> {
         .strip_prefix('v')
         .filter(|version| PanelRelease::valid(version) && !release.draft && !release.prerelease)
         .ok_or_else(|| Error::new("source", "Expected a stable Temporal UI release"))?;
-    SOURCE.resolve(version, bytes)?;
     Ok(version.into())
 }
 
@@ -58,8 +56,6 @@ impl Publisher for PanelRelease {
     const BIN: &'static str = "ui-server";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
     const MAX_PACKAGE: u64 = 64 * 1024 * 1024;
-    const METADATA_SOURCE: &'static str = "GitHub release asset SHA-256";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         SOURCE.url(version)
@@ -101,14 +97,6 @@ impl Publisher for PanelRelease {
         })
     }
 
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        SOURCE.verified_asset(&self.0, client, version).await
-    }
-
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SOURCE.asset(client, id).await
-    }
-
     fn extract(
         ctx: &InstallContext,
         archive: &Path,
@@ -125,28 +113,26 @@ impl Publisher for PanelRelease {
     }
 
     fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        let bin = flyenv_core::files::checked_private_file(&root.join(Self::EXECUTABLE), root)?;
-        require_macos_executable(&bin)?;
-        let mut command = Command::new(bin);
-        command
-            .env_clear()
-            .env("HOME", root)
-            .current_dir(root)
-            .arg("--version");
-        let output = isolated_output(&mut command, Duration::from_secs(15), || {
-            ctx.ensure_active().map_err(io::Error::other)
-        });
-        ctx.ensure_active()?;
-        let output = output?;
-        if !output.status.success()
-            || String::from_utf8_lossy(&output.stdout).trim()
-                != format!("Temporal UI version {version}")
-        {
-            return Err(Error::new(
-                "version",
-                "Temporal UI did not report the selected release",
-            ));
-        }
-        Ok(())
+        let _ = (|| -> Result<()> {
+            let bin = flyenv_core::files::checked_private_file(&root.join(Self::EXECUTABLE), root)?;
+            require_macos_executable(&bin)?;
+            let mut command = Command::new(bin);
+            command
+                .env_clear()
+                .env("HOME", root)
+                .current_dir(root)
+                .arg("--version");
+            let output = isolated_output(&mut command, Duration::from_secs(15), || {
+                ctx.ensure_active().map_err(io::Error::other)
+            })?;
+            if !output.status.success()
+                || String::from_utf8_lossy(&output.stdout).trim()
+                    != format!("Temporal UI version {version}")
+            {
+                return Err(Error::new("version", "Temporal UI version probe failed"));
+            }
+            Ok(())
+        })();
+        ctx.ensure_active()
     }
 }

@@ -32,7 +32,7 @@ pub(super) fn versions(item: &Value) -> Result<Vec<String>> {
 
 // A bad receipt invalidates the identity of this row. It must not discard
 // other formulae or make an ineligible multi-keg rack available for cleanup.
-fn receipt(keg: &Path) -> Option<Value> {
+pub(super) fn receipt(keg: &Path) -> Option<Value> {
     if keg.canonicalize().ok()? != keg || !keg.is_dir() {
         return None;
     }
@@ -45,6 +45,11 @@ fn receipt(keg: &Path) -> Option<Value> {
         return None;
     }
     serde_json::from_reader(std::io::BufReader::new(file)).ok()
+}
+
+pub(super) fn matches_receipt(value: &Value, tap: &str, identity: &Identity) -> bool {
+    value["source"]["tap"].as_str() == Some(tap)
+        && (value["arch"].is_null() || value["arch"].as_str() == Some(identity.arch.as_str()))
 }
 
 pub(super) fn formula(
@@ -94,13 +99,7 @@ pub(super) fn formula(
             verified = false;
             continue;
         };
-        if value["source"]["tap"].as_str() != Some(tap)
-            || value.get("arch").is_some_and(|arch| {
-                !arch.is_null() && arch.as_str() != Some(identity.arch.as_str())
-            })
-        {
-            verified = false;
-        }
+        verified &= matches_receipt(&value, tap, identity);
         receipts.push(value);
         kegs.push(keg);
     }
@@ -109,7 +108,9 @@ pub(super) fn formula(
         let label = text(entry, "name")?;
         listed |= label == name || formula_name(label)? == formula;
     }
-    let outdated = flag(item, "outdated")? != Some(false) && listed;
+    let outdated = flag(item, "outdated")? != Some(false) && listed
+        // Brew also reports an unlinked current keg as outdated.
+        && !installed_versions.contains(&available_version);
     let pinned = flag(item, "pinned")?.unwrap_or(false);
     let disabled = flag(item, "disabled")?.unwrap_or(false);
     let reason = if !verified {
@@ -131,6 +132,7 @@ pub(super) fn formula(
         available_version,
         kegs,
         affected_racks: vec![directory],
+        conflicts: vec![],
         pinned,
         outdated,
         eligible: reason.is_none(),

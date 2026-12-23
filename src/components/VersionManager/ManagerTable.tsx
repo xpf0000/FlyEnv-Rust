@@ -215,6 +215,12 @@ export function ManagerTable(p: {
                 }
                 const snapshot = () => port() ? undefined : p.catalog.updates?.get(row().name)
                 const versions = () => snapshot()?.installedVersions
+                // Show the revision when the stable label alone would match an installed keg.
+                const available = () => {
+                  const value = snapshot()
+                  return value?.eligible && value.installedVersions.includes(row().version)
+                    ? value.availableVersion : row().version
+                }
                 const conflict = () => row().conflictingFormula
                 const conflictText = () => {
                   const tap = conflict()?.split("/").slice(0, -1).join("/")
@@ -256,9 +262,9 @@ export function ManagerTable(p: {
                       <Text
                         class={font}
                         style={{ numberOfLines: 1 }}
-                        tooltip={<Tip text={trust() || row().version} />}
+                        tooltip={<Tip text={trust() || available()} />}
                       >
-                        {restricted(row()) ? t("managerCatalog.trustRequired") : row().version}
+                        {restricted(row()) ? t("managerCatalog.trustRequired") : available()}
                       </Text>
                     </TableCell>
                     <TableCell style={{ width: installedWidth() }} class={"items-center px-2 " + (port() ? "gap-1" : "")}>

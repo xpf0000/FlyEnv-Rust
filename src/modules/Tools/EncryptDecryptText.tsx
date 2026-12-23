@@ -104,7 +104,7 @@ export function createEncryptDecryptTextTool(client: ModuleClient<Installation, 
       </View>
 
     return <Scroll testID="encrypt-decrypt-text-scroll" class="min-h-0 flex-1">
-      <View class={"min-w-0 gap-3 " + (windowSize().width >= 1280 ? "mx-auto w-full max-w-[674px] flex-row" : "flex-col")}>
+      <View class={"min-w-0 w-full gap-3 " + (windowSize().width >= 1280 ? "flex-row" : "flex-col")}>
         {panel("encrypt", "Encrypt", <>
           <View class="flex-row gap-3">
             <View class="min-w-0 flex-1 gap-2">

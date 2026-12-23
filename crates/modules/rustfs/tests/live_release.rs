@@ -14,7 +14,6 @@ use std::{
 
 const VERSION: &str = "1.1.0-preview.1";
 const EXPANDED_BYTES: u64 = 889_691_208;
-const SHA256: &str = "4f216c440bf1524f89ca0383723cdef78a8dbbc27fc843941194abb45c6b68a0";
 
 #[test]
 #[ignore = "requires FLYENV_RUSTFS_PREVIEW_ZIP and network access to official GitHub metadata"]
@@ -102,7 +101,7 @@ fn cancels_during_the_real_preview_binary_extraction_and_retries() {
     loop {
         let progress = module.progress().unwrap();
         if progress.state == TransferState::Installed {
-            assert_eq!(progress.sha256.as_deref(), Some(SHA256));
+            assert_eq!(progress.sha256, None);
             break;
         }
         assert!(Instant::now() < until, "{progress:?}");

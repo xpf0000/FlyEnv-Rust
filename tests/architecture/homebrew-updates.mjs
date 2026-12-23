@@ -51,7 +51,7 @@ const reset = () => {
 }
 const count = name => calls.filter(([route]) => name === route).length
 const done = {code:0,finished:true,canceled:false,data:"Done",next:1,error:null,more:false,truncated:false}
-backend["fixture.brewPrepare"] = () => ({previewId:"capability",module:"fixture",targets:[]})
+backend["fixture.brewPrepare"] = () => ({previewId:"capability",module:"fixture",targets:[],snapshot:{conflicts:[{formula:"homebrew/core/mysql",version:"9.6.0"}]}})
 backend["fixture.brewUpgrade"] = backend["fixture.brewCleanup"] = () => open.promise
 backend["fixture.brewCancel"] = () => true
 backend["terminal.read"] = () => read.promise
@@ -71,6 +71,7 @@ controller.cleanup(owner, selection)
 controller.cancel()
 controller.cancel()
 assert.equal(count("fixture.brewUpgrade"),1)
+assert.equal(calls.find(([k]) => k === "fixture.brewUpgrade")[1].unlinkConflicts,true)
 assert.equal(calls.find(([k]) => k === "fixture.brewUpgrade")[1].keepOldVersions,false)
 assert.equal(count("fixture.brewCancel"),1)
 assert.equal(count("fixture.brewCleanup"),0)

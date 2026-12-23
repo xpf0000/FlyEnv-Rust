@@ -10,9 +10,7 @@ use reqwest::{Client, RequestBuilder, Response};
 use serde::Deserialize;
 use std::{
     collections::HashSet,
-    fs,
-    io::{self, Read},
-    os::unix::fs::PermissionsExt,
+    fs, io,
     path::{Path, PathBuf},
     process::Command,
     time::Duration,
@@ -38,7 +36,6 @@ struct Release {
     version: String,
     channel: String,
     archive: String,
-    sha256: Option<String>,
 }
 
 fn split(key: &str) -> Option<(&str, &str)> {
@@ -60,7 +57,7 @@ fn archive(key: &str) -> Option<String> {
     Some(format!("{channel}/macos/flutter_macos_{arch}{key}.zip"))
 }
 
-fn releases(body: &[u8]) -> Result<Vec<(String, String)>> {
+fn releases(body: &[u8]) -> Result<Vec<String>> {
     let index: Index = serde_json::from_slice(body).map_err(|e| Error::new("metadata", e))?;
     if index.base_url != BASE {
         return Err(Error::new("source", "Unexpected Flutter release origin"));
@@ -72,23 +69,15 @@ fn releases(body: &[u8]) -> Result<Vec<(String, String)>> {
             continue;
         }
         let key = format!("{}-{}", row.version, row.channel);
-        // The publisher re-issued 3.13.3 and 3.17.0-0.0.pre under identical
-        // URLs. Keep the first (newest) record, never retry a superseded digest.
+        // The publisher re-issued some releases under identical URLs. Keep
+        // the first (newest) record.
         if archive(&key).as_deref() != Some(row.archive.as_str()) || !seen.insert(key.clone()) {
             continue;
         }
-        if let Some(hash) = row
-            .sha256
-            .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
-        {
-            rows.push((key, hash.to_ascii_lowercase()));
-        }
+        rows.push(key);
     }
     if rows.is_empty() {
-        return Err(Error::new(
-            "catalog",
-            "No verifiable Flutter SDK for this Mac",
-        ));
+        return Err(Error::new("catalog", "No Flutter SDK for this Mac"));
     }
     Ok(rows)
 }
@@ -105,7 +94,7 @@ async fn get(request: RequestBuilder, url: &str) -> Result<Response> {
     Ok(response)
 }
 
-async fn fetch(client: &Client) -> Result<Vec<(String, String)>> {
+async fn fetch(client: &Client) -> Result<Vec<String>> {
     let response = get(client.get(INDEX).timeout(Duration::from_secs(30)), INDEX).await?;
     let body = read_bounded(
         response,
@@ -114,41 +103,6 @@ async fn fetch(client: &Client) -> Result<Vec<(String, String)>> {
     )
     .await?;
     releases(&body)
-}
-
-fn verify_sdk(root: &Path, key: &str) -> Result<()> {
-    let (version, channel) =
-        split(key).ok_or_else(|| Error::new("version", "Invalid Flutter release"))?;
-    for name in [Flutter::EXECUTABLE, DART] {
-        let path = checked_private_file(&root.join(name), root)?;
-        if path.metadata()?.permissions().mode() & 0o111 == 0 {
-            return Err(Error::new("executable", path.display()));
-        }
-    }
-    // Read the SDK's own manifest instead of starting Flutter (which can
-    // bootstrap dependencies) during publication. Older zips use version.
-    let manifest = root.join("bin/cache/flutter.version.json");
-    let matches = if manifest.try_exists()? {
-        let file = checked_private_file(&manifest, root)?;
-        let data: serde_json::Value =
-            serde_json::from_reader(fs::File::open(file)?.take(128 * 1024))
-                .map_err(|e| Error::new("version", e))?;
-        data.get("frameworkVersion")
-            .or_else(|| data.get("flutterVersion"))
-            .and_then(|v| v.as_str())
-            == Some(version)
-            && data["channel"] == channel
-    } else {
-        let file = checked_private_file(&root.join("version"), root)?;
-        fs::read_to_string(file)?.trim().trim_start_matches('v') == version.trim_start_matches('v')
-    };
-    if !matches {
-        return Err(Error::new(
-            "version",
-            "Flutter SDK does not match the selected release",
-        ));
-    }
-    Ok(())
 }
 
 fn initialize_git(root: &Path, check: impl Fn() -> io::Result<()>) -> Result<()> {
@@ -197,8 +151,6 @@ impl Publisher for Flutter {
     const EXECUTABLE: &'static str = "bin/flutter";
     const INSTALL_MARKER: Option<&'static str> = Some(DART);
     const MAX_PACKAGE: u64 = 4 * 1024 * 1024 * 1024;
-    const METADATA_SOURCE: &'static str = INDEX;
-    type Asset = String;
 
     fn url(key: &str) -> String {
         archive(key)
@@ -209,20 +161,9 @@ impl Publisher for Flutter {
         split(key).is_some()
     }
     fn catalog(_cache: &Path) -> Result<Vec<String>> {
-        let rows = request_io(async { fetch(&client()?).await })?;
-        Ok(rows.into_iter().map(|(key, _)| key).collect())
+        request_io(async { fetch(&client()?).await })
     }
-    async fn verified_asset(&self, client: &Client, key: &str) -> Result<(String, String)> {
-        fetch(client)
-            .await?
-            .into_iter()
-            .find(|(version, _)| version == key)
-            .map(|(_, hash)| (Self::url(key), hash))
-            .ok_or_else(|| Error::new("source", "Flutter catalog changed. Refresh the list"))
-    }
-    async fn asset(client: &Client, url: String) -> Result<Response> {
-        get(client.get(&url), &url).await
-    }
+
     fn extract(
         ctx: &InstallContext,
         archive: &Path,
@@ -234,9 +175,8 @@ impl Publisher for Flutter {
     fn root(tree: &Path, _: &str) -> PathBuf {
         tree.join("flutter")
     }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
+    fn verify(ctx: &InstallContext, root: &Path, _version: &str) -> Result<()> {
         ctx.ensure_active()?;
-        verify_sdk(root, version)?;
         initialize_git(root, || {
             ctx.ensure_active().map_err(|e| io::Error::other(e.message))
         })?;
@@ -257,7 +197,7 @@ mod tests {
     use std::{os::unix::fs::symlink, sync::Arc, time::Instant};
 
     #[test]
-    fn macos_channels_match_the_exact_archive_and_newest_digest() {
+    fn macos_channels_match_the_exact_archive_without_a_digest_gate() {
         let key = "3.17.0-0.0.pre-beta";
         let path = archive(key).unwrap();
         let other = if ARM {
@@ -265,7 +205,7 @@ mod tests {
         } else {
             path.replace("macos_", "macos_arm64_")
         };
-        let release = |file: &str, hash: &str| json!({"channel":"beta","version":"3.17.0-0.0.pre","archive":file,"sha256":hash});
+        let release = |file: &str, _hash: &str| json!({"channel":"beta","version":"3.17.0-0.0.pre","archive":file,"sha256":_hash});
         let hash = "af".repeat(32);
         let mut feed = json!({"base_url":BASE,"releases":[
             release(&other,&"dd".repeat(32)),
@@ -276,10 +216,7 @@ mod tests {
         ]});
         assert_eq!(
             releases(feed.to_string().as_bytes()).unwrap(),
-            [
-                (key.to_owned(), hash.clone()),
-                ("3.41.9-stable".into(), hash)
-            ]
+            [key.to_owned(), "3.41.9-stable".into()]
         );
         feed["base_url"] = json!("https://untrusted.invalid");
         assert!(releases(feed.to_string().as_bytes()).is_err());
@@ -288,7 +225,7 @@ mod tests {
             release(&path, "bad"),
             release(&path, "a".repeat(64).as_str())
         ]);
-        assert!(releases(feed.to_string().as_bytes()).is_err());
+        assert_eq!(releases(feed.to_string().as_bytes()).unwrap(), [key]);
         for invalid in [
             "3.41.9",
             "3.4-dev",
@@ -302,23 +239,9 @@ mod tests {
     }
 
     #[test]
-    fn checks_channel_and_rejects_an_external_git_directory() {
+    fn rejects_an_external_git_directory() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
-        for bin in [Flutter::EXECUTABLE, DART] {
-            let file = root.join(bin);
-            fs::create_dir_all(file.parent().unwrap()).unwrap();
-            fs::write(&file, "fixture").unwrap();
-            fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
-        }
-        fs::write(
-            root.join("bin/cache/flutter.version.json"),
-            r#"{"frameworkVersion":"3.41.9","channel":"stable"}"#,
-        )
-        .unwrap();
-        verify_sdk(&root, "3.41.9-stable").unwrap();
-        assert!(verify_sdk(&root, "3.41.9-beta").is_err());
-        assert!(verify_sdk(&root, "3.41.8-stable").is_err());
         let external = tempfile::tempdir().unwrap();
         symlink(external.path(), root.join(".git")).unwrap();
         assert!(initialize_git(&root, || Ok(())).is_err());
@@ -361,14 +284,7 @@ mod tests {
             if progress.state == TransferState::Installed {
                 eprintln!("{progress:?}");
                 assert_eq!(progress.bytes, 0);
-                assert_eq!(
-                    progress.sha256.as_deref(),
-                    Some(if ARM {
-                        "d692b030a63466c44d6b2bc88583380371ecbe328f22cc4057835f59739821a1"
-                    } else {
-                        "eaee3b6aa6da114eb0be843ac53f4f138d3d8827779ff1e4546b345c75b9cba1"
-                    })
-                );
+                assert_eq!(progress.sha256, None);
                 break;
             }
             assert!(

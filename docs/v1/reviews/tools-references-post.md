@@ -10,3 +10,9 @@
 | tools.regex-cheatsheet | 备忘录源 Markdown 字节一致。原版隔离验证覆盖两条参考链接。 | 新版正常入口复验滚动、可选文本和两条链接的系统交接。 |
 
 新旧实测边界见[参考工具 macOS 证据](../evidence/macos/tools-references.md)。
+
+## 共享 Markdown
+
+`/root/regex_post` 对 `tools.git-cheatsheet`、正则备忘录和共享渲染改动给出 `APPROVED`。补齐表格外侧管道时误改列表内代码的缺陷已修复，独立复核确认代码原文和后续表格均完整。链接列表适配保留任务列表及链接回调。Git 两档窗口核对了首块的边界和高度。整块复制遵循用户的新决定，命令文字使用原版着色规则和系统字体。[复验与截图](../evidence/macos/tools-references.md#共享-markdown-复验)
+
+`/root/regex_post` 对 Branching 列表修正给出 `APPROVED`。1200 点英文浅色和 800 点中文深色原生截图均对照了固定原版。圆点隐藏，两档窗口的前两项左缘一致，代码块上缘差约 0.5 点。独立复核确认任务复选框和外链处理。三行代码块约高 4 点，斜体注释字宽仍有差异。[列表复验与截图](../evidence/macos/tools-references.md#markdown-列表对照)

@@ -28,6 +28,13 @@ pub struct Identity {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct LinkConflict {
+    pub formula: String,
+    pub version: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub identity: Identity,
     pub formula: String,
@@ -36,6 +43,8 @@ pub struct Snapshot {
     pub available_version: String,
     pub kegs: Vec<PathBuf>,
     pub affected_racks: Vec<PathBuf>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<LinkConflict>,
     pub pinned: bool,
     pub outdated: bool,
     pub eligible: bool,

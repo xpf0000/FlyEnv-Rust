@@ -134,9 +134,9 @@ fn static_go_needs_a_catalog_selection_before_any_download() {
 
 #[test]
 #[ignore = "downloads an official macOS arm64 Go release and extracts it locally"]
-fn static_go_downloads_verifies_reopens_and_removes_the_real_package() {
+fn static_go_downloads_reopens_and_removes_the_real_package() {
     if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        panic!("This publisher digest is pinned for macOS arm64");
+        panic!("This fixture requires macOS arm64");
     }
     use std::{
         process::Command,
@@ -147,7 +147,6 @@ fn static_go_downloads_verifies_reopens_and_removes_the_real_package() {
     let app_home = temp.path().join("app");
     let app = AppContext::open(app_home.clone()).unwrap();
     let version = "1.26.5";
-    let expected = "efb87ff28af9a188d0536ef5d42e63dd52ba8263cd7344a993cc48dd11dedb6a";
     let packages = app_home.join("golang/packages");
     let destination = packages.join(format!("go-{version}"));
     let bin = destination.join("bin/go");
@@ -201,7 +200,7 @@ fn static_go_downloads_verifies_reopens_and_removes_the_real_package() {
     );
     api(&app, "golang.download", request.clone());
     let complete = wait(&|s| s["state"] == "installed");
-    assert_eq!(complete["sha256"], expected);
+    assert_eq!(complete["sha256"], Value::Null);
     let output = Command::new(&bin)
         .args(["tool", "compile", "-V"])
         .env("GOROOT", &destination)
@@ -215,7 +214,7 @@ fn static_go_downloads_verifies_reopens_and_removes_the_real_package() {
     let receipt: Value =
         serde_json::from_slice(&fs::read(destination.join(".flyenv-install.json")).unwrap())
             .unwrap();
-    assert_eq!(receipt["sha256"], expected);
+    assert!(receipt.get("sha256").is_none());
     assert_eq!(row()["managed"], true);
     drop(app);
     let reopened = AppContext::open(app_home).unwrap();

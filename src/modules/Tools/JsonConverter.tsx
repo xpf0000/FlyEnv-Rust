@@ -61,6 +61,11 @@ const makeTab = (id: string): JsonTab => ({
   language: "javascript", sequence: 0, pending: false, edited: false,
 })
 
+function JsonOutputEditor(p: { language: string; value: string; onChange(value: string): void }) {
+  return <Editor testID="json-converter-output" accessibilityLabel={tr("jsonOutput")} language={p.language} fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
+    class="min-w-0 min-h-0 flex-1 rounded border border-input bg-card" value={p.value} onChange={({ value }) => p.onChange(value)} softWrap scrollBeyondLastLine={false} />
+}
+
 export function createJsonConverterTool(client: ModuleClient<Installation, Operations>, files = fileActions) {
   const tabs = signal<JsonTab[]>([makeTab("tab-1")])
   const current = signal("tab-1")
@@ -216,7 +221,11 @@ export function createJsonConverterTool(client: ModuleClient<Installation, Opera
         <View testID="json-converter-right" class="min-w-0 min-h-0 flex-1">
           <View class="h-9 shrink-0 flex-row items-start" testID="json-converter-toolbar">
             <Select testID="json-converter-target" accessibilityLabel={tr("jsonTarget")} value={selected().target} items={targets} onChange={({ value }) => { if (value) setTarget(value) }}
-              searchable class="min-w-0 flex-1 max-w-[140px]" trigger={<View class="h-6 min-w-0 flex-row items-center justify-between rounded border border-input bg-card px-2"><Text class="min-w-0 flex-1 text-xs text-foreground" style={{ numberOfLines: 1 }}>{targets.find(item => item.value === selected().target)?.title ?? selected().target}</Text><Text class="text-xs text-muted-foreground">⌄</Text></View>} />
+              searchable searchTestID="json-converter-target-search" searchAccessibilityLabel={tr("jsonTarget")} searchPlaceholder={tr("jsonTarget")}
+              popupClass="rounded border border-input bg-dialog py-1 shadow-md"
+              searchClass="h-8 border-b border-input px-3 text-sm text-foreground"
+              itemClass="min-h-8 justify-center px-3 text-sm text-dialog-foreground focus:bg-dropdown-focus selected:text-primary"
+              class="min-w-0 flex-1 max-w-[140px]" trigger={<View class="h-6 min-w-0 flex-row items-center justify-between rounded border border-input bg-card px-2"><Text class="min-w-0 flex-1 text-xs text-foreground" style={{ numberOfLines: 1 }}>{targets.find(item => item.value === selected().target)?.title ?? selected().target}</Text><Text class="text-xs text-muted-foreground">⌄</Text></View>} />
             <View class="flex-row shrink-0">
               <ToolButton id="json-converter-sort-asc" label={tr("jsonSortAsc")} source={ascIcon} action={() => setSort("asc")} joined />
               <ToolButton id="json-converter-sort-desc" label={tr("jsonSortDesc")} source={descIcon} action={() => setSort("desc")} joined />
@@ -224,8 +233,11 @@ export function createJsonConverterTool(client: ModuleClient<Installation, Opera
               <ToolButton id="json-converter-save" label={tr("jsonSave")} source={saveIcon} action={() => void saveFile()} disabled={dialogBusy() || selected().pending} joined />
             </View>
           </View>
-          <Editor testID="json-converter-output" accessibilityLabel={tr("jsonOutput")} language={selected().language} fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
-            class="min-w-0 min-h-0 flex-1 rounded border border-input bg-card" value={selected().output} onChange={({ value }) => setOutput(value)} softWrap scrollBeyondLastLine={false} />
+          <If when={selected().target === "json-minify"} else={
+            <JsonOutputEditor language={selected().language} value={selected().output} onChange={setOutput} />
+          }>
+            <JsonOutputEditor language={selected().language} value={selected().output} onChange={setOutput} />
+          </If>
         </View>
       </View>
     </View>

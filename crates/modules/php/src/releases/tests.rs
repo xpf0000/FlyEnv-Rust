@@ -138,7 +138,7 @@ fn cache_expires_and_rejects_untrusted_sources() -> Result<()> {
     Ok(())
 }
 
-fn fixture(path: &Path, exe: &str, version: &str) -> Result<String> {
+fn fixture(path: &Path, exe: &str, version: &str) -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let data = tempfile::tempdir()?;
     let (name, kind) = if exe == CLI {
@@ -158,7 +158,7 @@ fn fixture(path: &Path, exe: &str, version: &str) -> Result<String> {
         .arg(name)
         .status()?;
     assert!(status.success());
-    Ok(format!("{:x}", Sha256::digest(fs::read(path)?)))
+    Ok(())
 }
 
 fn isolated() -> Result<(tempfile::TempDir, PhpModule, PathBuf, PathBuf)> {
@@ -179,11 +179,11 @@ fn isolated() -> Result<(tempfile::TempDir, PhpModule, PathBuf, PathBuf)> {
 }
 
 #[test]
-fn missing_corrupt_and_wrong_version_never_publish() -> Result<()> {
+fn missing_and_corrupt_never_publish_and_version_is_not_probed() -> Result<()> {
     let (_data, app, cache, dir) = isolated()?;
     let first = cache.join("static-php-8.4.23.tar.gz");
     let second = cache.join("static-php-8.4.23-cli.tar.gz");
-    for failure in [0, 1, 2, 3] {
+    for failure in [0, 1, 2] {
         let cache = cache.clone();
         app.packages.transfer.start(VERSION, &dir, move |ctx| {
             install::pair_with(
@@ -192,22 +192,21 @@ fn missing_corrupt_and_wrong_version_never_publish() -> Result<()> {
                 VERSION,
                 || Ok(()),
                 |_, parts| {
-                    let fpm = fixture(&parts[0].scratch, FPM, VERSION)?;
+                    fixture(&parts[0].scratch, FPM, VERSION)?;
                     let path = &parts[1].scratch;
                     let cli = match failure {
                         0 => Err(Error::new("network", "simulated loss")),
                         1 => {
                             fs::write(path, b"broken")?;
-                            Ok("a".repeat(64))
+                            Ok(())
                         }
-                        2 => fixture(path, CLI, "8.4.22"),
-                        _ => fixture(path, CLI, VERSION),
+                        _ => fixture(path, CLI, "8.4.22"),
                     };
-                    Ok([Ok(fpm), cli])
+                    Ok([Ok(()), cli])
                 },
             )
         })?;
-        if failure != 3 {
+        if failure != 2 {
             wait(&app, TransferState::Error)?;
             assert!(!dir.exists() && first.is_file() && !second.exists());
             assert_eq!(fs::read_dir(dir.parent().unwrap())?.count(), 0);
@@ -306,7 +305,7 @@ fn project_blocks_removing_its_static_pair_even_when_fpm_is_stopped() -> Result<
         fs::write(&bin, format!("#!/bin/sh\necho 'PHP {VERSION} ({kind})'\n"))?;
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o700))?;
     }
-    ownership::record(&dir, VERSION, ["a".repeat(64), "b".repeat(64)])?;
+    ownership::record(&dir, VERSION)?;
     let token = app.catalog()?.remove(0).removal_identity.unwrap();
     lock(&app.verified)?.insert(
         dir.join(FPM),

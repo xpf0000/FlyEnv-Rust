@@ -79,7 +79,7 @@ fn cancelling_a_live_transfer_discards_corrupt_and_partial_files() {
         loop {
             let state = versions.progress().unwrap();
             if state.bytes > 0 {
-                assert_eq!(state.metadata_source, Some("GitHub release asset digest"));
+                assert_eq!(state.metadata_source, None);
                 println!("{} bytes from {:?}", state.bytes, state.metadata_source);
                 versions.cancel().unwrap();
                 break;
@@ -106,7 +106,7 @@ fn cancelling_a_live_transfer_discards_corrupt_and_partial_files() {
 
 #[test]
 #[ignore = "Requires FLYENV_BUN_ZIP (1.3.14), FLYENV_DENO_ZIP (2.9.9) and live metadata access"]
-fn verified_cached_install_reopen_discover_and_confirm_removal() {
+fn cached_install_reopen_discover_and_confirm_removal() {
     for (runtime, target, archive) in [
         (Runtime::Bun, "1.3.14", "FLYENV_BUN_ZIP"),
         (Runtime::Deno, "2.9.9", "FLYENV_DENO_ZIP"),
@@ -136,8 +136,8 @@ fn verified_cached_install_reopen_discover_and_confirm_removal() {
             if state.state == TransferState::Installed {
                 println!("{id} {state:?}");
                 assert_eq!(state.bytes, 0);
-                assert_eq!(state.metadata_source, Some("GitHub release asset digest"));
-                assert!(state.sha256.is_some());
+                assert_eq!(state.metadata_source, None);
+                assert_eq!(state.sha256, None);
                 break;
             }
             assert!(

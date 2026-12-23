@@ -1,5 +1,6 @@
 import { Image, Scroll, signal, Text, View } from "nsh"
-import { Button, TextView } from "nsh/base"
+import { Button } from "nsh/base"
+import { Markdown } from "../../../components/UI/Markdown"
 import type { MemoryView } from "../shared"
 import type { MemoryTarget } from "./controller"
 import { Delete, Operation, writeBlocked } from "./editor/Index"
@@ -100,11 +101,10 @@ export function Detail(p: {
           <If when={p.showOperation}>
             <Operation requestId={p.operation} onResolved={p.refresh} />
           </If>
-          <TextView
-            class="text-memory-text"
-            markdown={current().content}
-            selectable
-            options={{ html: false, images: false, links: false }}
+          <Markdown
+            bodyColorClass="text-memory-text"
+            source={current().content}
+            options={{ links: false }}
             links="report"
           />
           <View class="mt-5 gap-2">

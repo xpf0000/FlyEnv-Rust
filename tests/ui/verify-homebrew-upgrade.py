@@ -62,8 +62,19 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-upgrade-ui-") as tmp
                   + shot("automatic-cleanup") + press("brew-upgrade-cancel") + gone(confirm)
                   + cleanup_open + shot("cleanup") + press("brew-cleanup-cancel") + gone("brew-cleanup-confirm"))
             assert not mutations.exists()
-            steps(press(update) + press(confirm) + wait("brew-task-terminal"))
+            keg = managers / "Cellar/mysql/9.6.0"
+            keg.mkdir(parents=True)
+            (keg / "INSTALL_RECEIPT.json").write_text(json.dumps(dict(source=dict(tap="homebrew/core"))))
+            linked = managers / "var/homebrew/linked/mysql"
+            for path in [linked, managers / "opt/mysql"]:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.symlink_to(keg)
+            steps(press(update) + wait("brew-link-conflict") + status("Unlink and update")
+                  + shot("conflict") + press("brew-upgrade-cancel") + gone(confirm))
+            assert linked.exists() and not mutations.exists()
+            steps(press(update) + wait("brew-link-conflict") + press(confirm) + wait("brew-task-terminal"))
             marker(managers / "ready")
+            assert not linked.exists() and keg.is_dir()
             steps(shot("terminal") + press("tab-local") + gone("brew-task-terminal")
                   + press("tab-brew") + wait("brew-task-terminal") + shot("reattached")
                   + 'await app.keyboard.press("y")\nawait app.keyboard.press("enter")\n' + status("Refreshing installed versions…")

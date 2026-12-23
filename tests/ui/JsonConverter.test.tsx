@@ -2,6 +2,8 @@ import { expect, open, test } from "nsh/test"
 
 const input = "id:json-converter-input"
 const output = "id:json-converter-output"
+const prettyJson = '{\n  "z": 1,\n  "a": { "y": 2, "b": 3 }\n}'
+const minifiedJson = '{"z":1,"a":{"y":2,"b":3}}'
 
 for (const width of [800, 1200]) {
   test(`JSON Converter preserves both editors and editable tab output at ${width}px`, async () => {
@@ -9,6 +11,10 @@ for (const width of [800, 1200]) {
     await app.waitFor("id:json-converter-page")
     await app.waitFor(input)
     await app.waitFor(output)
+    await app.press("id:json-converter-target")
+    await app.waitFor("id:json-converter-target-search")
+    await app.waitFor("role:option[JSON Minify]")
+    await app.keyboard.press("Escape")
     const replace = async (id: string, text: string) => {
       await app.paste(id, { text: " " })
       await app.keyboard.press("mod+a")
@@ -20,7 +26,17 @@ for (const width of [800, 1200]) {
       expect(frame?.clipped).toBe(false)
       expect((frame?.width ?? 0) > 0).toBe(true)
     }
-    await replace(input, '{"z":1,"a":{"y":2,"b":3}}')
+    await replace(input, prettyJson)
+    await app.waitUntil(() => app.texts().includes('    "z": 1,'))
+    await app.press("id:json-converter-target")
+    await app.press("role:option[JSON Minify]")
+    await app.waitUntil(() => app.value(output) === minifiedJson)
+    expect(app.value(input)).toBe(prettyJson)
+    expect(app.enabled(output)).toBe(true)
+    await replace(output, "edited minified output")
+    expect(app.value(output)).toBe("edited minified output")
+    await app.press("id:json-converter-target")
+    await app.press("role:option[JSON]")
     await app.waitUntil(() => app.texts().includes('    "z": 1,'))
     await app.press("id:json-converter-sort-asc")
     await app.waitUntil(() => app.texts().includes('        "b": 3,'))

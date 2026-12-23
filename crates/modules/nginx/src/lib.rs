@@ -8,7 +8,6 @@ mod download;
 mod module;
 pub use module::MANIFEST;
 mod files;
-mod github;
 mod preferences;
 mod scan;
 mod service;

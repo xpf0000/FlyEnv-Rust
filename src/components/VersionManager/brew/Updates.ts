@@ -166,7 +166,8 @@ export class BrewUpdates {
     const preview = this.preview()
     if (!preview || !this.owner) return
     this.preview.set(null)
-    this.launch(this.owner, { previewId: preview.previewId, keepOldVersions })
+    this.launch(this.owner, { previewId: preview.previewId, keepOldVersions,
+      unlinkConflicts: !!preview.snapshot.conflicts?.length })
     if (preview.targets.length) this.observeStops(this.owner.module, this.key)
   }
   private observeStops(module: string, key: string) {
@@ -191,7 +192,7 @@ export class BrewUpdates {
   change(owner: Owner, target: CatalogOpen["target"]) {
     if (!this.busy()) this.launch(owner, { target })
   }
-  private launch(owner: Owner, action: { chinese: boolean } | { previewId: string; keepOldVersions: boolean } |
+  private launch(owner: Owner, action: { chinese: boolean } | { previewId: string; keepOldVersions: boolean; unlinkConflicts: boolean } |
     { selection: BrewSelection } | { target: CatalogOpen["target"] } | { managerPath: string; name: string; bin: string }) {
     if (this.visible()) this.dismiss()
     this.owner = owner

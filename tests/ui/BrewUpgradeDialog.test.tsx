@@ -138,3 +138,17 @@ test("keyboard can review automatic cleanup and affected formulae, then cancel",
   await app.keyboard.press("space")
   await app.waitFor("text:decisions cancel")
 })
+
+test("MariaDB names the MySQL link and requires explicit confirmation", async () => {
+  const app = await launch(true)
+  await show(app, "mariadb")
+  await app.waitFor("text:homebrew/core/mysql 9.6.0")
+  await app.waitFor("text:解除链接并更新")
+  expect(app.layout(confirm)?.clipped).toBe(false)
+  await shot(app, "mariadb-conflict")
+  await app.press(close)
+  await app.waitFor("text:decisions cancel")
+  await show(app, "mariadb")
+  await app.press(confirm)
+  await app.waitFor("text:decisions cancel,keep")
+})

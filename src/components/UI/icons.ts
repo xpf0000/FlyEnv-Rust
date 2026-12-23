@@ -10,6 +10,10 @@ import Edit from "../../../assets/icons/element-plus/Edit.svg"
 import Delete from "../../../assets/icons/element-plus/Delete.svg"
 import QuestionFilled from "../../../assets/icons/element-plus/QuestionFilled.svg"
 import Plus from "../../../assets/icons/element-plus/Plus.svg"
+import Expand from "../../../assets/icons/element-plus/Expand.svg"
+import Fold from "../../../assets/icons/element-plus/Fold.svg"
+import Star from "../../../assets/icons/element-plus/Star.svg"
+import StarFilled from "../../../assets/icons/element-plus/StarFilled.svg"
 import i_aliase from "../../../assets/icons/aliase.svg"
 import i_trash from "../../../assets/icons/trash.svg"
 import i_pycharm from "../../../assets/icons/pycharm.svg"
@@ -136,7 +140,7 @@ export const images = {
   Edit,
   Delete,
   QuestionFilled,
-  Plus,
+  Plus, Expand, Fold, Star, StarFilled,
   aliase: i_aliase,
   pycharm: i_pycharm,
   goland: i_goland,

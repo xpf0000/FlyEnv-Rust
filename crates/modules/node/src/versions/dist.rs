@@ -1,18 +1,13 @@
-//! Node publishes its macOS binaries in versioned directories. Only follow
-//! official HTTPS URLs and require the exact archive entry in SHASUMS256.txt.
+//! Node publishes its macOS binaries in versioned directories.
 use flyenv_core::{
-    download::{
-        InstallContext, client, managed_zip::Publisher, network, parse_sha256, read_bounded,
-        request_io,
-    },
+    download::{InstallContext, client, managed_zip::Publisher, network, read_bounded, request_io},
     files::{checked_private_file, import_config},
 };
-use flyenv_shared::{Error, Result, archive::Format, lock, preferences};
+use flyenv_shared::{Error, Result, archive::Format, preferences};
 use reqwest::{Client, Response};
 use std::{
     cmp::Reverse,
     path::{Path, PathBuf},
-    sync::Mutex,
     time::{Duration, SystemTime},
 };
 
@@ -69,20 +64,6 @@ fn filename(version: &str) -> String {
     format!("node-v{version}-darwin-{arch}")
 }
 
-fn checksum(text: &str, file: &str) -> Result<String> {
-    let invalid = || Error::new("checksum", "Missing or ambiguous Node archive digest");
-    let mut lines = text.lines().filter_map(|line| {
-        let mut fields = line.split_whitespace();
-        let hash = fields.next()?;
-        (fields.next()? == file && fields.next().is_none()).then_some(hash)
-    });
-    let digest = lines.next().ok_or_else(invalid)?;
-    if lines.next().is_some() {
-        return Err(invalid());
-    }
-    parse_sha256(&format!("sha256:{digest}"))
-}
-
 async fn get(http: &Client, url: &str, seconds: u64) -> Result<Response> {
     let response = http
         .get(url)
@@ -107,10 +88,8 @@ async fn text(http: &Client, url: &str) -> Result<String> {
     String::from_utf8(bytes).map_err(|e| Error::new("catalog", e))
 }
 
-// Each instance belongs to one version. Pin the digest from the publisher
-// in memory, independently from the mutable archive cache on disk.
 #[derive(Default)]
-pub(super) struct Node(Mutex<Option<(String, String)>>);
+pub(super) struct Node;
 
 impl Publisher for Node {
     const BIN: &'static str = "node";
@@ -118,8 +97,6 @@ impl Publisher for Node {
     const DIRECTORY: &'static str = "nodejs";
     const STAGING_MARKER: Option<&'static str> = Some(".flyenv-node-transfer");
     const ARCHIVE: (Format, &'static str) = (Format::TarXz, "tar.xz");
-    const METADATA_SOURCE: &'static str = "nodejs.org/SHASUMS256.txt";
-    type Asset = String;
     fn dirname(version: &str) -> String {
         format!("v{version}")
     }
@@ -153,21 +130,7 @@ impl Publisher for Node {
         }
         Ok(rows)
     }
-    async fn verified_asset(&self, http: &Client, version: &str) -> Result<(Self::Asset, String)> {
-        let url = Self::url(version);
-        if let Some((key, hash)) = lock(&self.0)?.as_ref()
-            && key == version
-        {
-            return Ok((url, hash.clone()));
-        }
-        let metadata = text(http, &format!("{DIST}v{version}/SHASUMS256.txt")).await?;
-        let hash = checksum(&metadata, &format!("{}.tar.xz", filename(version)))?;
-        *lock(&self.0)? = Some((version.into(), hash.clone()));
-        Ok((url, hash))
-    }
-    async fn asset(http: &Client, url: String) -> Result<Response> {
-        get(http, &url, 600).await
-    }
+
     fn extract(
         _ctx: &InstallContext,
         input: &Path,
@@ -179,35 +142,16 @@ impl Publisher for Node {
     fn root(tree: &Path, _version: &str) -> PathBuf {
         tree.to_owned()
     }
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        ctx.ensure_active()?;
-        let bin = checked_private_file(&root.join(Self::EXECUTABLE), root)?;
-        let mut command = std::process::Command::new(bin);
-        command.env_clear().arg("-v");
-        let output =
-            flyenv_platform::command::command_output(&mut command, Duration::from_secs(10))?;
-        if !output.status.success()
-            || String::from_utf8_lossy(&output.stdout).trim() != format!("v{version}")
-        {
-            return Err(Error::new("version", "Unexpected Node executable version"));
-        }
-        ctx.ensure_active()
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn official_index_and_sha_are_exact() {
+    fn official_index_is_exact() {
         let page = r#"<a href="v7.10.0/"> <a href="v9.2.1/"> <a href="v10.1.0/"> <a href="v10.1.0/"> <a href="v10.1.0-rc/"> <a href="v08.0.0/">"#;
         assert_eq!(listing(page).unwrap(), ["10.1.0", "9.2.1"]);
         assert!(listing("no releases").is_err());
-        let good = format!("{}  exact.tar.xz\n", "a".repeat(64));
-        assert!(checksum(&good, "exact.tar.xz").is_ok());
-        assert!(checksum(&good.repeat(2), "exact.tar.xz").is_err());
-        assert!(checksum(&good, "tar.xz").is_err());
-        assert!(checksum(&good.replace('a', "g"), "exgct.tgr.xz").is_err());
         assert!(!supported("../1.2.3"));
     }
 }

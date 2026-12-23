@@ -54,7 +54,7 @@ fn cancelling_a_bad_cache_redownload_discards_the_partial_file() {
                 "Cancelling after {} bytes, source {:?}",
                 state.bytes, state.metadata_source
             );
-            assert_eq!(state.metadata_source, Some("GitHub release asset digest"));
+            assert_eq!(state.metadata_source, None);
             versions.cancel().unwrap();
             break;
         }
@@ -80,7 +80,7 @@ fn cancelling_a_bad_cache_redownload_discards_the_partial_file() {
 
 #[test]
 #[ignore = "Requires FLYENV_QDRANT_ARCHIVE=qdrant-<version>.tar.gz and GitHub metadata access"]
-fn verified_tarball_install_discover_and_remove_before_initialization() {
+fn tarball_install_discover_and_remove_before_initialization() {
     use std::{
         fs,
         path::PathBuf,
@@ -119,8 +119,8 @@ fn verified_tarball_install_discover_and_remove_before_initialization() {
         if state.state == TransferState::Installed {
             println!("{state:?}");
             assert_eq!(state.bytes, 0);
-            assert_eq!(state.metadata_source, Some("GitHub release asset digest"));
-            assert!(state.sha256.is_some());
+            assert_eq!(state.metadata_source, None);
+            assert_eq!(state.sha256, None);
             break;
         }
         assert!(
@@ -155,8 +155,8 @@ fn verified_tarball_install_discover_and_remove_before_initialization() {
 }
 
 #[test]
-#[ignore = "Checks the current digest status of the historical macOS 1.2.2 asset"]
-fn a_release_without_a_publisher_digest_cannot_authorize_its_own_cache() {
+#[ignore = "Downloads the historical macOS 1.2.2 asset without requiring a digest"]
+fn a_release_without_a_publisher_digest_downloads_directly() {
     use std::{
         fs,
         time::{Duration, Instant},
@@ -172,31 +172,27 @@ fn a_release_without_a_publisher_digest_cannot_authorize_its_own_cache() {
             .any(|r| r.version == "1.2.2")
     );
     let cache = temp.path().join("qdrant/cache/qdrant-1.2.2.tar.gz");
-    fs::write(&cache, b"untrusted contents").unwrap();
+    fs::write(&cache, b"invalid cache").unwrap();
     versions.install("1.2.2").unwrap();
-    let deadline = Instant::now() + Duration::from_secs(45);
+    let deadline = Instant::now() + Duration::from_secs(180);
     loop {
         let state = versions.progress().unwrap();
-        if state.state == TransferState::Error {
-            assert_eq!(state.bytes, 0);
-            assert!(
-                state.error.as_deref().unwrap().contains("no SHA-256"),
-                "{state:?}"
-            );
+        if state.state == TransferState::Installed {
+            assert!(state.bytes > 0);
+            assert_eq!(state.sha256, None);
             break;
         }
         assert!(
-            state.state == TransferState::Downloading && Instant::now() < deadline,
+            state.state != TransferState::Error && Instant::now() < deadline,
             "{state:?}"
         );
         std::thread::sleep(Duration::from_millis(100));
     }
-    assert_eq!(fs::read(cache).unwrap(), b"untrusted contents");
-    assert_eq!(
-        fs::read_dir(temp.path().join("qdrant/packages"))
-            .unwrap()
-            .count(),
-        0
+    assert_ne!(fs::read(cache).unwrap(), b"invalid cache");
+    assert!(
+        temp.path()
+            .join("qdrant/packages/qdrant-1.2.2/qdrant")
+            .is_file()
     );
 }
 
@@ -204,7 +200,6 @@ fn a_release_without_a_publisher_digest_cannot_authorize_its_own_cache() {
 #[test]
 #[ignore = "Fetches the live catalog, Qdrant 1.18.3 and the v0.2.13 dashboard from GitHub"]
 fn cold_download_after_rejecting_a_linked_cache_entry() {
-    use sha2::{Digest, Sha256};
     use std::{
         fs,
         os::unix::fs::symlink,
@@ -259,18 +254,12 @@ fn cold_download_after_rejecting_a_linked_cache_entry() {
     assert!(!archive.exists() && !dashboard.exists());
     let done = install();
     assert_eq!(done.state, TransferState::Installed);
-    assert_eq!(done.metadata_source, Some("GitHub release asset digest"));
+    assert_eq!(done.metadata_source, None);
     assert_eq!(done.bytes, 27_178_392);
-    let hash = |p| format!("{:x}", Sha256::digest(fs::read(p).unwrap()));
-    let expected = "0cb040a261035c316779bd7b4cca2e6ab39faf62640d6918bbbe320e2a9a6547";
-    assert_eq!(done.sha256.as_deref(), Some(expected));
-    assert_eq!(hash(archive), expected);
+    assert_eq!(done.sha256, None);
     assert_eq!(installations.installation_revision(), 1);
     assert!(row().installed && package.join("qdrant").is_file());
     assert!(done.warning.is_none());
-    assert_eq!(
-        hash(dashboard),
-        "46bb39569f46dd578a8060e91ce972e4feb92f1b2439fc4e63b1909e055914b7"
-    );
+    assert!(dashboard.is_file());
     assert!(package.join("static/index.html").is_file());
 }

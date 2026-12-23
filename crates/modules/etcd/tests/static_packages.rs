@@ -68,7 +68,7 @@ fn official_zip_install_scan_uninstall_reopen_and_retry() {
                         assert_eq!(progress.bytes, 0)
                     } else {
                         assert!(progress.bytes > 0);
-                        assert!(progress.sha256.is_some())
+                        assert_eq!(progress.sha256, None)
                     }
                     break;
                 }
@@ -120,8 +120,8 @@ fn official_zip_install_scan_uninstall_reopen_and_retry() {
 }
 
 #[test]
-#[ignore = "Requires an official etcd-X.Y.Z.zip and access to the publisher checksums"]
-fn cached_zip_must_match_publisher_and_active_member_cannot_be_removed() {
+#[ignore = "Requires an official etcd-X.Y.Z.zip"]
+fn cached_zip_install_and_active_member_cannot_be_removed() {
     use flyenv_module_api::service::{Phase, ServiceAction};
     use std::net::TcpListener;
     let source = std::path::PathBuf::from(std::env::var_os("FLYENV_TEST_ETCD_ZIP").unwrap());

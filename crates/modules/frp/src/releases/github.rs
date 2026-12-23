@@ -5,7 +5,7 @@ use regex::Regex;
 use reqwest::{Client, Response, StatusCode, redirect::Policy};
 use serde_json::Value;
 use std::{
-    sync::{Arc, LazyLock, Mutex, OnceLock},
+    sync::{Arc, LazyLock, Mutex},
     time::{Duration, Instant},
 };
 use tokio::{sync::OnceCell, task::JoinSet};
@@ -17,9 +17,6 @@ pub(super) struct Pin {
     pub version: String,
     pub size: Option<u64>,
     pub digest: Option<String>,
-    // Without a publisher digest a disk cache alone is not trusted. Only
-    // reuse the hash of a successful download during this metadata lifetime.
-    pub observed: OnceLock<String>,
 }
 
 pub(super) fn select(item: &Value) -> Option<Pin> {
@@ -48,7 +45,6 @@ pub(super) fn select(item: &Value) -> Option<Pin> {
         version: value.into(),
         size: Some(size),
         digest,
-        observed: OnceLock::new(),
     })
 }
 
@@ -91,7 +87,6 @@ pub(super) fn expanded(version: &str, html: &str) -> Option<Pin> {
         version: version.into(),
         size: None,
         digest,
-        observed: OnceLock::new(),
     })
 }
 
@@ -277,7 +272,6 @@ fn explicit_refresh_and_install_miss_requery_but_share_inflight_metadata() -> Re
                 version: format!("0.60.{}", calls.get()),
                 size: None,
                 digest: None,
-                observed: OnceLock::new(),
             }])
         };
         let first = shared(&slot, Query::Catalog, fetch()).await?;

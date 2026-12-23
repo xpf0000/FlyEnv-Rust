@@ -108,6 +108,32 @@ module.exports = async ({ root, w, js, until, wait }) => {
     assert.equal(await js(`document.querySelectorAll("${content} .line-content span[style]").length > 0`), true)
     await shot("git-" + tag + "-initial", [content + " article", content + " .code-block-wrapper", content + " .copy-btn-placeholder button"])
     const copyButton = content + " .copy-btn-placeholder button"
+    const branch = content + " article > ul:first-of-type"
+    const branchGeometry = await js(`(() => {
+      const list = document.querySelector(${literal(branch)})
+      const article = list.closest("article")
+      const range = document.createRange()
+      range.selectNodeContents(list.children[0].firstElementChild)
+      const line = range.getBoundingClientRect()
+      const first = list.children[0].querySelector(".code-block-wrapper").getBoundingClientRect()
+      const second = list.children[1].getBoundingClientRect()
+      return {
+        marker: getComputedStyle(list.children[0]).listStyleType,
+        indent: first.x - article.getBoundingClientRect().x,
+        titleToCode: first.y - list.children[0].getBoundingClientRect().y,
+        codeToNext: second.y - first.bottom,
+        firstLineX: line.x - article.getBoundingClientRect().x
+      }
+    })()`)
+    assert.deepEqual(branchGeometry, { marker: "none", indent: 32, titleToCode: 28, codeToNext: 24, firstLineX: 32 })
+    await js(`{
+      const list = document.querySelector(${literal(branch)})
+      const scroller = list.closest(".el-scrollbar__wrap")
+      const heading = [...list.closest("article").querySelectorAll("h2")].find(n => n.textContent === "Branching")
+      scroller.scrollTop = heading.getBoundingClientRect().y - scroller.getBoundingClientRect().y - 24
+    }`)
+    await shot("git-" + tag + "-branching", [branch, branch + " > li", branch + " .code-block-wrapper"])
+    await js(`document.querySelector(${literal(scrolling)}).scrollTop = 0`)
     const copyIcon = () => js(`document.querySelector(${literal(copyButton + " svg path")}).getAttribute("d")`)
     const originalIcon = await copyIcon()
     await clickAt(copyButton)

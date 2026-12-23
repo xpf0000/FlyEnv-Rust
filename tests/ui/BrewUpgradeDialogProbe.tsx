@@ -6,9 +6,20 @@ import { UpgradeDialog } from "../../src/components/VersionManager/brew/UpgradeD
 import { locale } from "../../src/lang"
 
 // Same inputs as tests/parity/original-renderer/upgrade-adapters.mjs, with no native operations.
-const cases = ["composer", "php", "zh", "patch", "many"] as const
+const cases = ["composer", "php", "zh", "patch", "many", "mariadb"] as const
 type Scenario = typeof cases[number]
 function preview(scenario: Scenario): BrewUpgradePreview {
+  if (scenario === "mariadb") {
+    const value = preview("composer")
+    const cellar = value.snapshot.identity.cellar
+    value.module = "mariadb"
+    Object.assign(value.snapshot, {
+      formula: "homebrew/core/mariadb", installedVersions: ["12.3.2"], availableVersion: "13.1.2",
+      kegs: [cellar + "/mariadb/12.3.2"], affectedRacks: [cellar + "/mariadb", cellar + "/mysql"],
+      conflicts: [{ formula: "homebrew/core/mysql", version: "9.6.0" }],
+    })
+    return value
+  }
   const composer = scenario === "composer"
   const module = composer ? "composer" : "php"
   const prefix = "/opt/homebrew"
@@ -50,7 +61,7 @@ function Probe() {
       <If when={!open()}>
         <Each of={cases} key={name => name}>
           {name => <Action label={name()} id={name()} onPress={() => {
-            locale.set(name() === "zh" ? "zh-CN" : "en")
+            locale.set(name() === "zh" || name() === "mariadb" ? "zh-CN" : "en")
             current.set(preview(name()))
             open.set(true)
           }} />}

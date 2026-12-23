@@ -1,8 +1,6 @@
 //! Original plugins/llamacpp/fork/release.ts and render/controller.ts.
 //! Keep immutable, trusted pins in memory only. Never accept an asset URL
 //! or checksum from the renderer or a previous installation manifest.
-mod promotion;
-
 use super::{Channel, LIMIT, Variant, valid};
 use flyenv_core::download::{network, parse_sha256, read_bounded};
 use flyenv_shared::{Error, Result, lock};
@@ -66,20 +64,14 @@ fn variant(tag: &str, asset: &Asset) -> Option<Variant> {
 
 // Stop only after matching a release with an actual arm64 Metal asset.
 // Nightly releases may occupy several full pages before the first stable tag.
-async fn pages<F, P>(
-    channel: Channel,
-    mut get: impl FnMut(u8) -> F,
-    mut promoted: impl FnMut(Release) -> P,
-) -> Result<Vec<Variant>>
+async fn pages<F>(channel: Channel, mut get: impl FnMut(u8) -> F) -> Result<Vec<Variant>>
 where
     F: Future<Output = Result<Vec<Release>>>,
-    P: Future<Output = Result<Option<Variant>>>,
 {
-    let mut promotion_error = None;
     for page in 1..=PAGE_LIMIT {
         let items = get(page).await?;
         if items.is_empty() {
-            return promotion_error.map_or_else(|| Ok(Vec::new()), Err);
+            return Ok(Vec::new());
         }
         let mut seen = BTreeSet::new();
         let mut rows = Vec::new();
@@ -87,21 +79,10 @@ where
             if release.draft || release.prerelease != (channel == Channel::Prerelease) {
                 continue;
             }
-            let direct = release
+            if let Some(row) = release
                 .assets
                 .iter()
-                .find_map(|asset| variant(&release.tag_name, asset));
-            let row = match direct {
-                None if channel == Channel::Stable => match promoted(release).await {
-                    Ok(row) => row,
-                    Err(error) => {
-                        promotion_error.get_or_insert(error);
-                        None
-                    }
-                },
-                _ => direct,
-            };
-            if let Some(row) = row
+                .find_map(|asset| variant(&release.tag_name, asset))
                 && seen.insert(row.release.clone())
             {
                 rows.push(row);
@@ -113,10 +94,7 @@ where
     }
     Err(Error::new(
         "catalogWindow",
-        promotion_error.map_or_else(
-            || "GitHub's release window contains no stable llama.cpp Metal build".into(),
-            |error| error.message,
-        ),
+        "GitHub's release window contains no stable llama.cpp Metal build",
     ))
 }
 
@@ -156,11 +134,9 @@ async fn load(channel: Channel) -> Result<Vec<Variant>> {
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(network)?;
-    let result = pages(
-        channel,
-        |page| api(&client, format!("{FEED}?per_page=100&page={page}")),
-        |release| promotion::resolve(&client, release),
-    )
+    let result = pages(channel, |page| {
+        api(&client, format!("{FEED}?per_page=100&page={page}"))
+    })
     .await;
     let Err(window) = &result else {
         return result;
@@ -176,11 +152,7 @@ async fn load(channel: Channel) -> Result<Vec<Variant>> {
         .assets
         .iter()
         .find_map(|asset| variant(&release.tag_name, asset));
-    let build = match selected {
-        Some(row) => Some(row),
-        None => promotion::resolve(&client, release).await?,
-    };
-    build.map(|row| vec![row]).ok_or_else(|| window.clone())
+    selected.map(|row| vec![row]).ok_or_else(|| window.clone())
 }
 
 pub(super) type Rows = Arc<Vec<Variant>>;
@@ -292,78 +264,23 @@ mod tests {
                     _ => panic!("extra page"),
                 }
             };
-            assert_eq!(
-                pages(Channel::Stable, get, |_| async { Ok(None) }).await?[0].release,
-                "b4000"
-            );
+            assert_eq!(pages(Channel::Stable, get).await?[0].release, "b4000");
             assert!(
-                pages(
-                    Channel::Prerelease,
-                    |page| async move {
-                        assert_eq!(page, 1);
-                        Ok(vec![release(false)])
-                    },
-                    |_| async { Ok(None) }
-                )
+                pages(Channel::Prerelease, |page| async move {
+                    assert_eq!(page, 1);
+                    Ok(vec![release(false)])
+                })
                 .await?
                 .is_empty()
             );
             let n = Cell::new(0);
-            let exhausted = pages(
-                Channel::Stable,
-                |i| {
-                    n.set(i);
-                    async { Ok(vec![release(true)]) }
-                },
-                |_| async { Ok(None) },
-            )
+            let exhausted = pages(Channel::Stable, |i| {
+                n.set(i);
+                async { Ok(vec![release(true)]) }
+            })
             .await;
             assert_eq!(exhausted.unwrap_err().code, "catalogWindow");
             assert_eq!(n.get(), PAGE_LIMIT);
-            Ok(())
-        })
-    }
-    #[test]
-    fn bad_promotion_does_not_hide_a_direct_official_release() -> Result<()> {
-        flyenv_core::download::runtime()?.block_on(async {
-            let get = |_| async {
-                let broken = Release {
-                    tag_name: "v1.2.0".into(),
-                    assets: Vec::new(),
-                    ..release(false)
-                };
-                Ok(vec![broken, release(false)])
-            };
-            let rows = pages(Channel::Stable, get, |_| async {
-                Err(Error::new("checksum", "bad pointer"))
-            })
-            .await?;
-            assert_eq!(rows[0].release, "b4000");
-            Ok(())
-        })
-    }
-    #[test]
-    fn invalid_pointer_does_not_suppress_latest_fallback_at_the_window_limit() -> Result<()> {
-        flyenv_core::download::runtime()?.block_on(async {
-            let get = |page| async move {
-                let row = if page == 1 {
-                    Release {
-                        tag_name: "v1.2.0".into(),
-                        assets: Vec::new(),
-                        ..release(false)
-                    }
-                } else {
-                    release(true)
-                };
-                Ok(vec![row])
-            };
-            let error = pages(Channel::Stable, get, |_| async {
-                Err(Error::new("checksum", "bad pointer"))
-            })
-            .await
-            .unwrap_err();
-            assert_eq!(error.code, "catalogWindow");
-            assert_eq!(error.message, "bad pointer");
             Ok(())
         })
     }

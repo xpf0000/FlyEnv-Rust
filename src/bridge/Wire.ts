@@ -281,6 +281,10 @@ export interface BrewIdentity {
   cellar: string
   arch: string
 }
+export interface BrewLinkConflict {
+  formula: string
+  version: string
+}
 export interface BrewFormulaSnapshot {
   identity: BrewIdentity
   formula: string
@@ -289,6 +293,7 @@ export interface BrewFormulaSnapshot {
   availableVersion: string
   kegs: string[]
   affectedRacks: string[]
+  conflicts?: BrewLinkConflict[]
   pinned: boolean
   outdated: boolean
   eligible: boolean
@@ -339,6 +344,7 @@ export interface BrewUpgradeRequest {
   session: BrewSession
   previewId: string
   keepOldVersions: boolean
+  unlinkConflicts?: boolean
 }
 export interface RelatedRemoval {
   bin: string

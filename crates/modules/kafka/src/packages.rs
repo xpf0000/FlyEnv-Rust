@@ -73,7 +73,7 @@ fn active(progress: &Progress) -> bool {
 }
 
 // The shared counter tracks bytes. The plugin reports completion only
-// after the checksum, extraction and atomic publication all succeeded.
+// after extraction and atomic publication succeeded.
 fn present(mut row: Progress) -> Progress {
     row.percent = match row.state {
         TransferState::Installed => Some(100.0),

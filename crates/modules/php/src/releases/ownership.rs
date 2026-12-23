@@ -3,7 +3,6 @@ use super::*;
 #[derive(Serialize, Deserialize)]
 struct Receipt {
     url: String,
-    sha256: [String; 2],
     directory: (u64, u64),
     programs: [Fingerprint; 2],
 }
@@ -19,10 +18,9 @@ fn programs(dir: &Path) -> Result<[Fingerprint; 2]> {
     Ok([identity(FPM)?, identity(CLI)?])
 }
 
-pub(super) fn record(dir: &Path, version: &str, sha256: [String; 2]) -> Result<()> {
+pub(super) fn record(dir: &Path, version: &str) -> Result<()> {
     let receipt = Receipt {
         url: url(version),
-        sha256,
         directory: directory_id(dir)?,
         programs: programs(dir)?,
     };
@@ -38,10 +36,6 @@ pub(super) fn snapshot(packages: &Path, dir: &Path, version: &str) -> Result<Str
     let data: Receipt = serde_json::from_str(&import_config(&receipt)?).map_err(|_| changed())?;
     if data.url != url(version)
         || data.directory != directory
-        || !data
-            .sha256
-            .iter()
-            .all(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
         || data.programs != programs(dir)?
         || Fingerprint::read(&receipt)? != before
     {

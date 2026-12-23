@@ -61,11 +61,21 @@
         "stage": "post",
         "status": "RESOLVED",
         "resolution": "Independent post-review found no blocker or high-priority defect in the implementation or its targeted verification."
+      },
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "The output-format Select popup, search field, and option rows now use the existing Tools theme. Independent follow-up review approved the fix after inspecting 800- and 1200-point popup screenshots and tests covering open, Escape close, and format selection."
+      },
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "JSON Minify output became visually blank after switching format because the native Editor retained stale viewport/selection state. Remounting the output Editor on JSON Minify transitions resets that state. The focused regression verifies distinct pretty-printed input remains unchanged, minified output appears, the output remains editable, and switching back to JSON works. AppKit screenshots at 800 and 1200 points confirm rendered output. Independent targeted post-review approved the remount behavior and found no remaining issue."
       }
     ],
     "platformRuns": {
       "macos": {
-        "command": "PATH=\"$HOME/.cargo/bin:$PATH\" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-converter-goal",
+        "command": "PATH=\"$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH\" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-minify-final",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-json.md"
       }

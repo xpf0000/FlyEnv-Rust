@@ -44,8 +44,11 @@ test("Encrypt Decrypt Text keeps independent inputs, algorithm selectors and dec
   expect(app.layout("id:encrypt-decrypt-text-decrypt-card")!.y).toBe(
     app.layout("id:encrypt-decrypt-text-encrypt-card")!.y,
   )
-  expect(app.layout("id:encrypt-decrypt-text-encrypt-card")!.width).toBeGreaterThan(320)
-  expect(app.layout("id:encrypt-decrypt-text-encrypt-card")!.width).toBeLessThan(340)
+  const content = app.layout("id:encrypt-decrypt-text-scroll")!
+  const encrypt = app.layout("id:encrypt-decrypt-text-encrypt-card")!
+  const decrypt = app.layout("id:encrypt-decrypt-text-decrypt-card")!
+  expect(Math.abs(encrypt.x - content.x)).toBeLessThan(1)
+  expect(Math.abs(decrypt.x + decrypt.width - content.x - content.width)).toBeLessThan(1)
   await app.setViewport(800, 900)
   await app.press("id:encrypt-decrypt-text-test-zh-dark")
   await app.waitFor("text:加密/解密文本")

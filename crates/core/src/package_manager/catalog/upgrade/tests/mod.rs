@@ -290,3 +290,16 @@ fn third_party_tap_must_match_each_receipt_even_when_the_short_name_is_outdated(
     .unwrap();
     assert_eq!(current.reason.as_deref(), Some("latest"));
 }
+
+#[test]
+fn exact_keg_overrides_outdated_but_revision_is_an_update() {
+    let (_root, id) = fixture();
+    let mut item = info();
+    item["versions"]["stable"] = json!("8.5.7");
+    assert!(row(&id, &item).eligible);
+    item["revision"] = json!(0);
+    let current = row(&id, &item);
+    assert!(!current.eligible && !current.outdated);
+    assert_eq!(current.reason.as_deref(), Some("latest"));
+    require_multiple(current).unwrap();
+}

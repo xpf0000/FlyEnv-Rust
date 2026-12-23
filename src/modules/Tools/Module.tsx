@@ -2,21 +2,21 @@ import { createFileInfoTool } from "./FileInfo"
 import { createSslTool } from "./SSLMake"
 import { createSystemEnvTool } from "./SystemEnv"
 import { base64FileTool } from "./Base64FileConverter"
-import { Image, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX, type KeyEvent } from "nsh"
+import { Image, LayoutAnimation, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX, type KeyEvent } from "nsh"
 import { Button, Dialog, Input } from "nsh/base"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import { Action, confirm, Empty, faint, outline, row } from "../../components/UI"
+import { Action, button, confirm, Empty, Glyph, IconButton, outline, row, Tip } from "../../components/UI"
 import type { ModuleDefinition } from "../../core/AppModules"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang"
 import urlIcon from "../../../assets/icons/tools/url.svg"
+import caretRight from "../../../assets/icons/element-plus/CaretRight.svg"
 import { createCapturerTool } from "./Capturer"
 import { captureRequest } from "./CapturerClient"
 import { chmodCalculatorTool } from "./ChmodCalculator"
 import { gitCheatsheetTool, regexCheatsheetTool } from "./Cheatsheets"
 import { createBase64Tool, createUriTool, createUrlTool } from "./Converter"
-import { createImageCompressTool } from "./ImageCompress/Index"
 import { createEscapeHtmlTool } from "./EscapeHTML"
 import { createEncryptDecryptTextTool } from "./EncryptDecryptText"
 import { createJwtTool } from "./JWT"
@@ -24,9 +24,9 @@ import { createRegexTester } from "./RegexTester/Index"
 import { createRsaTool } from "./RSAKeyGenerator"
 import { createHashTextTool } from "./HashText"
 import { httpStatusCodesTool } from "./HttpStatusCodes"
+import { createImageCompressTool } from "./ImageCompress/Index"
 import { createKeycodeInfoTool } from "./KeycodeInfo"
 import { createJsonConverterTool } from "./JsonConverter"
-import { LegacyToolsImport } from "./LegacyImport"
 import { createMimeTypesTool } from "./MimeTypes"
 import { createQrTool } from "./QRCodeGenerator"
 import { createWifiQrTool } from "./WifiQRCodeGenerator"
@@ -52,7 +52,8 @@ export function createToolsModule(): ModuleDefinition {
   type Tool = (typeof definitions)[number]
   const active = signal<string | undefined>(undefined)
   const search = signal("")
-  const expanded = signal(true)
+  const expanded = signal<boolean | undefined>(undefined)
+  const collapsedGroups = signal<string[]>([])
   const custom = signal<CustomTools | null>(null)
   const editor = signal<CustomTool | null>(null)
   const draftLabel = signal("")
@@ -209,20 +210,29 @@ export function createToolsModule(): ModuleDefinition {
       </Dialog>
   }
 
-  function Card(p: { tool: AnyTool; prefix: string }) {
+  function FavoriteButton(p: { id: string; toolId: string; card?: boolean }) {
+    const isFavorite = () => liked(p.toolId)
+    const label = () => tr(isFavorite() ? "unfavorite" : "favorite")
+    return <Button testID={p.id} accessibilityLabel={label()} selected={isFavorite()}
+      tooltip={<Tip text={label()} />} disabled={busy() || !custom()} onPress={() => like(p.toolId)}
+      class={button + " size-8 shrink-0" + (p.card
+        ? " absolute left-1 top-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        : "")}>
+      <Glyph name={isFavorite() ? "StarFilled" : "Star"} size={isFavorite() ? 24 : 20} success={isFavorite()} />
+    </Button>
+  }
+
+  function Card(p: { tool: AnyTool; prefix: string; width: number }) {
     const custom = (): CustomTool | undefined => "custom" in p.tool ? p.tool.custom : undefined
-    return <View class={outline + " min-w-[158px] flex-1 max-w-[230px] p-2 relative"}>
+    return <View class="group relative h-[107px] min-w-0 shrink-0 bg-card hover:shadow-lg" style={{ width: p.width }}>
       <Button testID={p.prefix + "-" + p.tool.id} onPress={() => open(p.tool.id)}
-        class="min-h-20 items-center justify-center gap-2 rounded hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+        class="h-full min-w-0 items-center justify-center gap-2 px-3 focus-visible:ring-2 focus-visible:ring-ring">
         <Image src={p.tool.icon} class="size-[30px] tint-foreground" />
         <Text class="text-sm text-foreground" style={{ numberOfLines: 1 }}>{p.tool.label()}</Text>
       </Button>
+      <FavoriteButton id={p.prefix + "-favorite-" + p.tool.id} toolId={p.tool.id} card />
       <If when={!!custom()}>
         <View class="absolute right-3 top-3 flex-row gap-1">
-          <Button testID={p.prefix + "-favorite-" + p.tool.id} accessibilityLabel={liked(p.tool.id) ? tr("unfavorite") : tr("favorite")}
-            disabled={busy()} onPress={() => like(p.tool.id)} class="size-6 items-center justify-center rounded hover:bg-accent">
-            <Text class="text-sm text-foreground">{liked(p.tool.id) ? "★" : "☆"}</Text>
-          </Button>
           <Button testID={p.prefix + "-edit-" + p.tool.id} accessibilityLabel={tr("editTool")}
             disabled={busy()} onPress={() => editCustom(custom())} class="size-6 items-center justify-center rounded hover:bg-accent">
             <Text class="text-xs text-foreground">✎</Text>
@@ -236,52 +246,80 @@ export function createToolsModule(): ModuleDefinition {
     </View>
   }
 
-  function AsideGroup(p: { label: string; tools: AnyTool[]; prefix: string }) {
-    return <View class="gap-1">
-      <Text class={faint}>{p.label}</Text>
-      <Each of={p.tools} key={tool => tool.id}>
-        {item => <Button testID={p.prefix + "-" + item().id} selected={active() === item().id}
-          class="min-h-8 flex-row items-center gap-2 rounded px-2 hover:bg-accent selected:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-          onPress={() => open(item().id)}>
-          <Image src={item().icon} class="size-4 tint-foreground" />
-          <Text class="min-w-0 flex-1 text-sm text-foreground" style={{ numberOfLines: 1 }}>{item().label()}</Text>
-        </Button>}
-      </Each>
+  function AsideGroup(p: { category: string; tools: AnyTool[]; prefix: string }) {
+    const isExpanded = () => !collapsedGroups().includes(p.category)
+    const toggle = () => collapsedGroups.set(isExpanded()
+      ? [...collapsedGroups(), p.category]
+      : collapsedGroups().filter(category => category !== p.category))
+    return <View>
+      <View class="h-[30px] flex-row items-center">
+        <Button testID={"tools-group-" + p.category} accessibilityLabel={tr(p.category)}
+          expanded={isExpanded()} class={button + " h-full w-6 shrink-0"} onPress={toggle}>
+          <Image src={caretRight} class={"size-3 tint-muted-foreground" + (isExpanded() ? " rotate-90" : "")} />
+        </Button>
+        <Text class="text-sm text-muted-foreground">{tr(p.category)}</Text>
+      </View>
+      <If when={isExpanded()}>
+        <Each of={p.tools} key={tool => tool.id}>
+          {item => <Button testID={p.prefix + "-" + item().id} selected={active() === item().id}
+            class="h-[30px] flex-row items-center gap-3 pl-[42px] hover:bg-accent selected:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            onPress={() => open(item().id)}>
+            <Image src={item().icon} class="size-[15px] shrink-0 tint-foreground" />
+            <Text class="min-w-0 flex-1 text-sm text-foreground" style={{ numberOfLines: 1 }}>{item().label()}</Text>
+          </Button>}
+        </Each>
+      </If>
     </View>
   }
 
   function Page() {
     const keyboardHandler = () => editor() ? undefined : selected()?.onKeyDown
-    const hasAside = () => expanded() && windowSize().width >= 1000
-    return <View testID="tools-page" onKeyDown={keyboardHandler()} class="min-w-0 flex-1 flex-row gap-3">
+    const catalogWidth = signal(0)
+    const columnCount = () => {
+      const width = windowSize().width
+      if (width >= 1536) return 5
+      if (width >= 1280) return 4
+      return width >= 1024 ? 3 : 2
+    }
+    const tileWidth = () => Math.max(0, Math.floor((catalogWidth() - 16 * (columnCount() - 1)) / columnCount()))
+    const hasAside = () => expanded() ?? (windowSize().width >= 1000)
+    const toggleAside = () => {
+      if (!reduceMotion())
+        LayoutAnimation.configureNext({ duration: 300, update: { type: "easeInEaseOut" } })
+      expanded.set(!hasAside())
+    }
+    // Main supplies 20 pt top/bottom and 14/22 pt side insets.
+    // The original Tools card starts 8 pt from the top and ends at the bottom.
+    return <View testID="tools-page" onKeyDown={keyboardHandler()} class="-mt-3 -mb-5 -mr-2 min-h-0 min-w-0 flex-1 flex-row overflow-hidden rounded border border-border bg-card p-3">
       <If when={hasAside()}>
-        <Scroll class={outline + " w-52 shrink-0"}>
-          <View class="gap-2 p-3">
-            <Text class="py-2 text-xl font-semibold text-foreground">{tr("directory")}</Text>
+        <Scroll testID="tools-directory" class="min-h-0 w-60 shrink-0">
+          <View class="px-3">
+            <Text class="pb-6 pt-4 text-center text-3xl font-bold leading-9 text-tools-directory-heading">{tr("directory").toUpperCase()}</Text>
             <If when={favoriteTools().length > 0}>
-              <AsideGroup label={tr("favorites")} tools={favoriteTools()} prefix="tools-aside-favorite" />
+              <AsideGroup category="favorites" tools={favoriteTools()} prefix="tools-aside-favorite" />
             </If>
             <If when={!!custom()?.items.length}>
-              <AsideGroup label={tr("custom")} prefix="tools-aside" tools={customDefinitions()} />
+              <AsideGroup category="custom" prefix="tools-aside" tools={customDefinitions()} />
             </If>
-            <Each of={["crypto", "converter", "web", "code", "development", "images"].filter(category => definitions.some(tool => tool.category === category))} key={category => category}>
-              {category => <AsideGroup label={tr(category())} prefix="tools-aside"
+            <Each of={["code", "development", "crypto", "converter", "web", "images"].filter(category => definitions.some(tool => tool.category === category))} key={category => category}>
+              {category => <AsideGroup category={category()} prefix="tools-aside"
                 tools={definitions.filter(tool => tool.category === category())} />}
             </Each>
           </View>
         </Scroll>
       </If>
-      <View class="min-w-0 flex-1 gap-3">
-        <View class={row + " flex-wrap"}>
-          <If when={windowSize().width >= 1000}>
-            <Action id="tools-fold" label={expanded() ? t("collapse") : t("expand")} onPress={() => expanded.set(!expanded())} />
-          </If>
-          <Action id="tools-home" label={tr("all")} onPress={() => { active.set(undefined); search.set("") }} />
-          <Action id="tools-add" label={tr("addTool")} onPress={() => editCustom()} />
-          <LegacyToolsImport client={client} disabled={busy()} builtInIds={definitions.map(tool => tool.id)} onImported={result => { if (alive) custom.set(result) }} />
-          <Input testID="tools-search" placeholder={tr("search")} accessibilityLabel={tr("search")}
-            class="h-8 min-w-36 flex-1 rounded border border-input bg-background px-2 text-sm text-foreground"
+      <View testID="tools-workspace" class="min-h-0 min-w-0 flex-1 overflow-hidden bg-tools-workspace p-4">
+        <View testID="tools-toolbar" class="shrink-0 flex-row items-center pb-4">
+          <View class="shrink-0 flex-row items-center gap-2">
+            <IconButton id="tools-fold" name={hasAside() ? "Fold" : "Expand"} size={24}
+              label={hasAside() ? t("collapse") : t("expand")} onPress={toggleAside} />
+            <IconButton id="tools-home" name="host" size={24} label={tr("all")}
+              onPress={() => { active.set(undefined); search.set("") }} />
+          </View>
+          <Input testID="tools-search" accessibilityLabel={tr("search")}
+            class="ml-4 mr-2 h-8 min-w-0 flex-1 rounded border border-input bg-card px-2 text-sm text-foreground"
             value={search()} onChange={({ value }) => { search.set(value); if (value) active.set(undefined) }} />
+          <IconButton id="tools-add" name="Plus" size={24} label={tr("addTool")} onPress={() => editCustom()} />
         </View>
         <If when={!!error()}>
           <View class={row}>
@@ -290,25 +328,24 @@ export function createToolsModule(): ModuleDefinition {
           </View>
         </If>
         <If when={!!selected()} else={<Scroll class="min-h-0 flex-1">
-          <View class="gap-3">
+          <View testID="tools-catalog" onLayout={({ bounds }) => catalogWidth.set(bounds.size.width)}>
             <If when={featured().length > 0}>
-              <Text class="text-base font-semibold text-foreground">{tr("favorites")}</Text>
-              <View class={row + " flex-wrap"}>
-                <Each of={featured()} key={tool => tool.id}>{item => <Card tool={item()} prefix="tools-featured" />}</Each>
+              <Text class="py-3 text-sm text-foreground">{tr("favorites")}</Text>
+              <View class="flex-row flex-wrap gap-4">
+                <Each of={featured()} key={tool => tool.id}>{item => <Card tool={item()} prefix="tools-featured" width={tileWidth()} />}</Each>
               </View>
             </If>
-            <Text class="text-base font-semibold text-foreground">{tr("all")}</Text>
-            <View class={row + " flex-wrap"}>
-              <Each of={filtered()} key={tool => tool.id}>{item => <Card tool={item()} prefix="tools-open" />}</Each>
+            <Text class="py-3 text-sm text-foreground">{tr("all")}</Text>
+            <View class="flex-row flex-wrap gap-4">
+              <Each of={filtered()} key={tool => tool.id}>{item => <Card tool={item()} prefix="tools-open" width={tileWidth()} />}</Each>
             </View>
             <If when={!filtered().length}><Empty label={tr("noTools")} /></If>
           </View>
         </Scroll>}>
-          <View class={row + " justify-between"}>
-            <Text class="text-base font-semibold text-foreground">{selected()?.label()}</Text>
+          <View testID="tools-detail-header" class="h-[55px] shrink-0 flex-row items-center gap-2">
+            <Text testID="tools-detail-title" class="min-w-0 shrink text-xl text-foreground">{selected()?.label()}</Text>
             <If when={active() !== "SystemEnv"}>
-              <Action id="tools-favorite" label={liked(active() ?? "") ? tr("unfavorite") : tr("favorite")}
-                disabled={busy() || !custom()} onPress={() => { const tool = selected(); if (tool) like(tool.id) }} />
+              <FavoriteButton id="tools-favorite" toolId={active() ?? ""} />
             </If>
             <If when={active() === ssl.id}><ssl.Header /></If>
           </View>

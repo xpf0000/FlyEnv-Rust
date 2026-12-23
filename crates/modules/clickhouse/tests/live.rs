@@ -305,12 +305,7 @@ fn verified_release_is_published_and_removed_without_data() {
                 status.bytes, status.sha256
             );
             assert_eq!(cached.is_some(), status.bytes == 0);
-            if cfg!(target_arch = "aarch64") {
-                assert_eq!(
-                    status.sha256.as_deref(),
-                    Some("3e7aad1eb247b637646bc0ee7f1ea5e250942bd498319fd0f01f235255394738")
-                );
-            }
+            assert_eq!(status.sha256, None);
             break;
         }
         assert!(

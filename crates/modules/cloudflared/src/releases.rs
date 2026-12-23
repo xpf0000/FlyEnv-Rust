@@ -1,25 +1,19 @@
 //! Official Cloudflared macOS releases and their exact packaged contents.
-use super::discovery::{parse_version, probe_in};
 use flyenv_core::{
     download::{
         InstallContext,
-        github_release::{self, Pins, Source},
+        github_release::{self, Source},
         managed_zip::{Publisher, RECEIPT},
     },
     files::checked_private_file,
 };
-use flyenv_platform::command::isolated_output;
 use flyenv_shared::{
     Error, Result,
     archive::{Format, unpack_cancellable},
 };
-use reqwest::{Client, Response};
 use std::{
     fs,
-    io::{self, Read},
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 const FILES: [&str; 1] = ["cloudflared"];
@@ -38,13 +32,11 @@ const SOURCE: Source = Source {
 };
 
 #[derive(Default)]
-pub(super) struct CloudflaredRelease(Pins);
+pub(super) struct CloudflaredRelease;
 
 impl Publisher for CloudflaredRelease {
     const BIN: &'static str = "cloudflared";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tgz");
-    const METADATA_SOURCE: &'static str = "Cloudflared GitHub asset digest";
-    type Asset = u64;
 
     fn url(version: &str) -> String {
         SOURCE.url(version)
@@ -56,17 +48,6 @@ impl Publisher for CloudflaredRelease {
 
     fn valid(version: &str) -> bool {
         github_release::valid(version)
-    }
-
-    async fn verified_asset(&self, client: &Client, version: &str) -> Result<(u64, String)> {
-        if !Self::valid(version) {
-            return Err(Error::new("version", "Invalid Cloudflared release version"));
-        }
-        SOURCE.verified_asset(&self.0, client, version).await
-    }
-
-    async fn asset(client: &Client, id: u64) -> Result<Response> {
-        SOURCE.asset(client, id).await
     }
 
     fn extract(
@@ -98,29 +79,6 @@ impl Publisher for CloudflaredRelease {
         tree.to_owned()
     }
 
-    fn verify(ctx: &InstallContext, root: &Path, version: &str) -> Result<()> {
-        ctx.ensure_active()?;
-        check_entries(root, false)?;
-        for file in FILES {
-            checked_private_file(&root.join(file), root)?;
-        }
-        let bin = root.join(Self::BIN);
-        require_macos_executable(&bin)?;
-        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
-        let (_work, mut command) = probe_in(&bin, root)?;
-        let output = isolated_output(&mut command, Duration::from_secs(12), || {
-            ctx.ensure_active().map_err(io::Error::other)
-        });
-        ctx.ensure_active()?;
-        if parse_version(output?)? != version {
-            return Err(Error::new(
-                "version",
-                "Executable does not report the selected Cloudflared release",
-            ));
-        }
-        Ok(())
-    }
-
     fn check_removal(root: &Path) -> Result<()> {
         check_entries(root, true)
     }
@@ -147,29 +105,12 @@ fn check_entries(root: &Path, installed: bool) -> Result<()> {
     Ok(())
 }
 
-fn require_macos_executable(bin: &Path) -> Result<()> {
-    let mut header = [0; 16];
-    fs::File::open(bin)?.read_exact(&mut header)?;
-    let cpu = if cfg!(target_arch = "aarch64") {
-        [0x0c, 0, 0, 1]
-    } else {
-        [0x07, 0, 0, 1]
-    };
-    if header[..4] != [0xcf, 0xfa, 0xed, 0xfe]
-        || header[4..8] != cpu
-        || header[12..16] != [2, 0, 0, 0]
-    {
-        return Err(Error::new(
-            "architecture",
-            "Cloudflared archive contains an executable for another format or architecture",
-        ));
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
+    use super::super::discovery::{parse_version, probe_in};
     use super::*;
+    use flyenv_platform::command::isolated_output;
+    use std::{os::unix::fs::PermissionsExt, time::Duration};
     #[test]
     fn release_uses_tunnel_catalog_but_cli_repository_and_exact_tag() {
         assert_eq!(SOURCE.app, "cloudflare-tunnel");
@@ -199,16 +140,11 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Requires a locally verified official archive and GitHub release metadata"]
+    #[ignore = "Requires a local official archive"]
     fn offline_official_cli() -> Result<()> {
         let source = PathBuf::from(std::env::var_os("FLYENV_CLOUDFLARED_FIXTURE").unwrap());
-        let metadata = fs::read(source.join("release.json"))?;
         let version = "2026.12.0";
-        let (_asset, digest) = SOURCE.resolve(version, &metadata)?;
         let archive = source.join("cloudflared.tgz");
-        use sha2::{Digest, Sha256};
-        let actual = format!("{:x}", Sha256::digest(fs::read(&archive)?));
-        assert_eq!(actual, digest.trim_start_matches("sha256:"));
         let staging = tempfile::tempdir()?;
         let tree = unpack_cancellable(
             &archive,
@@ -220,7 +156,6 @@ mod tests {
         let dir = CloudflaredRelease::root(tree.path(), version);
         check_entries(&dir, false)?;
         let bin = dir.join("cloudflared");
-        require_macos_executable(&bin)?;
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
         let (_private, mut probe) = probe_in(&bin, &dir)?;
         let output = isolated_output(&mut probe, Duration::from_secs(10), || Ok(()))?;

@@ -7,6 +7,12 @@ import { icon } from "../../UI/icons"
 
 registerMessages("brewUpgradeDialog", {
   confirm: ["Confirm update", "确认更新"],
+  unlink: ["Unlink and update", "解除链接并更新"],
+  conflict: ["Conflicting Homebrew links", "Homebrew 命令链接冲突"],
+  effect: [
+    "Updating will remove the global command links listed above. The packages and data stay installed, but terminal commands may change. Links will not be restored automatically if the update fails.",
+    "更新前将解除以上软件包的全局命令链接。软件和数据会保留，但终端命令可能受影响。即使更新失败，也不会自动恢复链接。",
+  ],
   warning: [
     "Updating first stops related services and may change the version and installation path. You must manually update configuration files, extensions, environment variables and other related settings, and start services yourself. Continue?",
     "更新会先停止相关服务，并可能改变版本和安装路径。更新后的配置文件、扩展及环境变量等关联设置需要您手动处理，服务也需要手动启动。是否继续？",
@@ -47,6 +53,8 @@ export function UpgradeDialog(p: {
   const keep = signal(true)
   const expanded = signal(false)
   const { snapshot, targets } = p.preview
+  const conflicts = snapshot.conflicts?.map(item => item.formula + " " + item.version).join(", ") ?? ""
+  const confirmLabel = () => conflicts ? t("brewUpgradeDialog.unlink") : t("brewUpgradeDialog.confirm")
   const selected = rack(snapshot.formula)
   const others = snapshot.affectedRacks.map(rack).filter(name => name !== selected)
   const impact = () => t("brewUpgradeDialog.impact") + " (" + others.length + ")"
@@ -75,6 +83,13 @@ export function UpgradeDialog(p: {
       </View>
       <Scroll testID="brew-upgrade-content" style={{ maxHeight: windowSize().height * 0.85 - 40.5 - 48 - 3 * 16 }}>
         <View>
+          <If when={!!conflicts}>
+            <View class="mb-4">
+              <Text testID="brew-link-conflict" class={warning + " font-semibold"} style={line}>{t("brewUpgradeDialog.conflict")}</Text>
+              <Text class={body} style={line}>{conflicts}</Text>
+              <Text class={warning} style={paragraph()}>{t("brewUpgradeDialog.effect")}</Text>
+            </View>
+          </If>
           <Text testID="brew-upgrade-warning" class={body + " mb-4"} style={paragraph()}>{t("brewUpgradeDialog.warning")}</Text>
           <Checkbox testID="brew-upgrade-keep" accessibilityLabel={t("brewUpgradeDialog.keep")}
             checked={keep()} onChange={({ checked }) => keep.set(checked === true)}
@@ -120,9 +135,9 @@ export function UpgradeDialog(p: {
           class={action + " border-border"} onPress={() => finish(false)}>
           <Text class={body + " font-medium"}>{t("cancel")}</Text>
         </Button>
-        <Button testID="brew-upgrade-confirm" accessibilityLabel={t("brewUpgradeDialog.confirm")}
+        <Button testID="brew-upgrade-confirm" accessibilityLabel={confirmLabel()}
           class={action + " border-primary bg-primary hover:bg-primary-hover"} onPress={() => finish(true)}>
-          <Text class="text-sm font-medium text-primary-foreground">{t("brewUpgradeDialog.confirm")}</Text>
+          <Text class="text-sm font-medium text-primary-foreground">{confirmLabel()}</Text>
         </Button>
       </View>
     </Dialog>
