@@ -12,3 +12,5 @@
 | 专属操作、契约、插件 | src/fork/BaseManager → 对应模块导出的方法和参数，结合 PHP 扩展等消费者。比较 src/helper-go/contract、scripts/helper-contract-check.ts、src/main/core/PluginWorkerRegistry、test/plugin-worker-lifecycle.test.ts 的权限和代次。 |
 
 原版模块约束在 .codex/skills/flyenv-module-boundaries，失败规则在 docs/skills/flyenv-failure-boundaries。查 scripts/ 与 package.json 中各项专项脚本，必要时 git log --all --diff-filter=D -- 寻找已移除的测试。
+
+沿上表反查 Rust 正式入口继承的默认副作用，按[双向行为门禁](../../../../docs/v1/migration/README.md#双向行为门禁)区分原版源码、起点存量和明确授权。

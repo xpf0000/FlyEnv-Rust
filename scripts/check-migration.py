@@ -8,10 +8,11 @@ import subprocess
 import sys
 
 import migration_acceptance as acceptance
+import migration_parity as parity
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = ROOT / "docs/v1"
-BASELINE = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
+BASELINE = parity.BASELINE
 BEHAVIOR_DIRECTORY = Path("docs/v1/migration")
 MAX_BEHAVIOR_FILE_KIB = 32
 MAX_BEHAVIOR_FILE_BYTES = MAX_BEHAVIOR_FILE_KIB * 1024
@@ -178,7 +179,7 @@ def check_behaviors(items, sources, root):
             raise ValueError(f"{name}: {error}") from error
 
 
-def load_behaviors(root):
+def load_behaviors(root, locations=None):
     old_tracker = root / BEHAVIOR_DIRECTORY.parent / "MIGRATION-TRACKER.json"
     require(not old_tracker.exists() and not old_tracker.is_symlink(),
             f"{old_tracker.relative_to(root)}: put behavior records in {BEHAVIOR_DIRECTORY}/ by work package")
@@ -194,13 +195,15 @@ def load_behaviors(root):
         require(record.stat().st_size <= MAX_BEHAVIOR_FILE_BYTES,
                 f"{relative}: exceeds {MAX_BEHAVIOR_FILE_KIB} KiB, split this package by topic")
         try:
-            entries = json.loads(record.read_text(encoding="utf-8"))
+            entries = json.loads(record.read_text(encoding="utf-8"), object_pairs_hook=acceptance.read_unique)
         except ValueError as error:
             raise ValueError(f"{relative}: {error}") from error
         require(isinstance(entries, list) and entries, f"{relative}: expected a nonempty behavior array")
         for item in entries:
             require(isinstance(item, dict) and item.get("acceptance") == f"docs/v1/modules/{package}.md",
                     f"{relative}: record must refer to docs/v1/modules/{package}.md")
+        if locations is not None:
+            locations.update({i["id"]: str(relative) for i in entries})
         behaviors.extend(entries)
     return behaviors
 
@@ -228,7 +231,7 @@ def check_mailpit_fields(vue, typescript):
 
 
 def check(original, target=None):
-    tree = subprocess.check_output(["git", "-C", original, "ls-tree", "-rzl", BASELINE])
+    tree = parity.git(original, "ls-tree", "-rzl", BASELINE)
     sources = set()
     for blob in tree.split(b"\0"):
         if blob:
@@ -236,18 +239,19 @@ def check(original, target=None):
             mode, kind, _, size = header.split()
             if mode in {b"100644", b"100755"} and kind == b"blob" and int(size) > 0:
                 sources.add(path.decode())
-    catalog = json.loads((RECORDS / "INVENTORY.json").read_text())
+    catalog = json.loads((RECORDS / "INVENTORY.json").read_text(), object_pairs_hook=acceptance.read_unique)
     check_inventory(catalog, sources)
-    registry = json.loads(subprocess.check_output(["git", "-C", original, "show", BASELINE + ":plugins/registry.json"]))
+    registry = json.loads(parity.git(original, "show", BASELINE + ":plugins/registry.json"))
     official = {"plugin." + p["id"] for p in registry["plugins"]}
     require(official == {e["id"] for e in catalog["entries"] if e["id"].startswith("plugin.")},
             "plugin inventory differs from original registry")
-    items = load_behaviors(ROOT)
+    locations = {}
+    items = load_behaviors(ROOT, locations)
     check_behaviors(items, sources, ROOT)
     acceptance.audit(ROOT, catalog, items, artifact, target)
+    parity.evaluate(ROOT, catalog, items, locations, artifact, target)
     if target and acceptance.target_entry(catalog, target)["id"] == "module.mailpit":
-        vue = subprocess.check_output(["git", "-C", original, "show",
-                                       BASELINE + ":src/render/components/MailPit/Config.vue"])
+        vue = parity.git(original, "show", BASELINE + ":src/render/components/MailPit/Config.vue")
         check_mailpit_fields(vue.decode(), (ROOT / "src/modules/Mailpit/Fields.ts").read_text())
 
 
@@ -273,17 +277,19 @@ if __name__ == "__main__":
         parser.error("--probe requires --output; --only and --output require --probe")
     try:
         if args.plan is not None or args.probe is not None:
-            catalog = json.loads((RECORDS / "INVENTORY.json").read_text())
+            catalog = json.loads((RECORDS / "INVENTORY.json").read_text(), object_pairs_hook=acceptance.read_unique)
             entry = acceptance.target_entry(catalog, args.probe if args.plan is None else args.plan)
             if args.probe is not None:
                 acceptance.run_probes(ROOT, entry, args.output, args.only, args.include)
                 sys.exit(0)
             planned = acceptance.plan(ROOT, entry, args.include)
+            locations = {}
+            parity.evaluate(ROOT, catalog, load_behaviors(ROOT, locations), locations, artifact, entry["id"], planned)
             print(json.dumps(acceptance.template(planned) if args.template else planned, ensure_ascii=False, indent=2))
             sys.exit(0)
         check(args.original, args.target)
         if args.self_test:
             subprocess.run([sys.executable, "-B", str(ROOT / "scripts/test-check-migration.py")], check=True)
-    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+    except (OSError, KeyError, TypeError, AttributeError, ValueError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
     print("Checked V1 inventory and migration behavior records")

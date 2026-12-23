@@ -259,6 +259,25 @@ def read_unique(pairs):
     return obj
 
 
+def related_items(entry, items):
+    name = entry["id"]
+    # Match the target package, not another application's references to its Vue files.
+    kind, slug = name.split(".", 1)
+    prefix = str(Path(entry["source"]).parent) + "/"
+    related = {}
+    for item in items:
+        package = Path(item["acceptance"]).stem
+        explicit = item.get("acceptanceTarget")
+        if explicit is not None:
+            if explicit == name:
+                related[item["id"]] = item
+        elif ((kind == "module" and (package == slug or item["id"].startswith(slug + ".")))
+              or (kind == "tool" and any(p.startswith(prefix) for p in item["source"]))
+              or entry["source"] in item["source"]):
+            related[item["id"]] = item
+    return related
+
+
 def check_target(root, entry, items, artifact, fresh=False):
     name = entry["id"]
     path = DIRECTORY / (name + ".json")
@@ -277,20 +296,7 @@ def check_target(root, entry, items, artifact, fresh=False):
     if checks.keys() != expected:
         raise ValueError(f"{name}: missing {sorted(expected - checks.keys())}, unexpected {sorted(checks.keys() - expected)}")
 
-    # Match the target package, not another application's references to its Vue files.
-    kind, slug = name.split(".", 1)
-    prefix = str(Path(entry["source"]).parent) + "/"
-    related = {}
-    for item in items:
-        package = Path(item["acceptance"]).stem
-        explicit = item.get("acceptanceTarget")
-        if explicit is not None:
-            if explicit == name:
-                related[item["id"]] = item
-        elif ((kind == "module" and (package == slug or item["id"].startswith(slug + ".")))
-              or (kind == "tool" and any(p.startswith(prefix) for p in item["source"]))
-              or entry["source"] in item["source"]):
-            related[item["id"]] = item
+    related = related_items(entry, items)
     if not related:
         raise ValueError(f"{name}: no behavior linked to original entry {entry['source']}")
     verified = {}

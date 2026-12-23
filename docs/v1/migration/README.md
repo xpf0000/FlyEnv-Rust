@@ -32,3 +32,16 @@ python3 scripts/check-migration.py --target "$id" --self-test
 - `observed` 记录真实测量。进度用同一单位记录轨道宽度和填充宽度，首帧空条、部分进度和完成分开取证。整窗以不同逻辑宽度验证最小、常宽和宽屏。菜单数组保留顺序。旧库用已有业务标记和真实回读值。不得用凭据或用户私有数据。脚本校验观测关系、证据引用和审查对应，截图语义、实际前置步骤和未自动识别的能力由独立审查负责。
 
 目标关闭时把验收索引加入版本控制，更新 INVENTORY 对应目标为 VERIFIED。默认检查和既有 CI 自动检查新增 VERIFIED 目标以及已有验收索引。a84a6db8 时已在 INVENTORY 关闭的五项保留原历史结论，显式 `--target` 仍严格检查。独立的历史行为记录不触发整项目标关闭。仅改已有模块局部功能时按变更影响复验，历史结论不能替代新验收。
+
+## 双向行为门禁
+
+沿用行为 JSON、目标验收索引和两次独立审查。先看 `--plan` 的 `parity`，再沿正式入口、桥、provider 和公共默认值补齐适用项。FULL 核对全部适用行为和类别，DELTA 只补影响项。类别由登记能力和已审范围取并集，见 [GROUPS](../../../scripts/migration_parity.py)。计划列出已审 ID、缺项、共享探针和候选旧证据，候选仍须核实有效性。模板只生成原有场景索引。以下字段由同一脚本校验，完整隔离样例见 [ParityTests](../../../scripts/test-check-migration.py)。
+
+1. 实施前由独立 reviewer 在原 `*-pre.md` 写每项一行 `PARITY ` 加单行 JSON。必填 `target` 完整库存 ID、`behavior` 全局行为 ID、`platform` 为 macos、`reviewer` 与 pre 决策相同、`categories` 非空类别数组、`legacy` 原版固定完整 SHA、`source` 行为已列原版路径、`expected` 原版效果、`scope` 消费者与影响范围、`forward` 和 `reverse` 两个不同断言 ID。每个可独立失败的效果单列，合并同类时断言要能定位。公共组件另验目标入口实际继承的请求、写入、权限、失败传播和顺序。
+2. 同行 `start` 为任务最初 Rust HEAD 完整 SHA，`dirty` 为相关已有改动路径到起始内容或脱敏差异摘要的 SHA-256 映射，干净时填空对象。审查正文保存可核查说明。交接、提交和压缩不换起点。缺基线保留 IN_PROGRESS 或 BLOCKED，补取原始快照再关闭。
+3. 行为对象增加 `parity`，含实际效果 `actual`、未决列表 `open`、来源 `origin`、差异 `change` 和证据字典 `proof`。ORIGINAL 用 SAME，actual 直接复用 expected。EXISTING_RUST 只允许相同语义及起点未改的登记入口 `consumer`，不能批准新增。EQUIVALENT 用 INTERNAL 并写 `equivalence` 等价理由。ADD、REMOVE、ORDER、COUNT、DEFAULT、TRIGGER、BLOCK、MODIFY 必须有下列依据。UNRESOLVED 或非空 open 阻止关闭，保护冲突保留保护。确需撤销行为保留原 ID 并核验 REMOVE 的效果。
+4. `authority` 含 `path` 与原文 `quote`（至少八字符）。PROJECT_REQUIRED 核对起点和当前有效条款。USER_APPROVED 引用 docs/v1/approvals 下 JSON，PLATFORM_REQUIRED 引用 docs/v1/evidence/macos 下 JSON。两者均写 target、behavior、scope、decision（差异类型）、statement（同 quote）、source（原始出处）。前者另写 approvedBy 为 user，后者写 platform 为 macos、necessity 和指向该行为已登记平台实测的 source。
+5. `proof` 以两项断言 ID 为键，各含 artifact、完整 Rust revision、具体 quote（至少八字符）。断言均须 PASSED。已登记 macos 文本证据逐行写 `PARITY 目标ID 行为ID 断言ID revision quote`。复用冻结索引中完全配对的行为、通过断言、路径、原始文件、摘录和提交（旧短号对应完整 SHA）可填 result 为 CLOSED 并补 impact，说明为何仍有效。共享探针仍用原回执。保留真实入口与隔离测试的边界。
+6. 后审按实际 diff、实测、引用和独立清单逐项核对。运行目标检查，核实无误后在原 `*-post.md` 记录提示的唯一行 `PARITY 目标ID 行为ID reviewer APPROVED 摘要`。摘要绑定计划、行为、适用场景、实现与证据，变化后重审受影响项。摘要不是签名。脚本无法鉴别人员身份、判定用户原话真实性、证明起点完整、条款适用或语义等价，也无法发现所有未登记副作用。独立后审须实际核验这些条件，未决不得签结。
+
+历史资格按本仓库 3cca37462e839e5d330dd2ed3ff314ec2deebfe0 的库存、索引、行为路径、ID、内容和所引文件判定，不随 HEAD 移动。旧结论不补记反向通过。保留旧 ID，新增和修改单独核对。共享文件变化先按引用找出候选，独立核对直接与代表性消费者，复用仍有效的断言。无关文档不触发业务复验。默认检查也覆盖单独声明 VERIFIED 的新行为，目标严格检查同时要求完整索引。缺本地提交时恢复对应仓库历史，缺实测时补证后重跑相同命令。门禁不联网。

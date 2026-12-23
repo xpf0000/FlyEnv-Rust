@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location("migration_gate", Path(__file__).with_name("check-migration.py"))
 gate = importlib.util.module_from_spec(spec)
@@ -216,6 +217,13 @@ class AcceptanceTests(unittest.TestCase):
         self.audit(self.report)
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             self.audit(self.report, target="")
+
+    def test_unapproved_new_consumer(self):
+        # All legacy scenarios pass even with an unreviewed new business step.
+        self.item["assertions"]["extra-request"] = "PASSED"
+        self.audit(self.report)
+        with self.assertRaisesRegex(ValueError, "missing reviewed plan"):
+            gate.parity.close(self.root, self.target, [self.item], {}, {"example.main"}, {"UI"}, gate.artifact)
 
     def test_plan_inherits_earlier_lessons(self):
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
@@ -500,6 +508,342 @@ class AcceptanceTests(unittest.TestCase):
             self.assertNotEqual(digest, engine.probe_digest(self.root, "LogReader"))
             with self.assertRaisesRegex(ValueError, "probe changed"):
                 verify()
+
+
+
+class ParityTests(unittest.TestCase):
+    write = BehaviorGateTests.write
+
+    def setUp(self):
+        BehaviorGateTests.setUp(self)
+        self.entry = dict(id="module.example", source=self.source, status="VERIFIED", current=self.native)
+        self.catalog = {"entries": [self.entry]}
+        self.path = "docs/v1/migration/example.json"
+        self.write("docs/v1/INVENTORY.json", json.dumps(self.catalog))
+        self.write("AGENTS.md", "Keep the original file")
+        self.write(self.path, json.dumps([self.item]))
+        def git(*args):
+            return gate.parity.git(self.root, *args)
+        self.git = git
+        # Repeated mutations in this fixture share immutable Git objects.
+        # Never cache worktree diffs. Invalidate ancestry when committing.
+        original_git = gate.parity.git
+        self.objects = {}
+        def cached(root, command, *args, data=None):
+            if command not in {"show", "cat-file", "ls-tree", "merge-base", "rev-parse"}:
+                return original_git(root, command, *args, data=data)
+            key = (root, command, args, data)
+            if key not in self.objects:
+                self.objects[key] = original_git(root, command, *args, data=data)
+            return self.objects[key]
+        patch = mock.patch.object(gate.parity, "git", cached)
+        patch.start()
+        self.addCleanup(patch.stop)
+        git("init", "-q")
+        self.save()
+        self.sha = git("rev-parse", "HEAD").decode().strip()
+        patch = mock.patch.object(gate.parity, "BOUNDARY", self.sha)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.row = dict(target=self.entry["id"], behavior=self.name, reviewer="agent-a", platform="macos",
+                        categories=["UI", "WORKFLOW", "FAILURE"], legacy=gate.BASELINE, source=self.source,
+                        start=self.sha, dirty={}, scope="example menu", expected="Open", forward="F", reverse="R")
+        self.effect = dict(origin="ORIGINAL", change="SAME", actual="Open", open=[],
+                           proof={key: dict(artifact=self.log, revision=self.sha, quote=quote)
+                                  for key, quote in [("F", "opened default"), ("R", "no duplicate entries")]})
+        self.item.update(parity=self.effect, assertions={"F": "PASSED", "R": "PASSED"})
+        self.write(self.log, "\n".join(f"PARITY module.example example.local {aid} {self.sha} {case['quote']}"
+                                      for aid, case in self.effect["proof"].items()))
+        self.prepare()
+
+    def save(self):
+        self.objects.clear()
+        self.git("add", ".")
+        self.git("-c", "user.name=fixture", "-c", "user.email=test@example.invalid",
+                 "-c", "commit.gpgsign=false", "commit", "-qm", "fixture")
+
+    def prepare(self):
+        self.write(self.pre, "PARITY " + json.dumps(self.row))
+        self.write(self.post, "agent-b example.local")
+        try:
+            self.audit()
+        except ValueError as error:
+            if "then record PARITY " not in str(error):
+                raise
+            self.write(self.post, str(error).split("then record ")[1].split(";")[0])
+        self.audit()
+
+    def audit(self, items=None):
+        items = [self.item] if items is None else items
+        if items:
+            gate.check_behaviors(items, {self.source}, self.root)
+        gate.parity.evaluate(self.root, self.catalog, items, {i["id"]: self.path for i in items}, gate.artifact)
+
+    def test_full_closure(self):
+        # A fresh target consuming the shared UI, with all original cases passing.
+        fixture = AcceptanceTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        report = fixture.report
+        self.item["assertions"]["E1"] = "PASSED"
+        self.item["evidence"].append(fixture.proof)
+        self.write(fixture.proof, (fixture.root/fixture.proof).read_text().replace("ab123456", self.sha[:10]))
+        for case in report["checks"].values():
+            case.update(behavior=self.name, revision=self.sha[:10])
+        self.write(gate.acceptance.DIRECTORY/"module.example.json", json.dumps(report))
+        with mock.patch.object(gate.parity, "snapshot", return_value=({}, {}, {}, set())):
+            self.prepare()
+            self.write(self.post, (self.root/self.post).read_text() + "\n" + (fixture.root/fixture.post).read_text())
+            self.write(self.path, json.dumps([self.item]))
+            def check():
+                locations = {}
+                items = gate.load_behaviors(self.root, locations)
+                gate.check_behaviors(items, {self.source}, self.root)
+                gate.acceptance.audit(self.root, self.catalog, items, gate.artifact, self.entry["id"])
+                gate.parity.evaluate(self.root, self.catalog, items, locations, gate.artifact, self.entry["id"])
+            check()
+            self.effect.update(change="ADD", actual="extra request", approved=True)
+            self.write(self.path, json.dumps([self.item]))
+            with self.assertRaisesRegex(ValueError, "difference lacks authorization"):
+                check()
+            del self.effect["approved"]
+            self.effect.update(change="SAME", actual="Open")
+            self.write(self.path, json.dumps([self.item]))
+            self.write(self.pre, (self.root/self.pre).read_text() + "\nPARITY " +
+                       json.dumps(dict(self.row, behavior="example.omitted")))
+            with self.assertRaisesRegex(ValueError, "example.omitted.*missing behavior"):
+                check()
+
+    def test_origins(self):
+        self.effect.update(change="INTERNAL", origin="EQUIVALENT", equivalence="same visible menu")
+        self.prepare()
+        self.effect.update(origin="PROJECT_REQUIRED", change="ADD", actual="Open and keep file",
+                           authority=dict(path="AGENTS.md", quote="Keep the original file"))
+        self.prepare()
+        self.write("AGENTS.md", "New rule by implementer")
+        self.effect["authority"]["quote"] = "New rule by implementer"
+        with self.assertRaisesRegex(ValueError, "rule missing"):
+            self.audit()
+        for origin, folder in [("USER_APPROVED", "approvals"), ("PLATFORM_REQUIRED", "evidence/macos")]:
+            ref = f"docs/v1/{folder}/decision.json"
+            decision = dict(target=self.entry["id"], behavior=self.name, statement="Keep existing file",
+                            source=self.log if origin == "PLATFORM_REQUIRED" else "user request #42",
+                            scope=self.row["scope"], decision="ADD", approvedBy="user", platform="macos")
+            self.effect.update(origin=origin, authority=dict(path=ref, quote=decision["statement"]))
+            with self.assertRaisesRegex(ValueError, "missing or empty"):
+                self.audit()
+            if origin == "PLATFORM_REQUIRED":
+                self.write(ref, json.dumps(decision))
+                with self.assertRaisesRegex(ValueError, "necessity"):
+                    self.audit()
+                decision["necessity"] = "sandbox requires grant"
+            self.write(ref, json.dumps(decision))
+            self.prepare()
+
+    def test_reject(self):
+        frozen = gate.parity.snapshot(self.root)
+        patch = mock.patch.object(gate.parity, "snapshot", return_value=frozen)
+        patch.start()
+        self.addCleanup(patch.stop)
+        for obj, key, value, reason in [
+            (self.row, "legacy", "0"*40, "fixed original"),
+            (self.row, "source", "absent", "fixed original"),
+            (self.row, "platform", "linux", "wrong pre"),
+            (self.row, "forward", "", "forward/reverse"),
+            (self.row, "reverse", "F", "forward/reverse"),
+            (self.row, "target", "module.fake", "unknown target"),
+            (self.row, "start", "0"*40, "Git evidence unavailable"),
+            (self.effect, "open", ["conflict"], "open parity"),
+            (self.effect, "change", "BLOCK", "lacks authorization"),
+            (self.effect, "actual", "extra request", "lacks authorization"),
+            (self.effect, "origin", "UNRESOLVED", "unauthorized"),
+            (self.effect, "origin", True, "unauthorized"),
+            (self.effect, "origin", "SHARED_DEFAULT", "unauthorized"),
+            (self.effect, "proof", {}, "directional evidence"),
+            (self.effect["proof"]["F"], "artifact", self.pre, "unlinked"),
+            (self.effect["proof"]["R"], "quote", "not present", "missing observation"),
+            (self.item, "strategy", "NOT_APPLICABLE", "expected verified"),
+            (self.item, "status", "N/A", "cannot erase"),
+            *[(self.item["assertions"], "F", s, "unpassed") for s in ("FAILED", "BLOCKED", "NOT_RUN")]
+        ]:
+            with self.subTest(key=key, value=value):
+                old = obj[key]
+                obj[key] = value
+                self.write(self.pre, "PARITY " + json.dumps(self.row))
+                with self.assertRaisesRegex(ValueError, reason):
+                    self.audit()
+                obj[key] = old
+        self.write(self.pre, ("PARITY " + json.dumps(self.row) + "\n") * 2)
+        with self.assertRaisesRegex(ValueError, "duplicate parity"):
+            self.audit()
+
+    def test_delta(self):
+        self.audit()
+        self.write(self.native, "new default request")
+        with self.assertRaisesRegex(ValueError, "stale independent"):
+            self.audit()
+        self.effect.update(origin="EXISTING_RUST", consumer=self.native)
+        with self.assertRaisesRegex(ValueError, "changed consumer"):
+            self.audit()
+        self.save()
+        with self.assertRaisesRegex(ValueError, "changed consumer"):
+            self.audit()
+        with self.assertRaisesRegex(ValueError, "restore removed"):
+            self.audit([])
+        self.effect.update(origin="ORIGINAL")
+        self.prepare()
+        copied = dict(self.item, id="example.copy", legacy=True, schemaVersion=1)
+        self.write(self.pre, (self.root/self.pre).read_text() + "\nexample.copy")
+        self.write(self.post, (self.root/self.post).read_text() + "\nexample.copy")
+        with self.assertRaisesRegex(ValueError, "example.copy.*missing reviewed plan"):
+            self.audit([self.item, copied])
+
+    def test_legacy_and_wip(self):
+        original = json.loads((self.root/self.path).read_text())[0]
+        self.git("restore", self.pre, self.post, self.log)
+        self.audit([original])
+        self.write(self.native, "extra request")
+        with self.assertRaisesRegex(ValueError, "missing reviewed plan"):
+            self.audit([original])
+        self.entry["status"] = "IN_PROGRESS"
+        self.audit([dict(original, status="IN_PROGRESS")])
+
+    def test_first_historical_index(self):
+        original = json.loads((self.root/self.path).read_text())[0]
+        self.git("restore", self.pre, self.post, self.log)
+        self.audit([original])
+        report = dict(checks={"core.entry": dict(behavior=self.name)}, excluded=gate.acceptance.RULES)
+        self.write(gate.acceptance.DIRECTORY/"module.example.json", json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "missing reviewed plan"):
+            self.audit([original])
+
+    def test_append_review_without_reopening_sibling(self):
+        original = json.loads((self.root/self.path).read_text())[0]
+        self.git("restore", self.pre, self.post, self.log)
+        self.write(self.pre, (self.root/self.pre).read_text() + "\nPARITY " +
+                   json.dumps(dict(self.row, behavior="another.main", target="module.another")))
+        self.catalog["entries"].append(dict(id="module.another", source="another.ts", status="IN_PROGRESS"))
+        self.audit([original])
+
+    def test_reuse(self):
+        old = json.loads((self.root/self.path).read_text())[0]
+        old["assertions"] = {"F": "PASSED"}
+        self.write(self.path, json.dumps([old]))
+        case = self.effect["proof"]["F"]
+        historical = dict(case, assertion="F", behavior=self.name, revision=self.sha[:10])
+        self.write(gate.acceptance.DIRECTORY/"module.example.json",
+                   json.dumps(dict(checks={"core.entry": historical}, excluded=gate.acceptance.RULES)))
+        self.git("restore", self.pre, self.post)
+        self.save()
+        case.update(result="CLOSED", impact="No change to initial menu")
+        with mock.patch.object(gate.parity, "BOUNDARY", self.git("rev-parse", "HEAD").decode().strip()):
+            self.prepare()
+            case["quote"] = "no duplicate entries"
+            with self.assertRaisesRegex(ValueError, "invalid historical reuse"):
+                self.audit()
+            case["quote"] = "opened default"
+            self.write(self.log, (self.root/self.log).read_text() + "\nreplacement")
+            with self.assertRaisesRegex(ValueError, "invalid historical reuse"):
+                self.audit()
+
+    def test_cross_behavior(self):
+        self.write(self.log, (self.root/self.log).read_text().replace("example.local R", "other.local R"))
+        with self.assertRaisesRegex(ValueError, "R observation not bound"):
+            self.audit()
+
+    def test_category_and_evidence(self):
+        self.write(self.native, "changed")
+        self.row["categories"] = ["UI"]
+        with self.assertRaisesRegex(ValueError, "add reviewed behavior.*FAILURE"):
+            self.prepare()
+        self.row["categories"] += ["WORKFLOW", "FAILURE"]
+        self.prepare()
+        self.write(self.log, (self.root/self.log).read_text() + "\ncontradictory run")
+        with self.assertRaisesRegex(ValueError, "stale independent"):
+            self.audit()
+
+
+class ReverseObservations(unittest.TestCase):
+    def test_menu(self):
+        def render(extra):
+            menu = {name: lambda n=name: n for name in ("Open", "Edit", "Save")}
+            if extra:
+                menu["Copy"] = lambda: "Copy"
+            return menu
+        expected = ["Open", "Edit", "Save"]
+        for extra in (False, True):
+            menu = render(extra)
+            self.assertEqual([menu[k]() for k in expected], expected)
+            data = dict(expected=expected, actual=list(menu), extraEntrances=[])
+            if extra:
+                with self.assertRaisesRegex(ValueError, "ui.extras: observations contradict"):
+                    gate.acceptance.check_observations("ui.extras", data)
+            else:
+                gate.acceptance.check_observations("ui.extras", data)
+
+    def test_download(self):
+        def run(variant):
+            calls, writes, transport = [], [], []
+            def request(phase, purpose, cached=False):
+                if cached:
+                    return ["v1"]
+                calls.append((phase, purpose))
+                transport.extend(["redirect", "retry", "ok"])
+                return ["v1"]
+            def write(name):
+                writes.append(name)
+                (root/name).write_bytes(b"valid")
+            def optional():
+                raise ConnectionError("telemetry unavailable")
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                versions = request("load", "list")
+                self.assertEqual(versions, ["v1"])
+                request("load", "list", cached=True)
+                request("install", "archive")
+                if variant == "extra request":
+                    request("install", "list")
+                try:
+                    optional()
+                except ConnectionError:
+                    if variant == "blocked":
+                        return False, calls, writes
+                # Stage only in this private directory. A failed precondition
+                # or cancellation must never publish over the installed version.
+                installed = root/"v1"
+                installed.write_bytes(b"previous")
+                staging = root/"partial"
+                try:
+                    if variant == "required failed":
+                        raise ConnectionError("archive server unavailable")
+                    staging.write_bytes(b"broken" if variant == "invalid" else b"valid")
+                    if variant == "cancel" or staging.read_bytes() != b"valid":
+                        raise ValueError("cancelled or invalid")
+                    writes.append("v1")
+                    staging.replace(installed)
+                except (ConnectionError, ValueError):
+                    staging.unlink(missing_ok=True)
+                    self.assertEqual(installed.read_bytes(), b"previous")
+                    self.assertEqual(list(root.iterdir()), [installed])
+                    return False, calls, writes
+                if variant == "extra write":
+                    write("unrelated")
+                request("refresh", "list")
+                self.assertEqual((root/"v1").read_bytes(), b"valid")
+                self.assertEqual(len(transport), 3 * len(calls))
+                return True, calls, writes
+        def check(result):
+            ok, calls, writes = result
+            self.assertTrue(ok, "optional outage blocked install")
+            self.assertEqual(calls, [("load", "list"), ("install", "archive"), ("refresh", "list")], "extra request")
+            self.assertEqual(writes, ["v1"], "extra write")
+        check(run("normal"))
+        for variant in ("extra request", "extra write", "blocked"):
+            with self.assertRaisesRegex(AssertionError, variant):
+                check(run(variant))
+        for failure in ("cancel", "invalid", "required failed"):
+            ok, _, writes = run(failure)
+            self.assertEqual((ok, writes), (False, []))
 
 
 if __name__ == "__main__":
