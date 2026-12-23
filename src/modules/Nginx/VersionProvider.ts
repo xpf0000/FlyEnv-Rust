@@ -6,7 +6,7 @@ import { nginx } from "./Api"
 import { StaticController } from "../../core/Module/ModuleStaticItem"
 import { t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
-import { refreshAfterChange } from "./Store"
+import { installed, refreshAfterChange } from "./Store"
 import { confirm } from "../../components/UI/index"
 import type { VersionManagerProvider } from "../../components/VersionManager/Provider"
 
@@ -24,7 +24,12 @@ export function createVersionProvider(sessions: TerminalSessions, brew?: Version
     fail,
   })
   const catalogs = new PackageSources(platform.os, true, nginx)
-  const operations = new CatalogOperations(sessions, catalogs, {module: "nginx", label: "Nginx", portPresenceOnly: platform.os === "macos", installed: refreshAfterChange})
+  const operations: CatalogOperations = new CatalogOperations(sessions, catalogs, {
+    module: "nginx", label: "Nginx", portPresenceOnly: platform.os === "macos",
+    // Homebrew upgrade refreshes keep the previous version preference.
+    installed: () => operations.updates.owns("nginx") && operations.updates.phase() === "refreshing"
+      ? installed.refreshAfterChange() : refreshAfterChange(),
+  })
   return {
     title: platform.os === "windows" ? "Nginx" : undefined,
     catalogs, operations,

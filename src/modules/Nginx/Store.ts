@@ -11,12 +11,14 @@ export const profile = signal<NginxPreferences>(emptyProfile)
 export const profileLoaded = signal(false)
 let writes = Promise.resolve()
 let profileRevision = 0
-function persistProfile(change: (saved: NginxPreferences) => NginxPreferences) {
+function persistProfile(change: (saved: NginxPreferences) => NginxPreferences | undefined) {
   profileRevision++
   const write = writes.then(async () => {
     const expected = await request<NginxPreferences>("nginxPreferences.get")
+    const value = change(expected)
+    if (!value) return
     const next = await request<NginxPreferences>("nginxPreferences.saveChecked",
-      { expected, value: change(expected) } satisfies VersionPreferenceChange)
+      { expected, value } satisfies VersionPreferenceChange)
     profile.set(next)
   })
   writes = write.catch(fail)
@@ -42,7 +44,7 @@ export async function loadProfile(current = () => true) {
     if (!current()) return false
   } catch (err) {
     if (current()) fail(err)
-    if (current()) await scan()
+    if (current()) await installed.scan()
     return false
   }
   return scan(false)
@@ -51,7 +53,7 @@ export async function refreshVersionPreferences(current: () => boolean) {
   const revision = ++profileRevision
   await writes
   await readProfile(current)
-  if (current() && await refreshAfterChange() && profileRevision === revision) {
+  if (current() && await installed.refreshAfterChange() && profileRevision === revision) {
     const bin = profile().selected
     if (bin && installations().some(item => item.bin === bin)) selected.set(bin)
   }
@@ -145,9 +147,7 @@ export const {
   fetching,
   current,
   running,
-  scan,
   refreshStatus,
-  refreshAfterChange,
   invalidate,
   serviceAction,
   toggleService,
@@ -158,4 +158,39 @@ export function invalidateInstalled() {
   generation++
   profileLoaded.set(false)
   invalidate()
+}
+
+// Ordinary discovery mirrors Module.resetCurrentVersion. Package update jobs
+// have their own refresh path and may explicitly preserve the prior preference.
+export function scan(force = true) {
+  return discoverAndSelect(() => installed.scan(force))
+}
+
+export function refreshAfterChange() {
+  return discoverAndSelect(installed.refreshAfterChange)
+}
+
+async function discoverAndSelect(discover: () => Promise<boolean>) {
+  const owner = generation
+  await writes
+  if (owner !== generation) return false
+  const revision = profileRevision
+  const saved = profile().selected
+  const previous = installations().find(row => row.bin === saved)
+  const ok = await discover()
+  if (!ok || owner !== generation || revision !== profileRevision || !profileLoaded()) return ok
+  const rows = installations()
+  const match = previous
+    ? rows.find(row => row.installDir === previous.installDir && row.version === previous.version)
+    : rows.find(row => row.bin === saved)
+  const choice = match ?? rows.find(row => !!row.version)
+  if (!choice) return ok
+  selected.set(choice.bin)
+  if (choice.bin !== saved) {
+    void persistProfile(current =>
+      owner === generation && current.selected === saved && selected() === choice.bin
+        ? { ...current, selected: choice.bin } : undefined
+    ).catch(() => {})
+  }
+  return ok
 }

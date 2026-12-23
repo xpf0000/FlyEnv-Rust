@@ -120,6 +120,14 @@ def run(mode):
                         prepare_cluster(Path(exe), directory)
                         for path in [directory / "PG_VERSION", directory / "postgresql.conf", directory / "global" / "pg_control"]:
                             documents[path] = path.read_bytes()
+                elif module == "nginx":
+                    profile = home/"nginx-preferences.json"
+                    deadline = time.monotonic() + 15
+                    while not profile.exists():
+                        assert time.monotonic() < deadline, "Missing automatic Nginx selection"
+                        time.sleep(0.05)
+                    preserved[profile] = json.loads(profile.read_text())
+                    assert Path(preserved[profile]["selected"]).is_file()
                 steps(press("tab-versions"))
                 for source in (["brew"] if module == "etcd" else ["brew", "port"]):
                     if mode == "system":
@@ -233,7 +241,7 @@ def run(mode):
         for module in opts.modules:
             profile = home/("nginx-preferences.json" if module == "nginx" else module + "/preferences.json")
             if profile.exists():
-                if mode == "controlled":
+                if profile in preserved:
                     assert json.loads(profile.read_text()) == preserved[profile], profile
                 else:
                     assert not json.loads(profile.read_text()).get("selected"), profile

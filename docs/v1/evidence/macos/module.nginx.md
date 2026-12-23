@@ -51,3 +51,9 @@
 - cargo test --locked -p flyenv-application --test package_catalog failed_brew_probe -- --nocapture 新反例发现额外执行 port installed。按原版 src/fork/module/Nginx/index.ts 的文件判断改后 1/1，隔离管理器保留 nginx、nginx12，排除描述错误的 nginx34，无 installed 调用。安装状态逐项比照 /opt/local/sbin，同机 nginx 不存在。模块 Clippy 及 Nginx 范围 tsc 通过。
 - python3 -B tests/ui/verify-package-sources.py --module nginx --screenshots-dir OUTPUT 在 AppKit 实读 [Homebrew](module.nginx/catalog-nginx-brew.png) 已装 1.27.5、可用 1.31.11 和 [MacPorts](module.nginx/catalog-nginx-port.png) 可用 1.28.0。旧断言只认版本文本，实际有勾选态。刷新时工具栏可以卸载，先等单个控件仍会读到中间状态，改为同时等待四个按钮及验证行安装标志。四段通过，两个复制命令均和 pbpaste 一致，切页后来源保留，偏好字节未改。
 - python3 -B tests/ui/verify-server-package-rows.py --modules nginx --mode controlled --screenshots-dir OUTPUT 通过。真实 PTY 执行私有管理器 Brew 安装及卸载、port clean -v nginx 后 install -v nginx。只变更临时标记，系统路径状态保持。未执行系统包安装卸载、sudo 或 Helper 变更。未实测系统 MacPorts 已安装态。verify-packaged-nginx.py 仅对齐预期判断，未在冻结包执行。
+
+## 选版与刷新
+
+- 原版 App.vue 可见模块冷启和 ServiceManager 手动刷新均调用 fetchInstalled。Module.ts 按 version 与 path 核对，不匹配选择首个可用，异步保存。Homebrew 升级的 updateCurrent:false 保留选择。Nginx 普通扫描改为同会话比对安装目录和版本，失效选择排队写回，先核对偏好与模块代次。升级和外部偏好重新载入保留原专用刷新。
+- python3 -B tests/ui/verify-nginx-selection.py，AppKit 正式入口，临时 -v 可执行脚本，旧实现内存已选 9.10.0 但文件仍为 gone。修改后落盘，原路径变 9.8.0 后刷新改选 9.9.0，重开前另一路径变 9.11.0，仍保留有效的 9.9.0 且不重复写。增加等待写队列后复验。node --experimental-transform-types tests/architecture/nginx-selection.mjs 覆盖空表、失败、迟到、竞争写保护。现有 bin 字段无法复原退出期间已选路径原版本，[后审](../../reviews/module.nginx-selection-post.md)有对应反例。
+- python3 -B tests/ui/verify-service-table.py --screenshots-dir OUTPUT 实际同版本不同路径重开通过。verify-server-package-rows.py --modules nginx --mode system --screenshots-dir OUTPUT 取消两种真实源操作，比较选版前后偏好。改包源刷新接线后仅重验 --mode controlled 私有 PTY、verify-static-release.py --cache-only 三段实窗，全部通过。Nginx 限定 tsc 及架构检查通过。
