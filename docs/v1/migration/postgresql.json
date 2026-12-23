@@ -50,7 +50,8 @@
       "docs/v1/evidence/macos/postgresql-package-sources.md",
       "docs/v1/evidence/macos/postgresql-status-retirement.md",
       "docs/v1/evidence/macos/release-preflight-1044e6e.md",
-      "docs/v1/evidence/macos/postgresql-goal/README.md"
+      "docs/v1/evidence/macos/postgresql-goal/README.md",
+      "docs/v1/evidence/macos/module.nginx/toast-fallback.md"
     ],
     "platformRuns": {
       "macos": {
@@ -108,7 +109,7 @@
     ],
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-postgresql-log-independent",
         "result": "APPROVED"
       },
       "post": {
@@ -127,6 +128,27 @@
         "resolution": "Socket-only 加同号外部 TCP 实机，MCP 返回运行中私有 socket 目录并连回 SQL。",
         "status": "RESOLVED"
       }
-    ]
+    ],
+    "parity": {
+      "origin": "EXISTING_RUST",
+      "change": "SAME",
+      "actual": "当前版本目录的 pg.log 清空成功后反馈一次，取消或失败无成功提示",
+      "consumer": "src/modules/PostgreSQL/Module.tsx",
+      "open": [],
+      "proof": {
+        "S03": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/toast-fallback.md",
+          "revision": "a478082fa23af000bc1dcc1d8462e929a1dad203",
+          "quote": "确认后所选 pg.log 变为空文件，显示 Log cleared，只有一个关闭按钮。",
+          "result": "PASSED"
+        },
+        "S01": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/toast-fallback.md",
+          "revision": "a478082fa23af000bc1dcc1d8462e929a1dad203",
+          "quote": "取消后原字节保留且无提示，确认后未显示 Nginx 专用的 Success 反馈。",
+          "result": "PASSED"
+        }
+      }
+    }
   }
 ]

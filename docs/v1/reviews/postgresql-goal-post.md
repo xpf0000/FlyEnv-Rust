@@ -56,3 +56,12 @@ pgrows 后审通过，复核服务窗口、legacy 和 picker。原有标签恢�
 ### pgAdmin 首装 Toast
 
 pgrows 复核公共层与 PostgreSQL 接线、真实安装截图、中文生命周期测试和旧目录保护失败测试，确认顶部常驻、关闭不重弹、完成与销毁清理。见[安装提示复验](../evidence/macos/postgresql-goal/README.md#安装提示复验)。
+
+## 共享 LogView 默认提示增量后审
+
+/root/post。核对 d10b40da 至 a478082f、独立前审、[默认分支实测](../evidence/macos/module.nginx/toast-fallback.md)和 toast/pg 原始输出。c39c72df 的 PostgreSql/Logs.vue 按所选程序使用主版本或指定目录的 pg.log。原版清空成功用 MessageSuccess，Rust 既有 logCleared 文案差异保留。本次仅核对公共回调的兼容性。
+
+- S03。PostgreSQL 和 VersionDocuments 的实现均未改。选中版本后经 document.log() 进入 FilePage，后端按该资料目录及游标身份清空。verify-log-default.py 用 PostgreSQL 17 的 initdb 创建临时簇，未启动服务。AppKit 显示专属测试行，确认后文件为零字节，只有一个 Log cleared 关闭按钮，无 Success。
+- S01。取消后原文仍在，无通知关闭按钮。无选择时仍传 missingFile，沿用旧实窗的禁用断言。两条入口都未传 onCleared。按代码复核拒绝、失败及卸载无法到达成功回调，本次未对 PostgreSQL 注入写入错误。三段实窗通过，脚本退出 0。
+
+PARITY module.postgresql postgresql.service-profiles /root/post APPROVED e2e990f0ea938a0722aeff56daf7473ee5a68c5565cd0c6ba29e67c65cf18212

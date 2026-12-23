@@ -10,7 +10,7 @@ post-nginx-independent，macOS arm64，原版 c39c72df。复核 d11f6a26 与 con
 
 本项限 NG06 文件与草稿行为。公共配置工具的存量差异见 conf-tools.md。原版另存统一建议 apache-custom.conf，当前传入已打开文件的名称。原版请求显示隐藏文件，此次未验面板的隐藏文件选项。未据此确认全部面板选项或其他平台一致。
 
-PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED e2b4878aa4fc84a0af5d33042d3f0ec1a80b59706c93c2e91be8e86bc67d4104
+PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED 983639520dd621ac81d65e5aa6969ba33505aa85c9c97dec7d607973ff58883b
 
 ## 4b159b4d 静态表增量
 

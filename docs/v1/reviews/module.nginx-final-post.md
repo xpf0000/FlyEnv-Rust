@@ -65,15 +65,15 @@ project N/A 消费站点配置，不提供项目运行时选择器
 dependency N/A 没有独立依赖页，PHP 站点联动单列核验
 drawer N/A 没有数据库连接详情抽屉，配置对话框由配置组覆盖
 
-PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 587710c3a93ccfd7b7f50b2936a87558fab1408305b52be192ea3de2fc4fcf16
+PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 2d43341897597769962ad5e566fb33e2b55b44b95ddcf2933e59b398b01c0b78
 
 PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED d90d9e76cad5eda4bf8c35c247e1ec619a69d3a8de58df5f52bca3f247a5d19e
 
 PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED ebb4cf24d9c2c92005a98753e39d32f2343314c479b89cd5fa37cb2b1a014a03
 
-PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED ae7dce3ff9de94d40544b6191bc64e472a32cbdffdfa72d67070d9f19a1048cc
+PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED 9e621265f62c69f3f48eae490422db77e55d28d6fda37c088702f259c42981d2
 
-PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED c5cb92af1b4c63fb79c47f3bcb0cb1b07f317400467dc605c84ef62053016987
+PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED 256e69fbfc5915e4588f468ea17c45e2333332a467ff84798fb24fcacd71e6a4
 
 PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED 2d9fa44c11ccc4f5927b8db1f0fb710630e09ee6cfa4278baa54b47dfdd7d3d7
 
@@ -88,3 +88,12 @@ post-nginx-independent。沿用原有双向计划。依照[增量前审](nginx-c
 - 首轮审查发现活 PID 检查晚于配置准备。现无自有子进程时先核对 PID，只有 ESRCH 表示该进程不存在，启动前再核一次。dwork2 的十例含外部 PID 占用时配置与 PID 不变且无访问日志、拒绝重定向日志、MIME、生效路径和真实监听。drestart 核对重启时停止失败及关闭边界，d-permission 保留拒绝原因且未备份。启动与切换仍沿用原生命周期，未重测跨 Redis 终端。
 - 复核 MCP 服务 PID 从 errorLog 派生，站点 include 与两日志按同一服务器根生成。dmcp 七例通过。卸载目录由后端 packageRoot 返回，未按前缀字尾猜测。dwire 为 82 个 DTO 或枚举、607 个方法。darch、darchself、dnsh 和 dclippy2 通过，审计仍有 212 个警告。直接配方、MacPorts 与终端控制流程不变，未重做系统包安装或在线下载。
 - 原有缓存重试及卸载后保留策略仍适用。检查发布前和解包后对 app 的目录身份复核，server 外链在创建缓存前拒绝。dfinalunit 在共享 app 从 server/cache 离线安装并保留归档，替换目录和缺程序的归档均遭拒绝。未授权给旧版程序补发卸载收据。
+
+## 清空日志提示增量
+
+post-nginx-independent。核对 d10b40da 至 a478082f 和[日志提示证据](../evidence/macos/module.nginx/toast.md)。原版 c39c72df 的 Log/setup.ts 在写入成功后清空正文并调用 MessageSuccess(base.success)，macOS 失败由 MessageError 展示。util/Element.ts 两者均可关闭。中英文词条对应“操作成功”和 Success。
+
+- nginx.goal.clear-log。LogView 在确认后提交原游标，写入成功且仍挂载才执行回调。Nginx 的 notify("success") 不带详情，命中公共顶部绿色提示分支。实窗截图与 green 的输出一致，1200 点窗口的顶部只有一条 Success，无右下角 Log cleared，随后自动消失。red 在等待顶部错误时超时，green 复测只读文件显示单条居中权限错误，保留原文、权限和 inode，恢复权限后重试成功。
+- logs 与 logs2 在切页等待超时。顶部成功提示覆盖日志页签，logs3 关闭提示后切页通过。取消不显示成功或错误，错误日志清空后访问日志保留。打包脚本同步更新了断言，本轮未重打发行包。
+- nginx.goal.read-log。Nginx 日志页统一使用 serviceFailure 调用 messageError，读取、定位和清空异常沿用已有分类及原因。轮询去重与卸载失效条件未改。其余 LogView 调用者未传 onCleared，继续使用原成功通知和各自错误处理。另核 PostgreSQL 临时资料目录实窗，取消后原文不变，确认后仅一条 Log cleared，未出现 Success。其他模块按调用点检查。
+- Store.ts 只导出既有错误处理函数。Files.tsx 的改动限日志组件，配置、选择、路径、别名、启动组、服务切换与命令执行逻辑不变。其余受影响签章沿用原实测范围。

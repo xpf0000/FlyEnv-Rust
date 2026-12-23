@@ -348,7 +348,11 @@
       "crates/modules/nginx/src/module.rs",
       "src/components/Log/index.tsx",
       "src/bridge/ModuleClient.ts",
-      "crates/core/src/files.rs"
+      "crates/core/src/files.rs",
+      "src/modules/Nginx/Store.ts",
+      "src/app/layout/Notifications.tsx",
+      "src/components/UI/MessageLayer.tsx",
+      "src/core/Notification.ts"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -369,7 +373,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-      "docs/v1/evidence/macos/module.nginx/alignment.md"
+      "docs/v1/evidence/macos/module.nginx/alignment.md",
+      "docs/v1/evidence/macos/module.nginx/toast.md"
     ],
     "assertions": {
       "nginx.goal.clear-log.forward": "PASSED",
@@ -382,23 +387,23 @@
       "open": [],
       "proof": {
         "nginx.goal.clear-log.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
-          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
-          "quote": "显式覆盖根里的旧错误日志读到 legacy error，按游标身份清空后原文件长度为零。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/toast.md",
+          "revision": "a478082fa23af000bc1dcc1d8462e929a1dad203",
+          "quote": "两份日志确认清空都只出现一个顶部 Success，关闭后可切换页签，另一份日志内容保留。",
           "result": "PASSED"
         },
         "nginx.goal.clear-log.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
-          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
-          "quote": "未创建的访问日志回报不存在，清空错误日志未触及未选根。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/toast.md",
+          "revision": "a478082fa23af000bc1dcc1d8462e929a1dad203",
+          "quote": "取消清空无成功或错误提示，只读文件清空失败时顶部仅报一次权限错误，原文件不变。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
-        "command": "cargo test --locked -p flyenv-nginx --test factory",
+        "artifact": "docs/v1/evidence/macos/module.nginx/toast.md",
+        "command": "python3 -B tests/ui/verify-nginx-log-errors.py",
         "exitCode": 0
       }
     },

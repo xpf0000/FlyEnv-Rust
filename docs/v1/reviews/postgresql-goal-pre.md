@@ -43,3 +43,13 @@ pgrows 复核 c39c72df PostgreSql/Index.vue 第 10–48、110–146 行。保留
 ### pgAdmin 首装 Toast
 
 pgrows 独立核对 c39c72df 的 PgAdminPanel.ts 68–100 行、ceba59a8 与 559fdd56。正式的首次安装提示使用 info、duration 0、showClose，结束时关闭。打开任务由 WebPanel 持有，手动关闭只移除本条消息。保留其他模块默认通知策略。
+
+## 公共 LogView 变更的增量依赖复核
+
+门禁在 Nginx 清空日志提示变更中识别出 postgresql.service-profiles 直接依赖。独立前审 pre-postgresql-log-independent 仅复核 macOS arm64 既有调用者，沿用本次 d10b40da 起点和四份用户改动，不重开 PostgreSQL 迁移。
+
+- 原版 c39c72df 的 src/render/components/PostgreSql/Logs.vue 无当前版本时返回空路径。已选版本按 bin 取自定义目录，否则用 PostgreSqlDir/postgresql主版本，均读 pg.log。Log/setup.ts 写空成功后清空显示并发 MessageSuccess(base.success)，macOS 写失败传具体错误。Rust 起点使用专用 logCleared 文案，属于存量差异，本次保持。
+- S03 正向核对当前资料目录的 pg.log。crates/modules/postgresql/src/document.rs 绑定所选目录和日志身份。确认清空成功后公共组件只发一次原有 logCleared，取消、失败和卸载不报成功。S01 反向从 src/modules/PostgreSQL/Module.tsx 的日志页查无选择 missingFile 禁用、已选 document.log() 经 src/components/ModulePage/VersionDocuments.tsx 使用 LogView，两处均不传 onCleared，不应触发 Nginx 提示或重复清空。
+- docs/v1/evidence/macos/postgresql-goal/README.md 的日志复验覆盖缺文件、取消和确认后的文件长度。旧证据不能单独证明提示文案，增量需另核未传回调的默认分支。本段仅为计划。
+
+PARITY {"target":"module.postgresql","behavior":"postgresql.service-profiles","platform":"macos","reviewer":"pre-postgresql-log-independent","categories":["UI","FILESYSTEM"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/render/components/PostgreSql/Logs.vue","expected":"当前版本目录的 pg.log 清空成功后反馈一次，取消或失败无成功提示","scope":"公共 LogView 增量依赖复核，仅验 PostgreSQL 未传 onCleared 时沿用 logCleared 默认提示","forward":"S03","reverse":"S01","start":"d10b40da02b77cf6f0b300ce55638fc28f9cd727","dirty":{".agents/skills/flyenv-migration/SKILL.md":"68c475b75736379e714f9d5adbc5e3974583dca899ec28f3a61a000016c89b44","AGENTS.md":"1f695f931ff4e6892a3ada3735d53a4a44e310822ef2c04e6c617714ef4bb65f","FlyEnv-Rust-单模块迁移-Goal任务书.md":"7f608dbc082bae5b7bf7e9e287700578f32198202d29d42d05c868c7aaaecaf2","FlyEnv-Rust-Bidirectional-Parity-Goal.md":"b8ed6bd8cdcd33c39fb446d01e5e707a06adf84a83fbfd965d1256a0a83ac315"}}
