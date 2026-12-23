@@ -40,25 +40,27 @@ def commands(step):
     step(enter+wait("select-"+key))
     step(f'await app.hover("id:note-cell-{key}")\n' + press("note-" + key) + wait("edit-note-" + key)
          + f'await app.type("id:edit-note-{key}","Local")\nawait app.keyboard.press("enter")\nawait app.wait(700)')
-    assert "Local" in (home / "caddy/preferences.json").read_text()
+    assert "Local" in (home / engine / "preferences.json").read_text()
     step('app.onDialog(()=>"Confirm")\n' + press("environment-" + key) + 'await app.wait(1500)')
     managed = home / "command-env"
-    assert (managed / "env/caddy").resolve(strict=True) == binary.parent
+    assert (managed / "env" / engine).resolve(strict=True) == binary.parent
+    order = (f'expect(app.layout("id:command-open-{key}").y < app.layout("id:command-path-{key}").y).toBe(true)\n'
+             if args.frankenphp else "")
     step(f'await app.hover("id:details-{key}")\n' + wait("command-alias-" + key)
-         + f'expect(app.layout("id:command-path-{key}").y < app.layout("id:command-alias-{key}").y).toBe(true)\n'
+         + order + f'expect(app.layout("id:command-path-{key}").y < app.layout("id:command-alias-{key}").y).toBe(true)\n'
          + shot("menu") + press("command-alias-" + key) + press("alias-add")
          + 'await app.type("id:alias-name","caddylocal")\n' + press("alias-save")
          + 'await app.waitUntil(()=>!app.count("id:alias-editor"))\n' + shot("alias"))
     profiles = managed / "profiles"
     assert "FlyEnv managed commands" in (profiles / ".zshrc").read_text()
     result = subprocess.check_output(
-        ["/bin/zsh", "-lic", "whence -p caddy; whence -p caddylocal; caddylocal version"],
-        cwd=home, env={"HOME": str(home), "ZDOTDIR": str(profiles),
+        ["/bin/zsh", "-lic", f"whence -p {engine}; whence -p caddylocal; caddylocal " + ("--version" if args.frankenphp else "version")],
+        cwd=home, stderr=subprocess.STDOUT if args.frankenphp else None, env={"HOME": str(home), "ZDOTDIR": str(profiles),
                        "PATH": "/usr/bin:/bin"}, text=True, timeout=25)
     selected, alias, *banner = result.strip().splitlines()
     assert Path(selected).resolve(strict=True) == binary
     assert Path(alias) == managed / "alias/caddylocal"
-    assert "v2.11.2" in " ".join(banner)
+    assert ("FrankenPHP" if args.frankenphp else "v2.11.2") in " ".join(banner)
     print("private login and alias returned", banner)
 
 
@@ -67,7 +69,7 @@ def enabled(key):
 
 
 def files(step, base, instance, shot, mode):
-    step(enter + press("tab-config") + wait("caddy-config-editor"))
+    step(enter + press("tab-config") + wait(engine + "-config-editor"))
     config = instance / "Caddyfile"
     log = instance / "caddy.log"
     if mode == "logs":
@@ -186,11 +188,12 @@ if action == "decide-config-overwrite" """))
 
 
 def brew(step):
-    target = "change-brew-caddy"
-    marker = manager / "brew-caddy"
+    formula = "dunglas/frankenphp/frankenphp" if args.frankenphp else "homebrew/core/caddy"
+    target = "change-brew-" + (quote(formula, safe="") if args.frankenphp else "caddy")
+    marker = manager / ("brew-" + engine)
     calls = manager / "calls"
     step(enter + press("tab-versions") + press("tab-brew") + wait(target)
-         + 'expect(app.count("id:tab-port")).toBe(1)\n' + shot("brew"))
+         + f'expect(app.count("id:tab-port")).toBe({0 if args.frankenphp else 1})\n' + shot("brew"))
     if args.mode == "upgrade":
         assert "info --json --formula caddy" in calls.read_text()
         step(press("upgrade-brew-caddy") + wait("brew-upgrade-confirm") + shot("preview")
@@ -199,7 +202,7 @@ def brew(step):
         assert not (manager/"mutations").exists()
         print("upgrade and cleanup cancelled, zero mutations",flush=True)
         return
-    assert "brew info --json --formula caddy" in calls.read_text()
+    assert "brew info --json --formula " + engine in calls.read_text()
     # The inline install does not ask again. Require the isolated provider's
     # synthetic release on this row before touching any install control.
     done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:18000})\n'
@@ -208,32 +211,38 @@ def brew(step):
     (manager/"pause").unlink()
     step(done + press("brew-task-end") + wait(target))
     assert marker.exists()
-    assert "brew install --formula --verbose homebrew/core/caddy" in calls.read_text()
+    assert "brew install --formula --verbose " + formula in calls.read_text()
     step('app.onDialog(()=>"Cancel")\n' + press(target) + 'await app.wait(500)\n')
     assert marker.exists() and "brew uninstall" not in calls.read_text()
-    expected = str(manager / "brew") + " uninstall --formula --verbose homebrew/core/caddy"
+    expected = str(manager / "brew") + " uninstall --formula --verbose " + formula
     step('app.onDialog(d=>JSON.stringify(d).includes('+json.dumps(expected)+')?"Confirm":"Cancel")\n'
          + press(target) + done + press("brew-task-end") + wait(target))
     assert not marker.exists()
-    assert "brew uninstall --formula --verbose homebrew/core/caddy" in calls.read_text()
+    assert "brew uninstall --formula --verbose " + formula in calls.read_text()
     print("fixture brew install, reattach, cancel removal, uninstall, refresh",flush=True)
 
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("mode", choices=["defaults","pair","commands","logs","reveal","files","brew","upgrade","port","dark"])
 parser.add_argument("shots",type=Path)
+parser.add_argument("--frankenphp", type=Path, help="Run shared Caddyfile, Homebrew or command checks with a FrankenPHP binary")
 args = parser.parse_args()
+engine = "frankenphp" if args.frankenphp else "caddy"
+if args.frankenphp:
+    if args.mode not in ("files", "reveal", "commands", "dark", "brew"):
+        parser.error("Unsupported FrankenPHP mode")
+    enter = enter.replace("caddy", engine)
 shots = args.shots.resolve()
 shots.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
     base = Path(tmp).resolve()
     home = base/"app"
-    owner = home/"caddy"
+    owner = home/engine
     home.mkdir()
     show_node_navigation(home)
     visibility = home/"module-visibility.json"
     flags = json.loads(visibility.read_text())
-    flags["showItem"].update(caddy=True,node=False)
+    flags["showItem"].update({engine: True, "node": False})
     visibility.write_text(json.dumps(flags))
     dark = args.mode == "dark"
     (home/"settings.json").write_text(json.dumps(dict(locale="zh-CN" if dark else "en",
@@ -258,7 +267,11 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
                                         'version, "server" if name == "caddy9" else "www", description'))
         elif args.mode == "brew":
             (manager/"pause").touch()
-            program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"caddy":"1.991.27", '))
+            if args.frankenphp:
+                (manager/"franken-tapped").touch()
+                program.write_text(fixture.read_text().replace('"dunglas/frankenphp/frankenphp": "1.12.2"', '"dunglas/frankenphp/frankenphp": "1.991.27"'))
+            else:
+                program.write_text(fixture.read_text().replace('formulae = {', 'formulae = {"caddy":"1.991.27", '))
         else:
             (manager/"upgrade-test").write_text("fail")
             for version in ["2.8.4","2.11.2"]:
@@ -270,7 +283,7 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
         env["PATH"] = str(manager) + os.pathsep + env["PATH"]
         assert shutil.which(program.name,path=env["PATH"])==str(program)
     else:
-        binary = (Path.home() / "Library/PhpWebStudy/env/caddy/caddy").resolve(strict=True)
+        binary = (args.frankenphp or Path.home() / "Library/PhpWebStudy/env/caddy/caddy").resolve(strict=True)
         owner.mkdir()
         (owner/"initialized").touch()
         (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
@@ -323,7 +336,7 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
             (owner/"Caddyfile").write_text("http://127.0.0.1:18180 {\n    respond Caddy\n}\n")
             (owner/"Caddyfile.default").write_bytes((owner/"Caddyfile").read_bytes())
             (owner/"caddy.log").write_text("Caddy access log\n")
-            step(enter + press("tab-config") + wait("caddy-config-editor") + enabled("config-default") +
+            step(enter + press("tab-config") + wait(engine + "-config-editor") + enabled("config-default") +
                  shot("Caddyfile") + press("tab-logs") + enabled("log-clear") +
                  'await app.waitUntil(()=>app.texts().join("").includes("Caddy access log"))\n' + shot("caddy.log"))
         elif args.mode == "commands":
@@ -332,5 +345,5 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
             key = quote(str(binary),safe="")
             step(enter + wait("select-"+key) + 'await app.setViewport(800,600)\n' +
                  f'await app.waitUntil(()=>app.accessibility("id:select-{key}")?.selected===true)\n' +
-                 shot("dark-service") + press("tab-config") + wait("caddy-config-editor") +
+                 shot("dark-service") + press("tab-config") + wait(engine + "-config-editor") +
                  shot("dark-config") + press("tab-logs") + shot("dark-log"))

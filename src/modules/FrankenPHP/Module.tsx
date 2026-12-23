@@ -37,6 +37,8 @@ export function createFrankenPhpModule(sessions: TerminalSessions) {
       label, value: item => item.components?.[label.toLowerCase()] ?? "—",
     }))
     provider.keepColumns = true
+    // The macOS extension slot supplies Open before the shared PATH and alias commands.
+    if (platform.os === "macos") provider.rowActions = () => []
     // A failed command is already reported by the table. Several monitors can
     // await the same poll, so report an unexpected exit once per running PID.
     const exited = signal<number | null>(null)
