@@ -5,6 +5,7 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use std::collections::HashSet;
 
 const NOW: i64 = 1_777_777_777_777;
+#[cfg(test)]
 fn row(id: &str, patch: Value) -> Value {
     let mut record = json!({
         "scope":"global","id":id,"revision":1,"type":"note","title":"Choice","topic":"storage",
@@ -34,12 +35,14 @@ fn rows(n: usize) -> Snapshot {
             .collect(),
     )
 }
+#[cfg(test)]
 fn input(mut value: Value) -> Value {
     if value.get("scope").is_none() {
         value["scope"] = json!("global");
     }
     validate("search", value).unwrap()
 }
+#[cfg(test)]
 fn ids(source: &Snapshot, filters: Value) -> Vec<String> {
     rank(std::slice::from_ref(source), &input(filters), NOW)
         .iter()

@@ -1,12 +1,14 @@
 use super::*;
 use std::os::unix::fs::symlink;
 
+#[cfg(test)]
 fn write(dir: &Path, rel: &str, data: &str) {
     let path = dir.join(rel);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, data).unwrap();
 }
 
+#[cfg(test)]
 fn project() -> (tempfile::TempDir, PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path().canonicalize().unwrap().join("space project");

@@ -2,10 +2,12 @@ use super::*;
 use serde_json::json;
 use std::os::unix::fs::symlink;
 
+#[cfg(test)]
 fn canonical(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap()
 }
 
+#[cfg(test)]
 fn put_model(path: &Path, projector: bool) {
     let mut data = b"GGUF".to_vec();
     fn put_string(data: &mut Vec<u8>, value: &str) {
@@ -33,6 +35,7 @@ fn put_model(path: &Path, projector: bool) {
     fs::write(path, data).unwrap();
 }
 
+#[cfg(test)]
 fn metadata(path: &Path) -> PathBuf {
     path.with_file_name(format!(
         "{}.flyenv.json",

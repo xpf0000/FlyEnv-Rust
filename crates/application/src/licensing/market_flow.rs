@@ -159,6 +159,7 @@ fn approved_frp_package_and_host_lifecycle() -> Result<()> {
     let dir = env::var_os("FLYENV_TEST_FRP_PLUGINS").expect("pinned plugins");
     sandbox(None, None, None, None, Some(Path::new(&dir)), None, None)
 }
+#[cfg(test)]
 fn sandbox(
     package: Option<&Path>,
     shortcuts: Option<&Path>,
@@ -277,6 +278,7 @@ fn call(app: &AppContext, route: &str, body: Value) -> Result<Value> {
     serde_json::from_str(&response).map_err(|err| Error::new("json", err))
 }
 
+#[cfg(test)]
 fn confirmed(version: &str) -> Result<Value> {
     let catalog: Value = serde_json::from_slice(&fs::read("registry.json")?).unwrap();
     let row = &catalog["plugins"][0];
@@ -322,6 +324,7 @@ fn publish(base: &Path, url: &str, version: &str, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 fn check(app: &AppContext, modules: &Value, version: &str, enabled: bool) -> Result<()> {
     let installed = call(app, "plugins.installed", json!({}))?;
     assert_eq!(installed.as_array().unwrap().len(), 1);
@@ -340,6 +343,7 @@ fn check(app: &AppContext, modules: &Value, version: &str, enabled: bool) -> Res
     Ok(())
 }
 
+#[cfg(test)]
 fn flow(base: &Path, url: &str) -> Result<()> {
     let root = base.join("data");
     let dir = root.join("plugins").join(ID);
@@ -485,6 +489,7 @@ fn flow(base: &Path, url: &str) -> Result<()> {
     app.shutdown()
 }
 
+#[cfg(test)]
 fn memory_flow(base: &Path, url: &str) -> Result<()> {
     let root = base.join("data");
     let app = open(&root)?;

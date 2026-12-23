@@ -24,6 +24,7 @@ fn socket(address: SocketAddr) -> std::io::Result<ClientSocket> {
 }
 struct Client(BufReader<ClientSocket>);
 
+#[cfg(test)]
 impl Client {
     fn login(server: &Server, user: &str, pass: &str, expected: &str) -> Self {
         let mut this = Self(BufReader::new(socket(server.address).unwrap()));
@@ -86,6 +87,7 @@ impl Client {
     }
 }
 
+#[cfg(test)]
 fn user(name: &str, pass: &str, root: &Path) -> User {
     User {
         user: name.into(),

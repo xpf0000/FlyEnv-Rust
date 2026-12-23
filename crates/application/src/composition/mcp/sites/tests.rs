@@ -144,6 +144,7 @@ fn running_engines_are_applied_by_hosts_only_tomcat_needs_a_restart() {
     reload(std::iter::empty(), None, |_, _| panic!(), &mut vec![]);
 }
 
+#[cfg(test)]
 fn registry_for(root: &Path) -> ModuleRegistry {
     let sites = Arc::new(flyenv_hosts::Sites::open(root).unwrap());
     let mut registry = ModuleRegistry::default();

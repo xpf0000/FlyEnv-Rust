@@ -79,6 +79,7 @@ impl InstallationProvider for Fake {
         })
     }
 }
+#[cfg(test)]
 impl ServiceProvider for Fake {
     fn status(&self) -> Result<ServiceStatus> {
         Ok(lock(&self.owners)?.first().cloned().unwrap_or_default())
@@ -131,6 +132,7 @@ impl ServiceProvider for Fake {
         Ok(state)
     }
 }
+#[cfg(test)]
 impl VersionProvider for Fake {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         Ok(vec![ReleaseInfo {

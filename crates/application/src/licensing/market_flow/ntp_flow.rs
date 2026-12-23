@@ -8,6 +8,7 @@ use std::{
 const KEY: &str = "ntp-server";
 const LOOP: &str = "127.0.0.1";
 const EPOCH: u64 = 2_208_988_800;
+#[cfg(test)]
 fn ask(port: u16) -> Result<u64> {
     let client = UdpSocket::bind((LOOP, 0))?;
     client.set_read_timeout(Some(Duration::from_secs(2)))?;
@@ -38,6 +39,7 @@ fn save(app: &AppContext, clock: Value, port: u16) -> Result<()> {
     assert!(call(app, "ntp-server.configSave", args).is_err());
     Ok(())
 }
+#[cfg(test)]
 pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
     let root = base.join("data");
     let app = open(&root)?;

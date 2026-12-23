@@ -1,6 +1,7 @@
 use super::*;
 use flyenv_module_api::module::{InstallationProvider, ModuleManifest, ModuleOperation};
 
+#[cfg(test)]
 fn services() -> Services {
     Services::new(PathBuf::new(), Arc::new(|_, _| panic!("unexpected launch")))
 }
@@ -40,6 +41,7 @@ fn git_only_enters_cached_results_after_a_valid_request() -> Result<()> {
 }
 
 struct Npm;
+#[cfg(test)]
 impl SoftwareModule for Npm {
     fn manifest(&self) -> ModuleManifest {
         ModuleManifest {

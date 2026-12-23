@@ -6,6 +6,7 @@ use std::{
 };
 use tempfile::{NamedTempFile, TempDir};
 
+#[cfg(test)]
 fn path(dir: &TempDir) -> std::path::PathBuf {
     dir.path().canonicalize().unwrap().join("hosts")
 }

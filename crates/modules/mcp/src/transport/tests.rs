@@ -16,6 +16,7 @@ struct Stub {
     calls: AtomicUsize,
     cancelled: AtomicUsize,
 }
+#[cfg(test)]
 impl Host for Stub {
     fn config(&self) -> Result<Config> {
         Ok(self.config.lock().unwrap().clone())
@@ -48,6 +49,7 @@ fn configure(cfg: &mut Config) {
     cfg.token = "fixture".into();
     cfg.allowed_origins = vec!["https://preview.test".into()];
 }
+#[cfg(test)]
 fn serve_fixture() -> (Arc<Stub>, Listener) {
     let mut cfg = Config::default();
     configure(&mut cfg);
@@ -72,6 +74,7 @@ const AUTH: &str = "Authorization: Bearer fixture\r\n";
 const MIME: &str = "Content-Type: Application/JSON; charset=utf-8\r\nAccept: application/json, text/event-stream\r\n";
 const PING: &str = r#"{"jsonrpc":"2.0","method":"ping","id":1}"#;
 
+#[cfg(test)]
 fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> TcpStream {
     let mut client = TcpStream::connect(address).unwrap();
     client
@@ -86,6 +89,7 @@ fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str
     client.write_all(request.as_bytes()).unwrap();
     client
 }
+#[cfg(test)]
 fn request(address: SocketAddr, method: &str, headers: &str, body: &str) -> String {
     let mut client = send(
         address,
@@ -101,6 +105,7 @@ fn request(address: SocketAddr, method: &str, headers: &str, body: &str) -> Stri
 fn status(wire: &str, expected: u16) {
     assert!(wire.starts_with(&format!("HTTP/1.1 {expected} ")), "{wire}");
 }
+#[cfg(test)]
 fn headers(stream: &mut TcpStream) -> String {
     let mut line = Vec::new();
     while !line.ends_with(b"\r\n\r\n") {

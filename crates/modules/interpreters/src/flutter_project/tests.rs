@@ -6,6 +6,7 @@ use std::{
     os::unix::fs::{PermissionsExt, symlink},
 };
 
+#[cfg(test)]
 fn module(root: &Path, bin: &Path) -> InterpreterModule {
     let app = InterpreterModule::new(
         Runtime::Flutter,

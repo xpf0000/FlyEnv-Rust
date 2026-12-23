@@ -12,6 +12,7 @@ struct Fixture {
     _root: tempfile::TempDir,
 }
 
+#[cfg(test)]
 impl Fixture {
     fn open() -> Result<Self> {
         let root = tempfile::tempdir()?;
@@ -117,6 +118,7 @@ impl Drop for Fixture {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn invoke(module: &LlamaModule, operation: &str, payload: Value) -> Result<Value> {
     let actions = module.operations();
     let endpoint = actions
@@ -232,6 +234,7 @@ fn logs_stay_bound_to_the_listed_runtime_and_require_a_current_file() -> Result<
     Ok(())
 }
 
+#[cfg(test)]
 fn assert_running(
     fixture: &Fixture,
     bin: &Path,

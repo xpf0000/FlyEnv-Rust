@@ -33,6 +33,7 @@ fn script(path: &Path, body: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn child(base: &Path, file: &Path) -> Result<Command> {
     let dash = Path::new(DASH);
     assert_eq!(dash.canonicalize()?, dash);
@@ -126,6 +127,7 @@ rootLogger.appenderRef.file.ref = file
     Ok(bin)
 }
 
+#[cfg(test)]
 fn documents(app: &AppContext, dir: &Path, bin: &Path) -> Result<()> {
     let mut prefs = call(app, "opensearchPreferences.get", json!({}))?;
     prefs["selected"] = json!(bin);
@@ -171,6 +173,7 @@ fn documents(app: &AppContext, dir: &Path, bin: &Path) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 fn ready(addr: SocketAddr, path: &str) -> Result<()> {
     assert!(addr.ip().is_loopback());
     let mut socket = TcpStream::connect_timeout(&addr, Duration::from_secs(2))?;
@@ -184,6 +187,7 @@ fn ready(addr: SocketAddr, path: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 fn dashboards(app: &AppContext, root: &Path, bin: &Path, pid: &Value) -> Result<()> {
     let instances = root.join("opensearch/opensearch-dashboards/instances");
     let generation = call(
@@ -261,6 +265,7 @@ fn dashboards(app: &AppContext, root: &Path, bin: &Path, pid: &Value) -> Result<
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
     let root = base.join("data");
     let app = open(&root)?;

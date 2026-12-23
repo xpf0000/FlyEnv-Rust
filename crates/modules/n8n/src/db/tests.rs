@@ -19,6 +19,7 @@ fn fixture() -> Result<(TempDir, std::path::PathBuf, Connection)> {
     Ok((tmp, dir, db))
 }
 
+#[cfg(test)]
 fn change(rev: &str, action: &str, id: &str) -> Change {
     serde_json::from_value(serde_json::json!({"action":action,"revision":rev,"id":id})).unwrap()
 }

@@ -113,6 +113,7 @@ struct Feed {
     thread: thread::JoinHandle<()>,
 }
 
+#[cfg(test)]
 impl Feed {
     fn open(data: Vec<u8>, slow: bool) -> Self {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
@@ -151,6 +152,7 @@ impl Feed {
     }
 }
 
+#[cfg(test)]
 fn wait(download: &Download, then: impl Fn(&Progress) -> bool) -> Progress {
     let cutoff = Instant::now() + Duration::from_secs(5);
     loop {
@@ -175,10 +177,12 @@ fn terminal(download: &Download) -> Progress {
     })
 }
 
+#[cfg(test)]
 fn target(root: &Path) -> PathBuf {
     download_path(root, "test/model", "main", "model.gguf").unwrap()
 }
 
+#[cfg(test)]
 fn start_fixture(
     download: &Download,
     root: &Path,
@@ -217,6 +221,7 @@ fn start_fixture(
         .unwrap();
 }
 
+#[cfg(test)]
 fn fixture() -> (tempfile::TempDir, PathBuf, Arc<Catalogue>, Vec<u8>, String) {
     let dir = tempfile::tempdir().unwrap();
     let owner = fs::canonicalize(dir.path()).unwrap();

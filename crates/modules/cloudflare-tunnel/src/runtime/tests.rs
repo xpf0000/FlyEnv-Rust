@@ -6,6 +6,7 @@ use std::{
 
 // Exercise the real macOS process supervisor and command identity without
 // credentials, a network connection, or an installed cloudflared client.
+#[cfg(test)]
 fn fixture(root: &Path) -> PathBuf {
     let source = root.join("fixture.c");
     fs::write(

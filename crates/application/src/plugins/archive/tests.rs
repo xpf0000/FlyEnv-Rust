@@ -1,6 +1,7 @@
 use super::*;
 use std::{fs, os::unix::fs::symlink, process::Command};
 
+#[cfg(test)]
 fn pack(root: &Path, args: &[&str]) -> Vec<u8> {
     let out = Command::new("/usr/bin/tar")
         .current_dir(root)

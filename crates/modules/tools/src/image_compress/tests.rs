@@ -2,6 +2,7 @@ use super::*;
 use image::{Rgba, RgbaImage};
 use serde_json::json;
 
+#[cfg(test)]
 fn fixture(path: &Path) -> Vec<u8> {
     let image = DynamicImage::ImageRgba8(RgbaImage::from_fn(48, 32, |x, y| {
         Rgba([x as u8 * 4, y as u8 * 7, 120, 255])

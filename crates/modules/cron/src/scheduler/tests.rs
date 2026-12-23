@@ -13,6 +13,7 @@ struct Private {
     owner: ManagedDirectory,
     scheduler: UnixScheduler,
 }
+#[cfg(test)]
 impl Private {
     fn open() -> Self {
         let tmp = tempfile::tempdir().unwrap();

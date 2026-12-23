@@ -2,6 +2,7 @@ use super::*;
 use std::net::TcpStream;
 const KEY: &str = "kafka";
 
+#[cfg(test)]
 pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
     let root = base.join("data");
     let app = open(&root)?;

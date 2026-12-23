@@ -9,6 +9,7 @@ use tempfile::TempDir;
 
 // Generated in a temporary global scope by c39c72d RecordStore with a
 // normalized synthetic store and a metadata-only update. No user data.
+#[cfg(test)]
 fn sample() -> Value {
     serde_json::from_str(include_str!("original.json")).unwrap()
 }
@@ -20,6 +21,7 @@ struct Fixture {
     data: Value,
 }
 
+#[cfg(test)]
 impl Fixture {
     fn new() -> Self {
         let temp = tempfile::tempdir().unwrap();

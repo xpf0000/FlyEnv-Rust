@@ -5,6 +5,7 @@ use std::os::unix::fs::symlink;
 
 const TAG: &str = "b4000";
 
+#[cfg(test)]
 fn fixture(path: &Path, tag: &str, server: &str, script: &str) -> Result<Runtime> {
     let bin = path.join(server);
     fs::create_dir_all(bin.parent().unwrap())?;

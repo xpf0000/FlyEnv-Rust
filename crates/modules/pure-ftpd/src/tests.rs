@@ -5,6 +5,7 @@ struct TestPeer {
     calls: Arc<AtomicUsize>,
     failure: Option<&'static str>,
 }
+#[cfg(test)]
 impl helper::Helper for TestPeer {
     fn start(&self, bin: &Path, config: &str, users: &str) -> Result<u32> {
         assert!(bin.ends_with("pure-ftpd"));

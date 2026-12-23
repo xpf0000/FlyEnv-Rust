@@ -12,6 +12,7 @@ struct Workspace {
     root: PathBuf,
     runner: Maintenance,
 }
+#[cfg(test)]
 impl Workspace {
     fn new() -> Self {
         let tmp = tempfile::tempdir().unwrap();

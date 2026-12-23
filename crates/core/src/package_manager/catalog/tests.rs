@@ -3,6 +3,7 @@ use super::*;
 use flyenv_module_api::package_catalog::OfficialBrew;
 use std::{fs, os::unix::fs::PermissionsExt};
 
+#[cfg(test)]
 fn fake(contents: &str) -> (tempfile::TempDir, PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("manager");

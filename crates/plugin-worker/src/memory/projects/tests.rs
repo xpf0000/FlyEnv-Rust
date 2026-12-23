@@ -14,6 +14,7 @@ struct Fixture {
     paths: Vec<PathBuf>,
     ids: Vec<String>,
 }
+#[cfg(test)]
 impl Fixture {
     fn new(n: usize) -> Self {
         let tmp = tempfile::tempdir().unwrap();

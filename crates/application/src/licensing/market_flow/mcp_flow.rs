@@ -1,6 +1,7 @@
 //! MCP tools over the real loopback listener in the isolated marketplace child.
 use super::*;
 use std::net::TcpStream;
+#[cfg(test)]
 fn send(addr: SocketAddr, token: &str, method: &str, params: Value) -> TcpStream {
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).unwrap();
     stream
@@ -11,6 +12,7 @@ fn send(addr: SocketAddr, token: &str, method: &str, params: Value) -> TcpStream
     stream
 }
 
+#[cfg(test)]
 fn event(stream: TcpStream) -> Value {
     let mut lines = BufReader::new(stream).lines();
     assert!(lines.next().unwrap().unwrap().starts_with("HTTP/1.1 200 "));
@@ -24,10 +26,12 @@ fn event(stream: TcpStream) -> Value {
     panic!("Missing MCP result")
 }
 
+#[cfg(test)]
 fn result(response: Value, failed: bool) -> Value {
     assert_eq!(response["isError"], failed, "{response}");
     serde_json::from_str(response["content"][0]["text"].as_str().unwrap()).unwrap()
 }
+#[cfg(test)]
 pub(super) fn verify(app: &AppContext, root: &Path, sample: &Value) -> Result<()> {
     let request = |name: &str, body: Value| call(app, &format!("mcp.ext.{name}"), body);
     let local = || {

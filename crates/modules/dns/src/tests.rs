@@ -5,6 +5,7 @@ use hickory_proto::{
 };
 use std::{fs, net::UdpSocket, time::Duration};
 
+#[cfg(test)]
 fn dns(root: &Path, chinese: bool) -> Dns {
     Dns::new(root, chinese, Arc::new(|| Ok(Arc::default()))).unwrap()
 }
@@ -28,6 +29,7 @@ fn localized_config_revision_and_missing_backup() {
     assert!(app.status(Some(Action::Start)).is_err());
     assert!(!app.status(None).unwrap().running);
 }
+#[cfg(test)]
 fn request(port: u16, host: &str) -> Message {
     let mut message = Message::new();
     message
@@ -43,6 +45,7 @@ fn request(port: u16, host: &str) -> Message {
     let n = socket.recv(&mut buf).unwrap();
     Message::from_vec(&buf[..n]).unwrap()
 }
+#[cfg(test)]
 fn lifecycle(port: u16) {
     let root = tempfile::tempdir().unwrap();
     let mut app = dns(root.path(), false);

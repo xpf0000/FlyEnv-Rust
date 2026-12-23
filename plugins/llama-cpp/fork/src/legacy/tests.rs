@@ -13,6 +13,7 @@ struct Fixture {
     source_bin: PathBuf,
 }
 
+#[cfg(test)]
 impl Fixture {
     fn new(real: Option<(&Path, &Path)>) -> Result<Self> {
         let root = tempfile::tempdir()?;

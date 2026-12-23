@@ -76,6 +76,7 @@ impl InstallationProvider for Fixture {
         Ok(vec![item])
     }
 }
+#[cfg(test)]
 impl ServiceProvider for Fixture {
     fn status(&self) -> Result<ServiceStatus> {
         let mut status = ServiceStatus::default();

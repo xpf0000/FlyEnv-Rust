@@ -9,6 +9,7 @@ use std::{
 fn entry(id: &str) -> Value {
     json!({"id":id,"name":"Example","version":"1.2.3","artifact":{"url":"https://example.invalid/file","sha256":"A".repeat(64)}})
 }
+#[cfg(test)]
 fn catalog(rows: &[Value], official: bool) -> Option<Vec<MarketItem>> {
     parse(
         &serde_json::to_vec(&json!({"plugins":rows})).unwrap(),
@@ -108,6 +109,7 @@ fn filter_platform_before_first_source_and_match_only_verified_installs() {
 }
 
 // No environment mutation: these fixtures may run beside other network tests.
+#[cfg(test)]
 fn server(body: String, status: u16) -> (String, thread::JoinHandle<String>) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());

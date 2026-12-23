@@ -22,6 +22,7 @@ fn row(path: &Path) -> Value {
         "configPath":[],"logPath":[],"pidPath":"","envVarType":"none","envVar":"","envFile":"",
         "runInTerminal":false,"isSudo":false})
 }
+#[cfg(test)]
 fn save(
     owner: &LanguageProjects,
     runtime: &Runtime,
@@ -34,6 +35,7 @@ fn save(
     )?;
     Ok(serde_json::to_value(result).unwrap())
 }
+#[cfg(test)]
 fn revision(owner: &LanguageProjects) -> Value {
     json!(
         owner
@@ -121,6 +123,7 @@ fn environment_file_does_not_follow_links_and_reports_failure_on_the_committed_r
     }
 }
 
+#[cfg(test)]
 fn bound(work: &Path, runtime: &Runtime) -> Value {
     fs::create_dir_all(runtime.0.join("bin")).unwrap();
     fs::write(runtime.0.join("bin/node"), "fixture").unwrap();

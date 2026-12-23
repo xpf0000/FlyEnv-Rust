@@ -22,6 +22,7 @@ impl Drop for Peer {
         let _ = self.child.wait();
     }
 }
+#[cfg(test)]
 impl Peer {
     fn new() -> Self {
         let directory = tempfile::tempdir().unwrap();

@@ -27,6 +27,7 @@ fn fixture() -> Result<(tempfile::TempDir, Endpoint, UnixListener)> {
     Ok((home, endpoint, listener))
 }
 
+#[cfg(test)]
 fn serve(
     listener: &UnixListener,
     functions: &[&str],
@@ -79,6 +80,7 @@ fn serve(
     }
 }
 
+#[cfg(test)]
 fn success(r: &Value) -> Value {
     // SAFETY: getuid has no arguments or failure mode.
     let uid = unsafe { libc::getuid() };

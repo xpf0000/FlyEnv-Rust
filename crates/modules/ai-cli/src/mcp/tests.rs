@@ -19,6 +19,7 @@ fn remote(kind: &str, token: &str) -> Add {
         token: token.into(),
     }
 }
+#[cfg(test)]
 fn save(paths: &Paths, text: impl AsRef<[u8]>) -> Result<()> {
     fs::create_dir_all(paths.mcp.parent().unwrap())?;
     fs::write(&paths.mcp, text)?;

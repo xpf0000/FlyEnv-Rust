@@ -3,6 +3,7 @@
 use super::*;
 use std::{net::TcpStream, path::PathBuf};
 
+#[cfg(test)]
 fn install(app: &AppContext, base: &Path, url: &str, key: &str, version: &str) -> Result<PathBuf> {
     let package = fs::read(base.join(format!("{key}-package")))?;
     let digest = format!("{:x}", Sha256::digest(&package));
@@ -71,6 +72,7 @@ fn roundtrip(endpoint: &TcpListener, remote: SocketAddr) -> Result<()> {
     Err(Error::new("test", "No connection at the private target"))
 }
 
+#[cfg(test)]
 pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
     let root = base.join("data");
     let app = open(&root)?;
