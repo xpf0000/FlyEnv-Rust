@@ -440,3 +440,6 @@ fn cached_install_counts_fetches_and_clears_progress_before_retry() -> Result<()
     }
     Ok(())
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod cache_failures;
