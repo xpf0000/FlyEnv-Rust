@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 
 from native_window import live_window
+from migration_probes import top_save_success
 from nginx_window import host_pid
 
 with tempfile.TemporaryDirectory(prefix="flyenv-nginx-panel-", dir="/tmp") as tmp:
@@ -36,13 +37,19 @@ with tempfile.TemporaryDirectory(prefix="flyenv-nginx-panel-", dir="/tmp") as tm
         panel("import", "import-private-config", source)
         steps('await app.waitUntil(()=>app.texts().some(v=>v.trim()==="keepalive_timeout 173;"))')
         panel("export", "cancel-save-panel", base)
+        steps('expect(app.count("id:notice-close")).toBe(0)')
         assert not list(dest.iterdir())
         panel("export", "export-private-config", dest)
+        steps(top_save_success() + 'await app.press("id:notice-close")')
         [output] = list(dest.glob("*.conf"))
         assert output.read_bytes() == content == source.read_bytes()
         print("Cancelled panels and exported exact unsaved Nginx bytes", flush=True)
-        source.write_bytes(b"x" * (5*1024*1024 + 1))
-        panel("import", "import-private-config", source)
+        # Use a distinct path so AppKit cannot reuse the last selected file.
+        with tempfile.TemporaryDirectory(prefix="flyenv-nginx-panel-", dir="/tmp") as other:
+            oversized = Path(other).resolve()/"Nginx-Input.conf"
+            oversized.write_bytes(b"x" * (5*1024*1024 + 1))
+            panel("import", "import-private-config", oversized)
+        steps('await app.waitFor("id:notice-error")\nawait app.press("id:notice-close")')
         steps('expect(app.texts().some(v=>v.trim()==="keepalive_timeout 173;")).toBe(true)\n'
               'await app.press("id:config-save")\nawait app.waitUntil(()=>app.enabled("id:config-import"))')
         assert main.read_bytes() == content

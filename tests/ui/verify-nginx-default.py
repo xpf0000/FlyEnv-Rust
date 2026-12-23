@@ -3,6 +3,7 @@ import tempfile
 from pathlib import Path
 
 from native_window import live_window
+from migration_probes import top_save_success
 
 with tempfile.TemporaryDirectory(prefix="flyenv-nginx-default-") as tmp:
     home = Path(tmp)
@@ -28,7 +29,7 @@ await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout 
         assert conf.read_bytes() == factory
         steps(restore + '''
 await app.press("id:config-save")
-await app.waitUntil(() => app.texts().some(t => t.startsWith("Saved")))''')
+''' + top_save_success())
         assert conf.read_bytes() == default.read_bytes() == changed
     default.unlink()
     with live_window("App.tsx", home) as steps:

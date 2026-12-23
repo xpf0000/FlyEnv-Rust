@@ -1,8 +1,11 @@
 """Edit Nginx common cards and compare the complete on-disk file."""
 from pathlib import Path
 import tempfile
+import json
+import sys
 
 from native_window import live_window
+from migration_probes import top_save_success
 
 with tempfile.TemporaryDirectory(prefix="flyenv-nginx-common-") as tmp:
     home = Path(tmp).resolve()
@@ -38,7 +41,11 @@ await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout 
 expect(app.texts().some(t => t.trim() === "gzip on;")).toBe(true)''')
         assert main.read_text() == before
         steps('''await app.press("id:config-save")
-await app.waitUntil(() => app.texts().some(t => t.startsWith("Saved")))''')
+''' + top_save_success())
+        if len(sys.argv) > 1:
+            steps(f'await app.screenshot({json.dumps(str(Path(sys.argv[1]).resolve()))})')
+        steps('''await app.press("id:notice-close")
+await app.waitUntil(()=>!app.count("id:notice-close"))''')
         expected = before.replace("http {", "http {\n    gzip on;", 1).replace("keepalive_timeout  120;", "keepalive_timeout  144;")
         assert main.read_text() == expected
         print("Nine initial states, gzip toggle memory, invalid save, draft and exact saved bytes verified.")

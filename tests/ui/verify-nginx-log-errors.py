@@ -45,12 +45,12 @@ const close = app.layout("id:notice-close")
 expect(close.y >= 16 && close.y < 58 && close.x > 600 && close.x < 720).toBe(true)
 expect(app.texts().includes("Log cleared")).toBe(false)
 {shot}
-await app.waitUntil(()=>!app.count("id:notice-close"),{{timeout:5500}})
-await app.press("id:tab-errorLog")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("separate-error")))''')
+await app.waitUntil(()=>!app.count("id:notice-close"),{{timeout:5500}})''')
         if motion:
             step('''await app.waitFor("text:Toast motion verified",{timeout:2000})
 await app.press("id:notice-close")''')
+        step('''await app.press("id:tab-errorLog")
+await app.waitUntil(()=>app.texts().some(t=>t.includes("separate-error")))''')
         assert access.read_bytes() == b"" and errors.read_text() == "separate-error\n"
         access.unlink()
         access.symlink_to(home / "outside")

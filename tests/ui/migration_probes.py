@@ -52,3 +52,13 @@ for (const action of ["version","install","uninstall","shell"]) {
   expect(app.count("id:brew-"+action)).toBe(0)
 }
 '''
+
+
+def top_save_success():
+    return '''await app.waitFor("id:notice-success")
+expect(app.count("id:notice-close")).toBe(1)
+expect(app.accessibility("id:notice-success").label).toBe("Success")
+expect(app.texts().some(t => t.startsWith("Saved"))).toBe(false)
+const toast = app.layout("id:notice-success")
+expect(Math.abs(toast.y-16)<1 && Math.abs(toast.x+toast.width/2-600)<1.5).toBe(true)
+'''

@@ -38,12 +38,10 @@ export class PackageState {
       })))
   })
   readonly updateDisabled = () => this.busy() || this.selected().size === 0
-  // Sheet overlays cover the main window's notification layer. Mirror only
-  // messages issued by this drawer and retain the shared history and timeout.
+  // A reload or close may dismiss only this drawer’s own feedback.
   private readonly feedback = signal<Notice | null>(null)
-  readonly message = () => notice() === this.feedback() ? this.feedback() : null
-  dismissMessage = () => {
-    if (this.message()) notice.set(null)
+  private dismissMessage = () => {
+    if (this.feedback() && notice() === this.feedback()) notice.set(null)
     this.feedback.set(null)
   }
   report = (cause: unknown) => {

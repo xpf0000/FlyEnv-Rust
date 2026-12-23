@@ -3,7 +3,8 @@ import { Button } from "nsh/base"
 import { Window } from "nsh/desktop"
 import { BackendError } from "../../src/bridge"
 import { fail as domainFailure } from "../../src/modules/Nginx/Store"
-import { fail, message, notice, notices, notify } from "../../src/core/Notification"
+import { MessageLayer } from "../../src/components/UI/MessageLayer"
+import { fail, message, messagePending, notice, notices, notify, pendingNotice } from "../../src/core/Notification"
 import { locale } from "../../src/lang/index"
 
 function summary() {
@@ -18,8 +19,13 @@ function summary() {
 }
 
 function Probe() {
+  let finish: (() => void) | undefined
   return (
-    <View>
+    <View class="flex-1 justify-end">
+      <Button testID="pending" onPress={() => { finish = pendingNotice("busy") }}><Text>Pending</Text></Button>
+      <Button testID="finish" onPress={() => finish?.()}><Text>Finish</Text></Button>
+      <Button testID="task" onPress={() => messagePending("loading")}><Text>Task</Text></Button>
+      <Button testID="saved" onPress={() => notify("saved", "example.conf")}><Text>Save</Text></Button>
       <Button
         testID="history"
         onPress={() => {
@@ -50,6 +56,7 @@ function Probe() {
         <Text>Dismiss</Text>
       </Button>
       <Text>{summary()}</Text>
+      <MessageLayer />
     </View>
   )
 }

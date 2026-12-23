@@ -127,7 +127,7 @@ def run(base, lang, out, server):
         target = out / f"{lang}-node-package{suffix}.png"
         return f'await app.wait(260)\nawait app.screenshot({json.dumps(str(target))})\n'
 
-    feedback = wait('app.shows("id:package-message")')
+    feedback = wait('app.shows("id:notice-error")')
     ready = wait('app.enabled("id:package-check")')
     update = press("package-update") + 'await app.waitFor("id:package-confirm")\n'
     confirm = press("package-confirm")

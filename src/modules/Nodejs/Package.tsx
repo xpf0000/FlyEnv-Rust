@@ -1,9 +1,10 @@
 import { cleanup, Image, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Button, Sheet, Toast } from "nsh/base"
+import { Button, Sheet } from "nsh/base"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { icon } from "../../components/UI/icons"
 import { IconButton, Tip } from "../../components/UI"
-import { fail, message } from "../../core/Notification"
+import { MessageLayer } from "../../components/UI/MessageLayer"
+import { fail } from "../../core/Notification"
 import { t } from "../../lang"
 import { Dependencies } from "./ProjectPackage/Dependencies"
 import { Scripts } from "./ProjectPackage/Scripts"
@@ -52,22 +53,7 @@ export function PackageDrawer(p: { id: string; sessions: TerminalSessions; dismi
           <Dependencies state={state} />
         </View></Scroll>
       </View>
-      <If when={state.message()}>{event =>
-        <View class="absolute top-4 left-14 right-14 items-center" style={{pointerEvents: "box-none"}}>
-          <Toast testID="package-message" accessibilityLabel={message(event())}
-            class={"max-w-full flex-row items-center gap-2 rounded px-4 py-3 " +
-              (event().bad ? "bg-error-alert" : "bg-success-alert")}>
-            <View class={"size-3.5 rounded-full items-center justify-center " +
-              (event().bad ? "bg-error-label" : "bg-success-label")}>
-              <Text class="text-xs text-white">{event().bad ? "×" : "✓"}</Text>
-            </View>
-            <Text class={"min-w-0 shrink select-text text-sm " + (event().bad ? "text-error-label" : "text-success-label")}
-              style={{lineHeight: 18}}>{message(event())}</Text>
-            <Button testID="package-message-close" accessibilityLabel={t("close")} onPress={state.dismissMessage}
-              class="size-3.5 items-center justify-center"><Text class="text-sm text-disabled">×</Text></Button>
-          </Toast>
-        </View>
-      }</If>
+      <MessageLayer modal />
     </View>
   </Sheet>
 }

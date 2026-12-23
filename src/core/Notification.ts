@@ -7,6 +7,7 @@ export interface Notice {
   params?: Record<string, string | number>
   time: string
   bad: boolean
+  pending?: boolean
 }
 export const notices = signal<Notice[]>([])
 export const notice = signal<Notice | null>(null)
@@ -20,7 +21,7 @@ export function notify(key?: string, detail?: string, bad = false, params?: Noti
 }
 // Long operations dismiss only their own notice, even if another action has replaced it.
 export function pendingNotice(key: string): () => void {
-  const event: Notice = { key, time: new Date().toLocaleTimeString(), bad: false }
+  const event: Notice = { key, pending: true, time: new Date().toLocaleTimeString(), bad: false }
   clearTimeout(timeout)
   notices.update(items => [event, ...items].slice(0, 60))
   notice.set(event)
@@ -60,7 +61,7 @@ function showMessage(event: Notice) {
 }
 
 export function messagePending(key: string) {
-  return showMessage({ key, bad: false, time: new Date().toLocaleTimeString() })
+  return showMessage({ key, bad: false, pending: true, time: new Date().toLocaleTimeString() })
 }
 
 export function messageError(error: unknown, key = "operationFailed") {

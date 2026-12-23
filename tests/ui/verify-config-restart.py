@@ -58,7 +58,8 @@ def run(module):
         done = threading.Event()
 
         def probe():
-            while not done.wait(0.04):
+            # Keep the proof request in the visible portion of the log editor.
+            while not done.wait(0.6 if is_nginx else 0.04):
                 try:
                     result = observe(module, port, pidfile)
                     if result:
@@ -75,6 +76,7 @@ def run(module):
         thread = threading.Thread(target=probe, daemon=True)
         thread.start()
         log_tab = "tab-accessLog" if is_nginx else "tab-serverLog"
+        saved = 'line === "Success"' if is_nginx else 'line.startsWith("Saved")'
         initial_evidence = 'lines.some(v => v.includes("/config-restart"))' if is_nginx else 'lines.some(v => v.toLowerCase().includes("ready to accept connections"))'
         final_evidence = 'lines.some(v => v.includes("/restart-proof"))' if is_nginx else 'lines.filter(v => v.toLowerCase().includes("ready to accept connections")).length >= 2'
         source = f'''import {{ expect, open, test }} from "nsh/test"
@@ -94,7 +96,7 @@ test("apply the saved {module} configuration after leaving its editor", async ()
    await app.keyboard.press("mod+a")
    await app.paste(editor, {{text}})
    await app.keyboard.press("mod+s")
-   await app.waitUntil(() => app.texts().some(line=>line.startsWith("Saved")))
+   await app.waitUntil(() => app.texts().some(line=>{saved}))
    await app.press("id:notice-close")
  }}
  await app.press("id:tab-service")
@@ -102,6 +104,7 @@ test("apply the saved {module} configuration after leaving its editor", async ()
  await edit({json.dumps(initial)})
  await app.press("id:tab-service")
  await action("service-start-")
+ await app.waitUntil(() => suffixes.some(s => app.shows("id:service-stop-" + s) && app.enabled("id:service-stop-" + s)), {{timeout:20000}})
  await app.press("id:{log_tab}")
  await app.waitUntil(() => {{const lines = app.texts(); return {initial_evidence} }}, {{timeout:15000}})
  await edit({json.dumps(changed)})

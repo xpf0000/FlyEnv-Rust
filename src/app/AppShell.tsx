@@ -51,7 +51,7 @@ export default function AppShell(p: {
             <TitleBar openAppLog={() => appLog.set(true)} groupPower={p.groupPower} folded={folded()} canExpand={canExpand()} fold={() => setFolded(!folded())}
               exit={() => void p.requestExit()} />
           </Aside>
-          <Main modules={p.modules} sessions={p.sessions} folded={folded()} />
+          <Main modules={p.modules} sessions={p.sessions} />
           <SessionChooser sessions={p.sessions} />
           <If when={appLog()}>
             <AppLogDrawer close={() => appLog.set(false)} />

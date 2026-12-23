@@ -12,7 +12,7 @@ const document = new DocumentController({
   read: nginx.readConfig,
   save: saveWithRestart(nginx.saveConfig),
   discard: () => confirm(t("reload"), t("discard")),
-  saved: (file) => notify("saved", file.path),
+  saved: () => notify("saved"),
   fail,
 })
 export const dirty = document.dirty
