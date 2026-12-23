@@ -169,3 +169,14 @@ post-nginx-independent 对照原版 StartupGroupRuntime 的已安装成员适配
 PARITY module.nginx nginx.goal.group post-nginx-independent APPROVED 51965fc63b1fd242de741c675a873d9c2a0f97922ef48b2fb29a9320726fad80
 
 PARITY module.nginx nginx.goal.group-selection post-nginx-independent APPROVED 544e5fc127b07751fa199a6944089fe54c3b3d026b1f0658ccdf6149d0d2afe9
+
+## nginx.goal.port · macOS arm64 查询与判定
+
+post-nginx-independent 复核 89344096 后的 module.rs 增量。生产入口仍将 /opt/local/sbin 和通过筛选的包名交给 join(name).exists()，只提取函数供临时目录测试。未变动读取与清空日志、MIME、恢复和保存的实现，旧证据仍适用，已更新这五项摘要。
+
+- 原版 portinfo 与 Rust port.rs 均接受 nginx 后接零个或多个数字并要求描述含 High-performance HTTP(S) server。port-red 先证实曾额外调用 installed。port-green、exact-port 复验两个匹配项与描述反例，未再调用 installed。临时目录还验证同名前缀不匹配、非可执行文件算存在、有效符号链接跟随及目标移除后为假。
+- sources13 实窗及[截图](../evidence/macos/module.nginx/catalog-nginx-port.png)显示 nginx 1.28.0、未安装、可安装，当地索引过期警告未阻止查询。核对剪贴板及切页来源保留。pty9 使用私有管理器，标记变化没有更改系统路径。仅审查询及存在判定，系统已安装行未实拍，未操作系统包。
+
+核对 [886cb971 双向证据](../evidence/macos/module.nginx/port.md)，上述查询与文件判断通过。
+
+PARITY module.nginx nginx.goal.port post-nginx-independent APPROVED af0593d68aeae361b76378d2c35fc71432c2c93839a860a112f20ce1c7bc989f

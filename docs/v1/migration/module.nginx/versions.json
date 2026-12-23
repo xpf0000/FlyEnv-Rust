@@ -426,7 +426,9 @@
     "implementation": [
       "src/modules/Nginx/Module.tsx",
       "src/modules/Nginx/VersionProvider.ts",
-      "crates/modules/nginx/src/module.rs"
+      "crates/modules/nginx/src/module.rs",
+      "crates/core/src/package_manager/catalog/port.rs",
+      "src/components/VersionManager/ManagerTable.tsx"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -435,9 +437,9 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -446,19 +448,54 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/port.md"
     ],
     "assertions": {
-      "nginx.goal.port.forward": "NOT_RUN",
-      "nginx.goal.port.reverse": "NOT_RUN"
+      "nginx.goal.port.forward": "PASSED",
+      "nginx.goal.port.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "数字后缀与描述过滤实测"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "MacPorts 过滤 nginx 数字后缀及 HTTP(S) 描述，以 /opt/local/sbin 下对应文件判断安装",
+      "open": [],
+      "proof": {
+        "nginx.goal.port.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/port.md",
+          "revision": "886cb9711b487ab7baf46d633e1e9faeb09cadbb",
+          "quote": "nginx、nginx12 入表，描述不匹配的 nginx34 未入表。实窗 1.28.0 未安装，复制命令与系统剪贴板一致。",
+          "result": "PASSED"
+        },
+        "nginx.goal.port.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/port.md",
+          "revision": "886cb9711b487ab7baf46d633e1e9faeb09cadbb",
+          "quote": "没有调用 port installed。临时目录中仅 nginx12 存在时 nginx 和 nginx1 均未命中，链接目标删除后状态恢复缺失。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/port.md",
+        "command": "python3 -B tests/ui/verify-package-sources.py --module nginx --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "使用同名路径存在性，不再运行 port installed，保留工具查询与私有终端边界。"
+      }
+    ]
   }
 ]
