@@ -59,9 +59,9 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -70,20 +70,59 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/retry.md"
     ],
     "assertions": {
-      "nginx.goal.install.forward": "NOT_RUN",
-      "nginx.goal.install.reverse": "NOT_RUN"
+      "nginx.goal.install.forward": "PASSED",
+      "nginx.goal.install.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "新包解包失败和取消边界"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "保留受管发布前执行文件检查，缺目标文件时返回 missing，不发布残缺目录。",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.install.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
+          "revision": "540dac20d185e9852ed42a067a9caa89fa4d7806",
+          "quote": "实窗 1.28.0 与 1.27.4 完成发布，逐一验证版本输出、可执行文件及发行收据。",
+          "result": "PASSED"
+        },
+        "nginx.goal.install.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
+          "revision": "540dac20d185e9852ed42a067a9caa89fa4d7806",
+          "quote": "只有 README 的合法缓存解包后返回 missing，安装目录为空，归档原字节保留。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
+        "command": "python3 -B tests/ui/verify-static-release.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "保留受管发布前执行文件检查，缺目标文件时返回 missing，不发布残缺目录。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.cache-hit",
@@ -183,9 +222,9 @@
     ],
     "strategy": "ADAPT",
     "queue": "NEW",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -194,20 +233,59 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/retry.md"
     ],
     "assertions": {
-      "nginx.goal.cache-retry.forward": "NOT_RUN",
+      "nginx.goal.cache-retry.forward": "PASSED",
       "nginx.goal.cache-retry.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "新包失败和目录替换边界"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "仅对确认损坏且仍为原对象的缓存重取一次，保留权限错误及目录归属保护，不递归删除用户目录。",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.cache-retry.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
+          "revision": "540dac20d185e9852ed42a067a9caa89fa4d7806",
+          "quote": "坏缓存仅调用一次抓取，新包无论首次或重下均不再循环。流声明 1024 字节仅写入 partial，报 network 后无缓存或安装残件。",
+          "result": "PASSED"
+        },
+        "nginx.goal.cache-retry.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
+          "revision": "540dac20d185e9852ed42a067a9caa89fa4d7806",
+          "quote": "解包中替换缓存文件保留 replacement，替换父目录报 ownership，外部 private 未变，两者均零次抓取。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
+        "command": "cargo test --locked -p flyenv-nginx changed_entries_and_partial_responses_do_not_publish",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "仅对确认损坏且仍为原对象的缓存重取一次，保留权限错误及目录归属保护，不递归删除用户目录。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.cache-retain",
