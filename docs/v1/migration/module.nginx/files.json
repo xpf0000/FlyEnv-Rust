@@ -180,31 +180,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "NEW",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md"
     ],
     "assertions": {
-      "nginx.goal.default-file.forward": "NOT_RUN",
+      "nginx.goal.default-file.forward": "PASSED",
       "nginx.goal.default-file.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "缺主配置重开边界与初始化中断"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "保留已初始化标记，不因重新打开而覆盖或重建手删数据。",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.default-file.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "首次成功初始化主副本字节相同，启动只修订主配置，默认副本保持原文。",
+          "result": "PASSED"
+        },
+        "nginx.goal.default-file.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "重开不覆盖手改，已有主文件不补缺副本，已初始化后手删主文件仍保留缺失状态。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+        "command": "cargo test --locked -p flyenv-nginx --test factory",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "保留已初始化标记，不因重新打开而覆盖或重建手删数据。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.restore",
@@ -304,31 +343,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md"
     ],
     "assertions": {
-      "nginx.goal.sites.forward": "NOT_RUN",
+      "nginx.goal.sites.forward": "PASSED",
       "nginx.goal.sites.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "手删引用、手改副本及虚拟主机加载范围"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "保留私有挂载、精确字节和修订保护，不直接引入全局站点通配符。",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.sites.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "首次启动后创建站点，HTTPS 实际返回 certificate fixture，恢复带引号引用并重启仍成功。",
+          "result": "PASSED"
+        },
+        "nginx.goal.sites.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "带 BOM 主文件不自动接管，手删引用不擅自补回，旧出厂副本恢复仅为已挂载站点补引用，手改副本保持不变。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+        "command": "cargo test --locked -p flyenv-application --test host_sites generated_site_certificate -- --ignored",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "保留私有挂载、精确字节和修订保护，不直接引入全局站点通配符。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.assets",
@@ -348,31 +426,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "NEW",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md"
     ],
     "assertions": {
-      "nginx.goal.assets.forward": "NOT_RUN",
-      "nginx.goal.assets.reverse": "NOT_RUN"
+      "nginx.goal.assets.forward": "PASSED",
+      "nginx.goal.assets.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "中断重试及辅助文件保护"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "沿用私有文件和不可覆盖发布，初始化错误按模块传播，保留独立文件。",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.assets.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "新根 14 个辅助文件逐字节匹配固定原版 zip，含映射和五个同内容副本。",
+          "result": "PASSED"
+        },
+        "nginx.goal.assets.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "pathinfo.conf 外链阻止发布主文件。移除链接重试后，手改 fastcgi_params、mime.types 及目录外文件未变。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+        "command": "python3 -B tests/ui/verify-nginx-assets.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "沿用私有文件和不可覆盖发布，初始化错误按模块传播，保留独立文件。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.temp",
@@ -382,7 +499,8 @@
     ],
     "implementation": [
       "crates/modules/nginx/src/prepare.rs",
-      "crates/modules/nginx/src/service.rs"
+      "crates/modules/nginx/src/service.rs",
+      "crates/modules/nginx/src/sites.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -391,31 +509,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "NEW",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md"
     ],
     "assertions": {
-      "nginx.goal.temp.forward": "NOT_RUN",
-      "nginx.goal.temp.reverse": "NOT_RUN"
+      "nginx.goal.temp.forward": "PASSED",
+      "nginx.goal.temp.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "混合换行和复杂语义、保留 user 差异"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "缺项时仅为明确结构写入，保护显式用户及不明确配置。",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.temp.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "删 run 后启动重建，补五类路径和当前用户。二次启动修订不变，显式用户及自定义路径未被覆盖。",
+          "result": "PASSED"
+        },
+        "nginx.goal.temp.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "run 换成外链时返回 outsideRoot，外部目录仍空。单独 check 保持原修订，混合换行与歧义配置跳过。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+        "command": "cargo test --locked -p flyenv-application --test workflow macos_factory -- --ignored",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "缺项时仅为明确结构写入，保护显式用户及不明确配置。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.php",

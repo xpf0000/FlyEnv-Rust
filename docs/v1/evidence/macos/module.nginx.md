@@ -66,3 +66,7 @@
 ## 安装行及命令
 
 - 65740e41、a271d5ed。[PATH、扫描及别名](module.nginx/commands.md)均在独立临时 HOME 完成，未改用户 shell。后审另验实际修改别名后取消，登记与命令字节不变。
+
+## 首次启动与模板终态
+
+- cb105b69。[五项补验](module.nginx/factory.md)和[独立复核](../../reviews/module.nginx-factory-post.md)取代前期初始化即写五项的记录。根和 NSH 锁文件只增加 Nginx 对已锁定 nix 的引用。架构和模块 Clippy 通过。host_sites.rs 全文件格式检查仍涉及起点已有第 889 行非本目标格式，保留原状。

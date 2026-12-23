@@ -391,30 +391,69 @@
     ],
     "strategy": "ADAPT",
     "queue": "NEW",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md"
     ],
     "assertions": {
-      "nginx.goal.template.forward": "NOT_RUN",
-      "nginx.goal.template.reverse": "NOT_RUN"
+      "nginx.goal.template.forward": "PASSED",
+      "nginx.goal.template.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "初始 user、五项生成时机及已有根删除后的差异"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "保留无 root、无默认监听、私有站点与已初始化标记。",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.template.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "初始主副本相同，无预置临时路径。单 worker、1024 连接、512/128、200m、sendfile on 和 keepalive 120 均保留。",
+          "result": "PASSED"
+        },
+        "nginx.goal.template.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
+          "quote": "新根真实 master 运行时 lsof 未发现 TCP 监听，未新增默认端口或 root worker。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+        "command": "cargo test --locked -p flyenv-application --test workflow macos_factory -- --ignored",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "保留无 root、无默认监听、私有站点与已初始化标记。"
+      }
+    ]
   }
 ]
