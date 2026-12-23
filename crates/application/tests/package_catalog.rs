@@ -77,8 +77,8 @@ fn failed_brew_probe_preserves_manual_diagnostic_and_other_source() {
         "port",
         r#"case "$1" in
 version) echo 'Version: 2.10.7';;
-search) printf 'nginx\t1.28.0\twww\tHigh-performance HTTP(S) server\n';;
-installed) echo 'None of the specified ports are installed.';;
+search) printf 'nginx\t1.28.0\twww\tHigh-performance HTTP(S) server\nnginx12\t1.2\twww\tHigh-performance HTTP(S) server\nnginx34\t3.4\twww\tUnrelated utility\n';;
+installed) echo called > "$HOME/port-installed"; echo 'None of the specified ports are installed.';;
 *) exit 74;;
 esac"#,
     );
@@ -116,6 +116,18 @@ esac"#,
     )
     .unwrap();
     assert_eq!(port["rows"][0]["version"], "1.28.0");
+    let rows = port["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[1]["name"], "nginx12");
+    assert!(!root.join("port-installed").exists());
+    for row in rows {
+        let binary = std::path::Path::new("/opt/local/sbin").join(row["name"].as_str().unwrap());
+        assert_eq!(row["installationKnown"], true);
+        assert_eq!(
+            !row["installed"].as_array().unwrap().is_empty(),
+            binary.exists()
+        );
+    }
 
     // A new executable must invalidate the failed probe in this same app.
     // A working Cellar alone suffices even if the repository cannot be read.

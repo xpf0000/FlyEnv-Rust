@@ -1,0 +1,671 @@
+[
+  {
+    "id": "nginx.goal.aside",
+    "owner": "NG01 主窗、折叠栏与开关",
+    "source": [
+      "src/render/components/Nginx/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Module.tsx",
+      "src/modules/Nginx/Store.ts"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "侧栏按可见性导航，开关独立触发且显示禁用原因"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.aside.forward": "NOT_RUN",
+      "nginx.goal.aside.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "侧栏开关与托盘各态、图标、折叠和焦点"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.tabs",
+    "owner": "NG01 模块装载和重入",
+    "source": [
+      "src/render/components/Nginx/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "服务、版本、配置、错误日志、访问日志顺序，缺当前版本转版本页，否则会话记页"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.tabs.forward": "NOT_RUN",
+      "nginx.goal.tabs.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "五页顺序及无选中重进，800 和宽屏同状态"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.scan",
+    "owner": "NG02 首扫、目录增删与刷新",
+    "source": [
+      "src/fork/module/Nginx/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/scan.rs",
+      "src/modules/Nginx/Store.ts"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "自定义及公共目录去重，队列执行 -v，保留诊断并按版本排序"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.scan.forward": "NOT_RUN",
+      "nginx.goal.scan.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "环境 PATH、错误行及版本来源"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.selection",
+    "owner": "NG02 多版本、同版异路径与失效",
+    "source": [
+      "src/render/core/Module/Module.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/ServiceProvider.ts",
+      "src/modules/Nginx/Store.ts",
+      "crates/modules/nginx/src/preferences.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "按版本和路径保留当前，有效项缺失时选择首个可用项"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.selection.forward": "NOT_RUN",
+      "nginx.goal.selection.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "失效偏好与首项持久化"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.notes",
+    "owner": "NG02 安装行与重开",
+    "source": [
+      "src/render/components/ServiceManager/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/ServiceProvider.ts",
+      "src/modules/Nginx/Store.ts",
+      "crates/modules/nginx/src/preferences.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "路径打开，备注双击或笔编辑，Enter 和失焦保存，Esc 取消"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.notes.forward": "PASSED",
+      "nginx.goal.notes.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "双击、Esc、失焦和多路径"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.path",
+    "owner": "NG02 服务页与行菜单",
+    "source": [
+      "src/render/components/ServiceManager/EXT/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/ServiceProvider.ts",
+      "src/modules/Nginx/Store.ts",
+      "crates/modules/nginx/src/preferences.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "区分环境和应用 PATH，显式操作更新对应安装"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.path.forward": "NOT_RUN",
+      "nginx.goal.path.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "PATH 与环境实际更新需隔离授权"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.alias",
+    "owner": "NG02 行菜单和别名弹窗",
+    "source": [
+      "src/render/components/ServiceManager/EXT/alias.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/ServiceProvider.ts",
+      "src/modules/Nginx/Store.ts",
+      "crates/modules/nginx/src/preferences.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "按二进制维护别名，取消不能提交待编辑内容"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.alias.forward": "NOT_RUN",
+      "nginx.goal.alias.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "实机确认与取消、独立别名执行"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.switch",
+    "owner": "NG03 多版本切换",
+    "source": [
+      "src/render/core/Module/Module.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Store.ts",
+      "src/modules/Nginx/ServiceProvider.ts",
+      "crates/modules/nginx/src/service.rs",
+      "src/modules/Nginx/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "独占版本先成功停旧再保存当前，停止失败或超时不切换"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/switch-cache.md"
+    ],
+    "assertions": {
+      "nginx.goal.switch.forward": "PASSED",
+      "nginx.goal.switch.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "独占版本先成功停旧再保存当前，停止失败或超时不切换",
+      "open": [],
+      "proof": {
+        "nginx.goal.switch.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+          "revision": "27bdd1e18985cf173f92e2fb063da5217828358c",
+          "quote": "A 退出后 B 校验失败保留 B 偏好，修复配置重试后新 PID 和重开选择均为 B。",
+          "result": "PASSED"
+        },
+        "nginx.goal.switch.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+          "revision": "27bdd1e18985cf173f92e2fb063da5217828358c",
+          "quote": "停止超时仍为 A，旧 PID 消失后也未擅自启动 B，原页重新点击才切换。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+        "command": "python3 -B tests/ui/verify-nginx-switch.py --failure timeout",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "停止超时仍为 A，旧 PID 消失后也未擅自启动 B，原页重新点击才切换。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.flight",
+    "owner": "NG03 行与侧栏生命周期",
+    "source": [
+      "src/render/core/Module/ModuleInstalledItem.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Store.ts",
+      "src/modules/Nginx/ServiceProvider.ts",
+      "crates/modules/nginx/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "合并重入，等待前序停止，超时释放，迟到结果不得更新现态"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.flight.forward": "NOT_RUN",
+      "nginx.goal.flight.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "迟到和重复请求"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.group",
+    "owner": "NG03 分组及启动",
+    "source": [
+      "scripts/startup-group-runner-test.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Module.tsx",
+      "src/modules/Nginx/Store.ts",
+      "src/core/Module/StartupTargets.ts",
+      "src/modules/StartupGroup/Model.ts",
+      "src/core/Module/ModuleInstalledItem.ts"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "组内单项失败仍保留独立启动结果"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/groups.md"
+    ],
+    "assertions": {
+      "nginx.goal.group.forward": "PASSED",
+      "nginx.goal.group.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "组内单项失败仍保留独立启动结果",
+      "open": [],
+      "proof": {
+        "nginx.goal.group.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/groups.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "组首成员抛错，允许继续时 Nginx 仍启动，结果分别为 failed、started。",
+          "result": "PASSED"
+        },
+        "nginx.goal.group.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/groups.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "再次请求组启动仍返回整体失败，成员结果 failed、skipped，未回滚已启动的 Nginx。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/groups.md",
+        "command": "python3 -B tests/ui/verify-nginx-group.py && node --experimental-transform-types tests/architecture/nginx-groups.mjs",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "再次请求组启动仍返回整体失败，成员结果 failed、skipped，未回滚已启动的 Nginx。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.group-selection",
+    "owner": "NG03 命名启动组的服务成员",
+    "source": [
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Module.tsx",
+      "src/modules/Nginx/Store.ts",
+      "src/core/Module/StartupTargets.ts",
+      "src/modules/StartupGroup/Model.ts",
+      "src/core/Module/ModuleInstalledItem.ts"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "按成员绑定的安装启动，冷启动异于当前或切换均按服务项更新当前，已运行同一实例不重复启动"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/groups.md"
+    ],
+    "assertions": {
+      "nginx.goal.group-selection.forward": "PASSED",
+      "nginx.goal.group-selection.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按成员绑定的安装启动，冷启动异于当前或切换均按服务项更新当前，已运行同一实例不重复启动",
+      "open": [],
+      "proof": {
+        "nginx.goal.group-selection.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/groups.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "实窗从偏好 A 冷启 B 得 25477，直接切 A 得 25540，按组切 B 得 25585，停后偏好为 B。",
+          "result": "PASSED"
+        },
+        "nginx.goal.group-selection.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/groups.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "同一成员重复启动走 skipped，控制器只调用一次 start，测试 PID 678 不变。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/groups.md",
+        "command": "python3 -B tests/ui/verify-nginx-group.py && node --experimental-transform-types tests/architecture/nginx-groups.mjs",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "同一成员重复启动走 skipped，控制器只调用一次 start，测试 PID 678 不变。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.mcp",
+    "owner": "NG03 MCP 生命周期",
+    "source": [
+      "src/main/core/MCPTools.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/service.rs",
+      "crates/modules/nginx/src/preferences.rs",
+      "crates/application/src/composition/mcp/services/lifecycle.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "单实例切换按 bin 停其他登记，失败中止并保留登记"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/lifecycle.md"
+    ],
+    "assertions": {
+      "nginx.goal.mcp.forward": "PASSED",
+      "nginx.goal.mcp.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "单实例切换按 bin 停其他登记，失败中止并保留登记",
+      "open": [],
+      "proof": {
+        "nginx.goal.mcp.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "1ec6e6a9081a44e972528b22d418cd78b5c4579f",
+          "quote": "重复启动 1.28.0 保持 24035，切到 1.27.4 为 24046，重启后为 24056。",
+          "result": "PASSED"
+        },
+        "nginx.goal.mcp.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "1ec6e6a9081a44e972528b22d418cd78b5c4579f",
+          "quote": "持有代理请求时停服超时，原 PID 与偏好保留，未启动另一版本。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+        "command": "cargo test --locked -p flyenv-application --test nginx_mcp -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "持有代理请求时停服超时，原 PID 与偏好保留，未启动另一版本。"
+      }
+    ]
+  }
+]

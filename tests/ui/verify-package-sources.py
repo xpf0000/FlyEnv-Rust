@@ -35,11 +35,13 @@ def expected_row(module, manager):
     else:
         entries = cli("port", "search", "--name", "--line", "--regex", "^" + module + "[0-9]*$")
         name, version, *_ = next(line.split("\t") for line in entries.splitlines() if line.startswith(module + "\t"))
-        local = [line.split() for line in cli("port", "installed", name).splitlines() if line.strip().startswith(name + " @")]
+        local = [] if module == "nginx" else [line.split() for line in cli("port", "installed", name).splitlines() if line.strip().startswith(name + " @")]
         installed = [fields[1].lstrip("@") for fields in local]
-        inactive = bool(installed) and all("(active)" not in fields for fields in local)
+        if module == "nginx" and (Path("/opt/local/sbin") / name).exists():
+            installed = [version]
+        inactive = module != "nginx" and bool(installed) and all("(active)" not in fields for fields in local)
         program = shutil.which("port", path=env["PATH"])
-        prefix = "sudo port" if program == "/opt/local/bin/port" else shlex.quote(program)
+        prefix = "sudo port" if module == "nginx" or program == "/opt/local/bin/port" else shlex.quote(program)
         command = f"{prefix} clean -v {name}\n{prefix} {'uninstall --follow-dependents' if installed else 'install'} -v {name}"
     identity = "id:copy-catalog-" + manager + "-" + quote(name, safe="") + "-" + quote(version, safe="")
     print(module, manager, name, version, "installed", installed, "inactive", inactive, flush=True)
@@ -53,13 +55,21 @@ await app.waitFor({json.dumps(identity)},{{timeout:45000}})
 await app.press("id:catalog-refresh")
 await app.waitUntil(()=>app.enabled("id:catalog-refresh"),{{timeout:45000}})
 '''
-    if installed:
+    if module == "nginx" and manager == "brew":
+        js += 'await app.waitFor("id:brew-version",{timeout:45000})\n'
+        if installed:
+            js += 'await app.waitUntil(()=>app.shows("id:brew-installed-nginx") || app.texts().includes(' + json.dumps(", ".join(installed)) + '))\n'
+    elif module == "nginx":
+        js += f'await app.waitFor({json.dumps(identity)})\nexpect(app.count("id:port-installed-nginx")).toBe({int(bool(installed))})\n'
+    elif installed:
         js += 'expect(app.texts()).toContain(' + json.dumps(", ".join(installed)) + ')\n'
     if inactive:
         js += 'await app.waitFor("text:Inactive")\n'
     if manager == "brew":
-        for action in ["version", "install", "uninstall", "shell"]:
-            js += f'expect(app.count("id:brew-{action}")).toBe({1 if module == "nginx" else 0})\n'
+        if module == "nginx":
+            js += 'await app.waitUntil(()=>["version","install","uninstall","shell"].every(action=>app.count("id:brew-"+action)===1),{timeout:45000})\n'
+        for action in ([] if module == "nginx" else ["version", "install", "uninstall", "shell"]):
+            js += f'expect(app.count("id:brew-{action}")).toBe(0)\n'
     # This marker makes an earlier run's identical button text an invalid result.
     subprocess.run(["pbcopy"], input=b"FlyEnv catalog verification", env=env, check=True)
     js += "await app.screenshot(" + json.dumps(str(Path(home) / f"catalog-{module}-{manager}.png")) + ")\n"

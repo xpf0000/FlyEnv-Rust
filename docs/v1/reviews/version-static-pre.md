@@ -10,3 +10,16 @@
 6. **测试证据边界**。新版 tests/architecture/StaticControllerProbe.tsx 的 one/two 夹具覆盖离页继续、重复动作、校验未发布、晚到取消、成功后局部刷新失败、捕获不可变卸载目标和订阅回收。它没有挂载生产表格。后置检查需让真实 VersionManager 消费至少一已装、一未装、一个长版本的数据；触发复制、拒绝和确认卸载、下载后更新进度、取消与重试，核对勾选、禁用、进度所属行及可访问名称。真实隔离目录的生产目录读取和原生窗口同状态复拍另记。此评审不覆盖包管理器源页。
 
 记录关联：行为 `version.static-table`，独立 reviewer `visual`。结论限于本文实际核对的范围。
+
+## module.nginx 静态表直接消费增量复核
+
+pre-nginx-independent 复核 version.static-table。保留前述 visual 的历史结论，本次只审查 Nginx 版本管理的静态来源。起点与 module.nginx-pre.md 相同，dirty 为三项已有修改及一项未跟踪任务书的起始内容 SHA-256。
+
+固定原版 Nginx/Index.vue 启用静态源，fork/module/Nginx/index.ts 生成 Nginx-完整版本名称，以目标程序存在判定安装。VersionManager/static/setup.ts 排序，static/index.vue 第 17–18、105、129、145–191 行确认表头及行高 59、后列宽度 200/120/120、复制原 URL、目标行进度与忙时禁用。原版下行期间无取消操作。Rust 既有取消重试、未托管保护及残留清理仍按本文件历史范围核对，不以此次包源变更新增授权。
+
+相对 def1b833，src/modules/Nginx/VersionProvider.ts 仅给 CatalogOperations 增加 macOS 的 portPresenceOnly。ManagerTable.tsx 仅在 port() 时消费。VersionManager/Index.tsx 对静态分支仍只传 provider.static，StaticController 的映射与 StaticTable.tsx 均未改。该共享文件的指纹变化不构成静态表语义变化。包源识别、归档请求和缓存发布分别由本目标其他行为审查。
+
+- version.static-table.forward 在正式入口复验两版名称、降序、复制、进度所属行、安装勾和卸载目标。对照 tests/ui/verify-static-release.py 的实际产物及卸载取消结果。使用 --cache-only 时不含复制和下载取消证明。
+- version.static-table.reverse 使用 tests/ui/StaticVersions.test.tsx 复核外部安装保护、同版本异 URL、100% 尚未发布与失败重试，另在正式入口确认切换来源后 MacPorts 的安装判定不替换静态收据或可执行文件状态，复制不启动包管理器。夹具结果不能替代正式入口。此次仅核源码、旧证据与测试断言，待后审确认实际运行。
+
+PARITY {"target":"module.nginx","behavior":"version.static-table","platform":"macos","reviewer":"pre-nginx-independent","categories":["UI","WORKFLOW","LIFECYCLE"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/render/components/VersionManager/static/index.vue","expected":"静态表按版本降序显示 Nginx 名称、进度、版本、已安装和操作，名称复制该行下载地址，安装状态与进度、动作各自绑定目标行","scope":"仅 module.nginx 的静态版本表直接消费，核对 MacPorts 存在性标记不改变静态行呈现和操作","forward":"version.static-table.forward","reverse":"version.static-table.reverse","start":"def1b833c7ae00cd2cd6a108125ec22c2a5e0468","dirty":{".agents/skills/flyenv-migration/SKILL.md":"68c475b75736379e714f9d5adbc5e3974583dca899ec28f3a61a000016c89b44","AGENTS.md":"1f695f931ff4e6892a3ada3735d53a4a44e310822ef2c04e6c617714ef4bb65f","FlyEnv-Rust-单模块迁移-Goal任务书.md":"7f608dbc082bae5b7bf7e9e287700578f32198202d29d42d05c868c7aaaecaf2","FlyEnv-Rust-Bidirectional-Parity-Goal.md":"b8ed6bd8cdcd33c39fb446d01e5e707a06adf84a83fbfd965d1256a0a83ac315"}}

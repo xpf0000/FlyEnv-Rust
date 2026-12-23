@@ -1,0 +1,586 @@
+[
+  {
+    "id": "nginx.goal.spawn",
+    "owner": "NG05 macOS 普通用户启动",
+    "source": [
+      "src/fork/module/Nginx/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "使用 common 前缀和受管配置、错误日志、PID，daemon off 前台运行"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.spawn.forward": "PASSED",
+      "nginx.goal.spawn.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "先检查、停止与启动失败传播差异"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.verify",
+    "owner": "NG05 bind 延迟与 PID 复用",
+    "source": [
+      "src/fork/module/Nginx/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "2 秒后每 500ms 核归属，首次有效表判定，消失或易主报本轮错误，十次不可读沿用原判"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.verify.forward": "NOT_RUN",
+      "nginx.goal.verify.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "PID 易主、延迟失败、轮询代次"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.mime",
+    "owner": "NG08 内容类型与既有文件保护",
+    "source": [
+      "static/zip/macOS/nginx-common.zip"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/lib.rs",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "主配置加载包内 mime.types 并使用 application/octet-stream 兜底"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/config.md"
+    ],
+    "assertions": {
+      "nginx.goal.mime.forward": "PASSED",
+      "nginx.goal.mime.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "主配置加载包内 mime.types 并使用 application/octet-stream 兜底",
+      "open": [],
+      "proof": {
+        "nginx.goal.mime.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+          "revision": "b8059a6b6462a721e8ccdb59a62a9e561816dcfb",
+          "quote": "实际响应 style.css 为 text/css，unknown.flyenv 为 application/octet-stream，正文一致。",
+          "result": "PASSED"
+        },
+        "nginx.goal.mime.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+          "revision": "e5850d5c8414f3a0d789533b9877e1e8609e24bc",
+          "quote": "已有自定义 mime.types 在初始化中断后仍逐字保留，默认副本与原版一致。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+        "command": "cargo test --locked -p flyenv-application --test workflow factory -- --ignored --test-threads=1",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "已有自定义 mime.types 在初始化中断后仍逐字保留，默认副本与原版一致。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.default-file",
+    "owner": "NG08 首次初始化与重开",
+    "source": [
+      "src/main/utils/NginxConf.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/lib.rs",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "初始化写入与替换路径后主配置相同的 nginx.conf.default，已有主配置不重建"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.default-file.forward": "NOT_RUN",
+      "nginx.goal.default-file.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "缺主配置重开边界与初始化中断"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.restore",
+    "owner": "NG08 配置页和默认副本边界",
+    "source": [
+      "src/render/components/Conf/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Files.tsx",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs",
+      "crates/modules/nginx/src/prepare.rs",
+      "src/components/Conf/index.tsx"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "加载默认副本仅变更草稿，缺默认来源禁用恢复"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/config.md"
+    ],
+    "assertions": {
+      "nginx.goal.restore.forward": "PASSED",
+      "nginx.goal.restore.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "加载默认副本仅变更草稿，缺默认来源禁用恢复",
+      "open": [],
+      "proof": {
+        "nginx.goal.restore.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+          "revision": "b8059a6b6462a721e8ccdb59a62a9e561816dcfb",
+          "quote": "挂载后改副本再恢复，草稿为 173，主文件仍为 120，显式保存后才变为 173。",
+          "result": "PASSED"
+        },
+        "nginx.goal.restore.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+          "revision": "e5850d5c8414f3a0d789533b9877e1e8609e24bc",
+          "quote": "缺副本重开时禁用恢复，挂载后替换为外链则报错，草稿仍为 120 且未写主配置。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+        "command": "python3 -B tests/ui/verify-nginx-default.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "缺副本重开时禁用恢复，挂载后替换为外链则报错，草稿仍为 120 且未写主配置。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.sites",
+    "owner": "NG08 受管站点和自定义配置",
+    "source": [
+      "src/main/utils/NginxConf.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/sites.rs",
+      "crates/modules/nginx/src/prepare.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "替换前缀及虚拟主机路径，访问日志落入 common/logs，http 内加载站点"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.sites.forward": "NOT_RUN",
+      "nginx.goal.sites.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "手删引用、手改副本及虚拟主机加载范围"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.assets",
+    "owner": "NG08 模板辅助文件",
+    "source": [
+      "static/zip/macOS/nginx-common.zip"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/lib.rs",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "解包 fastcgi.conf、fastcgi_params、pathinfo、scgi、uwsgi 参数及映射和随附默认文件"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.assets.forward": "NOT_RUN",
+      "nginx.goal.assets.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "中断重试及辅助文件保护"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.temp",
+    "owner": "NG09 启动修复",
+    "source": [
+      "src/fork/module/Nginx/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/prepare.rs",
+      "crates/modules/nginx/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "创建 run，缺失时补五类临时路径并设置当前用户，全有不改写"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.temp.forward": "NOT_RUN",
+      "nginx.goal.temp.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "混合换行和复杂语义、保留 user 差异"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.php",
+    "owner": "NG09 Host 与启动准备",
+    "source": [
+      "src/fork/module/Nginx/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/sites.rs",
+      "crates/modules/nginx/src/prepare.rs",
+      "crates/module-api/src/sites.rs",
+      "crates/modules/hosts/src/nginx.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "按 PHP 站点版本去重，仅生成缺失 enable-php-V.conf"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/config.md"
+    ],
+    "assertions": {
+      "nginx.goal.php.forward": "PASSED",
+      "nginx.goal.php.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按 PHP 站点版本去重，仅生成缺失 enable-php-V.conf",
+      "open": [],
+      "proof": {
+        "nginx.goal.php.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+          "revision": "0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2",
+          "quote": "重复 83 仅补一个缺失文件，模板含 phpwebstudy-php-cgi-83.sock，重试保留手改。",
+          "result": "PASSED"
+        },
+        "nginx.goal.php.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+          "revision": "0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2",
+          "quote": "单独检查未生成，已有 82 和失效链接未改，零、字符串、其他类型和待复核项未补写。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
+        "command": "cargo test --locked -p flyenv-application --test workflow startup_prepares -- --ignored",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "单独检查未生成，已有 82 和失效链接未改，零、字符串、其他类型和待复核项未补写。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.log-prepare",
+    "owner": "NG09 用户明确移除 Nginx 启动与重启的日志目录预扫和 root 日志备份，保留关键文件保护并提示实际失败原因",
+    "source": [
+      "src/fork/util/ServiceStart.ts"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/service.rs",
+      "crates/modules/nginx/src/sites.rs",
+      "crates/modules/nginx/src/lib.rs",
+      "src/modules/Nginx/Store.ts",
+      "src/app/layout/Notifications.tsx"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "仅对适用的不可写 root 日志备份再新建，其他不可写失败，无后台提权"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/log-start.md",
+      "docs/v1/evidence/macos/module.nginx/permission.png"
+    ],
+    "assertions": {
+      "nginx.goal.log-prepare.forward": "PASSED",
+      "nginx.goal.log-prepare.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "USER_APPROVED",
+      "change": "REMOVE",
+      "actual": "无启动前日志扫描、备份或提权，保留关键文件保护并提示真实失败原因。",
+      "authority": {
+        "path": "docs/v1/approvals/module.nginx-log.json",
+        "quote": "原版启动时会备份当前用户无法写入的 root 日志。这个去掉吧. 不需要这个逻辑了. 启动失败就给出失败原因提示."
+      },
+      "open": [],
+      "proof": {
+        "nginx.goal.log-prepare.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/log-start.md",
+          "revision": "0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2",
+          "quote": "AppKit 提示同时含 access.log 和 Permission denied，重启失败原 PID 仍运行。",
+          "result": "PASSED"
+        },
+        "nginx.goal.log-prepare.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/log-start.md",
+          "revision": "0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2",
+          "quote": "只读日志 inode 和正文均未改变，无备份，未引用只读文件未阻止重试启动。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/log-start.md",
+        "command": "python3 -B tests/ui/verify-nginx-permission.py OUTPUT.png",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按用户决定取消日志预扫与备份，保留关键文件保护。"
+      }
+    ]
+  }
+]

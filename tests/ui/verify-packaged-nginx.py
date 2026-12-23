@@ -84,7 +84,7 @@ def nginx_package_sources():
                                         if line.startswith('nginx\t'))
     port_installed = tuple(sorted(line.strip() for line in read(port, 'installed', port_name).splitlines()
                                   if line.strip().startswith(port_name + ' @')))
-    port_action = 'uninstall --follow-dependents' if port_installed else 'install'
+    port_action = 'uninstall --follow-dependents' if (Path('/opt/local/sbin') / port_name).exists() else 'install'
     port_command = ('/usr/bin/sudo ' if port == '/opt/local/bin/port' else '') + shlex.quote(port)
     return {
         'brew': (brew_name, formula['versions']['stable'], brew_installed, brew_command),

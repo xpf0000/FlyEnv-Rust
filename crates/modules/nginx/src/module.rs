@@ -137,6 +137,12 @@ impl SoftwareModule for NginxModule {
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "nginx",
+            #[cfg(target_os = "macos")]
+            port_package: Some(flyenv_module_api::package_catalog::PortQuery {
+                installed: Some(|name| Path::new("/opt/local/sbin").join(name).exists()),
+                .."nginx".into()
+            }),
+            #[cfg(not(target_os = "macos"))]
             port_package: None,
             brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,

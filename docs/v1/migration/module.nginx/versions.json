@@ -1,0 +1,464 @@
+[
+  {
+    "id": "nginx.goal.catalog",
+    "owner": "NG04 macOS 版本管理",
+    "source": [
+      "src/render/components/VersionManager/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/download.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "静态优先，记忆所选源，显式官网与刷新分别触发"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.catalog.forward": "NOT_RUN",
+      "nginx.goal.catalog.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "三源切换、刷新失败、主页"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.install",
+    "owner": "NG04 下载、解包与重扫",
+    "source": [
+      "src/fork/module/Nginx/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/download.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "静态包复用 static-nginx-V.tar.xz，平移解包后校验 nginx-V/sbin/nginx 结果"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.install.forward": "NOT_RUN",
+      "nginx.goal.install.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "新包解包失败和取消边界"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.cache-hit",
+    "owner": "NG04 安装与再安装",
+    "source": [
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/download.rs",
+      "crates/core/src/download/task.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "按版本读取 static-nginx-V.tar.xz，命中先报进度 100，解包成功不请求归档"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/switch-cache.md"
+    ],
+    "assertions": {
+      "nginx.goal.cache-hit.forward": "PASSED",
+      "nginx.goal.cache-hit.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按版本读取 static-nginx-V.tar.xz，命中先报进度 100，解包成功不请求归档",
+      "open": [],
+      "proof": {
+        "nginx.goal.cache-hit.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+          "revision": "8f515938fd69c8908576806e2689950837228e77",
+          "quote": "真实 1.28.0 缓存重装传输 0 字节，安装终态 100%。",
+          "result": "PASSED"
+        },
+        "nginx.goal.cache-hit.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+          "revision": "8f515938fd69c8908576806e2689950837228e77",
+          "quote": "同一解包路径计数器证实命中时归档抓取 0 次，解包前 Installing 已为 100%。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+        "command": "cargo test --locked -p flyenv-application --test workflow live_install -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "同一解包路径计数器证实命中时归档抓取 0 次，解包前 Installing 已为 100%。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.cache-retry",
+    "owner": "NG04 既有缓存损坏与网络失败",
+    "source": [
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/download.rs",
+      "crates/shared/src/archive.rs",
+      "crates/core/src/download/managed_zip.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "已有包解包抛错则清理并向原 URL 下载一次，新下载解包失败不循环请求，网络与流失败清理残件"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.cache-retry.forward": "NOT_RUN",
+      "nginx.goal.cache-retry.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "新包失败和目录替换边界"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.cache-retain",
+    "owner": "NG04 静态卸载与后续再安装",
+    "source": [
+      "src/main/core/ManagedVersionDirectory.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/download.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "卸载只删除确认的受管安装目录，保留同版本归档和其他缓存"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/switch-cache.md"
+    ],
+    "assertions": {
+      "nginx.goal.cache-retain.forward": "PASSED",
+      "nginx.goal.cache-retain.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "卸载只删除确认的受管安装目录，保留同版本归档和其他缓存",
+      "open": [],
+      "proof": {
+        "nginx.goal.cache-retain.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+          "revision": "27bdd1e18985cf173f92e2fb063da5217828358c",
+          "quote": "确认删除 1.28.0 仅移除该受管目录，1.27.4 可执行文件仍在。",
+          "result": "PASSED"
+        },
+        "nginx.goal.cache-retain.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+          "revision": "27bdd1e18985cf173f92e2fb063da5217828358c",
+          "quote": "卸载和重新安装后两个版本的独立 XZ 缓存各自 inode 与原始字节不变。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+        "command": "python3 -B tests/ui/verify-static-release.py --cache-only --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "卸载和重新安装后两个版本的独立 XZ 缓存各自 inode 与原始字节不变。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.static-ui",
+    "owner": "NG04 静态行及跨页任务",
+    "source": [
+      "src/render/components/VersionManager/static/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/download.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "库名点击复制下载地址，下载中显示进度且禁重复安装"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.static-ui.forward": "NOT_RUN",
+      "nginx.goal.static-ui.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "首帧、部分及完成实窗像素，旧取消入口差异"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.uninstall",
+    "owner": "NG04 静态卸载",
+    "source": [
+      "src/render/core/Module/ModuleStaticItem.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/download.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "已安装项打开删除对话框，取消保留安装，停止失败不继续删除"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.uninstall.forward": "NOT_RUN",
+      "nginx.goal.uninstall.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "运行中确认行为与保护差异"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.brew",
+    "owner": "NG04 Brew 可用和缺失",
+    "source": [
+      "src/render/components/VersionManager/brew/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Module.tsx",
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "Homebrew 查询 nginx，包操作显示终端，取消和完成确认清理对应任务"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.brew.forward": "NOT_RUN",
+      "nginx.goal.brew.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "逐项信任、安装、终端失败与重读"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.port",
+    "owner": "NG04 端口包源与选择",
+    "source": [
+      "src/fork/module/Nginx/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Module.tsx",
+      "src/modules/Nginx/VersionProvider.ts",
+      "crates/modules/nginx/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "MacPorts 过滤 nginx 数字后缀及 HTTP(S) 描述，以 /opt/local/sbin 下对应文件判断安装"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.port.forward": "NOT_RUN",
+      "nginx.goal.port.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "数字后缀与描述过滤实测"
+      ],
+      "proof": {}
+    }
+  }
+]

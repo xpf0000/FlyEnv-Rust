@@ -29,15 +29,16 @@
     "evidence": [
       "docs/v1/evidence/macos/shared-tables/README.md",
       "docs/v1/evidence/macos/static-table.log",
-      "docs/v1/evidence/macos/static-table.md"
+      "docs/v1/evidence/macos/static-table.md",
+      "docs/v1/evidence/macos/module.nginx/static-consumer.md"
     ],
     "reviewDecisions": {
       "pre": {
-        "reviewer": "visual",
+        "reviewer": "pre-nginx-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "visual",
+        "reviewer": "post-nginx-independent",
         "result": "APPROVED"
       }
     },
@@ -56,6 +57,31 @@
         "command": "python3 tests/ui/verify-static-release.py --screenshots-dir docs/v1/evidence/macos",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/static-table.log"
+      }
+    },
+    "acceptanceTarget": "module.nginx",
+    "assertions": {
+      "version.static-table.forward": "PASSED",
+      "version.static-table.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "静态表按版本降序显示 Nginx 名称、进度、版本、已安装和操作，名称复制该行下载地址，安装状态与进度、动作各自绑定目标行",
+      "open": [],
+      "proof": {
+        "version.static-table.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/static-consumer.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "生产窗口按行复制 1.28.0 的发行 URL，取消后重试，1.28.0 和 1.27.4 都安装成功。",
+          "result": "PASSED"
+        },
+        "version.static-table.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/static-consumer.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "卸载确认只清理选中版本，两份缓存各自保留原 inode 和内容，重装复用。",
+          "result": "PASSED"
+        }
       }
     }
   }

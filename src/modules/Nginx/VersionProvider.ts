@@ -24,7 +24,7 @@ export function createVersionProvider(sessions: TerminalSessions, brew?: Version
     fail,
   })
   const catalogs = new PackageSources(platform.os, true, nginx)
-  const operations = new CatalogOperations(sessions, catalogs, {module: "nginx", label: "Nginx", installed: refreshAfterChange})
+  const operations = new CatalogOperations(sessions, catalogs, {module: "nginx", label: "Nginx", portPresenceOnly: platform.os === "macos", installed: refreshAfterChange})
   return {
     title: platform.os === "windows" ? "Nginx" : undefined,
     catalogs, operations,

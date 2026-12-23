@@ -8,3 +8,15 @@
 - **边界**。上述实测覆盖静态版本表及 Nginx 正常入口。其他包源、全壳层、系统主题和其余平台依相应工作包验收。完整 UI 基线尚需与原版在同一逻辑尺寸、主题和模块显隐下复拍。
 
 记录关联：行为 `version.static-table`，独立 reviewer `visual`。结论限于本文实际核对的范围。
+
+## Nginx 直接消费增量 · macOS arm64
+
+post-nginx-independent 复核 version.static-table。对照 c39c72df 的 static/index.vue、setup.ts 和 def1b833 后的实际变动。新标记仅流向 CatalogOperations 和 MacPorts 行，VersionManager/Index.tsx 仍向 StaticTable 单独传入 provider.static。StaticController 没有改用 MacPorts 的安装结果、命令或路径。保留前述 visual 原有结论。
+
+- version.static-table.forward。核对[直接消费证据](../evidence/macos/module.nginx/static-consumer.md)、static7 和主记录的完整命令，使用 1fd389ca 的稳定行 ID，保留复制发行 URL、另一行禁用、取消和等待 Retry 的断言。三段通过。复看宽窄图，1.28.0 在 1.27.4 之上，两个已安装勾和卸载动作均在对应行。此前按标签取消未见 Retry 的失败保留，不推断所有网络时序都可取消。
+- version.static-table.reverse。核对 StaticVersions 实测索引与夹具对未托管、同版本异 URL、100% 未发布、取消重试的断言。static7 验证卸载取消、确认只移除选定目录、两版缓存字节与 inode 保留、重装后分别执行 -v。代码核查静态复制仅进入剪贴板。
+- 独立增测使用 tests/ui/native_window.py 的 live_window 打开 App.tsx 1200×800，隔离根初始化后复制本机 1.28.0 到 nginx/packages/nginx-1.28.0/sbin/nginx，不创建收据。静态表显示 Installed 和 Unmanaged，切至 MacPorts 等待 change-port-nginx，再回静态表，仍无 package-1.28.0 操作，1.27.4 仍显示 Install。读回 1.28.0 字节未变、收据仍不存在。首次命中 MacPorts rustc 1.86 无法启动，按 README 将 rustup 置于 PATH 前后两段通过。
+
+本次只签结 Nginx 的静态表直接消费，未签 MacPorts 安装卸载或全模块验收。
+
+PARITY module.nginx version.static-table post-nginx-independent APPROVED ff698e1404d4c4b60d13489a7018d200751155e700e2f1ad3cbc71ae3301cf08

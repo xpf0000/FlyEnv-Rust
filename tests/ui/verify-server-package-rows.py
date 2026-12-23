@@ -43,11 +43,14 @@ def system_row(module, source, env):
     output = read("search", "--name", "--line", "--regex", "^" + module + "[0-9]*$")
     port = "postgresql17" if module == "postgresql" else module
     name, version, _, _ = next(line.split("\t", 3) for line in output.splitlines() if line.startswith(port + "\t"))
+    if module == "nginx":
+        return name, version, (Path("/opt/local/sbin") / name).exists()
     installed = any(line.strip().startswith(name + " @") for line in read("installed", name).splitlines())
     return name, version, installed
 
 
 def run(mode):
+    nginx_port = Path("/opt/local/sbin/nginx").exists()
     with tempfile.TemporaryDirectory(prefix="flyenv-server-rows-") as directory:
         base = Path(directory).resolve()
         home = base / "data"
@@ -124,7 +127,7 @@ def run(mode):
                     elif module == "etcd":
                         name, version, installed = module, "3.7.4", False
                     elif module == "nginx":
-                        name, version, installed = module, "1.28.0", False
+                        name, version, installed = module, "1.28.0", source == "port" and nginx_port
                     elif module == "postgresql":
                         name = "postgresql@17" if source == "brew" else "postgresql17"
                         version, installed = "17.10", False
@@ -185,8 +188,15 @@ def run(mode):
                     else:
                         marker = managers/(source+"-"+name.split("/")[-1])
                         assert not marker.exists()
-                        for remove in [False, True]:
+                        # The isolated manager cannot change /opt/local/sbin. Test the
+                        # action for this host and verify its private PTY independently.
+                        presence = module == "nginx" and source == "port"
+                        if presence and installed:
+                            marker.touch()
+                        for remove in ([installed] if presence else [False, True]):
                             next_action = "Install" if remove else "Uninstall"
+                            if presence:
+                                next_action = "Uninstall" if installed else "Install"
                             if inline:
                                 steps('app.onDialog(()=>"Confirm")\n' + press(identity) + wait("brew-task-terminal") +
                                       'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:45000})\n'
@@ -194,22 +204,29 @@ def run(mode):
                             else:
                                 steps('app.onDialog(()=>"Confirm")\n' + press(identity) +
                                       wait("terminal-hide") + inspect(command(remove)) + press("terminal-hide"))
+                            if presence:
+                                deadline = time.monotonic() + 10
+                                while marker.exists() == remove:
+                                    assert time.monotonic() < deadline, "Missing private MacPorts operation"
+                                    time.sleep(0.05)
+                                assert Path("/opt/local/sbin/nginx").exists() == installed
                             steps('await app.waitUntil(()=>app.accessibility("id:'+identity+'")?.label==="' + next_action + '",{timeout:40000})\n')
                             assert marker.exists() != remove
-                        print("Private PTY", module, source, name, "installed and removed", flush=True)
+                        print("Private PTY", module, source, name, "presence checked" if presence else "installed and removed", flush=True)
         if mode == "controlled":
             calls = (managers/"calls").read_text().splitlines()
             assert all(not line.startswith("brew tap") for line in calls)
             expected = {"etcd": ["brew install --formula --verbose homebrew/core/etcd",
                                  "brew uninstall --formula --verbose homebrew/core/etcd"],
-                        "nginx": ["brew install --formula --verbose homebrew/core/nginx", "port uninstall --follow-dependents -v nginx"],
+                        "nginx": ["brew install --formula --verbose homebrew/core/nginx", "brew uninstall --formula --verbose homebrew/core/nginx", "port clean -v nginx",
+                                  "port uninstall --follow-dependents -v nginx" if nginx_port else "port install -v nginx"],
                         "redis": ["brew uninstall --formula --verbose fixture/cache/redis@7", "port install -v redis7"],
                         "postgresql": ["brew install --formula --verbose homebrew/core/postgresql@17", "brew uninstall --formula --verbose homebrew/core/postgresql@17",
                                        "port clean -v postgresql17", "port install -v postgresql17",
                                        "port uninstall --follow-dependents -v postgresql17"]}
             for module in opts.modules:
                 for command in expected[module]:
-                    times = 2 if command.startswith("port clean") else 1
+                    times = 2 if command.startswith("port clean") and module != "nginx" else 1
                     assert calls.count(command) == times, command
             for path, contents in documents.items():
                 assert path.read_bytes() == contents, path

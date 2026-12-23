@@ -1,0 +1,420 @@
+[
+  {
+    "id": "nginx.goal.common",
+    "owner": "NG06 配置模式切换",
+    "source": [
+      "src/render/components/Nginx/Config.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/CommonDirectives.ts",
+      "src/modules/Nginx/CommonFields.tsx",
+      "src/components/Conf/CommonFields.tsx",
+      "src/core/Module/DocumentController.ts"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "九项按有效配置解析，启用、禁用和选值 500ms 更新草稿"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/common.md"
+    ],
+    "assertions": {
+      "nginx.goal.common.forward": "PASSED",
+      "nginx.goal.common.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "九项启用、禁用与选值即时更新草稿，防止 500ms 内切换或保存丢失最新输入。",
+      "authority": {
+        "path": "docs/v1/modules/conf-common.md",
+        "quote": "修改已启用字段后立即切至源码或点保存，应看到最后一次有效输入。"
+      },
+      "proof": {
+        "nginx.goal.common.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/common.md",
+          "revision": "8fa449d520f2bad5ad055eae7415020858534a42",
+          "quote": "九项启用状态通过，gzip 恢复 on，切源码可见 144 和 gzip on，保存后全文相符。",
+          "result": "PASSED"
+        },
+        "nginx.goal.common.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/common.md",
+          "revision": "8fa449d520f2bad5ad055eae7415020858534a42",
+          "quote": "空值禁保存，切源码前后磁盘未变，嵌套、重复及复杂指令不会被卡片改写。",
+          "result": "PASSED"
+        }
+      },
+      "open": []
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/common.md",
+        "command": "python3 -B tests/ui/verify-nginx-common.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保留起点的即时同步与复杂指令保护，避免快速切换时丢失输入。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.save",
+    "owner": "NG06 保存、快捷键与失败传播",
+    "source": [
+      "src/render/components/Conf/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Files.tsx",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs",
+      "src/core/Module/ConfigRestarts.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/DocumentController.ts",
+      "crates/modules/nginx/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "内容变化写成功后仅对运行且空闲当前实例延时 800ms 重启"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/lifecycle.md"
+    ],
+    "assertions": {
+      "nginx.goal.save.forward": "PASSED",
+      "nginx.goal.save.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "内容变化写成功后仅对运行且空闲当前实例延时 800ms 重启",
+      "open": [],
+      "proof": {
+        "nginx.goal.save.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "8fa449d520f2bad5ad055eae7415020858534a42",
+          "quote": "保存后离页 HTTP 从 before-save 切换至 after-save，PID 18534 变为 18754，全文一致。",
+          "result": "PASSED"
+        },
+        "nginx.goal.save.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "8fa449d520f2bad5ad055eae7415020858534a42",
+          "quote": "虚拟时钟 799 ms 未重启，800 ms 触发，取消、停止或替换的请求未作用于新代次。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+        "command": "python3 -B -c 'import runpy; runpy.run_path(\"tests/ui/verify-config-restart.py\")[\"run\"](\"nginx\")'",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "虚拟时钟 799 ms 未重启，800 ms 触发，取消、停止或替换的请求未作用于新代次。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.custom",
+    "owner": "NG06 文件对话框",
+    "source": [
+      "src/render/components/Conf/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Files.tsx",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "导入超过 5 MiB 拒绝，允许文件只更新草稿，另存与取消不覆盖主配置"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.custom.forward": "NOT_RUN",
+      "nginx.goal.custom.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "文件面板导入、导出、取消和超限"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "nginx.goal.read-log",
+    "owner": "NG07 error 与 access",
+    "source": [
+      "src/render/components/Log/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Files.tsx",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs",
+      "src/components/Log/index.tsx",
+      "crates/core/src/files.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "只读监视所选日志，缺失禁操作，定位与刷新对应文件，卸载释放监视"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/lifecycle.md"
+    ],
+    "assertions": {
+      "nginx.goal.read-log.forward": "PASSED",
+      "nginx.goal.read-log.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "只读监视所选日志，缺失禁操作，定位与刷新对应文件，卸载释放监视",
+      "open": [],
+      "proof": {
+        "nginx.goal.read-log.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "缺失时禁操作，空文件就绪后可刷新，切页时仅展示所选日志的新增正文。",
+          "result": "PASSED"
+        },
+        "nginx.goal.read-log.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "粘贴不能改写访问日志，离开后替换成失效链接未触发旧页错误，错误日志仍跟随追加。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+        "command": "python3 -B tests/ui/verify-log-files.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "粘贴不能改写访问日志，离开后替换成失效链接未触发旧页错误，错误日志仍跟随追加。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.clear-log",
+    "owner": "NG07 两日志隔离",
+    "source": [
+      "src/render/components/Log/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Files.tsx",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs",
+      "src/components/Log/index.tsx",
+      "src/bridge/ModuleClient.ts",
+      "crates/core/src/files.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "清空只写当前日志，macOS 写失败报错且不提权"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/lifecycle.md"
+    ],
+    "assertions": {
+      "nginx.goal.clear-log.forward": "PASSED",
+      "nginx.goal.clear-log.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "清空只写当前日志，macOS 写失败报错且不提权",
+      "open": [],
+      "proof": {
+        "nginx.goal.clear-log.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "确认清空访问日志后长度为零，错误日志正文仍是 separate-error。",
+          "result": "PASSED"
+        },
+        "nginx.goal.clear-log.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
+          "quote": "只读访问日志报 Permission denied，inode、0400 权限及正文均未变，未提权。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+        "command": "python3 -B tests/ui/verify-nginx-log-errors.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "只读访问日志报 Permission denied，inode、0400 权限及正文均未变，未提权。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.template",
+    "owner": "NG08 新根和手改主配置",
+    "source": [
+      "static/zip/macOS/nginx-common.zip"
+    ],
+    "implementation": [
+      "crates/modules/nginx/src/lib.rs",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/module.rs"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "缺主配置时初始化，单 worker、1024 连接、hash 512/128、200m、sendfile on、keepalive 120、无默认监听"
+    ],
+    "strategy": "ADAPT",
+    "queue": "NEW",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx.md"
+    ],
+    "assertions": {
+      "nginx.goal.template.forward": "NOT_RUN",
+      "nginx.goal.template.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "origin": "UNRESOLVED",
+      "change": "UNRESOLVED",
+      "open": [
+        "初始 user、五项生成时机及已有根删除后的差异"
+      ],
+      "proof": {}
+    }
+  }
+]
