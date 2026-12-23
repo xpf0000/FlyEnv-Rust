@@ -12,7 +12,7 @@ VERSIONS = ("1.28.0", "1.27.4")
 
 
 def run_ui(home, steps):
-    body = """import { test, open } from "nsh/test"
+    body = """import { test, open, expect } from "nsh/test"
 test("managed Nginx release workflow", async () => {
   const app = await open("./App.tsx", {platform: "macos", width: 1280, height: 820})
   await app.press("id:tab-versions")
@@ -43,6 +43,8 @@ def main():
 await app.waitUntil(() => (app.clipboard() ?? "").includes("nginx-{version}-macos-arm64.tar.xz"))
 await app.press("id:package-{version}")
 await app.waitFor("label:Cancel Nginx-{version}", {{timeout:20000}})
+await app.waitUntil(() => app.enabled("label:Cancel Nginx-{version}"))
+expect(app.enabled("id:package-{VERSIONS[1]}")).toBe(false)
 await app.press("label:Cancel Nginx-{version}")
 await app.waitFor("label:Retry Nginx-{version}", {{timeout:20000}})
 """
