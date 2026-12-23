@@ -8,10 +8,14 @@ from migration_probes import top_error
 
 from native_window import live_window
 
+motion = "--motion" in sys.argv
+if motion:
+    sys.argv.remove("--motion")
+
 with tempfile.TemporaryDirectory(prefix="flyenv-nginx-logs-") as tmp:
     home = Path(tmp).resolve()
     (home / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
-    with live_window("App.tsx", home) as step:
+    with live_window("tests/ui/ToastMotionProbe.tsx" if motion else "App.tsx", home) as step:
         step('await app.setViewport(1200,800)\nawait app.waitFor("id:tab-accessLog")')
         logs = home / "nginx/common/logs"
         access, errors = logs / "access.log", logs / "error.log"
@@ -44,6 +48,9 @@ expect(app.texts().includes("Log cleared")).toBe(false)
 await app.waitUntil(()=>!app.count("id:notice-close"),{{timeout:5500}})
 await app.press("id:tab-errorLog")
 await app.waitUntil(()=>app.texts().some(t=>t.includes("separate-error")))''')
+        if motion:
+            step('''await app.waitFor("text:Toast motion verified",{timeout:2000})
+await app.press("id:notice-close")''')
         assert access.read_bytes() == b"" and errors.read_text() == "separate-error\n"
         access.unlink()
         access.symlink_to(home / "outside")
