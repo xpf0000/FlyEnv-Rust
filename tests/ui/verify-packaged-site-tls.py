@@ -69,7 +69,7 @@ def verify(app, nginx, caddy, base):
             drive(child.pid, 'press', 'select-' + row)
             drive(child.pid, 'selected', 'select-' + row)
             drive(child.pid, 'press', 'tab-config')
-            drive(child.pid, 'enabled', 'config-check')
+            drive(child.pid, 'enabled', 'config-save' if module == 'nginx' else 'config-check')
         quit_app(child.pid)
         assert child.wait(20) == 0
 

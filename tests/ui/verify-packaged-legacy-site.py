@@ -89,7 +89,7 @@ def verify(app, nginx, caddy, fpm, replacement, base):
             drive(child, 'press', 'select-' + rows[module])
             drive(child, 'selected', 'select-' + rows[module])
             drive(child, 'press', 'tab-config')
-            drive(child, 'enabled', 'config-check')
+            drive(child, 'enabled', 'config-save' if module == 'nginx' else 'config-check')
         close(child)
 
     with ExitStack() as sockets:

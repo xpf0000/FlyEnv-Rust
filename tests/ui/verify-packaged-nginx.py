@@ -363,18 +363,18 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         with launch_for_file_panels(helper, program, base) as pid:
             drive_pid(pid, 'press', 'nav-nginx')
             drive_pid(pid, 'press', 'tab-config')
-            drive_pid(pid, 'enabled', 'config-check')
+            drive_pid(pid, 'enabled', 'config-import')
+            drive_pid(pid, 'absent', 'config-check')
+            drive_pid(pid, 'absent', 'config-reload')
             drive_pid(pid, 'press', 'config-import')
             drive_pid(pid, 'cancel-open-panel', 'Cancel')
             drive_pid(pid, 'enabled', 'config-import')
-            drive_pid(pid, 'enabled', 'config-check')
             assert conf.read_bytes() == original
             drive_pid(pid, 'press', 'config-default')
-            drive_pid(pid, 'disabled', 'config-check')
+            drive_pid(pid, 'enabled', 'config-save')
             drive_pid(pid, 'press', 'config-export')
             drive_pid(pid, 'cancel-save-panel', 'Cancel')
             drive_pid(pid, 'enabled', 'config-export')
-            drive_pid(pid, 'disabled', 'config-check')
             assert conf.read_bytes() == original
             drive_pid(pid, 'verify-finder-selection', str(conf))
             for path, tab in logs.items():
@@ -393,9 +393,9 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         def prepare_export(pid):
             drive_pid(pid, 'press', 'nav-nginx')
             drive_pid(pid, 'press', 'tab-config')
-            drive_pid(pid, 'enabled', 'config-check')
+            drive_pid(pid, 'enabled', 'config-default')
             drive_pid(pid, 'press', 'config-default')
-            drive_pid(pid, 'disabled', 'config-check')
+            drive_pid(pid, 'enabled', 'config-save')
             assert conf.read_bytes() == original
 
         with launch_for_file_panels(helper, program, base) as pid:
@@ -432,7 +432,7 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             assert exported.read_bytes() == template.encode()
             assert conf.read_bytes() == original
 
-            drive_pid(pid, 'disabled', 'config-check')
+            drive_pid(pid, 'enabled', 'config-save')
             drive_pid(pid, 'press', 'config-save')
             await_result(lambda: conf.read_bytes() == template.encode(), 'Explicit Save did not commit the draft')
         print('Verified native export, both overwrite decisions and explicit draft save.', flush=True)
@@ -446,11 +446,12 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
         with launch_for_file_panels(helper, program, base) as pid:
             drive_pid(pid, 'press', 'nav-nginx')
             drive_pid(pid, 'press', 'tab-config')
-            drive_pid(pid, 'enabled', 'config-check')
+            drive_pid(pid, 'enabled', 'config-import')
+            drive_pid(pid, 'absent', 'config-check')
+            drive_pid(pid, 'absent', 'config-reload')
             drive_pid(pid, 'press', 'config-import')
             drive_pid(pid, 'import-private-config', str(source))
             drive_pid(pid, 'enabled', 'config-import')
-            drive_pid(pid, 'disabled', 'config-check')
             assert conf.read_bytes() == original
             drive_pid(pid, 'press', 'config-save')
             await_result(lambda: conf.read_bytes() == imported, 'Explicit Save did not commit the imported bytes')

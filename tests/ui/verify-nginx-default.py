@@ -13,7 +13,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-nginx-default-") as tmp:
     with live_window("App.tsx", home) as steps:
         steps('''await app.press("id:tab-config")
 await app.waitFor("id:nginx-config-editor")
-await app.waitUntil(() => app.enabled("id:config-default"))''')
+await app.waitUntil(() => app.enabled("id:config-default"))
+expect(app.texts().includes("Search")).toBe(false)
+expect(app.count("id:config-check")).toBe(0)
+expect(app.count("id:config-reload")).toBe(0)''')
         factory = conf.read_bytes()
         assert default.read_bytes() == factory
         changed = factory.replace(b"keepalive_timeout  120;", b"keepalive_timeout 173;")
@@ -23,12 +26,7 @@ await app.waitUntil(() => app.enabled("id:config-default"))''')
 await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout 173;"))'''
         steps(restore)
         assert conf.read_bytes() == factory
-        steps('''app.onDialog(() => "Confirm")
-await app.press("id:config-reload")
-await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout  120;"))''')
-        assert conf.read_bytes() == factory
-        steps(restore + '''
-await app.press("id:config-save")
+        steps('''await app.press("id:config-save")
 ''' + top_save_success())
         assert conf.read_bytes() == default.read_bytes() == changed
     default.unlink()
@@ -36,5 +34,7 @@ await app.press("id:config-save")
         steps('''await app.press("id:tab-config")
 await app.waitFor("id:nginx-config-editor")
 await app.waitUntil(() => app.texts().some(t => t.trim() === "keepalive_timeout 173;"))
-expect(app.enabled("id:config-default")).toBe(false)''')
+expect(app.enabled("id:config-default")).toBe(false)
+await app.keyboard.press("mod+f")
+await app.waitFor("id:config-find")''')
     assert not default.exists() and conf.read_bytes() == changed

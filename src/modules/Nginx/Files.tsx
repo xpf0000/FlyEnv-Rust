@@ -4,7 +4,7 @@ import { DocumentController } from "../../core/Module/DocumentController"
 import { nginx } from "./Api"
 import { t } from "../../lang/index"
 import { notify } from "../../core/Notification"
-import { fail, selected, saveWithRestart, serviceAction, serviceBusy, serviceFailure } from "./Store"
+import { fail, saveWithRestart, serviceFailure } from "./Store"
 import { confirm } from "../../components/UI/index"
 import { CommonFields } from "./CommonFields"
 
@@ -21,15 +21,12 @@ export function Configuration() {
   if (document.file() && !document.dirty()) void document.load()
   return (
     <ConfigEditor
+      fileCard
       document={document}
       tools={{ ...nginx.configTools, reloadDefault: nginx.configTools.defaults }}
       editorId="nginx-config-editor"
       language="nginx"
       common={(setValid) => <CommonFields document={document} setValid={setValid} />}
-      check={{
-        disabled: () => !selected() || serviceBusy(),
-        run: () => void serviceAction("check"),
-      }}
     />
   )
 }
