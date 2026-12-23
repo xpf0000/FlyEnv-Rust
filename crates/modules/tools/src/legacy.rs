@@ -60,7 +60,11 @@ impl Tools {
                 "Choose an absolute backup file path",
             ));
         }
-        let root = self.owner.path.parent().expect("managed tools data parent");
+        let root = self
+            .owner
+            .path
+            .parent()
+            .ok_or_else(|| Error::new("internal", "Missing tools parent"))?;
         let parent = path
             .parent()
             .ok_or_else(|| Error::new("argument", "Choose a regular backup file"))?

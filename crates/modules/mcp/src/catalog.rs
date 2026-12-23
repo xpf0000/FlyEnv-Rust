@@ -6,10 +6,11 @@ use serde_json::Value;
 use std::{collections::BTreeMap, sync::LazyLock};
 
 pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("catalog.json")).expect("invalid embedded FlyEnv MCP catalog")
+    // An invalid embedded catalog must never enable a tool or a resource.
+    serde_json::from_str(include_str!("catalog.json")).unwrap_or_default()
 });
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Catalog {
     pub ui: Vec<String>,

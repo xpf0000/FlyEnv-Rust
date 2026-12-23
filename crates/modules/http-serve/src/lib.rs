@@ -223,7 +223,10 @@ impl State {
                     .build()?,
             );
         }
-        let runtime = self.runtime.as_ref().expect("runtime initialized");
+        let runtime = self
+            .runtime
+            .as_ref()
+            .ok_or_else(|| Error::new("internal", "Missing HTTP runtime"))?;
         let next = Server::start(runtime, path)?;
         if let Some(previous) = self.servers.insert(path.to_owned(), next) {
             previous.close(runtime);

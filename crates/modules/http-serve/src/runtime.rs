@@ -41,7 +41,9 @@ impl Server {
     }
 
     pub fn close(self, runtime: &Runtime) {
-        let _ = self.close.send(());
+        self.close.send(()).unwrap_or_else(|_| {
+            // A closed receiver means the worker no longer needs a stop signal.
+        });
         let mut task = self.task;
         runtime.block_on(async {
             if tokio::time::timeout(Duration::from_secs(3), &mut task)

@@ -209,7 +209,9 @@ fn parse_sessions(text: &str) -> Vec<Session> {
     if text.trim_start().starts_with("No sessions found") {
         return vec![];
     }
-    let split = regex::Regex::new(r"\s{3,}").unwrap();
+    let Ok(split) = regex::Regex::new(r"\s{3,}") else {
+        return vec![];
+    };
     text.lines()
         .filter_map(|line| {
             let line = line.trim();

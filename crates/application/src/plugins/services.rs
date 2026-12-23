@@ -15,30 +15,24 @@ use std::{
 };
 
 const OPENSEARCH: &str = flyenv_opensearch::MANIFEST.type_flag;
-static OPENSEARCH_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("opensearch.json")).expect("reviewed OpenSearch manifest")
-});
+static OPENSEARCH_PACKAGE: LazyLock<serde_json::Result<Value>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("opensearch.json")));
 const FRPC: &str = flyenv_frp::frpc::MANIFEST.type_flag;
 const FRPS: &str = flyenv_frp::frps::MANIFEST.type_flag;
-static FRPC_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("frpc.json")).expect("reviewed frpc manifest")
-});
-static FRPS_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("frps.json")).expect("reviewed frps manifest")
-});
+static FRPC_PACKAGE: LazyLock<serde_json::Result<Value>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("frpc.json")));
+static FRPS_PACKAGE: LazyLock<serde_json::Result<Value>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("frps.json")));
 const LLAMA: &str = flyenv_llama_cpp::MANIFEST.type_flag;
-static LLAMA_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
+static LLAMA_PACKAGE: LazyLock<serde_json::Result<Value>> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../../plugins/llama-cpp/official.json"))
-        .expect("reviewed llama.cpp manifest")
 });
 const NTP: &str = flyenv_ntp_server::MANIFEST.type_flag;
 const KAFKA: &str = flyenv_kafka::MANIFEST.type_flag;
-static NTP_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("ntp-server.json")).expect("reviewed official manifest")
-});
-static KAFKA_PACKAGE: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("kafka.json")).expect("reviewed official manifest")
-});
+static NTP_PACKAGE: LazyLock<serde_json::Result<Value>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("ntp-server.json")));
+static KAFKA_PACKAGE: LazyLock<serde_json::Result<Value>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("kafka.json")));
 fn unavailable() -> Error {
     Error::new(
         "plugin_unavailable",
@@ -127,13 +121,17 @@ impl Services {
                 continue;
             }
             let expected = match item.id.as_str() {
-                FRPC => &*FRPC_PACKAGE,
-                FRPS => &*FRPS_PACKAGE,
-                NTP => &*NTP_PACKAGE,
-                OPENSEARCH if self.dependencies.get().is_some() => &*OPENSEARCH_PACKAGE,
-                KAFKA if self.dependencies.get().is_some() => &*KAFKA_PACKAGE,
+                FRPC => FRPC_PACKAGE.as_ref().map_err(|_| unavailable())?,
+                FRPS => FRPS_PACKAGE.as_ref().map_err(|_| unavailable())?,
+                NTP => NTP_PACKAGE.as_ref().map_err(|_| unavailable())?,
+                OPENSEARCH if self.dependencies.get().is_some() => {
+                    OPENSEARCH_PACKAGE.as_ref().map_err(|_| unavailable())?
+                }
+                KAFKA if self.dependencies.get().is_some() => {
+                    KAFKA_PACKAGE.as_ref().map_err(|_| unavailable())?
+                }
                 LLAMA if cfg!(target_arch = "aarch64") && self.dependencies.get().is_some() => {
-                    &*LLAMA_PACKAGE
+                    LLAMA_PACKAGE.as_ref().map_err(|_| unavailable())?
                 }
                 _ => continue,
             };

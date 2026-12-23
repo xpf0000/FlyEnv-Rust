@@ -116,7 +116,7 @@ held 在隔离回环代理观察到 GitHub 的 CONNECT，请求在 TLS 前保持
 
 PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED 09c17f3e6890b1b6cdc6144fa8a7ebd0733406b3556e7e9c1cfb865352caf17d
 
-PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED 0864a49b3802f3c97a8999a070f0d3369a1eb702b047a1e890105768275e9bd2
+PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED d0ce2fddf8cb11c56a825369afe6d5fc67c03ed275400de4679adae63a627726
 
 PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED a00ffab0a8953b74c422de40f4870bc5cfe8d1349062ee4f8abb5c59234bc643
 

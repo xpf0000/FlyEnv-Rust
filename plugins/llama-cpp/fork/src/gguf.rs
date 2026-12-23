@@ -81,10 +81,12 @@ impl Reader {
         Ok(&self.cache[begin..begin + n])
     }
     fn u32(&mut self) -> Parse<u32> {
-        Ok(u32::from_le_bytes(self.bytes(4)?.try_into().unwrap()))
+        Ok(u32::from_le_bytes(
+            self.bytes(4)?.try_into().map_err(|_| TRUNCATED)?,
+        ))
     }
     fn u64(&mut self) -> Parse<u64> {
-        let value = u64::from_le_bytes(self.bytes(8)?.try_into().unwrap());
+        let value = u64::from_le_bytes(self.bytes(8)?.try_into().map_err(|_| TRUNCATED)?);
         if value > (1 << 53) - 1 {
             return Err("Invalid GGUF integer");
         }

@@ -205,7 +205,10 @@ impl Live {
             if self.authenticate().is_ok() {
                 store(
                     &self.root.join("dbgate.pid"),
-                    self.pid.unwrap().to_string().as_bytes(),
+                    self.pid
+                        .ok_or_else(|| Error::new("internal", "Missing DBGate PID"))?
+                        .to_string()
+                        .as_bytes(),
                 )?;
                 store(
                     &self.root.join("dbgate.port"),

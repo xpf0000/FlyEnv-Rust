@@ -234,7 +234,7 @@ pub(super) fn leaf(
     );
     use std::fmt::Write;
     for (index, name) in names.iter().enumerate() {
-        writeln!(extensions, "DNS.{}={name}", index + 1).unwrap();
+        writeln!(extensions, "DNS.{}={name}", index + 1)?;
     }
     fs::write(work.join("leaf.cnf"), extensions)?;
     fs::write(

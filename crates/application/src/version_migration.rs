@@ -163,7 +163,9 @@ impl Import {
                     "Preview the version preferences again",
                 ));
             }
-            pending.take().expect("validated import token")
+            pending
+                .take()
+                .ok_or_else(|| Error::new("conflict", "Import preview expired"))?
         };
         for copy in plan.sources {
             if Sha256::digest(read_copy(&app.root, &copy.path)?.as_bytes()) != copy.digest {

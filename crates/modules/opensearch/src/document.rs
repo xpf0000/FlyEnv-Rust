@@ -89,7 +89,11 @@ impl discovery::Install {
 impl OpenSearchModule {
     pub(super) fn target(&self, bin: &Path) -> Result<Target> {
         let install = self.installation(bin)?;
-        let root = self.owner.path.parent().unwrap();
+        let root = self
+            .owner
+            .path
+            .parent()
+            .ok_or_else(|| Error::new("path", "Invalid managed path"))?;
         let mut dir = root.join("CA");
         let managed = root.join("hosts/certificates/authority");
         if !dir.join("FlyEnv-Root-CA.crt").is_file() && managed.join("FlyEnv-Root-CA.crt").is_file()

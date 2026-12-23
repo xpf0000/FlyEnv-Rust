@@ -26,6 +26,11 @@ impl fmt::Display for Error {
     }
 }
 impl std::error::Error for Error {}
+impl From<fmt::Error> for Error {
+    fn from(error: fmt::Error) -> Self {
+        Self::new("format", error)
+    }
+}
 impl From<io::Error> for Error {
     fn from(e: io::Error) -> Self {
         let code = match e.kind() {

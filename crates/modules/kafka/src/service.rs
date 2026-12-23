@@ -213,7 +213,7 @@ impl ServiceProvider for KafkaModule {
         self.owner.create_subdirectory(
             i.root
                 .strip_prefix(&self.owner.path)
-                .unwrap()
+                .map_err(|e| Error::new("outsideRoot", e))?
                 .join("logs")
                 .as_path(),
         )?;

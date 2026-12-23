@@ -223,18 +223,18 @@ pub fn resolve(
             .ok_or_else(|| failure("invalid_project_path"))?;
     }
     let doc = load(root).map_err(failure)?;
-    let entries = doc["projects"].as_array().unwrap();
+    let entries = doc["projects"].as_array().ok_or_else(|| failure(CORRUPT))?;
     if let Some(entry) = entries.iter().find(|p| match by_id {
         Some(id) => p["id"] == id,
         None => p["merged_into"].is_null() && p["canonical_path"] == canonical,
     }) {
-        let id = entry["id"].as_str().unwrap();
+        let id = entry["id"].as_str().ok_or_else(|| failure(CORRUPT))?;
         let group = entry["merged_into"].as_str().unwrap_or(id);
         let mut children: Vec<_> = entries
             .iter()
             .filter(|e| e["merged_into"] == group || e["id"] == group)
-            .map(|p| p["id"].as_str().unwrap())
-            .collect();
+            .map(|p| p["id"].as_str().ok_or_else(|| failure(CORRUPT)))
+            .collect::<Result<_, _>>()?;
         children.sort_by_key(|&k| (k != id, k != group, k));
         return Ok(children
             .into_iter()
@@ -245,17 +245,17 @@ pub fn resolve(
         return Err(failure("project_not_found"));
     }
     let path = Path::new(&canonical);
-    let mut candidates: Vec<_> = entries
-        .iter()
-        .filter(|p| {
-            let parent = Path::new(p["canonical_path"].as_str().unwrap());
-            p["merged_into"].is_null() && path != parent && path.starts_with(parent)
-        })
-        .map(|p| json!({"name":p["name"],"project_path":p["canonical_path"]}))
-        .collect();
-    candidates.sort_by_key(|p| {
-        std::cmp::Reverse(p["project_path"].as_str().unwrap().encode_utf16().count())
-    });
+    let mut candidates = Vec::new();
+    for entry in entries {
+        let name = entry["canonical_path"]
+            .as_str()
+            .ok_or_else(|| failure(CORRUPT))?;
+        let parent = Path::new(name);
+        if entry["merged_into"].is_null() && path != parent && path.starts_with(parent) {
+            candidates.push((name, &entry["name"]));
+        }
+    }
+    candidates.sort_by_key(|(name, _)| std::cmp::Reverse(name.encode_utf16().count()));
     if !store || (!candidates.is_empty() && raw["create_project"] != true) {
         let mut err = failure(if store {
             "project_selection_required"
@@ -263,14 +263,19 @@ pub fn resolve(
             "project_unregistered"
         });
         if !candidates.is_empty() {
-            err["project_candidates"] = json!(candidates)
+            err["project_candidates"] = Value::Array(
+                candidates
+                    .into_iter()
+                    .map(|(path, name)| json!({"name":name,"project_path":path}))
+                    .collect(),
+            )
         }
         return Err(err);
     }
     let id = uuid::Uuid::new_v4().to_string();
     let mut next = doc.clone();
-    next["revision"] = json!(doc["revision"].as_u64().unwrap() + 1);
-    next["projects"].as_array_mut().unwrap().push(json!({"name":path.file_name().and_then(|s|s.to_str()).unwrap_or(&canonical),
+    next["revision"] = json!(doc["revision"].as_u64().ok_or_else(|| failure(CORRUPT))? + 1);
+    next["projects"].as_array_mut().ok_or_else(|| failure(CORRUPT))?.push(json!({"name":path.file_name().and_then(|s|s.to_str()).unwrap_or(&canonical),
         "id":id,"canonical_path":canonical,"created_at":chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true)}));
     persist(root, &doc, &next).map_err(|code| {
         let mut err = failure(code);

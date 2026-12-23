@@ -15,14 +15,14 @@ const MISSING: &str = "missing";
 
 // project.ts deliberately only recognizes YAML address lines, even when the
 // discovery candidate was rr.json. Preserve indentation, quotes and comments.
-static ADDRESS: LazyLock<Regex> = LazyLock::new(|| {
+static ADDRESS: LazyLock<Option<Regex>> = LazyLock::new(|| {
     Regex::new(
         r#"(?mR)^[ \t]*address:[ \t]*["']?(?:[^\s:"']*:)?([0-9]+)["']?(?:[ \t]+#.*)?[ \t]*$"#,
     )
-    .unwrap()
+    .ok()
 });
-static COMMAND: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?mR)^[ \t]*command:[ \t]*(.+)$").unwrap());
+static COMMAND: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?mR)^[ \t]*command:[ \t]*(.+)$").ok());
 
 fn quoted(value: &str) -> String {
     if value
@@ -209,7 +209,8 @@ impl Target {
         let (port, revision) = match &self.doc {
             Some((doc, id)) => {
                 let port = ADDRESS
-                    .captures(&doc.text)
+                    .as_ref()
+                    .and_then(|re| re.captures(&doc.text))
                     .and_then(|c| c[1].parse().ok())
                     .unwrap_or(0);
                 (port, format!("{id}:{}", doc.revision))
@@ -303,13 +304,22 @@ fn apply(projects: &LanguageProjects, change: ConfigChange, full: bool) -> Resul
     }
     if let Some((doc, id)) = &target.doc {
         let mut text = doc.text.clone();
-        if let Some(port) = ADDRESS.captures(&text).and_then(|c| c.get(1)) {
+        if let Some(port) = ADDRESS
+            .as_ref()
+            .ok_or_else(conflict)?
+            .captures(&text)
+            .and_then(|c| c.get(1))
+        {
             text.replace_range(port.range(), &change.port.to_string());
         }
         if full
             && change.preset == "php-worker"
             && change.managed
-            && let Some(command) = COMMAND.captures(&text).and_then(|c| c.get(1))
+            && let Some(command) = COMMAND
+                .as_ref()
+                .ok_or_else(conflict)?
+                .captures(&text)
+                .and_then(|c| c.get(1))
         {
             text.replace_range(command.range(), &worker_command(&change.php_bin)?);
         }
@@ -501,7 +511,8 @@ mod tests {
         let file = root.join(".rr.yaml");
         fs::write(&file, "address: 127.0.0.1:3100\ncommand: my-command\n").unwrap();
         for preset in ["custom", "laravel-octane"] {
-            let row = json!({"path":root,"launchScript":file,"launchPreset":preset,"projectPort":4111});
+            let row =
+                json!({"path":root,"launchScript":file,"launchPreset":preset,"projectPort":4111});
             save(&projects, &row, true, None).unwrap();
             assert_eq!(
                 fs::read_to_string(&file).unwrap(),

@@ -161,8 +161,8 @@ fn path_ext(name: &str) -> String {
 
 fn human_size(size: u64) -> String {
     let mut size = size as f64;
-    let mut units = ["B", "KB", "MB", "GB", "TB", "PB"].into_iter();
-    let mut unit = units.next().expect("byte units");
+    let mut units = ["KB", "MB", "GB", "TB", "PB"].into_iter();
+    let mut unit = "B";
     while size >= 1024. {
         let Some(next) = units.next() else { break };
         size /= 1024.;

@@ -101,8 +101,16 @@ pub(super) fn launch(
         .arg(filter)
         .arg(entry);
     let logs = owner.create_subdirectory(Path::new("log"))?;
-    let stdout = private_log(&logs, log_name("redis-commander-start-out").unwrap())?;
-    let stderr = private_log(&logs, log_name("redis-commander-start-error").unwrap())?;
+    let stdout = private_log(
+        &logs,
+        log_name("redis-commander-start-out")
+            .ok_or_else(|| Error::new("internal", "Unknown output log"))?,
+    )?;
+    let stderr = private_log(
+        &logs,
+        log_name("redis-commander-start-error")
+            .ok_or_else(|| Error::new("internal", "Unknown error log"))?,
+    )?;
     let process =
         OwnedProcess::start_group(cmd, stdout, stderr, &private.path().join("child.pid"))?;
     Ok(Session {

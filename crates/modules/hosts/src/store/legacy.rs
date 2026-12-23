@@ -114,7 +114,9 @@ impl Import {
             if pending.as_ref().is_none_or(|plan| plan.token != args.token) {
                 return Err(Error::new("staleImport", "Preview the site backup again"));
             }
-            pending.take().expect("checked token")
+            pending
+                .take()
+                .ok_or_else(|| Error::new("conflict", "Site import expired"))?
         };
         let source = (self.read)(&plan.path)?;
         let changed = || {

@@ -6,9 +6,12 @@ use serde_json::{Value, json};
 use std::time::Instant;
 
 fn definitions() -> &'static [Value] {
-    MANIFEST["mcp"]["tools"]
-        .as_array()
-        .expect("reviewed API 2 tool definitions")
+    MANIFEST
+        .as_ref()
+        .ok()
+        .and_then(|doc| doc["mcp"]["tools"].as_array())
+        .map(Vec::as_slice)
+        .unwrap_or_default()
 }
 impl Runtime {
     pub(super) fn register_tools(&self) {
@@ -35,8 +38,9 @@ impl Catalog {
         {
             return Ok(vec![]);
         }
+        let manifest = MANIFEST.as_ref().map_err(|_| super::unavailable())?;
         Ok(definitions().iter().map(|tool|json!({
-            "name":tool["name"],"pluginId":ID,"pluginName":MANIFEST["name"],
+            "name":tool["name"],"pluginId":ID,"pluginName":manifest["name"],
             "description":tool["description"],"descriptionZh":tool["descriptionI18n"]["zh"],
             "inputSchema":tool["inputSchema"],"readOnly":tool["readOnly"],"risky":tool["risky"]
         })).collect())

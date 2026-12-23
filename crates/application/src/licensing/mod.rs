@@ -189,6 +189,7 @@ mod tests {
         Some("test-machine-only".into())
     }
 
+    #[cfg(test)]
     fn call(app: &AppContext, route: &str, body: Value) -> Result<Value> {
         let encoded = app.request(route, &body.to_string())?;
         Ok(serde_json::from_str(&encoded).unwrap())

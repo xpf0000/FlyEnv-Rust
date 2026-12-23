@@ -64,17 +64,17 @@ fn site_config(site: &Site, socket: Option<&Path>) -> Result<String> {
         }
     }
     let mut config = String::new();
-    writeln!(config, "# FlyEnv site {}\nserver {{", site.id).unwrap();
-    writeln!(config, "    listen 127.0.0.1:{};", draft.http_port).unwrap();
+    writeln!(config, "# FlyEnv site {}\nserver {{", site.id)?;
+    writeln!(config, "    listen 127.0.0.1:{};", draft.http_port)?;
     if draft.use_ssl && draft.https_port != 0 {
-        writeln!(config, "    listen 127.0.0.1:{} ssl;", draft.https_port).unwrap();
-        writeln!(config, "    ssl_certificate {};", argument(&draft.cert)?).unwrap();
-        writeln!(config, "    ssl_certificate_key {};", argument(&draft.key)?).unwrap();
+        writeln!(config, "    listen 127.0.0.1:{} ssl;", draft.https_port)?;
+        writeln!(config, "    ssl_certificate {};", argument(&draft.cert)?)?;
+        writeln!(config, "    ssl_certificate_key {};", argument(&draft.key)?)?;
         config.push_str("    ssl_protocols TLSv1.2 TLSv1.3;\n");
     }
     let names = draft.names().collect::<Vec<_>>().join(" ");
-    writeln!(config, "    server_name {names};").unwrap();
-    writeln!(config, "    root {};", argument(&draft.root)?).unwrap();
+    writeln!(config, "    server_name {names};")?;
+    writeln!(config, "    root {};", argument(&draft.root)?)?;
     config.push_str("    index index.php index.html index.htm default.html;\n");
     config.push_str("    location ~ /\\.(?!well-known/) { return 404; }\n");
     if let Some(value) = draft
@@ -107,8 +107,7 @@ fn site_config(site: &Site, socket: Option<&Path>) -> Result<String> {
             config,
             "        fastcgi_pass {};",
             argument(&PathBuf::from(format!("unix:{}", socket.display())))?
-        )
-        .unwrap();
+        )?;
         config.push_str("    }\n");
     }
     // Keep all PHP source suffixes private. The preceding handler receives .php only.

@@ -12,7 +12,7 @@ fn handles_for(path: &Path) -> usize {
     (0..512)
         .filter(|&fd| {
             let mut buffer = [0; libc::MAXPATHLEN as usize];
-            // F_GETPATH accepts a descriptor and a writable buffer of MAXPATHLEN characters.
+            // SAFETY: F_GETPATH accepts a descriptor and a writable buffer of MAXPATHLEN characters.
             let result = unsafe { libc::fcntl(fd, libc::F_GETPATH, buffer.as_mut_ptr()) };
             result == 0
                 && CStr::from_bytes_until_nul(&buffer)

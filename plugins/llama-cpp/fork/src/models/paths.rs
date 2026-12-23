@@ -223,9 +223,9 @@ impl StagedFile {
         if fd < 0 {
             return Err(io::Error::last_os_error());
         }
-        // SAFETY: successful openat creates a new, owned descriptor.
         Ok(Self {
             directory,
+            // SAFETY: successful openat created an owned fd, transferred once here.
             file: unsafe { File::from_raw_fd(fd) },
             name,
         })

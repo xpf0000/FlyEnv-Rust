@@ -25,9 +25,18 @@ pub struct Ticket {
 }
 impl Coordinator {
     fn wait(&self, predicate: impl FnMut(&mut State) -> bool) -> MutexGuard<'_, State> {
-        self.changed
-            .wait_while(self.state.lock().unwrap(), predicate)
-            .unwrap()
+        let mut predicate = predicate;
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        while predicate(&mut state) {
+            state = self
+                .changed
+                .wait(state)
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+        }
+        state
     }
     pub fn reserve(self: &Arc<Self>) -> Ticket {
         let mut state = self.wait(|s| s.count >= 64);
@@ -59,7 +68,10 @@ impl Ticket {
         keys.dedup();
         let owner = &self.owner;
         self.keys = keys;
-        let mut state = owner.state.lock().unwrap();
+        let mut state = owner
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         assert_eq!(state.admitting.pop_front(), Some(self.id));
         for key in &self.keys {
             state
@@ -83,7 +95,11 @@ impl Ticket {
 }
 impl Drop for Ticket {
     fn drop(&mut self) {
-        let mut state = self.owner.state.lock().unwrap();
+        let mut state = self
+            .owner
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         state.admitting.retain(|id| *id != self.id);
         for key in &self.keys {
             if let Some(queue) = state.queues.get_mut(key) {
@@ -129,5 +145,12 @@ fn unrelated_scopes_progress_while_a_group_waits() {
     free.join().unwrap();
     blocked.join().unwrap();
     queue.drain();
-    assert!(queue.state.lock().unwrap().queues.is_empty());
+    assert!(
+        queue
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .queues
+            .is_empty()
+    );
 }

@@ -67,7 +67,10 @@ impl<const CLIENT: bool> FrpModule<CLIENT> {
         }
         let file = self.config_path("")?;
         Ok(vec![(
-            file.file_name().unwrap().to_string_lossy().into(),
+            file.file_name()
+                .ok_or_else(|| Error::new("path", "Invalid managed path"))?
+                .to_string_lossy()
+                .into(),
             file,
         )])
     }

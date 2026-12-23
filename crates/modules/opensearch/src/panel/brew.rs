@@ -183,7 +183,8 @@ fn find_node(task: &Task<'_>, root: &Path) -> Result<PathBuf> {
     };
     let script =
         flyenv_core::files::import_config(&root.join("bin/use_node")).map_err(|_| missing())?;
-    let re = regex::Regex::new(r#"(?m)^\s*NODE\s*=\s*["']?(/[^\s"']+)["']?"#).unwrap();
+    let re =
+        regex::Regex::new(r#"(?m)^\s*NODE\s*=\s*["']?(/[^\s"']+)["']?"#).map_err(|_| missing())?;
     let path = PathBuf::from(&re.captures(&script).ok_or_else(missing)?[1]);
     if !executable(&path) || !path.ends_with("node") {
         return Err(missing());

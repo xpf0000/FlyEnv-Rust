@@ -19,8 +19,8 @@ where
     T::deserialize(decoder).map(Some)
 }
 
-static VERSION: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$").unwrap()
+static VERSION: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$").ok()
 });
 const HOST_TOOLS: &[&str] = &[
     "list_services",
@@ -118,7 +118,9 @@ impl Manifest {
             || !valid_id(&m.id)
             || !valid_id(&m.module.type_flag)
             || m.name.is_empty()
-            || !VERSION.is_match(&m.version)
+            || !VERSION
+                .as_ref()
+                .is_some_and(|pattern| pattern.is_match(&m.version))
         {
             return Err(invalid(
                 "Invalid plugin API version, identifier, name or version",

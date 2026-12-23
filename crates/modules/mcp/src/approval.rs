@@ -135,7 +135,9 @@ impl Runtime {
                 format!("Tool {name} was cancelled by user"),
             )),
         };
-        let _ = answer.ack.send(true);
+        answer.ack.send(true).unwrap_or_else(|_| {
+            // The recipient is gone. Its cancellation does not change the worker result.
+        });
         result
     }
 }

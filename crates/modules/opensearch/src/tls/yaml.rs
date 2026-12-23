@@ -50,13 +50,13 @@ fn identities(root: &Mapping, key: &str, dn: &str) -> Result<Value> {
 }
 
 pub(super) fn update(input: &str, folder: &str, node: &str, admin: &str) -> Result<String> {
-    static CUSTOM: LazyLock<Regex> = LazyLock::new(|| {
+    static CUSTOM: LazyLock<Option<Regex>> = LazyLock::new(|| {
         Regex::new(
         r"^plugins\.security\.ssl\.((transport|http)\.(key|trust)store|transport\.(server|client)\.)"
-    ).unwrap()
+    ).ok()
     });
-    static FIELD: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r#"^(?:["']([^"']+)["']|([A-Za-z_][\w.]*))\s*:"#).unwrap());
+    static FIELD: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r#"^(?:["']([^"']+)["']|([A-Za-z_][\w.]*))\s*:"#).ok());
 
     // Recover security lines muted by development mode before merging the new
     // generation. A duplicate key fails parsing and leaves the source intact.
@@ -70,7 +70,7 @@ pub(super) fn update(input: &str, folder: &str, node: &str, admin: &str) -> Resu
         {
             return Err(flat());
         }
-        if CUSTOM.is_match(key) {
+        if CUSTOM.as_ref().ok_or_else(flat)?.is_match(key) {
             return Err(Error::new(
                 "tlsCustomConfig",
                 "Configure key stores or split transport TLS manually",
@@ -115,11 +115,11 @@ pub(super) fn update(input: &str, folder: &str, node: &str, admin: &str) -> Resu
         if line.trim() == MARKER {
             continue;
         }
-        if let Some(captures) = FIELD.captures(line) {
+        if let Some(captures) = FIELD.as_ref().ok_or_else(flat)?.captures(line) {
             let key = captures
                 .get(1)
                 .or_else(|| captures.get(2))
-                .unwrap()
+                .ok_or_else(flat)?
                 .as_str();
             skip = settings.iter().any(|(name, _)| *name == key);
         }

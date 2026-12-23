@@ -7,15 +7,15 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::{path::Path, process::Command, sync::LazyLock, time::Duration};
 
-static VERSION: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?im)^\s*Version\s*=>\s*v?([0-9]+(?:\.[0-9]+){1,3})").unwrap());
-static SWOOLE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)swoole(?:-cli)?[^\n]*?v?([0-9]+(?:\.[0-9]+){1,3})").unwrap());
-static PHP: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)PHP\s+v?([0-9]+(?:\.[0-9]+){1,3})").unwrap());
+static VERSION: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?im)^\s*Version\s*=>\s*v?([0-9]+(?:\.[0-9]+){1,3})").ok());
+static SWOOLE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?i)swoole(?:-cli)?[^\n]*?v?([0-9]+(?:\.[0-9]+){1,3})").ok());
+static PHP: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?i)PHP\s+v?([0-9]+(?:\.[0-9]+){1,3})").ok());
 
 pub(super) fn parse(text: &str) -> Option<String> {
-    [&*VERSION, &*SWOOLE, &*PHP]
+    [VERSION.as_ref()?, SWOOLE.as_ref()?, PHP.as_ref()?]
         .into_iter()
         .find_map(|pattern| {
             pattern

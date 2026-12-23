@@ -63,9 +63,9 @@ impl Instance {
         owner.create_subdirectory(
             self.config
                 .parent()
-                .unwrap()
+                .ok_or_else(|| Error::new("path", "Invalid managed path"))?
                 .strip_prefix(&owner.path)
-                .unwrap(),
+                .map_err(|e| Error::new("outsideRoot", e))?,
         )?;
         let contents = self.defaults();
         for file in [&self.config, &self.default] {
@@ -76,7 +76,10 @@ impl Instance {
                     continue;
                 }
             }
-            let mut draft = tempfile::NamedTempFile::new_in(file.parent().unwrap())?;
+            let mut draft = tempfile::NamedTempFile::new_in(
+                file.parent()
+                    .ok_or_else(|| Error::new("path", "Invalid managed path"))?,
+            )?;
             draft.write_all(contents.as_bytes())?;
             draft.as_file().sync_all()?;
             if exists {
@@ -139,7 +142,13 @@ impl KafkaModule {
                 if p.is_symlink() || p.try_exists()? {
                     files::checked_private_file(&p, &self.owner.path)?;
                 }
-                Ok((p.file_name().unwrap().to_string_lossy().into_owned(), p))
+                Ok((
+                    p.file_name()
+                        .ok_or_else(|| Error::new("path", "Invalid managed path"))?
+                        .to_string_lossy()
+                        .into_owned(),
+                    p,
+                ))
             })
             .collect()
     }

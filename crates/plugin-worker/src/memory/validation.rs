@@ -49,12 +49,12 @@ fn text(v: &Value, max: usize) -> Checked<&str> {
 }
 
 fn timestamp(v: &Value) -> Checked<String> {
-    static UTC: LazyLock<Regex> = LazyLock::new(|| {
+    static UTC: LazyLock<Option<Regex>> = LazyLock::new(|| {
         Regex::new(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-5][0-9](?:\.[0-9]{1,3})?Z$")
-            .expect("UTC timestamp format")
+            .ok()
     });
     let s = text(v, 40)?;
-    ensure(UTC.is_match(s))?;
+    ensure(UTC.as_ref().ok_or(INVALID)?.is_match(s))?;
     let date = s.parse::<DateTime<Utc>>().map_err(|_| INVALID)?;
     Ok(date.to_rfc3339_opts(SecondsFormat::Millis, true))
 }
@@ -203,10 +203,14 @@ fn scope(obj: &Object) -> Checked<()> {
         Some("project") => {
             // Preserve the protocol's path spellings. Real paths and project
             // identity are resolved later by the macOS project registry.
-            static ABSOLUTE: LazyLock<Regex> = LazyLock::new(|| {
-                Regex::new(r"^(?:/|[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)").expect("absolute path")
-            });
-            ensure(ABSOLUTE.is_match(raw_text(obj.get("project_path").ok_or(INVALID)?, 8192)?))
+            static ABSOLUTE: LazyLock<Option<Regex>> =
+                LazyLock::new(|| Regex::new(r"^(?:/|[A-Za-z]:[\\/]|\\\\[^\\]+\\[^\\]+)").ok());
+            ensure(
+                ABSOLUTE
+                    .as_ref()
+                    .ok_or(INVALID)?
+                    .is_match(raw_text(obj.get("project_path").ok_or(INVALID)?, 8192)?),
+            )
         }
         Some("global") => ensure(
             !["project_path", "include_global", "create_project"]

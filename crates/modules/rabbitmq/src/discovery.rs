@@ -97,12 +97,16 @@ impl Install {
         })
     }
     pub fn path(&self) -> std::ffi::OsString {
-        std::env::join_paths([
-            self.erl.parent().unwrap(),
-            self.bin.parent().unwrap(),
-            Path::new("/usr/bin"),
-            Path::new("/bin"),
-        ])
+        std::env::join_paths(
+            [
+                self.erl.parent(),
+                self.bin.parent(),
+                Some(Path::new("/usr/bin")),
+                Some(Path::new("/bin")),
+            ]
+            .into_iter()
+            .flatten(),
+        )
         .unwrap_or_default()
     }
     pub fn recheck(&self) -> Result<()> {

@@ -61,7 +61,9 @@ impl Server {
         self.worker.is_finished()
     }
     pub(super) fn stop(self) -> Result<()> {
-        let _ = self.cancel.send(());
+        self.cancel.send(()).unwrap_or_else(|_| {
+            // A closed receiver means the worker no longer needs a stop signal.
+        });
         self.worker
             .join()
             .map_err(|_| Error::new("dns", "DNS worker panicked"))?

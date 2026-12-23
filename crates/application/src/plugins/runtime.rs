@@ -18,9 +18,8 @@ use std::{
 };
 const ID: &str = "ai-memory";
 // FlyEnv c39c72d plugins/ai-memory/plugin.json with the two packaged .mjs entries.
-static MANIFEST: LazyLock<Value> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("ai-memory.json")).expect("reviewed manifest")
-});
+static MANIFEST: LazyLock<serde_json::Result<Value>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("ai-memory.json")));
 fn unavailable() -> Error {
     Error::new(
         "plugin_unavailable",
@@ -100,7 +99,8 @@ impl Runtime {
             &Path::new(&row.relative_path).join("plugin.json"),
             1024 * 1024,
         )?;
-        Ok(serde_json::from_str::<Value>(&raw).is_ok_and(|manifest| manifest == *MANIFEST))
+        let expected = MANIFEST.as_ref().map_err(|_| unavailable())?;
+        Ok(serde_json::from_str::<Value>(&raw).is_ok_and(|manifest| &manifest == expected))
     }
     pub(super) fn annotate(&self, dir: &Scope, report: &mut Report) -> Result<()> {
         if self.authorize(dir, report)? {

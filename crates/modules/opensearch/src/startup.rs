@@ -97,8 +97,8 @@ pub(super) fn ensure_stopped(config: &Path) -> Result<()> {
 }
 
 fn started(text: &str) -> bool {
-    static START: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(r"\[\s*(?:o\.o\.n\.Node|org\.opensearch\.node\.Node)\s*\]\s+\[[^\]\r\n]*\]\s+started(?:\s|$)").unwrap()
+    static START: LazyLock<Option<regex::Regex>> = LazyLock::new(|| {
+        regex::Regex::new(r"\[\s*(?:o\.o\.n\.Node|org\.opensearch\.node\.Node)\s*\]\s+\[[^\]\r\n]*\]\s+started(?:\s|$)").ok()
     });
     text.lines().any(|line| {
         if line.starts_with('{') {
@@ -112,7 +112,7 @@ fn started(text: &str) -> bool {
                 Some("o.o.n.Node" | "org.opensearch.node.Node")
             ) && v["message"] == "started"
         } else {
-            START.is_match(line)
+            START.as_ref().is_some_and(|pattern| pattern.is_match(line))
         }
     })
 }

@@ -112,20 +112,25 @@ pub fn render_apache(
                 config,
                 "<VirtualHost 127.0.0.1:{port}>\nServerName {}\nDocumentRoot {root}",
                 draft.name
-            )
-            .unwrap();
+            )?;
             if !aliases.is_empty() {
-                writeln!(config, "ServerAlias {aliases}").unwrap();
+                writeln!(config, "ServerAlias {aliases}")?;
             }
             writeln!(
                 config,
                 "ErrorLog {errors}\nCustomLog {access} \"%h %l %u %t \\\"%r\\\" %>s %b\""
-            )
-            .unwrap();
+            )?;
             if tls {
-                writeln!(config,"SSLEngine on\nSSLProtocol all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1\nSSLCertificateFile \"tls-{0}.crt\"\nSSLCertificateKeyFile \"tls-{0}.key\"", site.id).unwrap();
+                writeln!(
+                    config,
+                    "SSLEngine on\nSSLProtocol all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1\nSSLCertificateFile \"tls-{0}.crt\"\nSSLCertificateKeyFile \"tls-{0}.key\"",
+                    site.id
+                )?;
             }
-            writeln!(config,"<Directory {root}>\nOptions None\nAllowOverride None\nRequire all granted\nDirectoryIndex index.php index.html index.htm default.php default.html default.htm\n</Directory>").unwrap();
+            writeln!(
+                config,
+                "<Directory {root}>\nOptions None\nAllowOverride None\nRequire all granted\nDirectoryIndex index.php index.html index.htm default.php default.html default.htm\n</Directory>"
+            )?;
             config.push_str("<LocationMatch \"(?i)(?:^|/)(?:\\.git|\\.svn)(?:/|$)\">\nRequire all denied\n</LocationMatch>\n<FilesMatch \"(?i)^(?:\\.user\\.ini|\\.htaccess|\\.project|LICENSE|README\\.md)$\">\nRequire all denied\n</FilesMatch>\n");
             if let Some(socket) = &socket {
                 let handler =
@@ -134,8 +139,7 @@ pub fn render_apache(
                     config,
                     "<FilesMatch \"(?i)\\.php$\">\nSetHandler {}\n</FilesMatch>",
                     quoted(&handler)?
-                )
-                .unwrap();
+                )?;
                 config.push_str("<FilesMatch \"(?i)\\.(?:php[0-9s]|phtml|phar)$\">\nRequire all denied\n</FilesMatch>\n");
             } else {
                 config.push_str("<FilesMatch \"(?i)\\.(?:php[0-9s]?|phtml|phar)$\">\nRequire all denied\n</FilesMatch>\n");
@@ -197,8 +201,7 @@ fn proxy_config(rules: &[crate::SiteProxy]) -> Result<(String, bool)> {
         writeln!(
             config,
             "ProxyPass \"{path}\" \"{target}\"\nProxyPassReverse \"{path}\" \"{target}\""
-        )
-        .unwrap();
+        )?;
     }
     if secure {
         config.push_str("SSLProxyEngine On\nSSLProxyVerify require\nSSLProxyCheckPeerName On\nSSLProxyCACertificateFile \"/etc/ssl/cert.pem\"\n");

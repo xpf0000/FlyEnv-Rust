@@ -137,7 +137,9 @@ impl OpenSearchModule {
                     if pid_file.try_exists()? {
                         let path = flyenv_core::files::checked_private_file(
                             &pid_file,
-                            pid_file.parent().unwrap(),
+                            pid_file
+                                .parent()
+                                .ok_or_else(|| Error::new("path", "Invalid managed path"))?,
                         )?;
                         let raw = flyenv_core::files::import_config(&path)?;
                         let raw = raw.trim();

@@ -21,8 +21,7 @@ pub(super) fn parse(text: &str) -> Gateway {
     .iter()
     .any(|s| text.contains(s))
         && regex::Regex::new(r#"(PID:\s+[0-9]+(?:\s|$)|"PID" = [0-9]+;)"#)
-            .unwrap()
-            .is_match(text);
+            .is_ok_and(|re| re.is_match(text));
     let installed = running
         || [
             "Gateway service is not loaded",

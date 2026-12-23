@@ -228,7 +228,10 @@ fn write_preference(path: &Path, enabled: bool) -> Result<()> {
 }
 
 fn supports_rosetta(raw: &str) -> bool {
-    let Some(c) = regex::Regex::new(r"(\d+)\.(\d+)").unwrap().captures(raw) else {
+    let Some(c) = regex::Regex::new(r"(\d+)\.(\d+)")
+        .ok()
+        .and_then(|re| re.captures(raw))
+    else {
         return false;
     };
     match (c[1].parse::<u32>(), c[2].parse::<u32>()) {

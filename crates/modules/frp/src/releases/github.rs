@@ -49,11 +49,15 @@ pub(super) fn select(item: &Value) -> Option<Pin> {
 }
 
 pub(super) fn feed(text: &str) -> Result<Vec<String>> {
-    static TAG: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r#"/fatedier/frp/releases/tag/v([0-9]+\.[0-9]+\.[0-9]+)""#).unwrap()
+    static TAG: LazyLock<Option<Regex>> = LazyLock::new(|| {
+        Regex::new(r#"/fatedier/frp/releases/tag/v([0-9]+\.[0-9]+\.[0-9]+)""#).ok()
     });
     let mut versions = Vec::new();
-    for tag in TAG.captures_iter(text) {
+    for tag in TAG
+        .as_ref()
+        .ok_or_else(|| Error::new("catalog", "Invalid tag pattern"))?
+        .captures_iter(text)
+    {
         let v = &tag[1];
         if stable(v) && !versions.iter().any(|item| item == v) {
             versions.push(v.to_owned());
@@ -72,14 +76,15 @@ pub(super) fn feed(text: &str) -> Result<Vec<String>> {
 }
 
 pub(super) fn expanded(version: &str, html: &str) -> Option<Pin> {
-    static HASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"sha256:[0-9a-f]{64}\b").unwrap());
+    static HASH: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"sha256:[0-9a-f]{64}\b").ok());
     let link = format!(
         "href=\"/fatedier/frp/releases/download/v{version}/{}\"",
         filename(version)
     );
     let row = html.split("</li>").find(|row| row.contains(&link))?;
     let digest = if row.contains("sha256:") {
-        Some(parse_sha256(HASH.find(row)?.as_str()).ok()?)
+        Some(parse_sha256(HASH.as_ref()?.find(row)?.as_str()).ok()?)
     } else {
         None
     };

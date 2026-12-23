@@ -169,7 +169,9 @@ impl Import {
                     "Preview the backup again before importing",
                 ));
             }
-            pending.take().expect("validated preview")
+            pending
+                .take()
+                .ok_or_else(|| Error::new("conflict", "Import preview expired"))?
         };
         visibility::locked(root, || {
             if digest(&read_copy(root, &plan.picked)?) != plan.source

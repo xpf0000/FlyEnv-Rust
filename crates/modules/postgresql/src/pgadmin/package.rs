@@ -218,7 +218,10 @@ fn resolve_from(
     check()?;
     store(
         &selected,
-        dir.path().file_name().unwrap().as_encoded_bytes(),
+        dir.path()
+            .file_name()
+            .ok_or_else(|| Error::new("path", "Invalid managed path"))?
+            .as_encoded_bytes(),
     )?;
     let _ = dir.keep();
     Ok(package)

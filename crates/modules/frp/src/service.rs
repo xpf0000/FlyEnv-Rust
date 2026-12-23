@@ -41,7 +41,12 @@ impl Output {
                 .into_temp_path();
             let backup = backup.keep().map_err(|e| e.error)?;
             if let Err(error) = fs::rename(&path, &backup) {
-                let _ = fs::remove_file(backup);
+                if let Err(cleanup) = fs::remove_file(backup) {
+                    return Err(Error::new(
+                        "io",
+                        format!("{error} (backup cleanup: {cleanup})"),
+                    ));
+                }
                 return Err(error.into());
             }
         }
@@ -134,7 +139,7 @@ impl<const CLIENT: bool> FrpModule<CLIENT> {
             .env_clear()
             .env("HOME", &self.owner.path)
             .env("PATH", "/usr/bin:/bin");
-        let filter = diagnostics(&text, &mut command);
+        let filter = diagnostics(&text, &mut command)?;
         let [stdout, stderr] = self.log_names();
         let (capture, stdout, stderr) = Capture::open(
             &self.owner.path,
@@ -255,7 +260,7 @@ impl<const CLIENT: bool> ServiceProvider for FrpModule<CLIENT> {
 
 // The supervisor never inherits the desktop application's ambient environment.
 // Forward only FRP variables explicitly referenced by this profile.
-fn diagnostics(text: &str, command: &mut Command) -> Filter {
+fn diagnostics(text: &str, command: &mut Command) -> Result<Filter> {
     const FIELDS: &[&str] = &[
         "token",
         "password",
@@ -292,7 +297,7 @@ fn diagnostics(text: &str, command: &mut Command) -> Filter {
         collect(&value, &mut secrets);
     }
     for name in regex::Regex::new(r"\.Envs\.(FRP_[a-zA-Z0-9_]+)\b")
-        .unwrap()
+        .map_err(|e| Error::new("config", e))?
         .captures_iter(text)
     {
         if let Ok(value) = std::env::var(&name[1]) {
@@ -300,11 +305,11 @@ fn diagnostics(text: &str, command: &mut Command) -> Filter {
             secrets.push(value);
         }
     }
-    Filter {
+    Ok(Filter {
         secrets,
         fields: FIELDS,
         omission: b"[FRP diagnostic omitted]\n",
-    }
+    })
 }
 
 #[test]
@@ -317,7 +322,7 @@ fn captured_startup_diagnostics_exclude_credentials() -> Result<()> {
     let filter = diagnostics(
         "auth.token = 'test-one'\nwebServer.password = 'test-two'\n# {{ .Envs.HOME }}",
         &mut command,
-    );
+    )?;
     assert_eq!(command.get_envs().count(), 0);
     let (capture, out, mut err) = Capture::open(&dir, &dir.join("out"), &log, filter)?;
     drop(out);

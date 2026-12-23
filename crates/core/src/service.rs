@@ -173,7 +173,9 @@ impl OwnedService {
         };
         if retry || self.status.state != Phase::Stopping {
             signal(
-                self.child.as_ref().expect("membership requires a child"),
+                self.child
+                    .as_ref()
+                    .ok_or_else(|| io::Error::other("Missing child process"))?,
                 pid,
             )?;
             self.status.state = Phase::Stopping;

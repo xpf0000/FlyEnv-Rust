@@ -51,14 +51,15 @@ fn stop(word: &str) -> bool {
 // JS token.length and token.slice count UTF-16 units, including for Han
 // extensions outside the BMP. Preserve the overlapping pairs exactly.
 fn terms(text: &str, mut emit: impl FnMut(&[u16])) {
-    static TOKEN: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(r"[\p{sc=Han}]+|[\p{L}\p{N}]+(?:[-_./#:+][\p{L}\p{N}]+)*")
-            .expect("memory term pattern")
+    static TOKEN: LazyLock<Option<Regex>> = LazyLock::new(|| {
+        Regex::new(r"[\p{sc=Han}]+|[\p{L}\p{N}]+(?:[-_./#:+][\p{L}\p{N}]+)*").ok()
     });
-    static HAN: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^\p{sc=Han}+$").expect("Han token"));
+    static HAN: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"^\p{sc=Han}+$").ok());
     let mut units = Vec::new();
-    for token in TOKEN.find_iter(text) {
+    let (Some(pattern), Some(han)) = (TOKEN.as_ref(), HAN.as_ref()) else {
+        return;
+    };
+    for token in pattern.find_iter(text) {
         let word = token.as_str();
         if stop(word) {
             continue;
@@ -66,7 +67,7 @@ fn terms(text: &str, mut emit: impl FnMut(&[u16])) {
         units.clear();
         units.extend(word.encode_utf16());
         emit(&units);
-        if units.len() > 2 && HAN.is_match(word) {
+        if units.len() > 2 && han.is_match(word) {
             for pair in units.windows(2) {
                 emit(pair)
             }
@@ -83,13 +84,12 @@ struct Query {
 
 impl Query {
     fn new(queries: &Value) -> Self {
-        static HAN: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"\p{sc=Han}").expect("Han character"));
+        static HAN: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\p{sc=Han}").ok());
         let mut query = Self::default();
         for value in strings(queries) {
             terms(&normalize(value), |units| {
                 let token = String::from_utf16_lossy(units);
-                if !HAN.is_match(&token) {
+                if !HAN.as_ref().is_some_and(|pattern| pattern.is_match(&token)) {
                     query.exact.insert(units.to_vec());
                 } else if units.len() <= 2 {
                     query.han.insert(units.to_vec());

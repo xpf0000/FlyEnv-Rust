@@ -179,15 +179,15 @@ fn parse_page(text: &str, page: u32, search: bool) -> Page {
     };
     if !search {
         if let Some(cap) = regex::Regex::new(r"page\s*(\d+)/(\d+)")
-            .unwrap()
-            .captures(text)
+            .ok()
+            .and_then(|re| re.captures(text))
         {
             result.current_page = cap[1].parse().unwrap_or(page);
             result.total_pages = cap[2].parse().unwrap_or(1);
         }
         if let Some(cap) = regex::Regex::new(r"(\d+)\s+skills?\s+loaded")
-            .unwrap()
-            .captures(text)
+            .ok()
+            .and_then(|re| re.captures(text))
         {
             result.total = cap[1].parse().unwrap_or(result.total);
         }

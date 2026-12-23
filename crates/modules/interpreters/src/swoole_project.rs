@@ -149,9 +149,9 @@ fn prepare_stored(row: &mut serde_json::Value) -> bool {
         || row.get("swooleCliPreset").is_some()
         || row.get("swooleCliScriptPath").is_some();
     if changed {
-        let fields = row
-            .as_object_mut()
-            .expect("path belongs to a project object");
+        let Some(fields) = row.as_object_mut() else {
+            return false;
+        };
         fields.remove("swooleCliPreset");
         fields.remove("swooleCliScriptPath");
         row["launchPreset"] = preset.into();

@@ -17,15 +17,15 @@ fn uuid(text: &str) -> bool {
 
 // Match ajv-formats' full date-time, including compact offsets and leap seconds.
 fn timestamp(text: &str) -> bool {
-    static PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    static PATTERN: LazyLock<Option<Regex>> = LazyLock::new(|| {
         Regex::new(concat!(
             r"^([0-9]{4}-[0-9]{2}-[0-9]{2})[tT\s\u{FEFF}&&[^\u{0085}]]",
             r"([0-9]{2}):([0-9]{2}):([0-9]{2}(?:\.[0-9]+)?)",
             r"(?:[Zz]|([+-])([0-9]{2})(?::?([0-9]{2}))?)$"
         ))
-        .expect("fixed date-time grammar")
+        .ok()
     });
-    let Some(parts) = PATTERN.captures(text) else {
+    let Some(parts) = PATTERN.as_ref().and_then(|pattern| pattern.captures(text)) else {
         return false;
     };
     if NaiveDate::parse_from_str(&parts[1], "%Y-%m-%d").is_err() {
@@ -136,7 +136,7 @@ mod tests {
     use serde_json::{Value, json};
     const ID: &str = "123e4567-e89b-42d3-a456-426614174000";
     fn check(method: &str, args: &Value) -> bool {
-        let tool = MANIFEST["mcp"]["tools"]
+        let tool = MANIFEST.as_ref().unwrap()["mcp"]["tools"]
             .as_array()
             .unwrap()
             .iter()
@@ -154,7 +154,7 @@ mod tests {
     }
     #[test]
     fn five_schemas_reject_extra_keys_and_enforce_scope_before_approval() {
-        assert_eq!(MANIFEST["mcp"]["tools"].as_array().unwrap().len(), 5);
+        assert_eq!(MANIFEST.as_ref().unwrap()["mcp"]["tools"].as_array().unwrap().len(), 5);
         for (method, mut args) in [
             ("search", json!({"scope":"global"})),
             ("get", json!({"scope":"global","id":ID})),

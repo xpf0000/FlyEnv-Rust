@@ -14,13 +14,12 @@ pub(super) struct Changes {
     pub warnings: BTreeSet<Warning>,
 }
 
-fn display<T: Serialize>(value: &T) -> String {
-    let value = serde_json::to_value(value).expect("preference values serialize");
-    match value {
+fn display<T: Serialize>(value: &T) -> Option<String> {
+    Some(match serde_json::to_value(value).ok()? {
         Value::String(text) => text,
         Value::Null => String::new(),
         other => other.to_string(),
-    }
+    })
 }
 
 impl Changes {
@@ -38,11 +37,11 @@ impl Changes {
             return;
         };
         if value != *target {
-            self.appearance.push(Change {
-                field,
-                from: display(target),
-                to: display(&value),
-            });
+            let (Some(from), Some(to)) = (display(target), display(&value)) else {
+                self.warnings.insert(warning);
+                return;
+            };
+            self.appearance.push(Change { field, from, to });
             *target = value;
         }
     }

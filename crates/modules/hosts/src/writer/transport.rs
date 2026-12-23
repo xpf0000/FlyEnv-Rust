@@ -42,6 +42,7 @@ impl Endpoint {
             target: directory.join("hosts-fixture"),
             socket: directory.join("helper.sock"),
             boundary: directory.into(),
+            // SAFETY: geteuid has no arguments or memory preconditions.
             uid: unsafe { libc::geteuid() },
         }
     }

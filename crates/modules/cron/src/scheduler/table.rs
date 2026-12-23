@@ -168,7 +168,10 @@ impl<'a> Table<'a> {
             let line = self.lines[index].1.trim();
             if let Some((id, _)) = self.block(index, directory) {
                 let raw = self.lines[index + 1].1.trim();
-                let (schedule, command) = fields(raw).expect("checked scheduler block");
+                let Some((schedule, command)) = fields(raw) else {
+                    index += 1;
+                    continue;
+                };
                 result.push(SystemTask {
                     platform: "unix",
                     state: "Enabled",

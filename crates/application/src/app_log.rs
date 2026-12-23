@@ -10,11 +10,10 @@ use std::path::{Path, PathBuf};
 
 fn assigned_root(root: &Path) -> PathBuf {
     for parent in root.ancestors() {
-        if let Ok(base) = parent.canonicalize() {
-            return base.join(
-                root.strip_prefix(parent)
-                    .expect("ancestor of the data root"),
-            );
+        if let Ok(base) = parent.canonicalize()
+            && let Ok(suffix) = root.strip_prefix(parent)
+        {
+            return base.join(suffix);
         }
     }
     root.to_owned()

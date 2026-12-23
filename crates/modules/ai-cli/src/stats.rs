@@ -67,21 +67,24 @@ fn stats(paths: &Paths, days: u32) -> Result<Vec<StatGroup>> {
 }
 
 fn parse_stats(output: &str) -> Vec<StatGroup> {
-    static ANSI: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\x1b\[[0-9;]*[A-Za-z]|\r").unwrap());
-    static TITLE: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^\s*│\s*([A-Z][A-Z &]+[A-Z])\s*│\s*$").unwrap());
-    static ROW: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^\s*│\s*(.+?)\s{2,}(\S.*?)\s*│\s*$").unwrap());
+    static ANSI: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"\x1b\[[0-9;]*[A-Za-z]|\r").ok());
+    static TITLE: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"^\s*│\s*([A-Z][A-Z &]+[A-Z])\s*│\s*$").ok());
+    static ROW: LazyLock<Option<Regex>> =
+        LazyLock::new(|| Regex::new(r"^\s*│\s*(.+?)\s{2,}(\S.*?)\s*│\s*$").ok());
     let mut groups = Vec::new();
-    for line in ANSI.replace_all(output, "").split('\n') {
-        if let Some(c) = TITLE.captures(line) {
+    let (Some(ansi), Some(title), Some(row)) = (ANSI.as_ref(), TITLE.as_ref(), ROW.as_ref()) else {
+        return vec![];
+    };
+    for line in ansi.replace_all(output, "").split('\n') {
+        if let Some(c) = title.captures(line) {
             groups.push(StatGroup {
                 title: c[1].trim().into(),
                 rows: Vec::new(),
             });
         } else if let Some(group) = groups.last_mut()
-            && let Some(c) = ROW.captures(line)
+            && let Some(c) = row.captures(line)
         {
             let label = c[1].trim();
             if !label.chars().all(|c| matches!(c, '─' | '━')) {

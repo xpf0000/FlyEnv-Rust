@@ -188,7 +188,13 @@ impl LogProvider for MongoModule {
         let _guard = lock(&self.files)?;
         if kind.starts_with("dbgate") {
             let path = self.dbgate.log(kind)?;
-            return files::read_log(&path, path.parent().unwrap(), kind, cursor);
+            return files::read_log(
+                &path,
+                path.parent()
+                    .ok_or_else(|| Error::new("path", "Invalid managed path"))?,
+                kind,
+                cursor,
+            );
         }
         let doc = self.documents(Some(kind))?;
         files::read_log(&doc.log, &self.owner.path, kind, cursor)
@@ -206,7 +212,13 @@ impl MongoModule {
         let _guard = lock(&self.files)?;
         if kind.starts_with("dbgate") {
             let path = self.dbgate.log(kind)?;
-            return files::clear_module_log(&path, path.parent().unwrap(), kind, id);
+            return files::clear_module_log(
+                &path,
+                path.parent()
+                    .ok_or_else(|| Error::new("path", "Invalid managed path"))?,
+                kind,
+                id,
+            );
         }
         let doc = self.documents(Some(kind))?;
         files::clear_module_log(&doc.log, &self.owner.path, kind, id)

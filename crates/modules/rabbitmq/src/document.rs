@@ -27,7 +27,10 @@ pub(super) fn initialize_file(path: &Path, root: &Path, text: &str) -> Result<()
         files::checked_private_file(path, root)?;
         return Ok(());
     }
-    let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
+    let mut file = tempfile::NamedTempFile::new_in(
+        path.parent()
+            .ok_or_else(|| Error::new("path", "Invalid managed path"))?,
+    )?;
     file.write_all(text.as_bytes())?;
     file.persist_noclobber(path).map_err(|e| e.error)?;
     Ok(())
@@ -35,7 +38,7 @@ pub(super) fn initialize_file(path: &Path, root: &Path, text: &str) -> Result<()
 impl RabbitMQModule {
     pub(super) fn documents(&self, install: &discovery::Install) -> Result<Documents> {
         let root = &self.owner.path;
-        let major = install.version.split('.').next().unwrap();
+        let major = install.version.split('.').next().unwrap_or_default();
         let base = root.join(format!("rabbitmq-{major}"));
         let config = base.with_extension("conf");
         let defaults = root.join(format!("rabbitmq-{major}-default.conf"));

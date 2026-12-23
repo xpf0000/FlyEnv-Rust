@@ -116,11 +116,7 @@ impl TomcatModule {
     }
 
     pub(super) fn base(&self, install: &discovery::Distribution) -> Result<PathBuf> {
-        let major = install
-            .version
-            .split('.')
-            .next()
-            .expect("validated versions have a major");
+        let major = install.version.split('.').next().unwrap_or_default();
         let parent = self.owner.create_subdirectory(Path::new("profiles"))?;
         let target = parent.join(format!("tomcat{major}"));
         if !target.try_exists()? && !target.is_symlink() {

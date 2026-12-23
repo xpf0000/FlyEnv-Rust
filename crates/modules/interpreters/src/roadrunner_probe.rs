@@ -9,16 +9,17 @@ use std::{
 
 // The original parser prefers the rr banner even when stdout begins with a
 // different tool's bare version and rr writes its own version to stderr.
-static BANNER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?:rr|roadrunner).*?(?:version)?[^0-9v]*v?([0-9]+(?:\.[0-9]+){1,3})").unwrap()
+static BANNER: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r"(?i)(?:rr|roadrunner).*?(?:version)?[^0-9v]*v?([0-9]+(?:\.[0-9]+){1,3})").ok()
 });
-static BARE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^v?([0-9]+(?:\.[0-9]+){1,3})").unwrap());
+static BARE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"(?i)^v?([0-9]+(?:\.[0-9]+){1,3})").ok());
 
 pub(super) fn parse(text: &str) -> Option<String> {
     BANNER
+        .as_ref()?
         .captures(text)
-        .or_else(|| BARE.captures(text.trim()))
+        .or_else(|| BARE.as_ref()?.captures(text.trim()))
         .map(|captures| captures[1].to_owned())
 }
 

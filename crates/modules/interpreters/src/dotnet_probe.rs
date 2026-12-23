@@ -5,24 +5,24 @@ use flyenv_shared::{Error, Result};
 use regex::Regex;
 use std::{process::Command, sync::LazyLock, time::Duration};
 
-static SDK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[0-9]+(?:\.[0-9]+){1,4}").unwrap());
-static DIRECT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[0-9]+(?:\.[0-9]+){1,3}(?:[-+]\S+)?$").unwrap());
-static HOST: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?im)^\s*Host:\s*\n\s*Version:\s*([0-9]+(?:\.[0-9]+){1,3}(?:[-+]\S+)?)").unwrap()
+static SDK: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[0-9]+(?:\.[0-9]+){1,4}").ok());
+static DIRECT: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r"^[0-9]+(?:\.[0-9]+){1,3}(?:[-+]\S+)?$").ok());
+static HOST: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r"(?im)^\s*Host:\s*\n\s*Version:\s*([0-9]+(?:\.[0-9]+){1,3}(?:[-+]\S+)?)").ok()
 });
 
 pub(super) fn sdk_version(text: &str) -> Option<String> {
-    SDK.find(text).map(|m| m.as_str().to_owned())
+    SDK.as_ref()?.find(text).map(|m| m.as_str().to_owned())
 }
 
 fn host_version(text: &str) -> Option<&str> {
-    HOST.captures(text)?.get(1).map(|m| m.as_str())
+    HOST.as_ref()?.captures(text)?.get(1).map(|m| m.as_str())
 }
 
 fn info_version(text: &str) -> Option<&str> {
     let text = text.trim();
-    if DIRECT.is_match(text) {
+    if DIRECT.as_ref()?.is_match(text) {
         return Some(text);
     }
     host_version(text)
@@ -33,7 +33,7 @@ pub(super) fn version_key(value: &str) -> Option<Vec<u32>> {
     if value.len() > 256 || value.contains(['/', '\\']) || value.chars().any(char::is_control) {
         return None;
     }
-    if !DIRECT.is_match(value) && SDK.find(value)?.as_str() != value {
+    if !DIRECT.as_ref()?.is_match(value) && SDK.as_ref()?.find(value)?.as_str() != value {
         return None;
     }
     value
