@@ -1,6 +1,6 @@
 # Caddy macOS arm64 增量证据
 
-2026-12-23 · [范围和恢复入口](../../modules/caddy-service.md) · [前审](../../reviews/caddy-pre.md) · [后审](../../reviews/caddy-post.md) · [34 项工作底稿](caddy-delta/checkpoint.json)
+2026-12-23 · [范围和恢复入口](../../modules/caddy-service.md) · [前审](../../reviews/caddy-pre.md) · [后审](../../reviews/caddy-post.md) · [34 项正式报告](../../acceptance/module.caddy.json)
 
 固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 1fc8ff05，应用实现止于 e857368d。b1fc0488 补 defaults 测试。9f22e93a 因后审指出异目录正例缺失，补测 caddy_draft，单项退出 0。每行 SHA 是所测路径的版本，后续未改变该结果所依赖的行为。开发宿主 App.tsx 使用隔离 FLYENV_POC_HOME、私有临时目录、回环高端口，拒绝测试中热更新。部分截图由 NSH 窗口内绘制，不能证明锁屏下的系统面板。原版 Electron 在真实 Vue 组件中注入版本数据，不证明整套外部系统。未做签名发行、系统信任、真实包管理器写入或其他平台验证。
 
@@ -8,7 +8,7 @@
 
 ## 断言与适用边界
 
-每行只认所述层级。PASSED 是该条观测结果，完整目标另需严格门禁和后审。归属和范围见 [行为记录](../../migration/caddy-service.json)。
+每行只认所述层级。PASSED 是该条观测结果，目标结论见独立后审和严格门禁。归属和范围见 [行为记录](../../migration/caddy-service.json)。
 
 | 断言 | 实现 | 结果 | 观测 |
 | --- | --- | --- | --- |
@@ -20,8 +20,8 @@
 | CAD.ui.controls | 18338d5f | PASSED | 已核行悬停、备注输入、操作菜单、静态下载中取消及日志清空禁用，公共探针覆盖空行、目录错误、交互焦点。 |
 | CAD.ui.extras | 18338d5f | PASSED | 原版与新版均依次为 Service、Version、Configuration、Log。运行行停止按钮可用，额外状态底栏已移除，缺失运行行仍有停机兜底。 |
 | CAD.files.write | 9f22e93a | PASSED | Rust 快照在同目录和其他目录实写与读回含中文的 Caddyfile-custom.conf，超过 5 MiB 拒绝，禁止导出覆盖受管 Caddyfile，原配置逐字相等。另存后源字节未变，仅文件边界。 |
-| CAD.files.collision | e857368d | BLOCKED | 待在解锁桌面确认另存同名时 Cancel 保留原字节、Replace 写草稿，未确认前不改受管配置。 |
-| CAD.panels.native | e857368d | BLOCKED | Finder 已分别选中配置和日志。AppKit 打开取消被锁屏阻塞，连续取消、原生导入、导出及重开目录未获有效结果。 |
+| CAD.files.collision | ef97e8eb | PASSED | Caddyfile-custom.conf 写入 protected 后，原生 Cancel 保留该字节串，Replace 后与导入草稿逐字节相等。两次操作均未改受管配置，明确保存后才与 Input.conf 一致。 |
+| CAD.panels.native | ef97e8eb | PASSED | AppKit 打开和另存分别连续取消两次，配置不变且目标目录为空。实际导入、导出后重开分别回到输入目录和 Caddy-Export。Finder 另已核对配置与日志选中。 |
 | CAD.service.direct | 18338d5f | PASSED | 首次进入不点选版本，从行内启动 2.11.2，lsof 和 ps 核 PID 46504 及可执行路径，真实回环 HTTP 正文匹配。 |
 | CAD.service.transition | 18338d5f | PASSED | 端口 52577 被测试进程占用时不抢占，释放后重试成功。InstalledRows 另验证只有目标行显示进度。 |
 | CAD.service.consumers | adb6b1d7 | PASSED | 新增首站直达 HTTP 200，冲突保留记录。启动组使用另一版本，侧栏及系统托盘可停机，MCP 经批准换代。 |
@@ -89,5 +89,14 @@ python3 tests/ui/verify-caddy-first-site.py --caddy "$B" --conflict
 - 18338d5f 前的 service 和 tray 均发现额外底栏，修复后分别重测。group 在 52409 启动 PID 44480，页面保留 2.11.2；tray 停止 PID 46909、释放 52626。MCP 隔离子进程在 63565 从 40895 换为 40909，停机断连。外改与编辑器保存争用修复后重测 caddy_service 四项，日志改动只重测三项及 journal 用例。原版站点、TLS、FPM、代理、证书和按 ID 清理分别复用 [HTTP](caddy-sites-http.md)、[TLS](caddy-sites-tls.md)、[恢复](caddy-recovery.md)、[日志](caddy-journal.md)。首站新策略单独实测，手动双服务脚本增加既有项目以保持前提，仅做语法检查，旧截图只证明未改的渲染与运行行为。
 - adb6b1d7 新增首站检查后重跑 wire 与架构。首测侧栏虚拟列表未滚动，第二次隔离配置漏 admin off，修正后直接新增站点，PID 51052、端口 53129、Host chosen.test、正文 cold site。冲突提示曾在分段重连前消失，将断言移入保存步骤通过。e857368d 补齐 Unix 注册表读取的编译条件，macOS 分支等价。补测只读项目、过期修订、ID 隔离。坏缓存首次在未选择安装前保存被拒，改按安装、扫描、选中、保存、启动顺序通过。MacPorts 初测误等 port installed，原版要求按可执行文件探测；加入 www 限制和两个反例后重测。登录 shell 与 brew、port 均隔离，不宣称真实系统安装。公共 PTY 源和同名测试相对 8467e2d6 无差异。
 - L1 和 L2 覆盖服务、站点、契约、共享校验和、缓存、UI 及来源。ohmyrust 修复 expect 和 unsafe 等项目后 95 分、零错误、一个警告。原有工作区包含其他未提交修改，公共包管理器测试基于当时工作区，未将其纳入提交。NSH 缓存的 TypeScript 7.0.2 使用临时 tsconfig 继承根配置，仅 include src/modules/Caddy/**/*.ts、同目录 TSX 和 src/modules/Hosts/Module.tsx，退出 0。
-- 全仓 `nsh check` 退出 1，Rust 成功，`src/modules/Neo4j/Module.tsx(76,46)` TS2339，ProcessStatus 缺 generation。基线已存在，未改 Neo4j。默认迁移检查及 27 项自测通过。按底稿条件集合核对时发现初始九组未含 TerminalProviders，仅补这一组。真实 NSH 测试确认同号句柄隔离和隐藏退出事件，十组摘要与当前源码匹配。独立后审的 32 条通过标记与九项排除理由均已核对。严格目标检查退出 1，`missing or empty reference docs/v1/acceptance/module.caddy.json`。只保存未签署底稿，正式目录中的每个报告都要求全部通过。
-- 原生文件面板最初拒绝私有路径，Swift 驱动分支顺序与缩进匹配已修正。随后增加控件可用等待、AX 超时和角色诊断。最后一次测试宿主的两个 AXWindows 均返回 AXApplication，无法取得取消按钮，驱动 5，脚本 1。AX 和键盘权限均为 true，CGSSessionScreenIsLocked 为 1。已加锁屏预检，不模拟用户确认。解锁后只跑 `python3 tests/ui/verify-caddy-actions.py files /tmp/caddy-panel-recheck`，复核两个开放断言及任何新失败，补独立逐条后审和严格报告。
+- 全仓 `nsh check` 退出 1，Rust 成功，`src/modules/Neo4j/Module.tsx(76,46)` TS2339，ProcessStatus 缺 generation。基线已存在，未改 Neo4j。默认迁移检查及 27 项自测通过。按底稿条件集合核对时发现初始九组未含 TerminalProviders，仅补这一组。真实 NSH 测试确认同号句柄隔离和隐藏退出事件，十组摘要与当前源码匹配。首轮后审核对了 32 条通过标记与九项排除理由。锁屏阶段目标检查退出 1，`missing or empty reference docs/v1/acceptance/module.caddy.json`。当时仅保存工作底稿。
+- 原生文件面板最初拒绝私有路径，Swift 驱动分支顺序与缩进匹配已修正。随后增加控件可用等待、AX 超时和角色诊断。锁屏时测试宿主的两个 AXWindows 均返回 AXApplication，无法取得取消按钮，驱动 5，脚本 1。AX 和键盘权限均为 true，CGSSessionScreenIsLocked 为 1。已加锁屏预检，不模拟用户确认。
+
+## 解锁后的增量验收
+
+冻结 ef97e8eb5102c8c62e8f5b14f9dca8183819b8a6，原版和产品源码未变化。只恢复上述两项。预检确认桌面未锁定，执行 `python3 -u tests/ui/verify-caddy-actions.py files /tmp/caddy-panel-recheck` 退出 0。NSH 仅连接本次隔离的开发宿主，AppKit 驱动按 PID 与临时目录限定操作。窗口测试期间没有热更新。
+
+- 两次取消打开后，在原生面板确认私有 Input.conf，重开显示 caddy-ui-dwdwcfow。两次取消另存后，另存至 Caddy-Export，重开仍显示该目录。目录中仅一个 Caddyfile-custom.conf，内容为加上 `# imported` 首行的原始配置。
+- 已有文件改写为保护标记后，系统覆盖提示依次返回 `Selected Cancel in the native overwrite prompt for Caddyfile-custom.conf` 和 `Selected Replace in the native overwrite prompt for Caddyfile-custom.conf`。逐次读取目标及受管文件，最后点击配置保存，全部字节断言通过。驱动退出后临时根已回收。
+
+独立后审确认补验结果后，`python3 scripts/check-migration.py --target module.caddy --self-test` 退出 0，27 项自测通过。三个行为均为 VERIFIED，正式报告覆盖 34 个通过断言，十组公共探针的源码摘要均匹配。

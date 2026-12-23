@@ -97,20 +97,20 @@
       }
     },
     "files.collision": {
-      "result": "BLOCKED",
+      "result": "PASSED",
       "behavior": "caddy.foreground-service",
       "assertion": "CAD.files.collision",
       "artifact": "docs/v1/evidence/macos/caddy-delta.md",
-      "revision": "e857368d",
-      "quote": "待在解锁桌面确认另存同名时 Cancel 保留原字节、Replace 写草稿，未确认前不改受管配置。"
+      "revision": "ef97e8eb",
+      "quote": "Caddyfile-custom.conf 写入 protected 后，原生 Cancel 保留该字节串，Replace 后与导入草稿逐字节相等。两次操作均未改受管配置，明确保存后才与 Input.conf 一致。"
     },
     "panels.native": {
-      "result": "BLOCKED",
+      "result": "PASSED",
       "behavior": "caddy.foreground-service",
       "assertion": "CAD.panels.native",
       "artifact": "docs/v1/evidence/macos/caddy-delta.md",
-      "revision": "e857368d",
-      "quote": "Finder 已分别选中配置和日志。AppKit 打开取消被锁屏阻塞，连续取消、原生导入、导出及重开目录未获有效结果。"
+      "revision": "ef97e8eb",
+      "quote": "AppKit 打开和另存分别连续取消两次，配置不变且目标目录为空。实际导入、导出后重开分别回到输入目录和 Caddy-Export。Finder 另已核对配置与日志选中。"
     },
     "service.direct": {
       "result": "PASSED",

@@ -1,13 +1,13 @@
 # Caddy 普通服务
 
-## NOW · module.caddy · BLOCKED
+## NOW · COMPLETE — Caddy macOS V1
 
-2026-12-23，macOS arm64。仅处理 Web Server → Caddy。冻结原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 从 1fc8ff05 开始。7c7c98dd 补来源和监管，18338d5f 修运行行，adb6b1d7 接首站，e857368d 收紧 MacPorts 并补反例，b1fc0488 核宿主 PATH 和默认草稿，9f22e93a 补异目录另存测试。后续记录提交不改变运行产物。
+2026-12-23，macOS arm64。仅处理 Web Server → Caddy。冻结原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 从 1fc8ff05 开始。7c7c98dd 补来源和监管，18338d5f 修运行行，adb6b1d7 接首站，e857368d 收紧 MacPorts 并补反例，b1fc0488 核宿主 PATH 和默认草稿，9f22e93a 补异目录另存测试。ef97e8eb 在已解锁的桌面补验两个原生面板断言。后续记录提交不改变运行产物。
 
 - **CLOSED** 复用 [站点 HTTP](../evidence/macos/caddy-sites-http.md)、[TLS](../evidence/macos/caddy-sites-tls.md)、[日志](../evidence/macos/caddy-journal.md)和[恢复](../evidence/macos/caddy-recovery.md)未受影响的路径。
-- **DELTA** `caddy.consumers` 两项 VERIFIED。`caddy.foreground-service` 实现已接入，22 个断言中 20 个有通过证据，两个 BLOCKED。Caddy 模块持有服务与配置，系统面板由原生宿主管理。跨桥新增 `caddy.ext.reloadChanged`、`caddy.ext.firstSiteReady`，不修改公共 DTO。
-- **NEW** `caddy.static` 收录新静态源与其共用的版本页来源回归，10 项 VERIFIED。合计三个行为，两个 VERIFIED，一个 IMPLEMENTED。32 项 PASSED、两项 BLOCKED。未签署完整目标。见[行为清单](../migration/caddy-service.json)、[实测与重测触发条件](../evidence/macos/caddy-delta.md)、[独立后审](../reviews/caddy-post.md)。
-- **唯一下一步** 主 Agent 在解锁桌面运行 `python3 tests/ui/verify-caddy-actions.py files /tmp/caddy-panel-recheck`，只恢复 CAD.panels.native 与 CAD.files.collision。上次 AX 只返回两个应用角色，CGSSessionScreenIsLocked=1。完成后按实际结果补审，将[工作底稿](../evidence/macos/caddy-delta/checkpoint.json)转成正式报告，再跑目标严验。全仓 NSH 类型检查另有 Neo4j 既有错误，详见证据。
+- **DELTA** `caddy.consumers` 两项 VERIFIED。`caddy.foreground-service` 22 个断言均通过。Caddy 模块持有服务与配置，系统面板由原生宿主管理。跨桥新增 `caddy.ext.reloadChanged`、`caddy.ext.firstSiteReady`，不修改公共 DTO。
+- **NEW** `caddy.static` 收录新静态源与其共用的版本页来源回归，10 项 VERIFIED。合计三个行为 VERIFIED，34 项 PASSED，独立后审和目标严格门禁均已通过。见[行为清单](../migration/caddy-service.json)、[实测与重测触发条件](../evidence/macos/caddy-delta.md)、[独立后审](../reviews/caddy-post.md)。
+- **验收结束** [正式报告](../acceptance/module.caddy.json)已归档。十组公共探针与源码匹配，门禁自测 27 项通过。全仓 NSH 类型检查另有 Neo4j 的既有错误，详见证据。本轮未改动该模块。
 
 | 范围 | 当前验收 |
 | --- | --- |

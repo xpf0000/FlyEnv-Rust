@@ -36,20 +36,19 @@ Rust firstSiteReady 只读检查已加载的 Nginx、Apache、Caddy、FrankenPHP
 
 - **caddy.static（C3）独立通过，macOS arm64。** 前述冻结实窗覆盖 2.11.9 下载取消、重新安装、返回保留和确认移除。caddycorrupt2 通过应用接口在隔离根放置截断的 tar.gz，实际下载修复后启动安装目录内的二进制并读到 HTTP 正文。即使确认短语正确，过期 removalIdentity 仍被拒绝，完整运行状态和 PID 52397 不变。使用当前身份卸载后安装目录消失、53290 断连，共享配置文本保持。归档损坏与运行中卸载由应用接口实测，未误计为界面点击。
 - **caddy.consumers（C7）独立通过，macOS arm64。** 结合上述首站两例和 MCP 证据，caddyidlog 再核首站修订和完整计数。加入只读 Node 项目后 UI 列表仍为一站，当前与旧修订都不能触发首站。渲染测试覆盖改名保持 ID 日志、同名换 ID 使用新路径。清理两次只移除 first.log，保留 second.log 和旧名称日志的字节。registry.loaded 从 macOS 放宽编译至 Unix，未扩大本轮实测平台。verify-caddy-sites.py 增加已有项目并按 ID 找站点，区分手动启动和首站场景。未将脚本改动记作双引擎 HTTP/HTTPS 本轮复跑。
-- **caddy.foreground-service 暂不通过完整验收。** 原版 portinfo 的 www 分类已恢复。caddyport3 和 caddyactions9/port.png 为实窗加隔离 MacPorts，精确搜索仅展示 2.991.27，排除错误类别和错误描述，取消无安装命令。caddypartial 六项通过，覆盖来源部分失败、独立成功行、版本探测和 revision。caddydraft 经真实文件验证中文草稿导入导出、5 MiB 加一字节拒绝、拒绝导出覆盖受管 Caddyfile 及原配置不变。该测试绕过原生面板。e857368d 增加锁屏预检，只能提前识别环境限制。
+- **caddy.foreground-service 在 e857368d 尚缺面板结果，ef97e8eb 已补齐。** 原版 portinfo 的 www 分类已恢复。caddyport3 和 caddyactions9/port.png 为实窗加隔离 MacPorts，精确搜索仅展示 2.991.27，排除错误类别和错误描述，取消无安装命令。caddypartial 六项通过，覆盖来源部分失败、独立成功行、版本探测和 revision。caddydraft 经真实文件验证中文草稿导入导出、5 MiB 加一字节拒绝、拒绝导出覆盖受管 Caddyfile 及原配置不变。该测试绕过原生面板。e857368d 增加锁屏预检，只能提前识别环境限制。
 
-## 独立签署与未关闭项
+## ef97e8eb 原生面板复测与独立签署
 
-Reviewer /root/post 对以上有明确证据的 macOS 增量签署通过，包含额外状态条修复、托盘、同状态对照及 C7 首站成功和失败分支。目标整体仍为 **BLOCKED**，不签署 COMPLETE。
+原生文件面板首轮拒绝驱动参数，后续出现公共 Swift 分支匹配断言失败和未找到取消面板。caddy-files-log6 中 cancel-open-panel 驱动返回 5。AXWindows 返回两个 AXApplication，frontmost false，同期 CGSSessionScreenIsLocked=1。该轮锁屏阻塞已解除。
 
-原生文件面板首轮拒绝驱动参数，后续出现公共 Swift 分支匹配断言失败和未找到取消面板。最近 caddy-files-log6 的两段 App.tsx 步骤通过，cancel-open-panel 驱动返回 5。AXWindows 返回两个对象，均为 AXApplication，frontmost false。主 Agent 同期确认 CGSSessionScreenIsLocked=1。锁屏时无法确认原生面板状态，不能据此判定产品导入或导出成功或失败。
+桌面已解锁，主 Agent 在 ef97e8eb 运行 `python3 -u tests/ui/verify-caddy-actions.py files /tmp/caddy-panel-recheck`。独立核对该提交的 files、packaged-application.swift、/tmp/caddy-panel7.log 和 /tmp/caddy-panel7.exit，退出 0。窗口步骤连接同一 60496 会话，无重载标记。驱动以临时目录、宿主 PID 和进程名限定目标，检查原生目录按钮与覆盖提示中的文件名后执行 AXPress。Open 和 Save 各连续取消两次，确认后分别重开于 caddy-ui-dwdwcfow 和 Caddy-Export。初次导出只有 Caddyfile-custom.conf，内容与导入草稿一致。预置 protected 后取消覆盖，再关闭保存面板，字节保持。替换后导出内容等于草稿。以上操作未改受管配置，点击配置保存后才写入导入内容。
 
-恢复交互桌面后运行 `python3 tests/ui/verify-caddy-actions.py files /tmp/caddy-panel-recheck`。检查打开和另存取消不改文件、记忆目录、导入仅改草稿、Caddyfile-custom.conf 导出内容、覆盖取消与替换、保存后磁盘内容。保留失败及复测，再补独立后审、证据索引与目标严验。Finder 定位和公共探针不能替代这些断言。
+**caddy.foreground-service 独立通过，macOS arm64。** Reviewer /root/post 对三个行为的本轮审查范围签署通过，原生面板与同名覆盖两项已关闭。签署仅适用于上述平台及证据层级，目标严格门禁另行执行。
 
+## 逐条复核
 
-## 检查点逐条复核
-
-按[工作底稿](../evidence/macos/caddy-delta/checkpoint.json)和[证据](../evidence/macos/caddy-delta.md)逐条签署下述观测。仅在行内注明的层级成立。files.collision 与 panels.native 维持 BLOCKED，不签署。目标整体未通过。
+按[单目标验收](../acceptance/module.caddy.json)和[证据](../evidence/macos/caddy-delta.md)签署以下 34 项观测。
 
 ```text
 core.entry CAD.core.entry 两种语言实窗走 nav-caddy。英文能往返各页，中文窄窗见 dark-service 等截图。
@@ -59,6 +58,8 @@ ui.frame CAD.ui.frame 三宽度的选中行、侧栏图标和列布局对应，�
 ui.controls CAD.ui.controls 备注、行菜单、下载取消由正式窗口验证，空行、目录异常和焦点沿用公共控件探针。
 ui.extras CAD.ui.extras 限四个主页签与服务行，顺序相同、无额外主入口，运行时底栏已移除。配置页公共附加操作见上文。
 files.write CAD.files.write 限快照接口。9f22e93a 的 caddydraft2 复验同目录与 other folder 异目录导出，中文草稿读回一致，源文件字节不变。过大输入和受管目标均被拒，原配置未变。
+files.collision CAD.files.collision 实际同名覆盖提示中 Cancel 保留 protected，Replace 写入草稿，两次操作均保持原 Caddyfile 字节。
+panels.native CAD.panels.native 限定宿主和临时根，打开与另存各连续取消两次，实际导入导出后重开目录匹配。Finder 选中配置及日志另由 reveal 和 logs 实测。
 service.direct CAD.service.direct 首开不选行启动后，PID 46504 与 2.11.2 路径及回环正文一致。
 service.transition CAD.service.transition 端口 52577 的持有者未被抢占，释放后可启动。进度仅在目标行的断言来自 InstalledRows。
 service.consumers CAD.service.consumers 启动组与页面首选分离，托盘释放监听，MCP 重启换 PID，新增首站实得 chosen.test 正文。

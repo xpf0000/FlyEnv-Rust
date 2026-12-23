@@ -22,7 +22,7 @@
       "owned HTTP readiness"
     ],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -51,6 +51,10 @@
       "pre": {
         "result": "APPROVED",
         "reviewer": "/root/review"
+      },
+      "post": {
+        "result": "APPROVED",
+        "reviewer": "/root/post"
       }
     },
     "findings": [
@@ -65,8 +69,8 @@
       },
       {
         "stage": "post",
-        "status": "OPEN",
-        "resolution": "锁屏时不能确认原生文件选择、覆盖和取消。"
+        "status": "RESOLVED",
+        "resolution": "解锁桌面后完成原生连续取消、导入、另存、重开目录及同名覆盖。逐字节核对通过。"
       }
     ],
     "assertions": {
@@ -76,8 +80,8 @@
       "CAD.ui.controls": "PASSED",
       "CAD.ui.extras": "PASSED",
       "CAD.files.write": "PASSED",
-      "CAD.files.collision": "BLOCKED",
-      "CAD.panels.native": "BLOCKED",
+      "CAD.files.collision": "PASSED",
+      "CAD.panels.native": "PASSED",
       "CAD.service.direct": "PASSED",
       "CAD.service.transition": "PASSED",
       "CAD.messages.error": "PASSED",
