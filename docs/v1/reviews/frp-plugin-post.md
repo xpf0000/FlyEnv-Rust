@@ -31,3 +31,7 @@
 - **实窗归档**。在[窗口目录](../evidence/macos/frp-plugin/)执行 `shasum -a 256 -c SHA256SUMS`，72 项全部匹配。读取 PNG 头逐一核对[原版](../evidence/macos/original/frp-plugin/README.md)同名状态的尺寸。英文浅色 1200×800 和中文深色 900×800 各有 26 张客户端和 10 张服务端。另四张原版删除弹框由原生对话框交互断言覆盖。抽屉错误可见性、英文 TCPMUX 换行及保存成功后应用失败提示的逐图复核见[独立视觉记录](frp-plugin-visual.md)。
 
 **边界**　模板环境只转交配置文本匹配的 `.Envs.FRP_*` 变量，匹配包括注释，未继承原版完整 EnvSync。NSH 证书选择器按扩展过滤，原版隐藏文件和全部文件选项仍有差异。旧配置兼容限于已初始化的受管目录，未接管未标记的原版目录。真实证书面板、root 日志改名、800 宽水平滚动和输入法、托盘与群控、打包及其他平台仍待验证。
+
+## 9b6fae8d · 原版静态安装复核
+
+独立核对 c39c72df frp-shared/service.ts 与 9b6fae8d。插件服务注册传入规范化应用根，模块 owner 的父目录对应所选配置根。FRPC、FRPS 分别匹配 app/模块名/版本/同名程序。并行下载入口复用扫描列表，确认指向匹配路径，附加文件保护仍在。[临时根实测](../evidence/macos/module.nginx/original-installations.md)的 mall2 通过两个 provider 的目录识别和卸载。使用本地缓存及测试程序，未覆盖插件实窗与联网，不变更 FRP03、FRP04 状态。

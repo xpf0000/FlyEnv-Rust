@@ -45,7 +45,7 @@ Homebrew 的版本检测运行 brew --version。版本库还会读取配方、�
 
 - settings.json 存储语言、外观和主题色。nginx-preferences.json 存储扫描目录、备注与选中路径。
 - macOS 正常启动沿用原版全局数据根。优先使用非空的 `FLYENV_DATA_ROOT`，否则已有 `~/Library/PhpWebStudy` 时选它，其余情况使用 `~/Library/FlyEnv`。公共安装扫描从该根下的 `app` 发现已下载版本。
-- Nginx 使用该根下的 `server/nginx/common`。保存配置、恢复后保存及清空日志会直接影响原版文件。两端不要同时运行同一前缀。静态包安装到 `app/nginx-版本`，缓存位于 `server/cache`。无受管凭据的旧安装可运行，不能通过新版直接删除。
+- Nginx 使用该根下的 `server/nginx/common`。保存配置、恢复后保存及清空日志会直接影响原版文件。两端不要同时运行同一前缀。静态包安装到 `app/nginx-版本`，缓存位于 `server/cache`。旧版安装无需补写新版收据。版本页可定位安装目录，输入 Force Delete 确认后才删除。
 - 显式设置 `FLYENV_POC_HOME` 时，Nginx 的配置、日志和安装写入继续使用隔离的 `nginx/common` 和 `nginx/packages`。隔离扫描时另设临时 `FLYENV_DATA_ROOT`。旧 PoC 的偏好、包和配置不会被搬移或覆盖。
 - 使用其他监听地址或自定义配置时，按实际错误处理端口或文件权限。应用不会自动申请 root 权限。
 

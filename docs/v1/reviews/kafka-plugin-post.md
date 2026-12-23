@@ -9,3 +9,7 @@
 - 复核证据包括 13 项 Kafka 单测、9 项 Node、Java 25 双端口与真实注册、停用。Java 21 的首次实窗只监听 controller，隔离沙盒不允许映射为 IPv6 的回环连接。仅测试使用私有启动器显式指定 IPv4，不放宽沙盒，不对生产 JVM 注入该参数。[命令和复测记录](../evidence/macos/kafka-plugin.md)。
 
 实窗补证。Java 21 私有回环转发后两端口、对应 PID、主题真实分区和停用释放通过。异常退出曾留下失效日志别名，现观察终态即回收，子进程主动退出用例保留底层日志。配置回归还覆盖了同版本不同 bin 和代理对转义。最终 15 个常规测试通过。
+
+## 9b6fae8d · 原版静态安装复核
+
+独立核对 c39c72df Kafka/index.ts 与 9b6fae8d。插件服务从应用根解析 AppDir。初审发现新目录为空时遮蔽旧安装，提交已改为先检查启动脚本。路径优先 app/kafka/版本，其次 app/static-kafka-版本，核实对应客户端 JAR 与目录树。[临时根实测](../evidence/macos/module.nginx/original-installations.md)的 mall2 先卸载标准布局，再创建空标准目录并卸载旧布局。仅验证 provider 与缓存夹具，未实测插件窗口、Java 服务或联网，不变更 KAF08、KAF09、KAF21 状态。

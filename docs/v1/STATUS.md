@@ -1,5 +1,7 @@
 # IN_PROGRESS
 
+2026-12-24 [旧版静态安装](evidence/macos/module.nginx/original-installations.md)沿用 FlyEnv 标准路径和卸载入口，无需补写新版收据。
+
 2026-12-23 macOS arm64 [全局 Toast 图标居中](evidence/macos/module.nginx/toast-icons.md)已验证单行、多行和任务消息。
 
 2026-12-23 macOS arm64 [Nginx 配置工具栏](evidence/macos/module.nginx/config-toolbar.md)已移除右侧三个按钮，保留快捷搜索。

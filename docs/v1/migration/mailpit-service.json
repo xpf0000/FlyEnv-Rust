@@ -30,11 +30,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -65,6 +65,28 @@
       "MP.messages.error": "PASSED",
       "MP.messages.lifetime": "PASSED",
       "MP.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "双监听归同一服务，端口占用拒启，释放后重试和停止均可完成",
+      "open": [],
+      "proof": {
+        "MP.service.direct": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "b0c80232a7667f2e0ce4fdd4fca4d47088cf27d4",
+          "quote": "external 从正式行按钮启动 PID 19643，回环 63942、63943 同属目标，停止后两者释放。",
+          "result": "CLOSED",
+          "impact": "mailpit.dual-listener-inbox 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MP.core.failure": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "14c2b8fb9d8b2ad419f71f27ab3bdcc318bc8c52",
+          "quote": "direct 占用 Web 端口连续两次拒启，释放后原行可启动并停止。",
+          "result": "CLOSED",
+          "impact": "mailpit.dual-listener-inbox 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -99,11 +121,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -136,6 +158,28 @@
       "MP.installations.path": "PASSED",
       "MP.installations.rows": "PASSED",
       "MP.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "正式入口选择有效版本，重开沿用未变化程序的探测结果",
+      "open": [],
+      "proof": {
+        "MP.core.entry": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "14c2b8fb9d8b2ad419f71f27ab3bdcc318bc8c52",
+          "quote": "首次进入 Email Server 下的 Mailpit，未选行即看到 Service，磁盘与界面同选 1.31.2。",
+          "result": "CLOSED",
+          "impact": "mailpit.entry-rows 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MP.cache.restart": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "09f6c9e7fb7e18f7d29b0ea44b689a67b46c13da",
+          "quote": "同根三次独立进程枚举两项，探测累计从 1/1 到 1/1 再到 2/1，未改项未重探。",
+          "result": "CLOSED",
+          "impact": "mailpit.entry-rows 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -176,11 +220,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -210,6 +254,28 @@
       "MP.config.persist": "PASSED",
       "MP.config.effective": "PASSED",
       "MP.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "默认配置仅替换草稿，旧修订拒写，日志轮转后拒绝旧身份",
+      "open": [],
+      "proof": {
+        "MP.config.persist": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "b0c80232a7667f2e0ce4fdd4fca4d47088cf27d4",
+          "quote": "旧配置读取后恢复默认仅替换草稿，保存才与默认文件一致，外部修订冲突拒绝旧写入。",
+          "result": "CLOSED",
+          "impact": "mailpit.config-log 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MP.logs.rotate": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "b0c80232a7667f2e0ce4fdd4fca4d47088cf27d4",
+          "quote": "轮转追加多字节新行，取消保留字节，确认只清新文件，路径切换和 .out 轮转拒绝旧身份。",
+          "result": "CLOSED",
+          "impact": "mailpit.config-log 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -244,11 +310,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -278,6 +344,28 @@
       "MP.static.cancel": "PASSED",
       "MP.tasks.owner": "PASSED",
       "MP.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "静态传输跨页可取消并重试，卸载取消保留进程，确认仅移除目标程序并保留数据库",
+      "open": [],
+      "proof": {
+        "MP.versions.change": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "1f02814b4dee4aa4b24feb02e8a8c1dc81294490",
+          "quote": "新装目标经 PoC 行运行，卸载取消保留 13439，确认后删除包并释放监听，数据库保留。",
+          "result": "CLOSED",
+          "impact": "mailpit.releases 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MP.static.cancel": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "1f02814b4dee4aa4b24feb02e8a8c1dc81294490",
+          "quote": "离页返回取消未发布，重试成功，另置 broken 缓存后重新获取 10549683 字节并核对摘要。",
+          "result": "CLOSED",
+          "impact": "mailpit.releases 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -311,11 +399,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -342,6 +430,28 @@
       "MP.packages.trust": "PASSED",
       "MP.upgrade.preview": "PASSED",
       "MP.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "操作限定官方配方，取消升级或清理预览不执行变更",
+      "open": [],
+      "proof": {
+        "MP.packages.trust": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "1f02814b4dee4aa4b24feb02e8a8c1dc81294490",
+          "quote": "单一官方配方无第三方 tap，私有管理器内联安装退出后重读，首次取消未卸载，确认命令限 homebrew/core/mailpit。",
+          "result": "CLOSED",
+          "impact": "mailpit.brew 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MP.upgrade.preview": {
+          "artifact": "docs/v1/evidence/macos/mailpit-delta/README.md",
+          "revision": "1f02814b4dee4aa4b24feb02e8a8c1dc81294490",
+          "quote": "两个 keg 的升级与清理预览取消均无写入，公共用例覆盖 revision、同版、链接冲突和失效快照。",
+          "result": "CLOSED",
+          "impact": "mailpit.brew 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   }
 ]

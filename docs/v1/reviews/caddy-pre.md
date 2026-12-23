@@ -40,3 +40,12 @@ reviewer /root/review 先独立从同一原版 c39c72dfa6bbfcd61c65fae29231b9946
 - D4 保存及服务。按钮或 Cmd+S，无变化不写，有变化仅写主文件。045c01f7 引入当前版运行且空闲时延后 800ms 重启、失败再试一次及追赶期间保存。原 timer 未接收句柄，须防重复重启或停止后复活。4ce79270 将 macOS 改为前台 run --config 主文件 --watch，Base 默认 INT，停止保留文件。核停机保存、外部编辑生效、运行中保存失败恢复和无站点启动。空站按本代存活子进程核 pidfile，排除旧 PID 与意外监听。
 
 **对照结论**　D1–D4 范围前审通过。接受保留安全验证、私有 CA、旧 storage 兼容和管理端隔离。运行快照按需引用含空格路径，在 import 位置加载受管站点，须验证保留自定义导入、不重复载入、不把快照改写回磁盘模板。以上只审原版与方案，未核实现、实窗或 OS 结果。
+
+## 静态表探针刷新后的历史消费影响复核
+
+独立复核人 pre-static-consumer-independent。公共探针修改后，门禁按本目标验收记录识别出以下历史依赖。本节此时补记复核计划，不追溯认定为本轮实现前已审。以 acbbfddc 为本轮起点，相关文件起点无未提交修改。固定原版及原审范围不变。
+
+tests/ui/StaticVersions.test.tsx 对无删除授权的 External 行改验不显示 Unmanaged 且卸载禁用。此次复核不授予旧目录删除权，不扩展本模块业务。正向沿用原验收的功能观察，反向核对取消、失败或其他独立边界。下列断言均取自 3cca3746 冻结的本目标 checks。引用原证据只说明原场景，不能替代新探针或作为本次重跑的声明。
+
+PARITY {"target":"module.caddy","behavior":"caddy.foreground-service","platform":"macos","reviewer":"pre-static-consumer-independent","categories":["PROCESS","LIFECYCLE","CONFIG","WORKFLOW","FAILURE"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/fork/module/Caddy/index.ts","expected":"正式行启动所选程序并响应 HTTP，失败配置不接管旧监听","scope":"公共 StaticVersions 探针回执刷新后的历史消费复核，仅沿用 caddy.foreground-service 冻结业务观察","forward":"CAD.service.direct","reverse":"CAD.core.failure","start":"acbbfddc7f5adf67ea768338bcbfd2d37a01f99c","dirty":{}}
+PARITY {"target":"module.caddy","behavior":"caddy.static","platform":"macos","reviewer":"pre-static-consumer-independent","categories":["UI","FILESYSTEM","NETWORK","CACHE","DEPENDENCY","PERMISSION"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/fork/module/Caddy/index.ts","expected":"静态安装后可确认删除目标包，取消传输不发布，过期身份不停止实例","scope":"公共 StaticVersions 探针回执刷新后的历史消费复核，仅沿用 caddy.static 冻结业务观察","forward":"CAD.versions.change","reverse":"CAD.static.cancel","start":"acbbfddc7f5adf67ea768338bcbfd2d37a01f99c","dirty":{}}

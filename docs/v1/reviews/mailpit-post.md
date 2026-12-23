@@ -97,3 +97,24 @@ terminal.session MP.terminal.session 不同 namespace 的真实 console 不能�
 cache.restart MP.cache.restart 同根三次独立进程枚举两项，探测累计从 1/1 到 1/1 再到 2/1，未改项未重探。
 
 wire.contract MP.wire.contract 静态注册走标准服务路由和专属 webUrl，停止时 null、运行时 URL，真实序列化与漂移负例通过，未引入动态注册代次。
+
+
+## 9b6fae8d 共享静态表探针复核
+
+post-static-consumer-independent 依据补记的影响计划，逐项比对 c39c72df、acbbfddc 起点和 3cca3746 冻结的双向断言。登记实现未改，CLOSED 证据引用、版本及文件内容与冻结记录一致，仅沿用下述已测路径。
+
+mailpit.entry-rows 核默认版本与未改程序缓存。mailpit.dual-listener-inbox 核同一 PID 的双端口释放和占用重试。mailpit.config-log 核恢复仅改草稿、冲突拒写和旧日志身份失效。mailpit.releases 核离页取消、损坏缓存恢复、取消保留进程和确认保留数据库。mailpit.brew 核官方配方及取消预览无写入。原版 static-mailpit-版本 接管不在这些断言内。
+
+本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
+
+PARITY module.mailpit mailpit.brew post-static-consumer-independent APPROVED ef0d98276cb20f97465b73f899cc0f4a347299593442c306d0aa4a7aab93c66b
+
+PARITY module.mailpit mailpit.config-log post-static-consumer-independent APPROVED 89a353b8edfe37fa99203963cd8a6c32542a5d308c0fa1247fda24e4f8c7963d
+
+PARITY module.mailpit mailpit.dual-listener-inbox post-static-consumer-independent APPROVED ee5692f8e787e7bf0975f0ea48d1653aa20bd3bea04d22dd7c96fbf341fed51c
+
+PARITY module.mailpit mailpit.entry-rows post-static-consumer-independent APPROVED 0f22d88ca5750de9512005f47092ef0776c4b05eab87a6cbbd19229bc8958aca
+
+PARITY module.mailpit mailpit.releases post-static-consumer-independent APPROVED 1229294c09e8f396f4cf5b8de5f868885669071ff59fd0bcff2242a2a4aaeab5
+
+补核 ConfigScrollbar 回执与当前探针摘要一致。共享探针使用 ClickHouse 实窗，短文、滚动和返回三帧滑块底缘距窗口底部均为 100.0 pt。此结果仅用于公共编辑器滚动条。

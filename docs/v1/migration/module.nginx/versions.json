@@ -444,7 +444,8 @@
       "docs/v1/evidence/macos/module.nginx/progress/received.png",
       "docs/v1/evidence/macos/module.nginx/progress/known.png",
       "docs/v1/evidence/macos/module.nginx/progress/complete.png",
-      "docs/v1/evidence/macos/module.nginx/final.md"
+      "docs/v1/evidence/macos/module.nginx/final.md",
+      "docs/v1/evidence/macos/module.nginx/original-installations.md"
     ],
     "assertions": {
       "nginx.goal.static-ui.forward": "PASSED",
@@ -530,7 +531,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/module.nginx/uninstall.md",
-      "docs/v1/evidence/macos/module.nginx/final.md"
+      "docs/v1/evidence/macos/module.nginx/final.md",
+      "docs/v1/evidence/macos/module.nginx/original-installations.md"
     ],
     "assertions": {
       "nginx.goal.uninstall.forward": "PASSED",

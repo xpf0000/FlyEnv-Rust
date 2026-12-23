@@ -85,7 +85,7 @@
         "--target",
         "macos"
       ],
-      "sha256": "73aa1a8e76c56504ea84c93dd78667f9d59b3d923371041534c1e06b882da557",
+      "sha256": "c059f014dc008890b1a6b69ad9116c7196a6b81f07d245e73b3984e95d7d5f1a",
       "exitCode": 0
     },
     "Neo4jControls": {

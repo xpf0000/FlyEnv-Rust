@@ -8,6 +8,7 @@
     ],
     "implementation": [
       "src/components/VersionManager/Index.tsx",
+      "src/components/VersionManager/StaticTable.tsx",
       "src/modules/Nginx/VersionProvider.ts"
     ],
     "acceptance": "docs/v1/modules/static-table.md",
@@ -29,6 +30,7 @@
     "evidence": [
       "docs/v1/evidence/macos/shared-tables/README.md",
       "docs/v1/evidence/macos/static-table.log",
+      "docs/v1/evidence/macos/module.nginx/original-installations.md",
       "docs/v1/evidence/macos/static-table.md",
       "docs/v1/evidence/macos/module.nginx/static-consumer.md"
     ],
@@ -45,7 +47,7 @@
     "findings": [
       {
         "stage": "post",
-        "resolution": "无收据的现有可执行文件显示已安装且禁止卸载"
+        "resolution": "原版标准安装可卸载，外部安装保留已安装状态并禁用静态卸载"
       },
       {
         "stage": "post",

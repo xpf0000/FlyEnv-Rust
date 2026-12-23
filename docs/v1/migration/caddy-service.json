@@ -53,11 +53,11 @@
     "reviewDecisions": {
       "pre": {
         "result": "APPROVED",
-        "reviewer": "/root/review"
+        "reviewer": "pre-static-consumer-independent"
       },
       "post": {
         "result": "APPROVED",
-        "reviewer": "/root/post"
+        "reviewer": "post-static-consumer-independent"
       }
     },
     "findings": [
@@ -108,6 +108,28 @@
       "CAD.tasks.partial": "PASSED",
       "CAD.cache.restart": "PASSED",
       "CAD.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "正式行启动所选程序并响应 HTTP，失败配置不接管旧监听",
+      "open": [],
+      "proof": {
+        "CAD.service.direct": {
+          "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+          "revision": "18338d5fbf6f2346a35008d32d7feba0fe9458b2",
+          "quote": "首次进入不点选版本，从行内启动 2.11.2，lsof 和 ps 核 PID 46504 及可执行路径，真实回环 HTTP 正文匹配。",
+          "result": "CLOSED",
+          "impact": "caddy.foreground-service 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CAD.core.failure": {
+          "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+          "revision": "7c7c98dd6cea7decb215b6d6335c93bb9d1d1a4a",
+          "quote": "迟发绑定失败恢复旧快照，更新的停止意图阻止回滚，坏配置不接替原监听。",
+          "result": "CLOSED",
+          "impact": "caddy.foreground-service 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -157,11 +179,11 @@
     "reviewDecisions": {
       "pre": {
         "result": "APPROVED",
-        "reviewer": "/root/review"
+        "reviewer": "pre-static-consumer-independent"
       },
       "post": {
         "result": "APPROVED",
-        "reviewer": "/root/post"
+        "reviewer": "post-static-consumer-independent"
       }
     },
     "findings": [
@@ -181,6 +203,28 @@
       "CAD.upgrade.preview": "PASSED",
       "CAD.tasks.owner": "PASSED",
       "CAD.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "静态安装后可确认删除目标包，取消传输不发布，过期身份不停止实例",
+      "open": [],
+      "proof": {
+        "CAD.versions.change": {
+          "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+          "revision": "7c7c98dd6cea7decb215b6d6335c93bb9d1d1a4a",
+          "quote": "真实安装 2.11.9 后缓存摘要等于收据，删除返回再取消保留包，输入 Force Delete 后仅移除目标包，配置不变。",
+          "result": "CLOSED",
+          "impact": "caddy.static 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CAD.static.cancel": {
+          "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+          "revision": "e857368dfcbac13db4f998236030166eb1d357aa",
+          "quote": "跨页取消未发布，重试成功。独立临时根中截断 tar.gz 被修复，过期身份保留 PID 52397，确认后释放端口 53290。",
+          "result": "CLOSED",
+          "impact": "caddy.static 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {

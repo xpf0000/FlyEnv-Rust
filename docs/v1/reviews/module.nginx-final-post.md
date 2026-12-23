@@ -65,19 +65,19 @@ project N/A 消费站点配置，不提供项目运行时选择器
 dependency N/A 没有独立依赖页，PHP 站点联动单列核验
 drawer N/A 没有数据库连接详情抽屉，配置对话框由配置组覆盖
 
-PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 135189916311d6f0cfa4a2129b1cfb7eafc9ad87000faf2b9f917b9cc8ba2ad7
+PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 3b346cbbdf7c58d74b0aa39978711457fdb0536604804655da0c31e997d9817a
 
-PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED 09485e68621c3529b0e13f71ae7749aa8d244c9d2901ad158db6bfcb22388d80
+PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED 561a7157b8f137751eda822862fc0fe89050a7f9e045f5ec556cdcb96c7c6349
 
-PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED 4e0f6c965d65e4a13aef02621fc65f636f8f08d45f4d380500b47de68fd65a3b
+PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED 8509bccf4002b78e90d9582b72d0307890eafe40008b7f32964fbe82512596a6
 
-PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED ef4d12c32ebea19f8cda13e11389736d4270ed235d592d84cd2edb1be4a45d37
+PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED bcfbf2b9a84e567b411f894ff2e82b5ee0a9e06026d08e961d234ad785bbcf73
 
-PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED e24ada63f1042106fc306f935511bd48eacfc524a80a0ece7e4c17ce3642ccfe
+PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED dd2f87c0e5ec33367e9b444759dad177a47ecc657873ab9c984dcc28c30210fb
 
-PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED 6f59689ec1d1aaa26cb68185d2dd15bc04edf9aabb71106cbdcfab0fca38d6ec
+PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED b1a1103c1705c0a6a9be1fbed58022606b7a2947148dfe8213055526bd7641dc
 
-PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED da70eb9d0c98b285bddf639399c7d00b9f1dc980e6ea628c96c35d6d9f778d48
+PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED 5a095249ece83170bdef16d739358545ee2e5375b5f88cf026f54e9936e87e5e
 
 ## 旧版数据目录增量
 
@@ -105,3 +105,11 @@ post-nginx-independent。按用户要求核对 f5464dd6 至 dfe2ec11 及[底栏�
 - nginx.goal.brew、nginx.goal.catalog。footer-red 在表格行就绪后发现多余按钮。修复后 verify-nginx-catalog.py 验单行、旧四按钮均为零，查询失败后可刷新，取消不执行，私有 PTY 退出 23 后重查仍未安装。系统只读截图显示 nginx 1.31.11 可用、1.27.5 已装和行内更新、卸载，底部无固定按钮。缺失截图只保留引导安装，未执行系统安装。
 - nginx.goal.port 与终端。verify-server-package-rows.py 的隔离管理器完成 Brew 安装和卸载，MacPorts 存在性检查通过。bterm 的 Nginx 同名 shell 从测试宿主进入，三路会话的输出及退出回调仍隔离。正式页终端操作由包行实测覆盖。本轮未执行独立剪贴板流程，未打包。
 - 所有 Nginx 签章都绑定正式模块入口。共同入口变动限上述注册和生命周期，组控、配置、日志、服务、选择与静态下载并未改写。历史断言和此前实测边界保留。
+
+## 9b6fae8d · 原版静态安装复核
+
+post-nginx-independent 对照 c39c72df 和 acbbfddc 至 9b6fae8d 的 19 个文件。核实[原版安装兼容性](../evidence/macos/module.nginx/original-installations.md)。静态目录按原版 AppDir 的 nginx-版本/sbin/nginx 判断安装，标准安装无需补写收据。私有根、无效收据、外部程序不能按此例外卸载。静态产品列表和下载地址未改，变化限于本地状态及对应动作。
+
+核实 mrust2 五个库 178 项通过，三项在线用例按既有设置跳过。含原版无收据、缺程序仅可清理、缓存缺程序不发布、共享缓存安装及拒绝重定向。归档下载、缓存命中、重试和保留逻辑未动，沿用对应真实传输和文件证据。静态表及卸载见同次 window 分卷。
+
+七份探针记录逐份核对，每份仅 StaticVersions 摘要变更。mprobe-nginx 两例通过，独立计算 probe_digest 一致。38 条中 catalog、install、cache-hit、cache-retry、cache-retain、static-ui、uninstall 与 version.static-table 复核代码及记录，其余 30 条仅受公共探针绑定影响，原有业务实测继续适用。本次未重测发行包或其他平台。

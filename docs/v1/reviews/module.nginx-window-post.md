@@ -10,7 +10,7 @@ post-nginx-independent，macOS arm64，原版 c39c72df。复核 d11f6a26 与 con
 
 本项限 NG06 文件与草稿行为。公共配置工具的存量差异见 conf-tools.md。原版另存统一建议 apache-custom.conf，当前传入已打开文件的名称。原版请求显示隐藏文件，此次未验面板的隐藏文件选项。未据此确认全部面板选项或其他平台一致。
 
-PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED 6f3140b3fd93fd6ac1aab594dda7f223e62bc484315eb7af0bffe43fce2029c8
+PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED d22285cbd11d4e90fe6d453a2f38c5070abd35cd88d420a0a42782901f29cf27
 
 ## 4b159b4d 静态表增量
 
@@ -18,9 +18,9 @@ PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED 6f3140b3fd
 - 独立实窗复现早期仅依靠扫描行导致缺程序无法清理，修复后以有效收据及空 sbin 再测，精确输入 Force Delete 后仅临时目标消失。另在独立根初始化并重开 App.tsx，点 1.28.0 的卸载及 version-delete-reveal。初次目录创建晚于加载，此后逐窗读取未命中和超时。最终先获取 Finder 各窗口目标 URL，再逐窗复核，仅关闭精确匹配该临时根 nginx/packages/nginx-1.28.0/ 的窗口。收据字节与残留目录完整。原版 showItemInFolder 在父目录定位，当前 open_path 打开目录本身，保留此差异，签署限确认、取消和失败停删边界。
 - nginx.goal.static-ui。比对原版 static/index.vue、StaticTable.tsx 与真实 static7、static-remove、held，核对复制发行链接、下载互斥与离页后取消未发布。原版下载中禁用操作，Rust 保留原有取消保护。frames-log 的 StaticVersionsProbe 使用生产表格与受控 Transfer。独立查看四帧，按 y=433、x=[355,681) 用 magick 的八位 RGB 输出复算，100% 为 326 像素，25% 为 80，未知总量 0 B 和 1.0 KiB 均为零。逐帧断言另一行禁用。进度图仅证明受控输入渲染。
 
-PARITY module.nginx nginx.goal.static-ui post-nginx-independent APPROVED cdff949d9cbea5efdc415e49b6ff7d0bb77cb655c950c8edeada1168217a6130
+PARITY module.nginx nginx.goal.static-ui post-nginx-independent APPROVED c570733e59645e95ee0a75530a5be5319eb20ad64e690b98bd3a362a51766f67
 
-PARITY module.nginx nginx.goal.uninstall post-nginx-independent APPROVED c991f3e4f6cb36937707d898146ad3215072e79d3f2fe3ff36849709787cf1a6
+PARITY module.nginx nginx.goal.uninstall post-nginx-independent APPROVED 4e7de3ba430b9b74964c3f3ba87032cd03c57920181406588ac16aac3edcc86c
 
 ## 最终验收复核
 
@@ -56,3 +56,9 @@ macOS arm64 的 spanels2、spanels3 均确认取消另存后无提示且目录�
 post-nginx-independent 核对 1dd93f4c 至 ed55bffa 和[实窗证据](../evidence/macos/module.nginx/config-toolbar.md)。原版 c39c72df Nginx/Config.vue 使用 Conf/tool.vue 的模式切换及五个文件操作。按用户要求，Files.tsx 以 fileCard 隐藏额外命令并撤掉检查回调。截图左侧七项保留，右侧搜索、检查与重载均消失。配置保存、导入导出、双日志入口及后端校验无改动。
 
 macOS arm64 的 tcheck、tdefault、tlegacy 均退出 0。核实默认副本缺失时禁用，⌘F 仍可搜索。草稿 147 往返日志页后仍在，主文件保持 143。显式保存后与副本字节一致，离页后外改为 151，返回时读到新值。旧记录中通过重载按钮放弃草稿的路径仅代表历史版本。三个打包脚本检查了定位改动，未实跑发行包。
+
+## 9b6fae8d · 原版静态安装复核
+
+post-nginx-independent 核对[原版安装](../evidence/macos/module.nginx/original-installations.md)。c39c72df 的 static/index.vue 按 installed 显示卸载。9b6fae8d 的静态行沿用确认框，Rust 依版本及当前 AppDir 定位并校验目录。原有停止、隔离移除和删除前核验保留。用户明确本轮不另测确认后替换文件。
+
+mreal 只读实窗中 1.28.0、1.27.4 均显示勾和 Uninstall。mlegacy 使用隔离 HOME，1.28.0 为无收据的实际程序副本，1.27.4 可安装。取消仍有程序且无收据，再次打开时确认按钮初始禁用，输入 Force Delete 确认后 1.28.0 恢复 Install。另一根、隔离副本及配置保留。未删除正常窗口中的版本。

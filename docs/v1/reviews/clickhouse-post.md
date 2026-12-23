@@ -120,3 +120,26 @@ dependency N/A 单一裸程序，CH-UI 按需安装，不由另一模块选择�
 drawer N/A 原版从工具栏外开 CH-UI，无嵌入式管理抽屉。
 
 terminal N/A 无内嵌 PTY 会话，版本探测与服务由 Rust 进程执行。
+
+
+## 9b6fae8d 共享静态表探针复核
+
+post-static-consumer-independent 依据补记的影响计划，逐项比对 c39c72df、acbbfddc 起点和 3cca3746 冻结的双向断言。登记实现未改，CLOSED 证据引用、版本及文件内容与冻结记录一致，仅沿用下述已测路径。
+
+CH1 核首次进入、版本排序和未预建数据目录。CH2 核坏缓存恢复、跨页取消未发布、卸载仅移除程序。CH3 核定制配置和日志轮转后的清空边界。CH4 核正常退出释放两端口及目录保护。CH5 核面板占用重试和消息不重播。CH6 核组启停、托盘、MCP 与参数拒绝。未据此认定原版 clickhouse-版本 目录可以直接卸载。
+
+本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
+
+PARITY module.clickhouse CH1 post-static-consumer-independent APPROVED e4b233c6144621956339be716b5ec12ab168dc7db6c2933c45613accc02681d7
+
+PARITY module.clickhouse CH2 post-static-consumer-independent APPROVED af202e30941998b5e4cbb5183aba520947fbd5c0be20ad7b15fd206e922cbc0e
+
+PARITY module.clickhouse CH3 post-static-consumer-independent APPROVED 3cd1e1fdfc2168e0a58ba060087bde75f3cb48ffd75624d396b48cf0dec4b037
+
+PARITY module.clickhouse CH4 post-static-consumer-independent APPROVED 47a72e84e850ec0098716d691f48b842491c6618be58e16fad7387c50d012283
+
+PARITY module.clickhouse CH5 post-static-consumer-independent APPROVED 60fc733e76cbcdd33bf8a69b11e34707cee7e70121e28b22081b21fe71c81006
+
+PARITY module.clickhouse CH6 post-static-consumer-independent APPROVED ec63d9615c28ec8fe70017a8d3bbabb63e7b67caed07d96f86320c87cb4d2ab4
+
+补核 ConfigScrollbar 回执与当前探针摘要一致。共享探针使用 ClickHouse 实窗，短文、滚动和返回三帧滑块底缘距窗口底部均为 100.0 pt。此结果仅用于公共编辑器滚动条。

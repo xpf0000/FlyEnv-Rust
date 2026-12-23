@@ -45,3 +45,13 @@ macOS arm64，最终命令退出 0。所有 server 进程使用仅放行回环�
 
 - DELTA minio.installed-object-store。沿用两版实机旧对象和遮盖等未变子断言，补实际复制、外部目录、配置生效和消费入口。服务锁串行化，启动前复核身份，失败恢复旧计划，退出回收。外部选择必须明确确认，绑定目录身份，不自动升级或清理对象。
 - NEW minio.version-and-package-library、minio.common。复用 Mailpit 的版本页、下载、取消和包会话。跨页由模块持有，按来源和目标互斥，取消不发布，成功后刷新独立报告，销毁时释放。表单由共享文档拥有，切页保留未保存草稿，按 revision 写入。
+
+## 静态表探针刷新后的历史消费影响复核
+
+独立复核人 pre-static-consumer-independent。公共探针修改后，门禁按本目标验收记录识别出以下历史依赖。本节此时补记复核计划，不追溯认定为本轮实现前已审。以 acbbfddc 为本轮起点，相关文件起点无未提交修改。固定原版及原审范围不变。
+
+tests/ui/StaticVersions.test.tsx 对无删除授权的 External 行改验不显示 Unmanaged 且卸载禁用。此次复核不授予旧目录删除权，不扩展本模块业务。正向沿用原验收的功能观察，反向核对取消、失败或其他独立边界。下列断言均取自 3cca3746 冻结的本目标 checks。引用原证据只说明原场景，不能替代新探针或作为本次重跑的声明。
+
+PARITY {"target":"module.minio","behavior":"minio.common","platform":"macos","reviewer":"pre-static-consumer-independent","categories":["CONFIG","UI","FILESYSTEM","FAILURE"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/render/components/Minio/Config.vue","expected":"保存配置后新控制台生效，外部修订冲突保留现有文件和在线实例","scope":"公共 StaticVersions 探针回执刷新后的历史消费复核，仅沿用 minio.common 冻结业务观察","forward":"MIO.config.effective","reverse":"MIO.config.persist","start":"acbbfddc7f5adf67ea768338bcbfd2d37a01f99c","dirty":{}}
+PARITY {"target":"module.minio","behavior":"minio.installed-object-store","platform":"macos","reviewer":"pre-static-consumer-independent","categories":["PROCESS","LIFECYCLE","WORKFLOW","FAILURE"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/fork/module/Minio/index.ts","expected":"按行启动所选发行版，过渡中按钮禁用，意外退出只提示一次且能重启","scope":"公共 StaticVersions 探针回执刷新后的历史消费复核，仅沿用 minio.installed-object-store 冻结业务观察","forward":"MIO.service.direct","reverse":"MIO.service.transition","start":"acbbfddc7f5adf67ea768338bcbfd2d37a01f99c","dirty":{}}
+PARITY {"target":"module.minio","behavior":"minio.version-and-package-library","platform":"macos","reviewer":"pre-static-consumer-independent","categories":["UI","NETWORK","CACHE","FILESYSTEM","DEPENDENCY","PERMISSION"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/fork/module/Minio/index.ts","expected":"发布后确认卸载只删除目标包，跨页取消不发布，损坏缓存可以恢复","scope":"公共 StaticVersions 探针回执刷新后的历史消费复核，仅沿用 minio.version-and-package-library 冻结业务观察","forward":"MIO.versions.change","reverse":"MIO.static.cancel","start":"acbbfddc7f5adf67ea768338bcbfd2d37a01f99c","dirty":{}}

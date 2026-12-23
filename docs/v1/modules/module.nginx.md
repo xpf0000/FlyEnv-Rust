@@ -1,5 +1,7 @@
 # COMPLETE — module.nginx macOS V1 · arm64
 
+2026-12-24 [旧版静态安装](../evidence/macos/module.nginx/original-installations.md)沿用 FlyEnv 标准路径和卸载入口，无需补写新版收据。
+
 2026-12-23 macOS arm64 [Nginx 配置工具栏](../evidence/macos/module.nginx/config-toolbar.md)已移除右侧三个按钮，保留快捷搜索。
 
 [保存与全局 Toast](../evidence/macos/module.nginx/global-toast.md)覆盖保存、另存和错误反馈。

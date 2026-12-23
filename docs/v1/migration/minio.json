@@ -36,11 +36,11 @@
     ],
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/review",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -78,6 +78,28 @@
       "MIO.tasks.partial": "PASSED",
       "MIO.terminal.session": "PASSED",
       "MIO.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "发布后确认卸载只删除目标包，跨页取消不发布，损坏缓存可以恢复",
+      "open": [],
+      "proof": {
+        "MIO.versions.change": {
+          "artifact": "docs/v1/evidence/macos/minio-delta.md",
+          "revision": "f39039a9b58e0336e1ee59b103b1b5efbff4012c",
+          "quote": "实窗发布收据 a1965c422ec9ca80068bcd2c2c115655748283916256cebd75c171cc629ade6e，强删返回再取消保留，输入 Force Delete 后程序目录消失。",
+          "result": "CLOSED",
+          "impact": "minio.version-and-package-library 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MIO.static.cancel": {
+          "artifact": "docs/v1/evidence/macos/minio-delta.md",
+          "revision": "f39039a9b58e0336e1ee59b103b1b5efbff4012c",
+          "quote": "实窗离开静态页返回取消，未发布，原位重试成功。Rust 实包测试另验证损坏缓存修复和拒删额外文件。",
+          "result": "CLOSED",
+          "impact": "minio.version-and-package-library 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -124,11 +146,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/review",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -156,6 +178,28 @@
       "MIO.installations.first": "PASSED",
       "MIO.logs.rotate": "PASSED",
       "MIO.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按行启动所选发行版，过渡中按钮禁用，意外退出只提示一次且能重启",
+      "open": [],
+      "proof": {
+        "MIO.service.direct": {
+          "artifact": "docs/v1/evidence/macos/minio-delta.md",
+          "revision": "f39039a9b58e0336e1ee59b103b1b5efbff4012c",
+          "quote": "正常行启动两版，四月 PID 44057→44134，六月 44571→44636，API 49651，Console 49652 仅首版启用；同桶对象各自重启读回。",
+          "result": "CLOSED",
+          "impact": "minio.installed-object-store 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MIO.service.transition": {
+          "artifact": "docs/v1/evidence/macos/minio-delta.md",
+          "revision": "f39039a9b58e0336e1ee59b103b1b5efbff4012c",
+          "quote": "exit 延迟两秒看到行按钮禁用，收据对应 PID 45027，意外退出提示一次，重启 PID 45150。",
+          "result": "CLOSED",
+          "impact": "minio.installed-object-store 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -185,11 +229,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/review",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -228,6 +272,28 @@
       "MIO.files.write": "PASSED",
       "MIO.files.collision": "PASSED",
       "MIO.panels.native": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "保存配置后新控制台生效，外部修订冲突保留现有文件和在线实例",
+      "open": [],
+      "proof": {
+        "MIO.config.effective": {
+          "artifact": "docs/v1/evidence/macos/minio-delta.md",
+          "revision": "f39039a9b58e0336e1ee59b103b1b5efbff4012c",
+          "quote": "隔离 Chrome 登录进入 /browser，Cmd+S 将 49799 换至 49800，PID 45265→45402，旧 Console 释放。另验临时证书、us-west-1 及请求上限。",
+          "result": "CLOSED",
+          "impact": "minio.common 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "MIO.config.persist": {
+          "artifact": "docs/v1/evidence/macos/minio-delta.md",
+          "revision": "f39039a9b58e0336e1ee59b103b1b5efbff4012c",
+          "quote": "保存前外部追加注释后尝试写旧草稿，磁盘字节及在线 PID 未变；无默认模板。测试文档模式重开与重复赋值保留。",
+          "result": "CLOSED",
+          "impact": "minio.common 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   }
 ]

@@ -111,3 +111,16 @@ Reviewer /root/post 对照 [D1–D4 前审](caddy-pre.md)、固定原版 c39c72d
 - **D4 服务通过。** cd-run 首次因自动 HTTPS 约束失败。改在临时 JSON 内隔离管理端与自动 HTTPS，cd-run3 验证 2.8.4 和 2.11.2 未访问配置页即可启动，engine.pid 与进程相符，PID 96308、96536 均无 TCP 监听。cd-real 的轮转策略冲突单列失败，修复后 cd-rotate 通过，另核 cd-tls、cd-hosts 的站点、证书及相邻引擎结果。首次双窗受热更新影响作废。cd-2windows2 和 cd-2wexit2 记录复测退出 0，显式配置的 64590、64591 均验证 HTTP、保存重启、日志和停止，重开保留配置及选择。ConfigRestarts 的 retryRestart 只由 Caddy 启用，沿用 800 ms 调度和代次检查。主 Agent 报告 config-restarts.mjs 四项通过，复核测试断言绑定失败最多重试一次，取消、关闭及代次失效均不重试。此项为模拟时钟测试，真实回滚和停止另见服务测试。
 
 上述四项初审缺口均有对应处置。保留私有 CA、运行快照、回环监听限制和进程监管。原版行为对照脚本只证明初始化结果，未将其计为原版整窗实测。未扩展至其他平台或系统信任安装。
+
+
+## 9b6fae8d 共享静态表探针复核
+
+post-static-consumer-independent 依据补记的影响计划，逐项比对 c39c72df、acbbfddc 起点和 3cca3746 冻结的双向断言。登记实现未改，CLOSED 证据引用、版本及文件内容与冻结记录一致，仅沿用下述已测路径。
+
+caddy.foreground-service 核对行启动 2.11.2 的 PID、HTTP 与坏配置未接替旧监听。caddy.static 核对 2.11.9 的发布、返回取消、确认仅删目标、离页取消和重试。过期身份保留进程的结论取自旧实测。本次未验证原版 static-caddy-版本 目录接管。
+
+本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
+
+PARITY module.caddy caddy.foreground-service post-static-consumer-independent APPROVED e7d5ab65eaa0a5d8c4921e9521da851391027ef911a18e89201f0169642ed962
+
+PARITY module.caddy caddy.static post-static-consumer-independent APPROVED 6c0fe5edcc35cf4ef6247824861dc1cd663750b06db18ebadfe21d4b38d4f42a

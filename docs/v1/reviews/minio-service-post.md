@@ -66,3 +66,20 @@ drawer N/A 管理操作使用独立浏览器，未注册管理抽屉。
 - wider/common-wide.png 在 1500×800 展开侧栏后补拍。与原版 original-minio-common-1500.png 比对，右侧内容区、四列首卡、第四项截断与下一行首卡位置相符。原版夹具留空侧栏，NSH 显示真实侧栏，边框、禁用填色和阴影保留控件差异。
 
 结论为 APPROVED。minio.version-and-package-library、minio.installed-object-store、minio.common 在上述 macOS arm64 范围内通过独立后审。没有遗留阻塞或高优问题。
+
+
+## 9b6fae8d 共享静态表探针复核
+
+post-static-consumer-independent 依据补记的影响计划，逐项比对 c39c72df、acbbfddc 起点和 3cca3746 冻结的双向断言。登记实现未改，CLOSED 证据引用、版本及文件内容与冻结记录一致，仅沿用下述已测路径。
+
+minio.common 核配置生效后的控制台换端口及外改冲突保留原进程。minio.installed-object-store 核两版行启动、过渡禁用及意外退出后重启。minio.version-and-package-library 核发布、确认仅删目标、跨页取消、重试和坏缓存恢复。未据此认定原版 minio-版本 目录可直接卸载。
+
+本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
+
+PARITY module.minio minio.common post-static-consumer-independent APPROVED fd1972de043e9b9ce6711d3840b7a9da564dcc6ea1360666f13fcaa5dfc803e3
+
+PARITY module.minio minio.installed-object-store post-static-consumer-independent APPROVED f5a8cdb9d92af54fae7b191c498e46cd409677c2d0d0ffd7ccd477909f937a95
+
+PARITY module.minio minio.version-and-package-library post-static-consumer-independent APPROVED 91e76d1db928c662daa99645428c845929588a33392529692cffebceaa4bd6a8
+
+补核 ConfigScrollbar 回执与当前探针摘要一致。共享探针使用 ClickHouse 实窗，短文、滚动和返回三帧滑块底缘距窗口底部均为 100.0 pt。此结果仅用于公共编辑器滚动条。

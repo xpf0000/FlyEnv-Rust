@@ -26,11 +26,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -65,6 +65,28 @@
       "CH1.messages.error": "PASSED",
       "CH1.installations.first": "PASSED",
       "CH1.installations.rows": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "首次打开服务页显示已装版本，页面沿用公共入口且不提前创建数据库目录",
+      "open": [],
+      "proof": {
+        "CH1.core.entry": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "a11ac8c90bbda1b239ef3021fab9e4f6877c3dfb",
+          "quote": "direct 首次点开服务，未点选行，26.11.19.9 排首，未预建数据目录。",
+          "result": "CLOSED",
+          "impact": "CH1 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CH1.core.scope": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "873289da543a18edbefbbc5311bb9237864ed6f9",
+          "quote": "App.tsx 独立根禁止重建，沿用 Qdrant 的公共七列表、Static 和顶部消息，未增加登记入口。",
+          "result": "CLOSED",
+          "impact": "CH1 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -95,11 +117,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -135,6 +157,28 @@
       "CH2.static.cancel": "PASSED",
       "CH2.tasks.partial": "PASSED",
       "CH2.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "下载校验后发布，取消不发布，卸载保留配置、缓存和数据",
+      "open": [],
+      "proof": {
+        "CH2.versions.change": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "65ba3fa68cf64bee34133e0267f1e8980473ef59",
+          "quote": "坏缓存被丢弃，下载 170941781 字节，运行中拒绝伪收据，正确卸载保留配置、缓存及数据。实窗返回取消后程序仍在，Force Delete 后回到 Install，程序移除，缓存仍在。",
+          "result": "CLOSED",
+          "impact": "CH2 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CH2.static.cancel": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "a11ac8c90bbda1b239ef3021fab9e4f6877c3dfb",
+          "quote": "下载中切服务返回再取消，未发布程序；真实损坏缓存恢复与公共取消重试分开验证。",
+          "result": "CLOSED",
+          "impact": "CH2 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -165,11 +209,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -202,6 +246,28 @@
       "CH3.config.persist": "PASSED",
       "CH3.config.effective": "PASSED",
       "CH3.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "配置保存保留定制内容，轮转后清空只作用于重新确认的日志",
+      "open": [],
+      "proof": {
+        "CH3.config.persist": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "2848245b20eed5fb5981bd51d7753829f1449b55",
+          "quote": "旧 users 及默认副本精确升级，定制注释保留，旧修订拒写，原生导入、保存、恢复默认逐次读盘。",
+          "result": "CLOSED",
+          "impact": "CH3 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CH3.logs.rotate": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "2848245b20eed5fb5981bd51d7753829f1449b55",
+          "quote": "轮转后刷新显示 rotated-日志，取消保留，确认只清空新文件，旧游标拒清，旧日志字节未变。",
+          "result": "CLOSED",
+          "impact": "CH3 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -233,11 +299,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -270,6 +336,28 @@
       "CH4.database.empty": "PASSED",
       "CH4.database.existing": "PASSED",
       "CH4.database.guard": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "启动已有数据库副本并正常释放端口，目录替换或链接不能触发重建和越界写入",
+      "open": [],
+      "proof": {
+        "CH4.service.direct": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "873289da543a18edbefbbc5311bb9237864ed6f9",
+          "quote": "existing 正式行启动独立副本，正常 sidebar-exit 退出后 8123 与 9000 均关闭。",
+          "result": "CLOSED",
+          "impact": "CH4 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CH4.database.guard": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "873289da543a18edbefbbc5311bb9237864ed6f9",
+          "quote": "改名后开配置未重建 data，替换真目录只保留 precious，软链目标未写，恢复后读回 714。",
+          "result": "CLOSED",
+          "impact": "CH4 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -300,11 +388,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -333,6 +421,28 @@
     "assertions": {
       "CH5.messages.lifetime": "PASSED",
       "CH5.tasks.owner": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "面板跨页保留操作结果，失败可重试，退出消息关闭后不重放",
+      "open": [],
+      "proof": {
+        "CH5.tasks.owner": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "2848245b20eed5fb5981bd51d7753829f1449b55",
+          "quote": "CH-UI 跨标签返回收到端口错误，释放重试 HTTP 200，停止数据库后面板端口关闭。",
+          "result": "CLOSED",
+          "impact": "CH5 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CH5.messages.lifetime": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "4f9b427a3b819a1e548641be6e8cb2381451a8a3",
+          "quote": "操作错误手动关闭和再次自动消失，面板占用 3488 重试成功，意外退出独立提示 4 秒后不重弹。",
+          "result": "CLOSED",
+          "impact": "CH5 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
+      }
     }
   },
   {
@@ -363,11 +473,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "pre-static-consumer-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/post",
+        "reviewer": "post-static-consumer-independent",
         "result": "APPROVED"
       }
     },
@@ -395,6 +505,28 @@
         "command": "FLYENV_CLICKHOUSE_FIXTURES=\"$(dirname \"$LTS\")\" cargo test --locked -p flyenv-application --test clickhouse_mcp -- --ignored --nocapture",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md"
+      }
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "组启动指定版不改偏好，托盘及 MCP 反映实际服务状态，拒绝非法参数",
+      "open": [],
+      "proof": {
+        "CH6.service.consumers": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "2848245b20eed5fb5981bd51d7753829f1449b55",
+          "quote": "侧栏读回 419，启动组选 LTS 不改变 stable 偏好，托盘停服，MCP 失败无 PID、重启换 PID。",
+          "result": "CLOSED",
+          "impact": "CH6 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        },
+        "CH6.wire.contract": {
+          "artifact": "docs/v1/evidence/macos/clickhouse/delta/README.md",
+          "revision": "65ba3fa68cf64bee34133e0267f1e8980473ef59",
+          "quote": "旧 status 与标准结果一致，额外 port 返回 argument，停止态 openPanel 返回 service，拒绝越界配置，shutdown 后拒绝新请求。",
+          "result": "CLOSED",
+          "impact": "CH6 的登记实现和原实测文件未改动。本轮重跑 StaticVersions 只调整外部安装操作列断言，未改变此项记录的操作与结果。"
+        }
       }
     }
   }
