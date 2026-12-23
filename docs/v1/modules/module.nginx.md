@@ -1,15 +1,23 @@
-# module.nginx · macOS arm64
+# COMPLETE — module.nginx macOS V1 · arm64
 
-BUDGET_LIMITED。多次上下文压缩后保存恢复点，库存仍为 IN_PROGRESS。仅 Nginx 及直接消费者。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 def1b833c7ae00cd2cd6a108125ec22c2a5e0468，四处既有改动指纹见[前审](../reviews/module.nginx-pre.md)。代码至 d11f6a26e7b1cbbde836bc3a6b487bc504614319。尚无冻结包。隔离根与非特权回环端口，未改系统包和全局 PATH。
+原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。Rust 起点 def1b833c7ae00cd2cd6a108125ec22c2a5e0468，续验起点 b328ff58c79ed4be4a11408da9075b5deb653d6f。原有四份任务与规范文件的指纹保存在[独立前审](../reviews/module.nginx-pre.md)。代码及验收提交 8c298705e7ae6cb7100bdaad47e9e4c191264be2，最终生产文件摘要见[冻结验收记录](../evidence/macos/module.nginx/final.md)。
 
-[服务](../migration/module.nginx/service.json) · [版本](../migration/module.nginx/versions.json) · [文件](../migration/module.nginx/files.json) · [配置](../migration/module.nginx/config.json) · [实测及复测原因](../evidence/macos/module.nginx.md) · [后审](../reviews/module.nginx-post.md) · [静态表消费审查](../reviews/version-static-post.md)
+## 范围与结果
 
-本体 CLOSED 0，DELTA 25 中 16 VERIFIED，NEW 12 中 12 VERIFIED。共 28/37，57 PASSED，17 NOT_RUN。另补签 version.static-table 两向断言。当前用户不可写的 root 日志按[用户决定](../approvals/module.nginx-log.json)取消备份准备，保留原日志并显示启动失败原因。
+- 本体 CLOSED 0，DELTA 25，NEW 12。37 项均已核验，74 条双向断言通过。共享 version.static-table 单列两条。只核 Nginx 在 macOS 的正式入口及其直接消费者。未验 Windows、Linux、其他架构和发行签名。
+- [前段记录](../evidence/macos/module.nginx.md)保留每轮失败与修正。当前以[最终后审](../reviews/module.nginx-final-post.md)、[34 项场景索引](../acceptance/module.nginx.json)和[十个公共探针](../evidence/macos/module.nginx-probes.json)为准。按实际入口增加文件交换、原生面板、缓存、协议。共享回归复用已核实的旧证据。
+- 配置模板和恢复、PHP 站点、MIME、安装发现、版本切换、下载和缓存、注销进程与日志均使用隔离目录。启动不再备份当前用户不可写的 root 日志，按[用户决定](../approvals/module.nginx-log.json)保留原件并提示失败原因。实际反例使用普通账户的只读文件。未提权，未改系统包或用户配置。
+- 版本偏好增加可选身份和专属 versionProfile。卸载复用 removalIdentity 与确认字段。受管目录在确认后被替换时拒删。旧客户端缺少必要身份时安全拒绝。重启保留先检查配置的既有保护，切换版本等待旧进程退出。工作进程由 Rust 监督，前台启动检查 PID 回执、进程归属及本轮日志，前端同次启动共享 360 秒预算。退出时回收受管实例、下载和终端。
+- 正式窗口核对 [800](../evidence/macos/module.nginx/tabs-800.png)、[1200](../evidence/macos/module.nginx/tabs-1200.png)、[1500](../evidence/macos/module.nginx/tabs-1500.png) 和[权限失败](../evidence/macos/module.nginx/start-message.png)。保留原生标题栏、字体与编辑器边距差异。官网跳转由实际浏览器标签验证。Homebrew 与 MacPorts 使用真实只读查询，变更及失败使用私有管理器和真实 PTY。未执行系统升级。冻结运行实例验证关键路径，本轮未打发行包。
 
-服务由 Service::operation 串行控制，等待旧进程实际退出后切换。Transfer 按版本管理归档，取消不发布，卸载保留缓存，退出回收。NG01 入口与标签，NG03/05 进程归属与失败，NG04 包源、取消、缓存及卸载待补验。逐项见清单 parity.open。全仓 nsh check 既有 Neo4j TS2339，ohmyrust audit 退出 2。目标级验收索引与冻结构建待行为全部核实后生成。其余平台未验。
+## 授权维护与回归
 
-当前活动 NG04，主 Agent 负责 nginx.goal.uninstall。唯一下一步为给运行中卸载补上确认后目录被替换的失败测试，绑定所选安装身份，保留旧客户端安全拒绝。定位命令为 `rg -n 'uninstall|running' crates/application/tests/workflow.rs`，真实用例命令为 `cargo test --locked -p flyenv-application --test workflow live_install -- --ignored --nocapture`，仅在新增断言后执行。原版 delDialog 的手动定位和 Force Delete 两段确认可对照 ManagedRemoval.tsx；当前 Rust 只收普通确认且运行中拒删。后续变更须复核缓存、静态表及跨桥消费者。
+Neo4j 使用已有服务代次字段，修正共享状态的可选声明。ohmyrust 生产错误与测试辅助函数误判处理见[维护记录](../evidence/macos/ohmyrust.md)和[39 项独立复核](../reviews/ohmyrust-post.md)。未开始其他模块迁移。JSON 的 Finder 定位和 720 pt 分栏重开在延长测试驱动等待后单独通过。
 
-另八项仍有缺口。catalog、static-ui、brew 需补三源刷新、进度画面和终端失败结果。aside、tabs 缺托盘与双宽度重进。flight、spawn、verify 缺重入、先验后停差异和 PID 延迟易主反例。详细断言见各清单。目标门禁缺 docs/v1/acceptance/module.nginx.json。
+ohmyrust audit 在 955 个文件中报告 0 错误、0 豁免。212 条非阻断提示包括 138 个布尔参数、42 个生成代码 allow、21 个克隆密度、5 个长文件、3 个异步文件中的同步引用、2 个本地 flyenv-git 路径误报、1 处 Consul 退出诊断。三处同步引用分别为两个类型名和同步函数中的路径规范化。保留现有接口、退出诊断和生成代码。
 
-[面板](../evidence/macos/module.nginx/panels.md) · [出厂与恢复](../evidence/macos/module.nginx/factory.md) · [扫描和终端](../evidence/macos/module.nginx/commands.md) · [选版及备注](../evidence/macos/module.nginx/selection.md) · [MacPorts](../evidence/macos/module.nginx/port.md) · [缓存异常](../evidence/macos/module.nginx/retry.md)。
+额外全仓检查发现本轮新增的发送结果空闭包、两处多余的 Ok 和问号、测试断言格式，均已纠正。8 个相关包的全部目标 Clippy 严格检查通过。应用、原生扩展、平台、核心与插件进程的生产目标 Clippy 也已通过。五个模块的库测试 53 通过、5 忽略，另验插件参数测试。全仓 cargo fmt --all -- --check 仍有 11 个文件在续验前已有的格式差异。全仓 Clippy 的其他报错涉及未改动的工具转换器、llama-cpp 插件和 AI CLI 协议测试，本轮未扩大到这些无关实现。未运行 L3 发行回归。
+
+## 复核入口
+
+无活动工作包、未决目标断言或阻塞。独立后审与主审均通过目标门禁和 40 项自测。复核可在 rustup stable、独立临时根中执行 `python3 scripts/check-migration.py --target module.nginx --self-test`。各场景的独立结论见对应行为的 reviews.post。完成后停止，不进入下一目标。
