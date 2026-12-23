@@ -114,11 +114,11 @@ post-nginx-independent 核对[配置证据](../evidence/macos/module.nginx/confi
 
 held 在隔离回环代理观察到 GitHub 的 CONNECT，请求在 TLS 前保持等待，跨页返回后取消，出现 Retry、连接关闭、其他版本恢复可操作，无安装目录残件或归档。static6 的真实下载在 20 秒内仍未观察到 Retry，超时屏幕为 Uninstall。隔离结果只证明发布前等待阶段可取消。下载与取消不在本次签结范围。
 
-PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED 4560cdde4ce581f1f33ad710718188494c18935193fbbcdac57d14bbfb591e2f
+PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED fd682613bfe77ec4af0ba856ff08e275d582215f742a1590b9d509228d09efd8
 
 PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED e2453fb5f7bbb8ace60002f40fdfb7f097943a5ca09dd7cadbc4e426cf356fd9
 
-PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 7f60db0df16eac55673724a2458266256704857e77ccad55cbecc9dbf735adb1
+PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 825131791fb0e322aace611c4fc6a5e2a4317e7f21c9b925731ea2b918760ef6
 
 ## nginx.goal.common · macOS arm64
 
@@ -145,13 +145,13 @@ post-nginx-independent 按[生命周期证据](../evidence/macos/module.nginx/li
 
 nginx.goal.group-selection 暂不签结。group12 从偏好 A 冷启绑定 B 得 25477，直接启动 A 得 25540，再经命名启动组切到 B 得 25585，核对 ps、偏好和 PID 文件，停止仍选择 B。已运行 B 时该脚本点组按钮执行停止，未覆盖再次请求 start 时跳过同一实例。Model.sequence 有跳过分支，需另验 PID 保持。
 
-PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 3f8e640685257a88210143685b3123ed623f0157f080203f964376f62e36edf7
+PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 96912c7169b24c0625401888d96d5dba57be66f30a06a92c794646fcb318d4bc
 
 PARITY module.nginx nginx.goal.mcp post-nginx-independent APPROVED af1c0d9d74832d05c57ffbd7c26180969ed42aa8344d3354f7b9cd43a88e9bde
 
-PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED 092d9b484332f6e52a5a44b108142727d236018d9095ec0422e77a4d9aca7be5
+PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED 0c5dde21f77bcf4a518574f4b954bead30d557994e4e541ad1eb3f2a8d52e130
 
-PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED 146681539dfc556f29b535a4729b4f4194fab976a00bba3b115947950ae09cd1
+PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED 2d56c7f692216e67730d82f595220b4e726428bc028d837bb7c180678db4ed60
 
 ## MacPorts 增量影响复核
 

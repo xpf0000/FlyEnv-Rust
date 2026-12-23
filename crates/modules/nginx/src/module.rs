@@ -139,7 +139,7 @@ impl SoftwareModule for NginxModule {
             package: "nginx",
             #[cfg(target_os = "macos")]
             port_package: Some(flyenv_module_api::package_catalog::PortQuery {
-                installed: Some(|name| Path::new("/opt/local/sbin").join(name).exists()),
+                installed: Some(|name| port_installed(Path::new("/opt/local/sbin"), name)),
                 .."nginx".into()
             }),
             #[cfg(not(target_os = "macos"))]
@@ -255,5 +255,28 @@ fn macos_factory_and_restore_are_private_and_preserve_edits() -> Result<()> {
     assert_eq!(reopened.default_text()?, None);
     std::os::unix::fs::symlink(&main, &default)?;
     assert!(reopened.default_text().is_err());
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn port_installed(sbin: &Path, name: &str) -> bool {
+    sbin.join(name).exists()
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn port_presence_tracks_the_exact_package_without_running_it() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let sbin = dir.path();
+    let file = sbin.join("nginx12");
+    std::fs::write(&file, b"not executable")?;
+    assert!(port_installed(sbin, "nginx12"));
+    assert!(!port_installed(sbin, "nginx"));
+    assert!(!port_installed(sbin, "nginx1"));
+    std::os::unix::fs::symlink(&file, sbin.join("nginx"))?;
+    assert!(port_installed(sbin, "nginx"));
+    std::fs::remove_file(file)?;
+    assert!(!port_installed(sbin, "nginx"));
+    assert!(!port_installed(sbin, "nginx12"));
     Ok(())
 }
