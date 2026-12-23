@@ -1,7 +1,8 @@
 import { mount, platform, signal, Text, View } from "nsh"
 import { Window, Application } from "nsh/desktop"
 import { AppModules, buildNavigation } from "../../../src/core/AppModules"
-import type { TerminalRequest } from "../../../src/components/Terminal/Provider"
+import { shellTerminal, type TerminalRequest } from "../../../src/components/Terminal/Provider"
+import { Action } from "../../../src/components/UI"
 import { TerminalSessions } from "../../../src/components/Terminal/Sessions"
 import AppShell from "../../../src/app/AppShell"
 import { createExitHandler } from "../../../src/app/Lifecycle"
@@ -63,6 +64,11 @@ mount(() => (
   >
     <View class="flex-1">
       <AppShell modules={modules} sessions={sessions} requestExit={exit} />
+      {/* Exercise two namespaces with the same shell key without a production package shortcut. */}
+      <Action id="fixture-nginx-shell" label="Nginx shell fixture" onPress={() => sessions.show({
+        ...shellTerminal("shell", { module: "nginx" }),
+        title: () => "Nginx · Terminal",
+      })} />
       <Text>{exits().join(" · ")}</Text>
     </View>
   </Window>

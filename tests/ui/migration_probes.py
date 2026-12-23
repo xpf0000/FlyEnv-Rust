@@ -42,3 +42,13 @@ def check_batch(expected, actual, protected_before, protected_after):
     """Map output paths to decoded results, not just filenames or exit codes."""
     if not expected or actual != expected or protected_before != protected_after:
         raise AssertionError("batch outputs or protected inputs differ")
+
+
+def nginx_brew_table():
+    """The install guide may use brew-install only when the manager is absent."""
+    return '''await app.waitFor("id:change-brew-nginx",{timeout:45000})
+expect(app.count("id:change-brew-nginx")).toBe(1)
+for (const action of ["version","install","uninstall","shell"]) {
+  expect(app.count("id:brew-"+action)).toBe(0)
+}
+'''

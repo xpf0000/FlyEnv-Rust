@@ -10,6 +10,7 @@ import tempfile
 import time
 from urllib.parse import quote
 
+from migration_probes import nginx_brew_table
 from native_window import live_window, root
 from postgresql_fixture import prepare_cluster
 from node_window import application_environment, show_node_navigation
@@ -183,7 +184,7 @@ def run(mode):
                             assert time.monotonic() < deadline, "Etcd command not found on macOS pasteboard"
                             time.sleep(0.05)
                     if module == "nginx" and source == "brew":
-                        steps(wait("brew-shell") + wait("brew-install") + wait("tab-static"))
+                        steps(wait("tab-static") + nginx_brew_table())
                     if mode == "system":
                         steps('await app.screenshot(' + json.dumps(str(images/f"{module}-{source}-row.png")) + ')')
                         if inline and installed:

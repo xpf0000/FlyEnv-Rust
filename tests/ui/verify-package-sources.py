@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 from urllib.parse import quote
 
+from migration_probes import nginx_brew_table
 from native_window import live_window
 
 root = Path(__file__).resolve().parents[2]
@@ -56,7 +57,7 @@ await app.press("id:catalog-refresh")
 await app.waitUntil(()=>app.enabled("id:catalog-refresh"),{{timeout:45000}})
 '''
     if module == "nginx" and manager == "brew":
-        js += 'await app.waitFor("id:brew-version",{timeout:45000})\n'
+        js += nginx_brew_table()
         if installed:
             js += 'await app.waitUntil(()=>app.shows("id:brew-installed-nginx") || app.texts().includes(' + json.dumps(", ".join(installed)) + '))\n'
     elif module == "nginx":
@@ -65,10 +66,8 @@ await app.waitUntil(()=>app.enabled("id:catalog-refresh"),{{timeout:45000}})
         js += 'expect(app.texts()).toContain(' + json.dumps(", ".join(installed)) + ')\n'
     if inactive:
         js += 'await app.waitFor("text:Inactive")\n'
-    if manager == "brew":
-        if module == "nginx":
-            js += 'await app.waitUntil(()=>["version","install","uninstall","shell"].every(action=>app.count("id:brew-"+action)===1),{timeout:45000})\n'
-        for action in ([] if module == "nginx" else ["version", "install", "uninstall", "shell"]):
+    if manager == "brew" and module != "nginx":
+        for action in ["version", "install", "uninstall", "shell"]:
             js += f'expect(app.count("id:brew-{action}")).toBe(0)\n'
     # This marker makes an earlier run's identical button text an invalid result.
     subprocess.run(["pbcopy"], input=b"FlyEnv catalog verification", env=env, check=True)

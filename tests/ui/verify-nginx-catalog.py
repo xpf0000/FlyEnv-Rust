@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import time
 
+from migration_probes import nginx_brew_table
 from native_window import live_window, root
 from node_window import application_environment
 
@@ -42,7 +43,7 @@ await app.waitUntil(()=>app.accessibility("id:tab-port")?.selected===true)
 await app.press("id:tab-brew")''')
         failure.unlink()
         step('''await app.press("id:catalog-refresh")
-await app.waitFor("id:change-brew-nginx",{timeout:30000})
+''' + nginx_brew_table() + '''
 app.onDialog(()=>"Cancel")
 await app.press("id:change-brew-nginx")
 expect(app.count("id:terminal-hide")).toBe(0)''')

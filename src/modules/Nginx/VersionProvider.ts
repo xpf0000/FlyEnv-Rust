@@ -10,9 +10,8 @@ import { fail, notify } from "../../core/Notification"
 import { installed, profile, refreshAfterChange, refreshStatus } from "./Store"
 import { managedRemoval } from "../../components/ServiceManager/ManagedRemoval"
 import { confirm } from "../../components/UI/index"
-import type { VersionManagerProvider } from "../../components/VersionManager/Provider"
 
-export function createVersionProvider(sessions: TerminalSessions, brew?: VersionManagerProvider["brew"]) {
+export function createVersionProvider(sessions: TerminalSessions) {
   const removal = managedRemoval(bin => FlyEnv.openServiceDataDirectory("nginx", bin))
   const source = new StaticController({
     catalog: async () =>
@@ -51,6 +50,5 @@ export function createVersionProvider(sessions: TerminalSessions, brew?: Version
         : { label: "nginx.org", url: "https://nginx.org/en/download.html" },
     static: source,
     removal,
-    brew,
   }
 }
