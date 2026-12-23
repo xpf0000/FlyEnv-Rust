@@ -30,9 +30,9 @@ module.rs 只增只读操作，Store 未改组启动绑定、停止检查和失�
 
 逐条核对 selection.md 和 service.json 的四条双向断言。identity-sources-log 对应 verify-package-sources.py 读取旧三字段偏好，浏览 Brew 与 MacPorts 再切回版本页，文件内容与原始序列化文本相同。identity-table 两次实窗通过。认可上述两项 macOS arm64 行为，保留无历史身份及 Finder 标题匹配的边界。
 
-PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 14e9d28e91cd1f62cff525fa3d0d65d0cef3390b5cd3e7b3b5cb1ca8d6a1fa93
+PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 83933752754a41e5b995ca4f69fef5d2d83c8e2376a1482df8e2f647eb651bf2
 
-PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED d0bfe2f64f9cc8678727745538e0275a460e7d4cf6d9e08a1590fb54633e933c
+PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED fe76630952b4e8acd9def5732617b77d85a1c8e4af8f07e1c30c5d5562a9e281
 
 ## a271d5ed 扫描与命令复核
 
@@ -42,11 +42,11 @@ PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED d0bfe2f
 - nginx.goal.path 对照 ServiceManager/EXT/index.vue 的环境来源与更新入口。scan-path 中两项属于环境，首个命中项独占 in_path。跟踪 Commands.ts 到 command_env.rs，保留原有确认、修订与扫描归属检查。command-ui 与独立复跑均在一次性 HOME、ZDOTDIR 操作，取消时两个配置保持原文，确认后 bash 与 zsh 均解析至同一选定程序，重开后从菜单移除且程序保留。command-api 三项通过，覆盖切换后别名仍指向原程序、越权拒绝和部分写入修复。
 - nginx.goal.alias 对照 EXT/alias.vue 与 aliasEdit.vue 按 bin 维护的编辑、取消和删除。command-ui 取消配置写入时保留草稿且未生成命令，确认后两种 shell 均可运行 webtest -v。独立用 PYTHONPATH=tests/ui python3 -B 从标准输入运行 verify-nginx-commands.py 的内存副本，在第二次开窗删除前追加编辑操作。打开 alias-edit 对应记录，核实名称 webtest，输入 ignored 后按 alias-cancel，等待编辑器消失，逐字节比较 alias.json 和 webtest 包装脚本均未变。再取消删除、确认删除和移除 PATH，退出 0。追加操作仅作独立复核，未修改测试文件。
 
-PARITY module.nginx nginx.goal.alias post-nginx-independent APPROVED 9ccaa824022234c2e90933281dda4e11e56a3dea237a4ce49c15f68c63d5c4de
+PARITY module.nginx nginx.goal.alias post-nginx-independent APPROVED 894b792264375abeaadd75248a65ef2f0dc9aefa35d0ebd1ea0b6a8712e2f344
 
-PARITY module.nginx nginx.goal.path post-nginx-independent APPROVED 6782c5bc2599e66675cbc302a22f3863b10a41976118527179450dfd3905d219
+PARITY module.nginx nginx.goal.path post-nginx-independent APPROVED 27603c413df5b2c9e3375d2659597685cb81bf9b295d0010dbe5ea01c30c6a57
 
-PARITY module.nginx nginx.goal.scan post-nginx-independent APPROVED 713367cec88ae67e22543273c5cdd863a9b1e2e18f1a4ca832dc8887661ab9aa
+PARITY module.nginx nginx.goal.scan post-nginx-independent APPROVED 96a62ef52e53edb57643698931e01b18968d3257a91aa239c4de9764f86dd465
 
 ## 最终验收复核
 

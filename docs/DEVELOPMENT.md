@@ -42,7 +42,9 @@ Nginx 的 `nginxPreferences.get/saveChecked` 仍使用 dirs、notes 和 selected
 
 环境变量工具从 Tools → Development → System Env 进入。它直接读取用户 HOME 的配置，单设 FLYENV_POC_HOME 不隔离这些文件。用 `python3 -B tests/ui/verify-system-env.py save` 创建专用 HOME，其他用例见[验收索引](v1/evidence/macos/system-env/README.md)。
 
-macOS 的 [ServerPaths](../crates/platform/src/paths.rs) 复用原版 RunPath.ts 的选择顺序，进程内固定同一个根。正常窗口会直接读写原版 Nginx 数据，详见 [数据与隔离](../README.md#数据与隔离)。测试旧目录兼容时执行 `python3 -B tests/ui/verify-nginx-legacy.py`。脚本通过 private_profile 在临时 HOME 模拟两个旧根和已下载版本，启动回环站点检查双日志。传入现有截图目录并追加 `--catalog` 可额外核对在线静态表、取消及确认卸载旧版包。运行 `cargo test --locked -p flyenv-application --test flyenv_versions` 验证默认 Node.js、FRPC、FRPS 和两种 Kafka 原版布局。不要对日常数据目录运行清空、卸载或故障注入。
+macOS 的 [ServerPaths](../crates/platform/src/paths.rs) 复用原版 RunPath.ts 的选择顺序，进程内固定同一个根。正常窗口会直接读写原版 Nginx 数据，详见 [数据与隔离](../README.md#数据与隔离)。离线升级检查由 Nginx 专属门禁 `NginxUpgrade` 执行，单跑用 `python3 -E -B tests/ui/verify-nginx-legacy.py --upgrade`。该模式只用版本探测夹具，不启动服务或请求在线目录。测试旧目录真实服务时执行 `python3 -B tests/ui/verify-nginx-legacy.py`。脚本通过 private_profile 在临时 HOME 模拟两个旧根和已下载版本，启动回环站点检查双日志。传入现有截图目录并追加 `--catalog` 可额外核对在线静态表、取消及确认卸载旧版包、另一版本刷新后仍可操作。运行 `cargo test --locked -p flyenv-application --test flyenv_versions` 验证默认 Node.js、FRPC、FRPS 和两种 Kafka 原版布局。不要对日常数据目录运行清空、卸载或故障注入。
+
+复核迁移后的公共组件时，在同一正式窗口中用不同内容区分候选数据源。保存、清空等操作逐个检查提示来源、数量和位置，关闭上一条再触发下一条。核对目标行恢复可用及旁边的版本和文件未变，另查原版没有的按钮与成功路径上的诊断信息。隔离测试的根目录与正式用户的数据根选择分开验证。参见 [Nginx 复盘](v1/reviews/module.nginx-retrospective.md)。
 
 在仓库根运行以下命令。macOS 原生测试需要图形登录会话；运行桌面用例前可执行 `export FLYENV_POC_HOME="$(mktemp -d)"`。每个并行应用实例使用独立目录，重启持久化测试则复用同一目录。完整 E2E 脚本自行创建目录和临时回环端口。
 

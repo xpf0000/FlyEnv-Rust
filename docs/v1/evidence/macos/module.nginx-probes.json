@@ -109,6 +109,17 @@
       ],
       "sha256": "8bea5a531fd4b1bbaa0034a218f3b336acf1e5b93e84b85fbb2704e18190ee25",
       "exitCode": 0
+    },
+    "NginxUpgrade": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-nginx-legacy.py",
+        "--upgrade"
+      ],
+      "sha256": "5423a1a701fe6aa36e3e0f54bf1f6b85246f9556f54b40c8f04b6c0428cbd52c",
+      "exitCode": 0
     }
   }
 }

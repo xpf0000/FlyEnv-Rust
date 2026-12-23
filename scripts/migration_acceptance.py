@@ -378,6 +378,11 @@ PROBES = {
 # Fixed shared controls, independent of the target's own business assertions.
 # Pin the visual driver, fixture and the code responsible for the geometry.
 VISUAL_PROBES = {
+    "NginxUpgrade": ("tests/ui/verify-nginx-legacy.py", "tests/ui/node_window.py",
+                     "tests/ui/migration_probes.py", "crates/platform/src/paths.rs",
+                     "crates/modules/nginx/src/files.rs", "crates/modules/nginx/src/module.rs",
+                     "src/modules/Nginx/Files.tsx", "src/components/Conf/index.tsx",
+                     "src/components/Log/index.tsx", "src/components/UI/MessageLayer.tsx"),
     "ApacheDefaults": ("tests/ui/verify-apache-delta.py", "tests/parity/apache-default.cjs",
                        "tests/ui/mailpit_window.py", "tests/ui/node_window.py", "tests/ui/migration_probes.py",
                        "src/modules/Apache/Module.tsx", "src/modules/Apache/Directives.ts",
@@ -407,7 +412,8 @@ VISUAL_PROBES = {
 
 def probe_command(test):
     if test in VISUAL_PROBES:
-        args = {"ApacheDefaults": ["defaults"], "Neo4jControls": ["frames"], "RustFSControls": ["controls"]}.get(test, [])
+        args = {"ApacheDefaults": ["defaults"], "Neo4jControls": ["frames"],
+                "NginxUpgrade": ["--upgrade"], "RustFSControls": ["controls"]}.get(test, [])
         return ["python3", "-E", "-B", VISUAL_PROBES[test][0], *args]
     return ["nsh", "test", f"tests/ui/{test}.test.tsx", "--target", "macos"]
 
@@ -416,6 +422,8 @@ def probe_names(groups, target=None):
     names = {test for group in groups for test in PROBES.get(group, [])}
     if target == "module.apache":
         names.add("ApacheDefaults")
+    if target == "module.nginx":
+        names.add("NginxUpgrade")
     if target == "module.rustfs":
         names.add("RustFSControls")
     if target == "module.neo4j":

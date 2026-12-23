@@ -431,6 +431,11 @@ class AcceptanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unsuccessful"):
                     verify()
 
+    def test_nginx_requires_offline_upgrade_without_catalog_or_service(self):
+        self.check_visual_probe("module.nginx", "NginxUpgrade")
+        self.assertEqual(gate.acceptance.probe_command("NginxUpgrade"),
+                         ["python3", "-E", "-B", "tests/ui/verify-nginx-legacy.py", "--upgrade"])
+
     def test_apache_defaults_require_an_independent_startup_probe(self):
         self.check_visual_probe("module.apache", "ApacheDefaults")
         self.assertEqual(gate.acceptance.probe_command("ApacheDefaults"),

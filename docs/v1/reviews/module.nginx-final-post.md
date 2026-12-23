@@ -65,19 +65,19 @@ project N/A 消费站点配置，不提供项目运行时选择器
 dependency N/A 没有独立依赖页，PHP 站点联动单列核验
 drawer N/A 没有数据库连接详情抽屉，配置对话框由配置组覆盖
 
-PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 3b346cbbdf7c58d74b0aa39978711457fdb0536604804655da0c31e997d9817a
+PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 2c9eb20480a7668ff938b2fecdd7ddc687d32b29316b6b24253ec5a2ae8c99b9
 
-PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED 561a7157b8f137751eda822862fc0fe89050a7f9e045f5ec556cdcb96c7c6349
+PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED c488beb1cd8da01b161193f0c1fd80683910abe48d84df33c279731b6933b0cb
 
-PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED 8509bccf4002b78e90d9582b72d0307890eafe40008b7f32964fbe82512596a6
+PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED 331dd0363c128e301adbf3655986a3ec6a1b4f1ab34d10b60cc62275c07d7f1f
 
-PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED bcfbf2b9a84e567b411f894ff2e82b5ee0a9e06026d08e961d234ad785bbcf73
+PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED b15bfa48eeffe7f25b52d618d27202e0ee74f29f7b4a5f09f95df9c3dba61fae
 
-PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED dd2f87c0e5ec33367e9b444759dad177a47ecc657873ab9c984dcc28c30210fb
+PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED f12db720bf9178df82d90b03299cf4b49d46b9f5fd2059c5c81dafd5f53db30e
 
-PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED b1a1103c1705c0a6a9be1fbed58022606b7a2947148dfe8213055526bd7641dc
+PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED 2b0c4d29e2b3ec1ddc25f8d94711268df2d21ce40a394fd524a2941863f8c265
 
-PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED 5a095249ece83170bdef16d739358545ee2e5375b5f88cf026f54e9936e87e5e
+PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED 1f3a14d429dfcbbb8744affaa29954f1008053a1fa34a858df813a4eec38c31a
 
 ## 旧版数据目录增量
 
@@ -113,3 +113,10 @@ post-nginx-independent 对照 c39c72df 和 acbbfddc 至 9b6fae8d 的 19 个文�
 核实 mrust2 五个库 178 项通过，三项在线用例按既有设置跳过。含原版无收据、缺程序仅可清理、缓存缺程序不发布、共享缓存安装及拒绝重定向。归档下载、缓存命中、重试和保留逻辑未动，沿用对应真实传输和文件证据。静态表及卸载见同次 window 分卷。
 
 七份探针记录逐份核对，每份仅 StaticVersions 摘要变更。mprobe-nginx 两例通过，独立计算 probe_digest 一致。38 条中 catalog、install、cache-hit、cache-retry、cache-retain、static-ui、uninstall 与 version.static-table 复核代码及记录，其余 30 条仅受公共探针绑定影响，原有业务实测继续适用。本次未重测发行包或其他平台。
+
+## 43d6a12a 截止的复盘探针
+
+post-nginx-independent 复核 NginxUpgrade。本次仅追加 Nginx 专属探针及门禁反例。对照 43d6a12a，src、crates 无差异，module.nginx-probes.json 原有十条回执未变。核实新增命令、依赖摘要及零退出码。门禁自测覆盖缺失、过期、错命令和失败回执。38 条复签仅因共享回执文件变化，保留原结论，未重验其余历史场景。
+
+- verify-nginx-legacy.py --upgrade 使用临时 HOME 与版本输出夹具，不启动服务、不查在线目录。bad 在访问日志中混入错误标记，页面排他断言如期失败。该反例只检验断言。good、probe、official 通过，核实根选择、143 主文件和 147 草稿分离、保存及外改 151、两日志独立、清空只影响访问日志，保存及清空均显示居中成功提示。
+- --catalog 为另行补验。live 首次在删除后刷新期间读取按钮状态失败，改为等待另一行重新可用后 live2 通过。核对配置、两份真实请求日志及静态表截图。两行使用同一本机程序的副本，验证取消和确认删除的目录隔离，不据此推断两种程序版本都已启动。
