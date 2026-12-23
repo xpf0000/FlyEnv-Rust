@@ -29,13 +29,14 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/postgresql-goal-pre.md",
-      "post": "docs/v1/reviews/postgresql-goal-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/postgresql-pgadmin.md",
       "docs/v1/evidence/macos/postgresql-goal/README.md",
-      "docs/v1/evidence/macos/postgresql-panel/README.md"
+      "docs/v1/evidence/macos/postgresql-panel/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -78,12 +79,12 @@
     ],
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -97,6 +98,28 @@
         "resolution": "降级不能复制 venv 的系统解释器，原 PATH 冻结复测。",
         "status": "RESOLVED"
       }
-    ]
+    ],
+    "acceptanceTarget": "module.postgresql",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "pgAdmin 初始化保持已有注册与凭据，重复打开复用运行任务且停机回收",
+      "equivalence": "application/composition.rs、pgadmin/mod.rs 等价维护，仅核原有消费。独立监听被拒绝，受管进程退出回收，flight 仍复用同一结果",
+      "open": [],
+      "proof": {
+        "P01": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "17 与 18 注册并发打开保留已有凭据，执行 SQL 得到 42",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "P02": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "独立监听被拒绝，受管进程退出回收，flight 仍复用同一结果",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
+      }
+    }
   }
 ]

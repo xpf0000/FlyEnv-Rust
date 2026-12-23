@@ -42,9 +42,9 @@ def host_pid():
 
 
 def choose(step, helper, control, action, path):
-    with subprocess.Popen([helper, host_pid(), HOST, action, path]) as panel:
-        step(click(control))
-        assert panel.wait(timeout=25) == 0, f"{action} ended with {panel.returncode}"
+    # Start the AX timeout after NSH has compiled and dispatched the action.
+    step(click(control))
+    subprocess.run([helper, host_pid(), HOST, action, path], timeout=150, check=True)
 
 
 def await_file(path):

@@ -21,17 +21,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/neo4j-pre.md",
-      "post": "docs/v1/reviews/neo4j-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -69,6 +69,30 @@
       "NEO1.ui.extras": "PASSED",
       "NEO1.messages.error": "PASSED",
       "NEO1.messages.lifetime": "PASSED"
+    },
+    "acceptanceTarget": "module.neo4j",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "服务页随主窗宽度和侧栏状态布局，横向滚动后 Java 控件仍可操作并取消",
+      "equivalence": "module.neo4j 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "NEO1.ui.frame": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "英文浅色三行 2026.11.0、5.26.35、5.22.0 全窗比较 800、959、960、1440。侧栏 45 与 280，960 允许手动展开，另验 1200 和实际详情返回。",
+          "revision": "2111be14d991db644d7bd1e3a70af839e9506c71",
+          "result": "CLOSED",
+          "impact": "NEO1.ui.frame 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "NEO1.ui.controls": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "960 展开原位按启动显示端口错误，横滚后可展开 Java 并按 Esc。无兼容 JDK 时点安装按钮进入 java-tabs。",
+          "revision": "2111be14d991db644d7bd1e3a70af839e9506c71",
+          "result": "CLOSED",
+          "impact": "NEO1.ui.controls 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -95,17 +119,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/neo4j-pre.md",
-      "post": "docs/v1/reviews/neo4j-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -147,6 +171,30 @@
       "NEO2.static.cancel": "PASSED",
       "NEO2.tasks.partial": "PASSED",
       "NEO2.cache.restart": "PASSED"
+    },
+    "acceptanceTarget": "module.neo4j",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "静态目录按版本降序显示，重开复用未变化的成功探测，替换项与失败项重探",
+      "equivalence": "module.neo4j 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "NEO2.versions.catalog": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "空缓存触发在线目录刷新，74 条三段版本经数值降序去重核对，2026.11.0 至 5.23.0，索引 33 为 5.26.35，实际滚动点击该行。",
+          "revision": "72a217ea52c264759dd721069e9b24090642d58e",
+          "result": "CLOSED",
+          "impact": "NEO2.versions.catalog 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "NEO2.cache.restart": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "同根三次独立进程探针累计 [1,1,1]、[1,1,2]、[2,1,3]，只替换首个成功程序，失败项每次重试。",
+          "revision": "a22d786db679ec0a45d2c1c50ad14cfcb613affa",
+          "result": "CLOSED",
+          "impact": "NEO2.cache.restart 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -174,17 +222,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/neo4j-pre.md",
-      "post": "docs/v1/reviews/neo4j-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -219,6 +267,30 @@
     "assertions": {
       "NEO3.dependency.cold": "PASSED",
       "NEO3.wire.contract": "PASSED"
+    },
+    "acceptanceTarget": "module.neo4j",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "冷启可解析兼容 Java，绑定按已知安装身份执行，未知目标不被接受",
+      "equivalence": "module.neo4j 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "NEO3.dependency.cold": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "首次未访问 Java 页，自动选 21 并连通 Bolt。缺兼容候选时跳转 Java，旧手选在缺失及重挂复验后保留。",
+          "revision": "2111be14d991db644d7bd1e3a70af839e9506c71",
+          "result": "CLOSED",
+          "impact": "NEO3.dependency.cold 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "NEO3.wire.contract": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "真实序列化 javaBindings、setJavaBinding、webUrl 参数和结果通过，未知 bin 与额外 port 拒绝，重渲染 Wire.ts 无差异。",
+          "revision": "a22d786db679ec0a45d2c1c50ad14cfcb613affa",
+          "result": "CLOSED",
+          "impact": "NEO3.wire.contract 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -246,17 +318,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/neo4j-pre.md",
-      "post": "docs/v1/reviews/neo4j-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -294,6 +366,30 @@
       "NEO4.config.persist": "PASSED",
       "NEO4.config.effective": "PASSED",
       "NEO4.logs.rotate": "PASSED"
+    },
+    "acceptanceTarget": "module.neo4j",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "按实例保留配置，另存覆盖可取消，取消保留目标且不写回源文件",
+      "equivalence": "module.neo4j 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "NEO4.config.persist": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "原配置保留 import，默认副本不存在时禁用。草稿恢复后保存精确比对，双安装重开仅追加一次 run，旧 revision 冲突由文件测试覆盖。",
+          "revision": "872538593bdcb477ffae05cb8e93ff7248d4345b",
+          "result": "CLOSED",
+          "impact": "NEO4.config.persist 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "NEO4.files.collision": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "同名 neo4j-custom.conf 预写 protected，取消保留，Replace 后与输入一致，配置源未变。",
+          "revision": "872538593bdcb477ffae05cb8e93ff7248d4345b",
+          "result": "CLOSED",
+          "impact": "NEO4.files.collision 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -323,17 +419,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/neo4j-pre.md",
-      "post": "docs/v1/reviews/neo4j-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -355,7 +451,8 @@
       "docs/v1/evidence/macos/neo4j-upstream.md",
       "docs/v1/evidence/macos/neo4j.md",
       "docs/v1/evidence/macos/neo4j/delta/README.md",
-      "docs/v1/evidence/macos/neo4j-consumers.md"
+      "docs/v1/evidence/macos/neo4j-consumers.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -372,6 +469,30 @@
       "NEO5.database.existing": "PASSED",
       "NEO5.database.guard": "PASSED",
       "NEO5.tasks.owner": "PASSED"
+    },
+    "acceptanceTarget": "module.neo4j",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "实际 JVM 服务可连接，绑定失败不显示启动成功，解除占用后可重试",
+      "equivalence": "platform/process.rs 等价维护，仅核原有消费。generation 仅补 TS 可选声明，失败分支与重试执行码不变",
+      "open": [],
+      "proof": {
+        "NEO5.service.direct": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "Service 行启动真 JVM 48621，私有 HTTP 59112、Bolt 59113 均读到 52635，未认证 HTTP 返回 401。组重开 JVM 49394 读回同值。",
+          "revision": "a22d786db679ec0a45d2c1c50ad14cfcb613affa",
+          "result": "CLOSED",
+          "impact": "getpgid 的安全注释移动没有更改 JVM 启动与端口探测"
+        },
+        "NEO5.core.failure": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "占住 59113 后两次启动均失败，释放后同一行启动成功，PID 48621 持有两端口。",
+          "revision": "a22d786db679ec0a45d2c1c50ad14cfcb613affa",
+          "result": "CLOSED",
+          "impact": "generation 仅补 TS 可选声明，失败分支与重试执行码不变"
+        }
+      }
     }
   },
   {
@@ -398,17 +519,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/neo4j-pre.md",
-      "post": "docs/v1/reviews/neo4j-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -442,6 +563,30 @@
     "assertions": {
       "NEO6.service.consumers": "PASSED",
       "NEO6.versions.change": "PASSED"
+    },
+    "acceptanceTarget": "module.neo4j",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "指定版本可由组启动和托盘停止，卸载发布目录不清除独立数据库、配置及日志",
+      "equivalence": "module.neo4j 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "NEO6.service.consumers": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "创建 Graph 组并按所选 bin 启动，隐藏主窗后点 tray-service-neo4j，10.744 秒后 JVM 49394 和两端口均回收。",
+          "revision": "a22d786db679ec0a45d2c1c50ad14cfcb613affa",
+          "result": "CLOSED",
+          "impact": "NEO6.service.consumers 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "NEO6.versions.change": {
+          "artifact": "docs/v1/evidence/macos/neo4j/delta/README.md",
+          "quote": "中文 Static 二次确认卸载运行中的 5.26.35，安装消失，配置、非空图文件和日志保留，两端口释放。",
+          "revision": "2914ef44dc321490ee350e237065c0c030fb7da9",
+          "result": "CLOSED",
+          "impact": "NEO6.versions.change 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   }
 ]

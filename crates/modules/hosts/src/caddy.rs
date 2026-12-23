@@ -136,13 +136,16 @@ pub fn render_caddy(
         let root = path(&draft.root)?;
         let file = path(&logs.join(format!("{}.log", site.id)))?;
         let mut body = String::new();
-        writeln!(body, " bind 127.0.0.1\n root * {root}").unwrap();
+        writeln!(body, " bind 127.0.0.1\n root * {root}")?;
         let compression = if engine == CaddyEngine::FrankenPhp {
             "zstd br gzip"
         } else {
             "zstd gzip"
         };
-        writeln!(body, " encode {compression}\n log {{\n  output file {file} {{\n   roll_size 100mb\n   roll_keep 5\n   roll_keep_for 720h\n  }}\n }}").unwrap();
+        writeln!(
+            body,
+            " encode {compression}\n log {{\n  output file {file} {{\n   roll_size 100mb\n   roll_keep 5\n   roll_keep_for 720h\n  }}\n }}"
+        )?;
         body.push_str(" route {\n");
         body.push_str("  @hidden path /.git /.git/* /.svn /.svn/* /.user.ini /.htaccess\n  respond @hidden 404\n");
         let proxies = draft.reverse_proxy.as_deref().unwrap_or_default();
@@ -155,7 +158,10 @@ pub fn render_caddy(
         for proxy in proxies {
             let matcher = matcher(&proxy.path)?;
             let upstream = upstream(proxy.url.trim())?;
-            writeln!(body, "  reverse_proxy {matcher} {upstream} {{\n   header_up X-Real-IP {{remote}}\n   header_up X-Forwarded-For {{remote}}\n   header_up X-Forwarded-Proto {{scheme}}\n  }}").unwrap();
+            writeln!(
+                body,
+                "  reverse_proxy {matcher} {upstream} {{\n   header_up X-Real-IP {{remote}}\n   header_up X-Forwarded-For {{remote}}\n   header_up X-Forwarded-Proto {{scheme}}\n  }}"
+            )?;
         }
         if engine == CaddyEngine::FrankenPhp {
             body.push_str("  php_server\n");
@@ -165,7 +171,7 @@ pub fn render_caddy(
                 let socket = socket
                     .to_str()
                     .ok_or_else(|| Error::new("siteConfig", "Expected a UTF-8 PHP socket path"))?;
-                writeln!(body, "  php_fastcgi {}", quote(&format!("unix/{socket}"))?).unwrap();
+                writeln!(body, "  php_fastcgi {}", quote(&format!("unix/{socket}"))?)?;
             }
             // If FastCGI is disabled, keep PHP sources out of static responses.
             body.push_str("  @php path *.php *.phtml *.phar\n  respond @php 404\n  file_server\n");
@@ -188,7 +194,7 @@ pub fn render_caddy(
                 .map(|host| format!("{scheme}://{host}:{port}"))
                 .collect::<Vec<_>>()
                 .join(", ");
-            writeln!(out.content, "\n{authorities} {{").unwrap();
+            writeln!(out.content, "\n{authorities} {{")?;
             if secure {
                 let credentials =
                     if draft.cert.as_os_str().is_empty() && draft.key.as_os_str().is_empty() {
@@ -199,8 +205,7 @@ pub fn render_caddy(
                             out.content,
                             " tls \"__flyenv_cert_{}__\" \"__flyenv_key_{}__\"",
                             site.id, site.id
-                        )
-                        .unwrap();
+                        )?;
                         Some((draft.cert.clone(), draft.key.clone()))
                     };
                 out.tls.push(SiteTls {

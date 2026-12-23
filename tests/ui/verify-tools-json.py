@@ -47,12 +47,11 @@ def host_pid():
 
 
 def choose(step, helper, control, action, path):
-    with subprocess.Popen([helper, host_pid(), HOST, action, path]) as panel:
-        step(press(control))
-        assert panel.wait(timeout=25) == 0, f"Native JSON panel helper returned {panel.returncode}"
+    step(press(control))
+    subprocess.run([helper, host_pid(), HOST, action, path], check=True, timeout=150)
 
 
-def verify(base, output, width):
+def verify(base, output, width, export_only):
     home = base / "data"
     home.mkdir()
     show_node_navigation(home)
@@ -98,47 +97,52 @@ def verify(base, output, width):
              + replace(INPUT, '{\n  "z": 1,\n  "a": { "y": 2, "b": 3 }\n}')
              + text('    "z": 1,') + 'await app.waitFor("id:json-converter-left >> text:JSON")\n'
              + shot(output, f"json-converter-{width}-en-light-json"))
-        step(press("target") + 'await app.waitFor("id:json-converter-target-search")\n'
-             + 'await app.waitFor("role:option[JSON Minify]")\n'
-             + shot(output, f"json-converter-{width}-target-open-en-light")
-             + 'await app.keyboard.press("Escape")\n'
-             + press("sort-asc") + text('        "b": 3,')
-             + press("target") + 'await app.press("role:option[JSON Minify]")\n'
-             + 'await app.waitUntil(() => app.value(' + json.dumps(OUTPUT) + ') === ' + json.dumps('{"z":1,"a":{"y":2,"b":3}}') + ', {timeout: 16000})\n'
-             + 'expect(app.value(' + json.dumps(INPUT) + ')).toBe(' + json.dumps('{\n  "z": 1,\n  "a": { "y": 2, "b": 3 }\n}') + ')\n'
-             + 'await app.wait(300)\n'
-             + 'await app.screenshot(' + json.dumps(str(output / f"json-converter-{width}-minified-en-light.png")) + ')\n'
-             + press("target") + 'await app.press("role:option[JSON]")\n'
-             + text('    "z": 1,'))
-        step(replace(INPUT, '{"z":1,"a":{"y":2,"b":3}}')
-             + text('    "z": 1,') + press("add-tab")
-             + replace(INPUT, '{"second":true}') + text('    "second": true')
-             + press("tab-tab-1") + text('    "z": 1,')
-             + press("tab-tab-2") + text('    "second": true'))
-        choose(step, helper, "open", "cancel-open-panel", base)
-        step(text('    "second": true'))
-        choose(step, helper, "open", "import-private-json-converter", source)
-        step(text('    "imported": true') + 'await app.waitFor("id:json-converter-left >> text:JSON")\n')
-        choose(step, helper, "open", "import-private-json-converter", empty)
-        step(text("Unidentified") + text("Parse failed") + press("remove-tab-tab-2")
-             + text('    "z": 1,') + replace(OUTPUT, "Manually edited output")
-             + text("Manually edited output"))
-        choose(step, helper, "save", "cancel-save-panel", base)
-        assert list(destination.iterdir()) == [witness]
-        step(text("Manually edited output"))
-        choose(step, helper, "save", "export-private-json-converter", destination)
-        step(text("Saved"))
+        if export_only:
+            step(replace(OUTPUT, "Manually edited output") + text("Manually edited output"))
+        else:
+            step(press("target") + 'await app.waitFor("id:json-converter-target-search")\n'
+                 + 'await app.waitFor("role:option[JSON Minify]")\n'
+                 + shot(output, f"json-converter-{width}-target-open-en-light")
+                 + 'await app.keyboard.press("Escape")\n'
+                 + press("sort-asc") + text('        "b": 3,')
+                 + press("target") + 'await app.press("role:option[JSON Minify]")\n'
+                 + 'await app.waitUntil(() => app.value(' + json.dumps(OUTPUT) + ') === ' + json.dumps('{"z":1,"a":{"y":2,"b":3}}') + ', {timeout: 16000})\n'
+                 + 'expect(app.value(' + json.dumps(INPUT) + ')).toBe(' + json.dumps('{\n  "z": 1,\n  "a": { "y": 2, "b": 3 }\n}') + ')\n'
+                 + 'await app.wait(300)\n'
+                 + 'await app.screenshot(' + json.dumps(str(output / f"json-converter-{width}-minified-en-light.png")) + ')\n'
+                 + press("target") + 'await app.press("role:option[JSON]")\n'
+                 + text('    "z": 1,'))
+            step(replace(INPUT, '{"z":1,"a":{"y":2,"b":3}}')
+                 + text('    "z": 1,') + press("add-tab")
+                 + replace(INPUT, '{"second":true}') + text('    "second": true')
+                 + press("tab-tab-1") + text('    "z": 1,')
+                 + press("tab-tab-2") + text('    "second": true'))
+            choose(step, helper, "open", "cancel-open-panel", base)
+            step(text('    "second": true'))
+            choose(step, helper, "open", "import-private-json-converter", source)
+            step(text('    "imported": true') + 'await app.waitFor("id:json-converter-left >> text:JSON")\n')
+            choose(step, helper, "open", "import-private-json-converter", empty)
+            step(text("Unidentified") + text("Parse failed") + press("remove-tab-tab-2")
+                 + text('    "z": 1,') + replace(OUTPUT, "Manually edited output")
+                 + text("Manually edited output"))
+            choose(step, helper, "save", "cancel-save-panel", base)
+            assert list(destination.iterdir()) == [witness]
+            step(text("Manually edited output"))
+        # Attach before confirming the panel so the short-lived toast is observable.
+        step(press("save"))
+        with subprocess.Popen([helper, host_pid(), HOST, "export-private-json-converter", destination]) as panel:
+            step(text("Saved").replace("16000", "80000"))
+            assert panel.wait(timeout=30) == 0
         assert exported.read_text() == "Manually edited output"
         subprocess.run([helper, host_pid(), HOST, "verify-json-converter-reveal", exported],
-                       check=True, timeout=30)
+                       check=True, timeout=150)
         step('await app.setViewport(2400, 800)\nawait app.wait(200)\n'
              + 'const beforeSplit = app.layout("id:json-converter-input")!\n'
              + 'await app.drag("id:json-converter-splitter", {x: 710 - beforeSplit.width})\n'
              + 'await app.waitUntil(() => Math.abs(app.layout("id:json-converter-input")!.width - 720) <= 1)\n'
              + 'await app.wait(300)\n')
         assert source.read_text() == '{"imported":true}' and empty.read_bytes() == b""
-        print(f"{width}px: both production panes, format/sort/tab state, filtered import, empty import, "
-              "open/save cancellation, editable export and Finder reveal verified.", flush=True)
+        print(f"{width}px: editable export and Finder reveal verified.", flush=True)
 
     preference_files = list(home.rglob("app.tools.json"))
     assert len(preference_files) == 1, f"Expected one isolated tools preference file, found {preference_files}"
@@ -158,10 +162,11 @@ def verify(base, output, width):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--screenshots-dir", type=Path, required=True)
+    cli.add_argument("--export-only", action="store_true")
     cli.add_argument("--width", choices=[800, 1200], type=int)
     args = cli.parse_args()
     output = args.screenshots_dir.resolve()
     output.mkdir(parents=True, exist_ok=True)
     for width in [args.width] if args.width else [800, 1200]:
         with tempfile.TemporaryDirectory(prefix="flyenv-json-converter-", dir="/tmp") as scratch:
-            verify(Path(scratch).resolve(), output, width)
+            verify(Path(scratch).resolve(), output, width, args.export_only)

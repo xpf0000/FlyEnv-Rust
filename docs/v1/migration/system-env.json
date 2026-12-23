@@ -35,22 +35,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/system-env-pre.md",
-      "post": "docs/v1/reviews/system-env-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/system-env/README.md"
+      "docs/v1/evidence/macos/system-env/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -59,16 +60,40 @@
         "artifact": "docs/v1/evidence/macos/system-env/README.md"
       }
     },
-    "assertions": {
-      "ENV01.1": {
+    "assertions": [
+      {
+        "id": "ENV01.1",
         "check": "Development 1、两种入口、标题无星",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV01.2": {
+      {
+        "id": "ENV01.2",
         "check": "目录收藏重开",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.SystemEnv",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "通过开发工具或收藏重开同一环境编辑入口",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 ENV01.2「目录收藏重开」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "ENV01.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV01.1「Development 1、两种入口、标题无星」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "ENV01.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV01.2「目录收藏重开」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -108,22 +133,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/system-env-pre.md",
-      "post": "docs/v1/reviews/system-env-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/system-env/README.md"
+      "docs/v1/evidence/macos/system-env/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -132,16 +158,40 @@
         "artifact": "docs/v1/evidence/macos/system-env/README.md"
       }
     },
-    "assertions": {
-      "ENV02.1": {
+    "assertions": [
+      {
+        "id": "ENV02.1",
         "check": "只显示存在路径",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV02.2": {
+      {
+        "id": "ENV02.2",
         "check": "七用户与二系统顺序、拒绝未知路径",
         "status": "PASSED",
         "level": "Rust 临时文件与系统路径"
+      }
+    ],
+    "acceptanceTarget": "tool.SystemEnv",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "只列出现存候选文件并保持用户与系统文件顺序",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 ENV02.2「七用户与二系统顺序、拒绝未知路径」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "ENV02.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV02.1「只显示存在路径」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "ENV02.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV02.2「七用户与二系统顺序、拒绝未知路径」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -181,17 +231,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/system-env-pre.md",
-      "post": "docs/v1/reviews/system-env-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -202,7 +252,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/system-env/README.md"
+      "docs/v1/evidence/macos/system-env/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -211,21 +262,46 @@
         "artifact": "docs/v1/evidence/macos/system-env/README.md"
       }
     },
-    "assertions": {
-      "ENV03.1": {
+    "assertions": [
+      {
+        "id": "ENV03.1",
         "check": "原版行布局与按钮",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV03.2": {
+      {
+        "id": "ENV03.2",
         "check": "短窗滚底",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV03.3": {
+      {
+        "id": "ENV03.3",
         "check": "Finder 选中临时 .zshrc",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.SystemEnv",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "文件行分别提供编辑和在 Finder 定位对应文件的操作",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 ENV03.3「Finder 选中临时 .zshrc」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "ENV03.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV03.1「原版行布局与按钮」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "ENV03.3": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV03.3「Finder 选中临时 .zshrc」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -265,17 +341,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/system-env-pre.md",
-      "post": "docs/v1/reviews/system-env-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -286,7 +362,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/system-env/README.md"
+      "docs/v1/evidence/macos/system-env/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -295,26 +372,52 @@
         "artifact": "docs/v1/evidence/macos/system-env/README.md"
       }
     },
-    "assertions": {
-      "ENV04.1": {
+    "assertions": [
+      {
+        "id": "ENV04.1",
         "check": "75% 抽屉、关闭销毁",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV04.2": {
+      {
+        "id": "ENV04.2",
         "check": "实际查找替换、Esc 丢弃重开",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV04.3": {
+      {
+        "id": "ENV04.3",
         "check": "组合取消及弹窗 Esc",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV04.4": {
+      {
+        "id": "ENV04.4",
         "check": "丢失文件不重建",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.SystemEnv",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "抽屉支持查找替换，取消退出后重开不保留未提交修改",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 ENV04.2「实际查找替换、Esc 丢弃重开」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "ENV04.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV04.1「75% 抽屉、关闭销毁」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "ENV04.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV04.2「实际查找替换、Esc 丢弃重开」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -354,17 +457,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/system-env-pre.md",
-      "post": "docs/v1/reviews/system-env-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -375,7 +478,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/system-env/README.md"
+      "docs/v1/evidence/macos/system-env/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -384,21 +488,46 @@
         "artifact": "docs/v1/evidence/macos/system-env/README.md"
       }
     },
-    "assertions": {
-      "ENV05.1": {
+    "assertions": [
+      {
+        "id": "ENV05.1",
         "check": "Cmd+S 警告、取消不写",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV05.2": {
+      {
+        "id": "ENV05.2",
         "check": "连续确认保存、重开字节正确",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV05.3": {
+      {
+        "id": "ENV05.3",
         "check": "冲突保留磁盘与草稿",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.SystemEnv",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "确认后保存并可重开，取消警告不写入",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 ENV05.1「Cmd+S 警告、取消不写」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "ENV05.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV05.2「连续确认保存、重开字节正确」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "ENV05.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV05.1「Cmd+S 警告、取消不写」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -438,17 +567,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/system-env-pre.md",
-      "post": "docs/v1/reviews/system-env-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -459,7 +588,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/system-env/README.md"
+      "docs/v1/evidence/macos/system-env/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -468,16 +598,40 @@
         "artifact": "docs/v1/evidence/macos/system-env/README.md"
       }
     },
-    "assertions": {
-      "ENV06.1": {
+    "assertions": [
+      {
+        "id": "ENV06.1",
         "check": "只读提示与禁保存、系统文件不变",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "ENV06.2": {
+      {
+        "id": "ENV06.2",
         "check": "Rust 拒绝链接、外部替换和系统写，保留 BOM、换行和权限位",
         "status": "PASSED",
         "level": "Rust 临时文件与系统路径"
+      }
+    ],
+    "acceptanceTarget": "tool.SystemEnv",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "受保护文件只读，保持已验写入边界与原文件格式",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 ENV06.2「Rust 拒绝链接、外部替换和系统写，保留 BOM、换行和权限位」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "ENV06.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV06.1「只读提示与禁保存、系统文件不变」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "ENV06.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 ENV06.2「Rust 拒绝链接、外部替换和系统写，保留 BOM、换行和权限位」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   }

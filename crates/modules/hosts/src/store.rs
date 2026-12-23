@@ -125,6 +125,7 @@ struct Document {
 }
 
 pub struct Sites {
+    application_root: PathBuf,
     directory: ManagedDirectory,
     edit: Mutex<()>,
 }
@@ -510,17 +511,20 @@ impl Sites {
     pub fn open(root: &Path) -> Result<Self> {
         let directory = ManagedDirectory::open(root, "hosts")?;
         directory.mark_initialized()?;
+        let application_root = directory
+            .path
+            .parent()
+            .ok_or_else(|| Error::new("path", "Missing site directory parent"))?
+            .to_owned();
         Ok(Self {
+            application_root,
             directory,
             edit: Default::default(),
         })
     }
 
     pub(super) fn application_root(&self) -> &Path {
-        self.directory
-            .path
-            .parent()
-            .expect("managed site directory has a parent")
+        &self.application_root
     }
 
     fn read(&self) -> Result<Document> {

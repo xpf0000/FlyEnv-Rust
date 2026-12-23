@@ -213,14 +213,15 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/caddy-pre.md",
-      "post": "docs/v1/reviews/caddy-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/caddy-sites-http.md",
       "docs/v1/evidence/macos/caddy-sites-tls.md",
       "docs/v1/evidence/macos/caddy-delta.md",
-      "docs/v1/evidence/macos/module.caddy-probes.json"
+      "docs/v1/evidence/macos/module.caddy-probes.json",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -233,11 +234,11 @@
     "reviewDecisions": {
       "pre": {
         "result": "APPROVED",
-        "reviewer": "/root/review"
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
         "result": "APPROVED",
-        "reviewer": "/root/post"
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -249,6 +250,29 @@
     "assertions": {
       "CAD.core.scope": "PASSED",
       "CAD.service.consumers": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "站点挂载与服务消费指向实际实例，改名和清理按站点身份隔离日志",
+      "equivalence": "application/composition.rs、hosts/caddy.rs、hosts/store.rs 等价维护，仅核原有消费。同一父目录提前取值，不改变日志身份、改名与清理范围",
+      "open": [],
+      "proof": {
+        "CAD.service.consumers": {
+          "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+          "quote": "新增首站直达 HTTP 200，冲突保留记录。启动组使用另一版本，侧栏及系统托盘可停机，MCP 经批准换代。",
+          "revision": "adb6b1d73e7fa942249c49ece20f3d762a792188",
+          "result": "CLOSED",
+          "impact": "String 写入传播 fmt 错误，配置模板及站点根路径未变"
+        },
+        "CAD.core.scope": {
+          "artifact": "docs/v1/evidence/macos/caddy-delta.md",
+          "quote": "#700 改名保持 ID 日志路径，复用域名使用新 ID，重复清理只移除退休 ID，保留同名旧文件及邻站。",
+          "revision": "e857368dfcbac13db4f998236030166eb1d357aa",
+          "result": "CLOSED",
+          "impact": "同一父目录提前取值，不改变日志身份、改名与清理范围"
+        }
+      }
     }
   }
 ]

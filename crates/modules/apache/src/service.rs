@@ -44,7 +44,7 @@ impl ApacheModule {
         let name = probe
             .path()
             .file_name()
-            .unwrap()
+            .ok_or_else(|| Error::new("path", "Invalid managed path"))?
             .to_string_lossy()
             .into_owned();
         probe.write_all(name.as_bytes())?;

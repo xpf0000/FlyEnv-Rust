@@ -274,7 +274,9 @@ impl Tools {
                 .and_then(|index| preferences.custom.get(index).cloned())
                 .filter(Value::is_object)
                 .unwrap_or_else(|| Value::Object(serde_json::Map::new()));
-            let object = value.as_object_mut().expect("custom tool object");
+            let object = value
+                .as_object_mut()
+                .ok_or_else(|| Error::new("internal", "Invalid custom tool"))?;
             object.insert("id".into(), Value::String(input.id));
             object.insert("label".into(), Value::String(input.label.trim().into()));
             object.insert(

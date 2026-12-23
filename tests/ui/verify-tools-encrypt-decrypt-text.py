@@ -61,6 +61,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-encrypt-decrypt-text-") as tempo
               '}\n'
               'await app.press("id:encrypt-decrypt-text-encrypt-secret-clear");\n'
               'expect(app.value("id:encrypt-decrypt-text-encrypt-secret")).toBe("");\n'
+              'expect(app.value("id:encrypt-decrypt-text-decrypt-secret")).toBe("my secret key");\n'
               'await app.setViewport(800,600);\n'
               'expect(app.layout("id:encrypt-decrypt-text-decrypt-card")!.y>app.layout("id:encrypt-decrypt-text-encrypt-card")!.y).toBe(true);\n'
               'for (const width of [1280, 1519]) {\n'
@@ -75,3 +76,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-encrypt-decrypt-text-") as tempo
               '  expect(Math.abs(decrypt.x + decrypt.width - content.x - content.width)).toBeLessThan(1);\n'
               '}\n'
               'console.log("registered Tools route round-tripped Unicode/newline/NUL through AES, TripleDES, Rabbit and RC4");\n')
+        steps('await app.press("id:tools-home")\n'
+              'await app.press("id:tools-aside-EncryptDecryptText")\n'
+              'await app.waitFor("id:encrypt-decrypt-text-encrypt-input")\n'
+              'await app.waitFor("id:encrypt-decrypt-text-decrypt-input")')

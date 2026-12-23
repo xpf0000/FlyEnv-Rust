@@ -111,7 +111,10 @@ impl Panel {
         }
         owner.mark_initialized()?;
         let _ = self.owner.set(owner);
-        Ok(self.owner.get().expect("root is initialized"))
+        Ok(self
+            .owner
+            .get()
+            .ok_or_else(|| Error::new("internal", "Missing DBGate owner"))?)
     }
     fn phase(&self, phase: &'static str) -> Result<()> {
         *lock(&self.state)? = Status {

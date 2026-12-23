@@ -134,12 +134,13 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/mongodb-goal-pre.md",
-      "post": "docs/v1/reviews/mongodb-goal-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/mongodb-dbgate.md",
-      "docs/v1/evidence/macos/mongodb-goal/README.md"
+      "docs/v1/evidence/macos/mongodb-goal/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -151,12 +152,12 @@
     "queue": "DELTA",
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -198,7 +199,29 @@
         "level": "AppKit + OS",
         "evidence": "docs/v1/evidence/macos/mongodb-goal/README.md"
       }
-    ]
+    ],
+    "acceptanceTarget": "module.mongodb",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "打开私有 DBGate 并连接已选数据库，错误目标不接管其他进程",
+      "equivalence": "dbgate/mod.rs 等价维护，仅核原有消费。比对原有进程身份拒绝分支，owner 初始化后读取增加空值错误传播，未放宽接管条件",
+      "open": [],
+      "proof": {
+        "D1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "MongoDB 8.2 私有 DBGate 认证后查到目标数据库并停止",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "D2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对原有进程身份拒绝分支，owner 初始化后读取增加空值错误传播，未放宽接管条件",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "mongodb.managed-yaml",

@@ -37,7 +37,10 @@ struct Stamp {
     links: u64,
 }
 impl From<Stat> for Stamp {
-    #[allow(clippy::unnecessary_cast)]
+    #[allow(
+        clippy::unnecessary_cast,
+        reason = "stat fields vary in width and signedness across Unix targets"
+    )]
     fn from(st: Stat) -> Self {
         Self {
             dev: st.st_dev as u64,

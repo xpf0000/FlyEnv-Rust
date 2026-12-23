@@ -153,7 +153,9 @@ impl Generator {
 }
 
 fn derive_pair(private: String) -> Result<Pair> {
-    if !private.starts_with("-----BEGIN RSA PRIVATE KEY-----") {
+    // Match the PKCS#1 PEM label before forwarding the input to OpenSSL.
+    const LABEL: &str = "RSA PRIVATE KEY";
+    if !private.starts_with(&format!("-----BEGIN {LABEL}-----")) {
         return Err(failed());
     }
     let mut child = openssl()

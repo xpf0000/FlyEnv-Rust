@@ -28,22 +28,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
-      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      "docs/v1/evidence/macos/rsa-key-generator/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -52,14 +53,38 @@
         "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
       }
     },
-    "assertions": {
-      "R1.1": {
+    "assertions": [
+      {
+        "id": "R1.1",
         "check": "正式侧栏 Crypto → 标题、图标",
         "status": "PASSED"
       },
-      "R1.2": {
+      {
+        "id": "R1.2",
         "check": "收藏、Home、搜索重开",
         "status": "PASSED"
+      }
+    ],
+    "acceptanceTarget": "tool.rsa-key-generator",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "从 Crypto 目录和收藏重新进入同一工具",
+      "equivalence": "tools/rsa.rs 等价维护，仅核原有消费。收藏与重开仍指向原工具入口",
+      "open": [],
+      "proof": {
+        "R1.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "Crypto 入口实窗进入 RSA 生成页",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "R1.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "收藏与重开仍指向原工具入口",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -92,22 +117,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
-      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      "docs/v1/evidence/macos/rsa-key-generator/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -116,18 +142,43 @@
         "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
       }
     },
-    "assertions": {
-      "R2.1": {
+    "assertions": [
+      {
+        "id": "R2.1",
         "check": "默认 2048，按键步进 8",
         "status": "PASSED"
       },
-      "R2.2": {
+      {
+        "id": "R2.2",
         "check": "非倍数失败，改值恢复",
         "status": "PASSED"
       },
-      "R2.3": {
+      {
+        "id": "R2.3",
         "check": "滑条与重入保留 bits",
         "status": "PASSED"
+      }
+    ],
+    "acceptanceTarget": "tool.rsa-key-generator",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "位数初始值 2048、步进 8，非法输入失败后可恢复",
+      "equivalence": "tools/rsa.rs 等价维护，仅核原有消费。非法位数校验与后续重试逻辑未变，validation 测试通过",
+      "open": [],
+      "proof": {
+        "R2.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "controls 初始位数 2048，调整按既有步进",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "R2.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "非法位数校验与后续重试逻辑未变，validation 测试通过",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -160,22 +211,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
-      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      "docs/v1/evidence/macos/rsa-key-generator/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -184,14 +236,38 @@
         "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
       }
     },
-    "assertions": {
-      "R3.1": {
+    "assertions": [
+      {
+        "id": "R3.1",
         "check": "首次自动生成、刷新换对",
         "status": "PASSED"
       },
-      "R3.2": {
+      {
+        "id": "R3.2",
         "check": "SPKI / PKCS#1 配对与 CRLF",
         "status": "PASSED"
+      }
+    ],
+    "acceptanceTarget": "tool.rsa-key-generator",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "首次自动生成且刷新更新配对输出，保留公私钥各自的 PEM 格式",
+      "equivalence": "tools/rsa.rs 等价维护，仅核原有消费。比对 PKCS#1 标签拼接与原字符串一致，拒绝逻辑未变",
+      "open": [],
+      "proof": {
+        "R3.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "生成更新后公私钥仍配对，替换测试通过",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "R3.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 PKCS#1 标签拼接与原字符串一致，拒绝逻辑未变",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -224,22 +300,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
-      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      "docs/v1/evidence/macos/rsa-key-generator/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -248,22 +325,48 @@
         "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
       }
     },
-    "assertions": {
-      "R4.1": {
+    "assertions": [
+      {
+        "id": "R4.1",
         "check": "512 成功、16384 启动、越界拒绝",
         "status": "PASSED"
       },
-      "R4.2": {
+      {
+        "id": "R4.2",
         "check": "350ms 合并、双清空、失败重试与迟到隔离",
         "status": "PASSED"
       },
-      "R4.3": {
+      {
+        "id": "R4.3",
         "check": "替换、取消、shutdown 和宿主异常退出回收",
         "status": "PASSED"
       },
-      "R4.4": {
+      {
+        "id": "R4.4",
         "check": "配置和宿主日志无私钥",
         "status": "PASSED"
+      }
+    ],
+    "acceptanceTarget": "tool.rsa-key-generator",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "位数范围与合并更新保持一致，失败清空旧输出并允许重试",
+      "equivalence": "tools/rsa.rs 等价维护，仅核原有消费。更新合并与失败清空路径比对未改，替换测试通过",
+      "open": [],
+      "proof": {
+        "R4.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "controls 和位数校验测试覆盖参数边界",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "R4.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "更新合并与失败清空路径比对未改，替换测试通过",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -296,22 +399,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
-      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      "docs/v1/evidence/macos/rsa-key-generator/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -320,18 +424,43 @@
         "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
       }
     },
-    "assertions": {
-      "R5.1": {
+    "assertions": [
+      {
+        "id": "R5.1",
         "check": "公钥按钮写系统剪贴板",
         "status": "PASSED"
       },
-      "R5.2": {
+      {
+        "id": "R5.2",
         "check": "私钥按钮写系统剪贴板",
         "status": "PASSED"
       },
-      "R5.3": {
+      {
+        "id": "R5.3",
         "check": "空值复制",
         "status": "PASSED"
+      }
+    ],
+    "acceptanceTarget": "tool.rsa-key-generator",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "两个复制按钮分别写入对应字段，公私钥不互换",
+      "equivalence": "tools/rsa.rs 等价维护，仅核原有消费。原生复制私钥与对应 PEM 一致",
+      "open": [],
+      "proof": {
+        "R5.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "原生复制公钥和公钥字段一致，已恢复原剪贴板",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "R5.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "原生复制私钥与对应 PEM 一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -364,22 +493,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rsa-key-generator-pre.md",
-      "post": "docs/v1/reviews/rsa-key-generator-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/rsa-key-generator/README.md"
+      "docs/v1/evidence/macos/rsa-key-generator/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -388,18 +518,43 @@
         "artifact": "docs/v1/evidence/macos/rsa-key-generator/README.md"
       }
     },
-    "assertions": {
-      "R6.1": {
+    "assertions": [
+      {
+        "id": "R6.1",
         "check": "800 中文深色单列",
         "status": "PASSED"
       },
-      "R6.2": {
+      {
+        "id": "R6.2",
         "check": "1280 英文浅色双列",
         "status": "PASSED"
       },
-      "R6.3": {
+      {
+        "id": "R6.3",
         "check": "自动增高与滚动",
         "status": "PASSED"
+      }
+    ],
+    "acceptanceTarget": "tool.rsa-key-generator",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "窄窗单列，宽窗双列，适应语言和主题",
+      "equivalence": "tools/rsa.rs 等价维护，仅核原有消费。默认宽窗 layout 校验双列布局，英文浅色见原验收",
+      "open": [],
+      "proof": {
+        "R6.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "800 窄窗 layout 实测单列布局，中文深色见原验收",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "R6.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "默认宽窗 layout 校验双列布局，英文浅色见原验收",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   }

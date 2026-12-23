@@ -29,22 +29,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-file-info-pre.md",
-      "post": "docs/v1/reviews/tools-file-info-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/file-info/README.md"
+      "docs/v1/evidence/macos/file-info/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -53,21 +54,46 @@
         "artifact": "docs/v1/evidence/macos/file-info/README.md"
       }
     },
-    "assertions": {
-      "FI01.1": {
+    "assertions": [
+      {
+        "id": "FI01.1",
         "check": "1200 英文浅色目录、图标与标题",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI01.2": {
+      {
+        "id": "FI01.2",
         "check": "800 中文深色搜索卡片与提示",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI01.3": {
+      {
+        "id": "FI01.3",
         "check": "收藏回首页后从收藏重开",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.FileInfo",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "从工具目录和收藏重开同一文件信息入口",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 FI01.3「收藏回首页后从收藏重开」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "FI01.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI01.1「1200 英文浅色目录、图标与标题」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "FI01.3": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI01.3「收藏回首页后从收藏重开」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -101,22 +127,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-file-info-pre.md",
-      "post": "docs/v1/reviews/tools-file-info-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/file-info/README.md"
+      "docs/v1/evidence/macos/file-info/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -125,26 +152,52 @@
         "artifact": "docs/v1/evidence/macos/file-info/README.md"
       }
     },
-    "assertions": {
-      "FI02.1": {
+    "assertions": [
+      {
+        "id": "FI02.1",
         "check": "系统单文件选择并产生结果",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI02.2": {
+      {
+        "id": "FI02.2",
         "check": "回滚后取消面板保留结果",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI02.3": {
+      {
+        "id": "FI02.3",
         "check": "主区多项拖入仅取首个，结果区替换",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI02.4": {
+      {
+        "id": "FI02.4",
         "check": "相同成功路径不重读",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.FileInfo",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "单选文件后展示结果，取消选择保留上一结果",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 FI02.2「回滚后取消面板保留结果」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "FI02.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI02.1「系统单文件选择并产生结果」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "FI02.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI02.2「回滚后取消面板保留结果」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -178,22 +231,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-file-info-pre.md",
-      "post": "docs/v1/reviews/tools-file-info-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/file-info/README.md"
+      "docs/v1/evidence/macos/file-info/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -202,21 +256,46 @@
         "artifact": "docs/v1/evidence/macos/file-info/README.md"
       }
     },
-    "assertions": {
-      "FI03.1": {
+    "assertions": [
+      {
+        "id": "FI03.1",
         "check": "路径、字节与四组本地 ISO 和原始毫秒",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI03.2": {
+      {
+        "id": "FI03.2",
         "check": "空文件及 256.25 KB",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI03.3": {
+      {
+        "id": "FI03.3",
         "check": "缺失清旧、同路径恢复与目录保留属性",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.FileInfo",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "显示文件路径大小和时间，缺失文件不沿用旧属性",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 FI03.3「缺失清旧、同路径恢复与目录保留属性」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "FI03.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI03.1「路径、字节与四组本地 ISO 和原始毫秒」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "FI03.3": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI03.3「缺失清旧、同路径恢复与目录保留属性」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -250,22 +329,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-file-info-pre.md",
-      "post": "docs/v1/reviews/tools-file-info-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/file-info/README.md"
+      "docs/v1/evidence/macos/file-info/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -274,26 +354,52 @@
         "artifact": "docs/v1/evidence/macos/file-info/README.md"
       }
     },
-    "assertions": {
-      "FI04.1": {
+    "assertions": [
+      {
+        "id": "FI04.1",
         "check": "abc 和空文件五项与独立实现相同",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI04.2": {
+      {
+        "id": "FI04.2",
         "check": "262400 字节跨块摘要及源字节不变",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI04.3": {
+      {
+        "id": "FI04.3",
         "check": "符号链接、替换、删除、无权限、FIFO",
         "status": "PASSED",
         "level": "Rust + AppKit / macOS"
       },
-      "FI04.4": {
+      {
+        "id": "FI04.4",
         "check": "长行完整选择复制",
         "status": "PASSED",
         "level": "AppKit + NSPasteboard"
+      }
+    ],
+    "acceptanceTarget": "tool.FileInfo",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "显示五种文件摘要，跨块读取不改变源文件",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 FI04.2「262400 字节跨块摘要及源字节不变」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "FI04.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI04.1「abc 和空文件五项与独立实现相同」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "FI04.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI04.2「262400 字节跨块摘要及源字节不变」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -327,22 +433,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-file-info-pre.md",
-      "post": "docs/v1/reviews/tools-file-info-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/file-info/README.md"
+      "docs/v1/evidence/macos/file-info/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -351,21 +458,46 @@
         "artifact": "docs/v1/evidence/macos/file-info/README.md"
       }
     },
-    "assertions": {
-      "FI05.1": {
+    "assertions": [
+      {
+        "id": "FI05.1",
         "check": "完成滚底、回滚看属性与重选",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI05.2": {
+      {
+        "id": "FI05.2",
         "check": "128 MiB 转空文件、退出重开无旧结果",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "FI05.3": {
+      {
+        "id": "FI05.3",
         "check": "任务取消、过期和 shutdown",
         "status": "PASSED",
         "level": "Rust / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.FileInfo",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "完成后可滚动查看结果，换文件和退出重开隔离旧结果",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 FI05.2「128 MiB 转空文件、退出重开无旧结果」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "FI05.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI05.1「完成滚底、回滚看属性与重选」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "FI05.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 FI05.2「128 MiB 转空文件、退出重开无旧结果」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   }

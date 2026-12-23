@@ -300,11 +300,10 @@ exit $?
 
     #[cfg(unix)]
     pub fn owns_group_member(&self, pid: u32) -> bool {
-        // SAFETY: getpgid only queries a process identity. A positive group here
-        // is bound to our own child, whose PID cannot be reused before reaping.
         self.private_group
             && pid > 0
             && i32::try_from(pid)
+                // SAFETY: getpgid only queries a checked positive PID.
                 .is_ok_and(|id| unsafe { libc::getpgid(id) } == self.child.id() as libc::pid_t)
     }
 

@@ -132,11 +132,12 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-image-compress-pre.md",
-      "post": "docs/v1/reviews/tools-image-compress-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tools-image-compress/README.md"
+      "docs/v1/evidence/macos/tools-image-compress/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -147,12 +148,12 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -161,7 +162,33 @@
         "status": "RESOLVED",
         "resolution": "目录和源身份核验、独立结果及备份覆写。IMG-UI-07 关闭覆盖时同路径自动生成带编号的副本"
       }
-    ]
+    ],
+    "acceptanceTarget": "tool.ImageCompress",
+    "assertions": {
+      "image-compress.batch.forward": "PASSED",
+      "image-compress.batch.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "按选择的文件和目录批量处理，应用保存与备份设置并隔离失败项",
+      "equivalence": "application/composition.rs 等价维护，仅核原有消费。坏文件不阻止独立项，原图尺寸保留，覆盖备份字节测试通过",
+      "open": [],
+      "proof": {
+        "image-compress.batch.forward": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "私有目录两份 64×32 图分别输出 32×16",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "image-compress.batch.reverse": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "坏文件不阻止独立项，原图尺寸保留，覆盖备份字节测试通过",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "image-compress.settings",

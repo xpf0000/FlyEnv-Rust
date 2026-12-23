@@ -109,7 +109,10 @@ impl Panel {
         }
         o.mark_initialized()?;
         let _ = self.owner.set(o);
-        Ok(self.owner.get().unwrap())
+        Ok(self
+            .owner
+            .get()
+            .ok_or_else(|| Error::new("internal", "Missing pgAdmin owner"))?)
     }
     fn phase(&self, phase: &'static str, error: Option<String>) -> Result<()> {
         *lock(&self.state)? = Status {
@@ -163,7 +166,10 @@ impl Panel {
             if target()? != requested {
                 return Err(Error::new("superseded", "Running PostgreSQL changed"));
             }
-            let result = flight.get().unwrap().clone();
+            let result = flight
+                .get()
+                .ok_or_else(|| Error::new("internal", "Missing pgAdmin result"))?
+                .clone();
             if result.is_ok() {
                 confirm_listener()?;
             }

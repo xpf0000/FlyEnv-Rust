@@ -35,20 +35,21 @@
       "linux": "N/A"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-json-pre.md",
-      "post": "docs/v1/reviews/tools-json-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tools-json.md"
+      "docs/v1/evidence/macos/tools-json.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "reviewDecisions": {
       "pre": {
-        "reviewer": "json_source_review (independent agent)",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "json_source_review (independent agent)",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -78,6 +79,32 @@
         "command": "PATH=\"$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$HOME/.cargo/bin:$HOME/.local/bin:$PATH\" python3 -B tests/ui/verify-tools-json.py --screenshots-dir /tmp/flyenv-json-minify-final",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tools-json.md"
+      }
+    },
+    "acceptanceTarget": "tool.JsonParse",
+    "assertions": {
+      "tools.json-converter.forward": "PASSED",
+      "tools.json-converter.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "按当前标签转换和排序输入，失败及切换标签不覆盖其他草稿",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。取消打开后第二标签保留，切回原标签可见先前草稿",
+      "open": [],
+      "proof": {
+        "tools.json-converter.forward": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "800 实窗完成排序、格式化、压缩和切换标签",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "tools.json-converter.reverse": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "取消打开后第二标签保留，切回原标签可见先前草稿",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   }

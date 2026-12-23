@@ -922,15 +922,15 @@ pub(crate) fn register(
                 .is_chinese();
             let store = dns_sites.clone();
             let snapshot = Mutex::new(None);
-            let source = root.join("hosts/host.json");
+            let hosts = root.join("hosts");
+            let source = hosts.join("host.json");
             let names: flyenv_dns::Sites = Arc::new(move || {
                 let mut cache = lock(&snapshot)?;
                 if !source.is_symlink() && !source.try_exists()? {
                     *cache = None;
                     return Ok(Arc::default());
                 }
-                let checked =
-                    flyenv_core::files::checked_private_file(&source, source.parent().unwrap())?;
+                let checked = flyenv_core::files::checked_private_file(&source, &hosts)?;
                 let stamp = flyenv_platform::version_cache::Fingerprint::read(&checked)?;
                 if let Some((id, names)) = &*cache
                     && id == &stamp

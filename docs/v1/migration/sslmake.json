@@ -182,22 +182,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-ssl-pre.md",
-      "post": "docs/v1/reviews/tools-ssl-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/sslmake/README.md"
+      "docs/v1/evidence/macos/sslmake/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -206,21 +207,46 @@
         "artifact": "docs/v1/evidence/macos/sslmake/README.md"
       }
     },
-    "assertions": {
-      "SSL3.1": {
+    "assertions": [
+      {
+        "id": "SSL3.1",
         "check": "新建根与叶九文件、命名和权限",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL3.2": {
+      {
+        "id": "SSL3.2",
         "check": "链、钥证、公钥位数、签名与有效期",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL3.3": {
+      {
+        "id": "SSL3.3",
         "check": "critical、用途、SAN 顺序及回环",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "acceptanceTarget": "tool.SSLMake",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "在选定目录生成根与叶文件，证书链和对应文件匹配",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 SSL3.2「链、钥证、公钥位数、签名与有效期」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "SSL3.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 SSL3.1「新建根与叶九文件、命名和权限」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "SSL3.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 SSL3.2「链、钥证、公钥位数、签名与有效期」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -256,22 +282,23 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tools-ssl-pre.md",
-      "post": "docs/v1/reviews/tools-ssl-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
-      "docs/v1/evidence/macos/sslmake/README.md"
+      "docs/v1/evidence/macos/sslmake/README.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -280,21 +307,46 @@
         "artifact": "docs/v1/evidence/macos/sslmake/README.md"
       }
     },
-    "assertions": {
-      "SSL4.1": {
+    "assertions": [
+      {
+        "id": "SSL4.1",
         "check": "跨目录复用、仅变 srl、四项新文件",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL4.2": {
+      {
+        "id": "SSL4.2",
         "check": "无效目录无输出，复位重试",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL4.3": {
+      {
+        "id": "SSL4.3",
         "check": "危险输入、链接、冲突、错配、锁与恢复",
         "status": "PASSED",
         "level": "Rust macOS filesystem and OpenSSL"
+      }
+    ],
+    "acceptanceTarget": "tool.SSLMake",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "复用既有根并在指定位置生成叶证书，无效目录不产出结果",
+      "equivalence": "tools/lib.rs 等价维护，仅核原有消费。比对 SSL4.2「无效目录无输出，复位重试」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+      "open": [],
+      "proof": {
+        "SSL4.1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 SSL4.1「跨目录复用、仅变 srl、四项新文件」调用入口与工具分发保持一致",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "SSL4.2": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "比对 SSL4.2「无效目录无输出，复位重试」实现与基线逐字节相同，未经过修改的自定义工具写入路径",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
       }
     }
   },

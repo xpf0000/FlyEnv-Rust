@@ -26,23 +26,24 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/apache-delta-pre.md",
-      "post": "docs/v1/reviews/apache-delta-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/review",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [],
     "evidence": [
       "docs/v1/evidence/macos/apache-delta/README.md",
-      "docs/v1/evidence/macos/apache-service.md"
+      "docs/v1/evidence/macos/apache-service.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -58,6 +59,28 @@
       "unexpected": "PASSED",
       "service.transition": "PASSED",
       "diagnostics.stderr": "PASSED"
+    },
+    "acceptanceTarget": "module.apache",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "前台实例实际响应 HTTP，启动早退只报告本轮诊断，保留独立实例",
+      "equivalence": "apache/service.rs 等价维护，仅核原有消费。ordinary_row 检查本轮 stderr 与早退码，旧记录没有冒充启动结果",
+      "open": [],
+      "proof": {
+        "S1": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "双 httpd 前台实例独立响应 HTTP，站点根父目录仍由原路径推导",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        },
+        "diagnostics.stderr": {
+          "artifact": "docs/v1/evidence/macos/ohmyrust.md",
+          "quote": "ordinary_row 检查本轮 stderr 与早退码，旧记录没有冒充启动结果",
+          "revision": "7aff9358d9e872255e9445b9286ea4763c99712c",
+          "result": "PASSED"
+        }
+      }
     }
   },
   {

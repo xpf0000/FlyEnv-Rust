@@ -21,17 +21,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rustfs-pre.md",
-      "post": "docs/v1/reviews/rustfs-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -62,6 +62,30 @@
       "RFS.ui.frame": "PASSED",
       "RFS.ui.controls": "PASSED",
       "RFS.ui.extras": "PASSED"
+    },
+    "acceptanceTarget": "module.rustfs",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "主窗缩放后常用配置按可用宽度排列，服务表横滚保留固定操作列",
+      "equivalence": "module.rustfs 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "RFS.ui.frame": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "Common 同一 CONFIG 输入，中文暗色 800 与 1440、英文浅色 1200 整窗分别 2、4、3 列。另测窄窗详情往返、1440 折叠还原。",
+          "revision": "a1e579b2696c10ed8e8e4acdbf1f5fce1b272f84",
+          "result": "CLOSED",
+          "impact": "RFS.ui.frame 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "RFS.ui.controls": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "窄窗横滚后 alias 位移超过 20 点，操作与控制列位移均小于 2 点。选中行可见完整 RustFS 宽字标。Common 的 20 个复选框各出现一次。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.ui.controls 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -85,17 +109,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rustfs-pre.md",
-      "post": "docs/v1/reviews/rustfs-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -135,6 +159,30 @@
       "RFS.tasks.owner": "PASSED",
       "RFS.tasks.partial": "PASSED",
       "RFS.cache.restart": "PASSED"
+    },
+    "acceptanceTarget": "module.rustfs",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "静态版本按选定行下载安装，跨进程重新枚举时仅重探发生变化的成功项",
+      "equivalence": "module.rustfs 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "RFS.versions.change": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "无归档缓存下载官方 1.0.7，收据 SHA-256 为 4b8c7cf0…0813f。删除返回再取消仍有收据，确认 Force Delete 后目录消失。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.versions.change 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "RFS.cache.restart": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "独立子进程三次均枚举两个测试版本，累计 --version 执行数依次 [1,1]、[1,1]、[2,1]，仅替换的预览版重探。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.cache.restart 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -160,17 +208,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rustfs-pre.md",
-      "post": "docs/v1/reviews/rustfs-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -200,6 +248,30 @@
       "RFS.config.persist": "PASSED",
       "RFS.files.write": "PASSED",
       "RFS.files.collision": "PASSED"
+    },
+    "acceptanceTarget": "module.rustfs",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "导入与另存采用当前草稿，覆盖取消保持目标内容，显式保存前不改原文件",
+      "equivalence": "module.rustfs 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "RFS.files.write": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "真实导入含 ap-south-1 的草稿并另存 rustfs-custom.conf，读回等于导入字节，原配置在显式保存前不变。document 另验同目录及跨目录导出。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.files.write 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "RFS.files.collision": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "同名覆盖先取消保留 protected，确认替换后仅目标更新。后端拒绝受管配置、软链、目录与缺父目录，失败未遗留暂存。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.files.collision 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -227,17 +299,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rustfs-pre.md",
-      "post": "docs/v1/reviews/rustfs-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -268,6 +340,30 @@
       "RFS.core.failure": "PASSED",
       "RFS.panels.native": "PASSED",
       "RFS.volume.object": "PASSED"
+    },
+    "acceptanceTarget": "module.rustfs",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "数据卷按版本选择并保留，取消不改原目标，目录身份变化不得误用替换卷",
+      "equivalence": "module.rustfs 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "RFS.panels.native": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "选择数据卷连续取消两次后确认，落盘 dev/inode 与所选一致，81311 在该卷运行。配置打开和另存各两次取消，再次打开核对目录。Finder 核验选中配置与日志。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.panels.native 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "RFS.core.failure": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "a666d213 前重开会跟随替换软链。storage 回归现拒绝跳转、同名新 inode、第二安装目录、probe 与被替换的 bin，拒绝时原设置字节不变，重新选择可用。",
+          "revision": "a666d213d0ecedd659177de6bf371bbf977866e3",
+          "result": "CLOSED",
+          "impact": "RFS.core.failure 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -293,17 +389,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rustfs-pre.md",
-      "post": "docs/v1/reviews/rustfs-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-scroll-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -337,6 +433,30 @@
       "RFS.config.effective": "PASSED",
       "RFS.logs.rotate": "PASSED",
       "RFS.console.browser": "PASSED"
+    },
+    "acceptanceTarget": "module.rustfs",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "服务按配置监听并可访问，目标配置无效导致切换失败时保持既有服务可用",
+      "equivalence": "module.rustfs 的 ConfigScrollbar 回执更新，仅核原验收行为",
+      "open": [],
+      "proof": {
+        "RFS.service.direct": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "失效偏好首开直接点行启动，PID 79009 独占 52087、52088，server . 的 cwd 为默认卷，健康、认证 S3 与 Console 可用，停机后两端口关闭。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.service.direct 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        },
+        "RFS.config.effective": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "运行时将 RUSTFS_ADDRESS 改为 bad:port，切换失败原进程继续监听。还原后切换，实际 52346、52347 与认证读取均成功。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "RFS.config.effective 的既有实现未变，配置滚动条实窗三帧距底均为 100 pt，仅更新共享探针摘要。"
+        }
+      }
     }
   },
   {
@@ -363,17 +483,17 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rustfs-pre.md",
-      "post": "docs/v1/reviews/rustfs-post.md"
+      "pre": "docs/v1/reviews/ohmyrust-pre.md",
+      "post": "docs/v1/reviews/ohmyrust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "pre-ohmyrust-independent"
       },
       "post": {
-        "reviewer": "/root/post",
-        "result": "APPROVED"
+        "result": "APPROVED",
+        "reviewer": "post-ohmyrust-independent"
       }
     },
     "findings": [
@@ -390,7 +510,8 @@
       "docs/v1/evidence/macos/original/rustfs/README.md",
       "docs/v1/evidence/macos/rustfs-upstream.md",
       "docs/v1/evidence/macos/rustfs.md",
-      "docs/v1/evidence/macos/rustfs-delta.md"
+      "docs/v1/evidence/macos/rustfs-delta.md",
+      "docs/v1/evidence/macos/ohmyrust.md"
     ],
     "platformRuns": {
       "macos": {
@@ -403,6 +524,30 @@
       "RFS.core.scope": "PASSED",
       "RFS.service.consumers": "PASSED",
       "RFS.wire.contract": "PASSED"
+    },
+    "acceptanceTarget": "module.rustfs",
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "服务实际响应组控及托盘操作，专属操作按登记参数执行",
+      "equivalence": "application/composition.rs 等价维护，仅核原有消费。未更改 RustFS 注册参数或序列化逻辑",
+      "open": [],
+      "proof": {
+        "RFS.service.consumers": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "组控指定 1.0.7 启动 77025，保留预览版选择，侧栏停机。侧栏启动 77930 后托盘停止并释放 51930、51931。真实 MCP 指定版本重启 78707 → 78729，未改偏好。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "进程组查询仅移动注释，组控与托盘路由均未改变"
+        },
+        "RFS.wire.contract": {
+          "artifact": "docs/v1/evidence/macos/rustfs-delta.md",
+          "quote": "check-wire 自测匹配 82 个 DTO/枚举及 603 个方法。RustFS 实际 getDataDir 和 webUrl 样本，伪造 setDataDir 与附加参数均被拒绝。",
+          "revision": "fcbf11b25ff31f99a4234f2e92413fb41f747f27",
+          "result": "CLOSED",
+          "impact": "未更改 RustFS 注册参数或序列化逻辑"
+        }
+      }
     }
   }
 ]
