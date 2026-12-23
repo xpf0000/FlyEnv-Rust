@@ -182,7 +182,7 @@ macOS 的 `corrupt_static` 单测和 `tests/ui/verify-caddy-static.py` 需要联
 
 ### 验证 FrankenPHP 内置 PHP 与 Caddy 共存
 
-准备两个可执行的 FrankenPHP 版本和一个 Caddy。设置 FLYENV_TEST_FRANKENPHP_BINS（两个完整路径用冒号分隔）及 FLYENV_TEST_CADDY_BIN。运行 `cargo test --locked -p flyenv-application --test frankenphp_service -- --ignored --nocapture`。正常窗口流程为 `python3 tests/ui/verify-frankenphp.py --frankenphp /path/to/first/frankenphp /path/to/second/frankenphp`，可附加 `--screenshots-dir`。测试创建私有项目、应用目录和两个回环监听。实际版本和原版适配范围见[服务验收](v1/evidence/macos/frankenphp-service.md)。
+准备两版可执行文件，使用独立的 FLYENV_POC_HOME。运行 `cargo test --locked -p flyenv-application --test franken_catalog` 及 `python3 -B tests/ui/verify-franken-native.py --frankenphp /path/to/first/frankenphp /path/to/second/frankenphp --mode service --screenshots-dir OUTPUT`。按需单独使用 narrow、group、tray、restart、default、static 或 download。download 会访问真实目录和发布文件，安装与删除只在临时根。原生面板需要已解锁且具备辅助功能权限的会话。两套 Caddy、FrankenPHP、FPM 和证书的环境变量、其他定向命令及限制见[验收记录](v1/evidence/macos/frankenphp-native.md)。
 
 ### 验证 Typesense 本地索引
 

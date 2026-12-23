@@ -96,7 +96,7 @@
         "tests/ui/verify-rustfs-delta.py",
         "controls"
       ],
-      "sha256": "42d9b185d0a838d7d5e7c5349e7f47d26cc8d8cb9f15f977c6afbc3da70c3391",
+      "sha256": "69cae0b3a674630ee3ef2e0a0a04848b7f572ba0b43988649f2ee2c8ab0607a7",
       "exitCode": 0
     }
   }

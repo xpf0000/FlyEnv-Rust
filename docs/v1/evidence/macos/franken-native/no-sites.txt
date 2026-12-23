@@ -1,0 +1,16 @@
+macOS arm64, isolated empty vhost directory. Corresponding source c39c72dfa6bbfcd61c65fae29231b99460e8bc7c.
+Executable from ~/Library/PhpWebStudy/app/frankenphp/<version>/frankenphp, launch cwd executable parent.
+Per case TemporaryDirectory d. Environment HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, TMPDIR, PHPRC, PHP_INI_SCAN_DIR=d, LC_ALL=C, PATH=/usr/bin:/bin.
+Source case renders static/tmpl/frankenphp.Caddyfile with ##LOG_FILE##=d/frankenphp.log and ##VHOST-DIR##=d/sites, including the original import line. No source changes.
+JSON case starts from the rendered source. Adapt via frankenphp adapt --config d/Caddyfile and set admin.disabled=true in the resulting JSON.
+Launch frankenphp run --config <file> --pidfile d/engine.pid in both cases. At 2.5 s check liveness and PID receipt, terminate this test child if still running.
+Isolated CLI comparison only. The Vue app and Fork IPC are not part of this comparison.
+1.12.2 source early exit -11
+1.12.2 json alive pid receipt True
+1.10.1 source alive pid receipt True
+1.10.1 json alive pid receipt True
+Native at cccd8ee6fdd3e2cf4f100303cc3d9dc18681541e, empty-site first start from installed 1.12.2 row.
+Operation failed · FrankenPHP <selected 1.12.2 executable> on : FrankenPHP exited (exit status: 139)
+See empty-exit139.png. The failure also occurred with unmodified source configuration in the independent CLI run. This comparison does not establish a cause or stable reproduction.
+A separate sidebar start with a private HTTP site on 1.12.2 also failed before running (5f5a4b7f). The startup error stream showed “flyenv-project: line 13: 1494 Segmentation fault: 11”. A run with an explicit num_threads 2 in the copied private template reached HTTP 61998, PID 2424, then stopped via the tray. This does not prove that the directive eliminates the upstream crash.
+At a826c4f0 the empty-site scenario was tested on 1.10.1 via --mode default --alternate. Both PID files read 3546, no TCP listener, executable parent cwd. SIGTERM triggered one dismissible error. Reconfiguring a private loopback site and retrying reached PID 3680 at port 62059.

@@ -1,0 +1,11 @@
+
+running 1 test
+15 releases, selected https://github.com/php/frankenphp/releases/download/v1.10.1/frankenphp-mac-arm64
+request cancel at 2742 bytes of Some(165189032)
+Cancelled at 2742 bytes of Some(165189032)
+Installed at 165189032 bytes of Some(165189032)
+1.10.1 components {"caddy": "2.10.2", "php": "8.4.16"}
+confirmed removal cleared binary and retained cache
+test franken_release::tests::live_cancel_retry_and_remove ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 20.25s

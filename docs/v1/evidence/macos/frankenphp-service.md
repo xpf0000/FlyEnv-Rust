@@ -1,5 +1,7 @@
 # FrankenPHP 内置 PHP 服务验收
 
+> 历史服务批次及已移除脚本仅用于追溯，不作本轮门禁。当前范围见[单目标记录](../../modules/frankenphp-service.md)。
+
 macOS arm64，原版基线、窗口操作及历史见[固定源前审](../../reviews/frankenphp-service-pre.md)。适用于两套已有 Unix 可执行文件。测试使用独立应用目录、回环高端口和产品自己生成的 PHP 页面。
 
 ## 产品后端

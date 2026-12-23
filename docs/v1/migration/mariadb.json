@@ -32,8 +32,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/mariadb-pre.md",
-      "post": "docs/v1/reviews/mariadb-post.md"
+      "pre": "docs/v1/reviews/frankenphp-composition-pre.md",
+      "post": "docs/v1/reviews/frankenphp-composition-post.md"
     },
     "reviewDecisions": {
       "pre": {
@@ -81,18 +81,49 @@
         "scope": "注册、显隐、托盘和启动组入口、旧 safe 偏好映射",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mariadb.md"
+      },
+      {
+        "id": "mariadb.entry.composition.registration",
+        "scope": "MariaDB 在 MySQL 之前，独立导航和开关均可见，进入后五页齐全",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/frankenphp-composition.md"
+      },
+      {
+        "id": "mariadb.entry.composition.isolation",
+        "scope": "切到 FrankenPHP 后无慢日志页，返回后慢日志页恢复且未混入 FrankenPHP 日志页",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/frankenphp-composition.md"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/mariadb.md",
       "docs/v1/evidence/macos/mariadb-management.md",
-      "docs/v1/evidence/macos/mariadb-ui/README.md"
+      "docs/v1/evidence/macos/mariadb-ui/README.md",
+      "docs/v1/evidence/macos/frankenphp-composition.md"
     ],
     "platformRuns": {
       "macos": {
         "command": "python3 -B tests/ui/verify-mysql.py /tmp/maria-ui-proof/management --mariadb /opt/homebrew/opt/mariadb/bin/mariadbd --scenario management --php \"$HOME/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm\"",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/mariadb-ui/README.md"
+      }
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "MariaDB 以 mariadb 在 dataBaseServer 按排序值 7 注册一次，保留服务和托盘标记，侧栏开关绑定本项且独立于导航",
+      "open": [],
+      "proof": {
+        "mariadb.entry.composition.registration": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-composition.md",
+          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
+          "quote": "MariaDB 在 MySQL 之前，独立导航和开关均可见，进入后五页齐全"
+        },
+        "mariadb.entry.composition.isolation": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-composition.md",
+          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
+          "quote": "切到 FrankenPHP 后无慢日志页，返回后慢日志页恢复且未混入 FrankenPHP 日志页"
+        }
       }
     }
   },

@@ -117,7 +117,7 @@
 | Apache | [PARTIAL · macOS arm64](modules/apache.md) 前台服务、双日志及原版完整默认文件已验，30/42 断言通过，导入确认失败，11 项未验。[实测与复现](evidence/macos/apache-delta/README.md) |
 | Caddy | **COMPLETE — Caddy macOS V1**。三个行为、34 个断言通过。已对齐原版默认文件、恢复草稿和站点导入。两版本实测及独立后审通过。静态下载错误已接入全局提示，限流解除后损坏缓存及卸载复测通过。[报告](acceptance/module.caddy.json) · [证据](evidence/macos/caddy-delta.md) |
 | Caddy 与 FrankenPHP Site | 正常窗口已登记独立 HTTP 端口并实际运行两种服务。两套组合验证 FPM、嵌入 SAPI、同端口不同域名、代理查询串、失败保留原 PID 和指定 ID 日志的重试清理。运行态逐站链接已通过两个普通窗口的冲突和重开验证。旧数值 PHP 版本按可信列表恢复唯一匹配，歧义保留原进程与旧记录，旧 FrankenPHP 端口表单继承通过实拍。两组真实引擎与两个普通窗口已验证 HTTPS、私有 CA、用户证书、别名、端口冲突和安全回滚。系统信任、低端口和自定义旧模板待验。[HTTP](evidence/macos/caddy-sites-http.md) · [HTTPS](evidence/macos/caddy-sites-tls.md) · [TLS 独立后审](reviews/caddy-sites-tls-post.md) |
-| FrankenPHP | 正常窗口切换真实 1.10.1 和 1.12.2，显示内嵌 PHP 与 Caddy 版本。已验证 PHP SAPI、PID、两版本日志、配置预检、重开和关闭回收，另一个真实 Caddy 启动期间不受影响。静态发行、低端口、Site 和 TLS 待验。[双版本实测](evidence/macos/frankenphp-service.md) · [独立后审](reviews/frankenphp-service-post.md) |
+| FrankenPHP | [PARTIAL · macOS arm64](modules/frankenphp-service.md) · 静态下载、两版实窗、配置换代、托盘和组控已测。1.12.2 偶发 139，真实 brew 依赖升级未授权，启动保护和 Host 兼容未闭合。[证据](evidence/macos/frankenphp-native.md) |
 | RabbitMQ | 4.3.5 正常窗口、四个私有监听、持久队列和重开已通过。独立复跑验证子进程退出原因、cookie 权限预检保留原 PID、日志同名轮转冲突和先停 BEAM 再回收 EPMD。冷扫需一对私有进程，热扫及应用重开均无新增进程。第二发行版和安装流程待验。[实测](evidence/macos/rabbitmq-service.md) · [独立后审](reviews/rabbitmq-service-post.md) |
 | Mailpit | VERIFIED · macOS arm64，5 项行为、35 条断言通过。静态安装、Brew 隔离 PTY、服务与消费入口、配置交接和日志已验收。新配置沿用原版全接口绑定。[报告与边界](modules/mailpit-service.md) |
 | Meilisearch | 两个正常窗口运行真实 1.51.0 与 1.24.0，切换独立索引、按版本读日志并跨进程搜索。真实 AppContext 验证认证、占用新端口保留旧服务与错误版本目录拒绝。后审复现的同值目录遮罩和无效日志级别已修正，独立两版本复验确认索引、原文配置与在线 PID 保持。软件源、外部目录和完整常用配置待验。[窗口与后端](evidence/macos/meilisearch-service.md) |

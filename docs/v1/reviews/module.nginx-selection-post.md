@@ -30,7 +30,7 @@ module.rs 只增只读操作，Store 未改组启动绑定、停止检查和失�
 
 逐条核对 selection.md 和 service.json 的四条双向断言。identity-sources-log 对应 verify-package-sources.py 读取旧三字段偏好，浏览 Brew 与 MacPorts 再切回版本页，文件内容与原始序列化文本相同。identity-table 两次实窗通过。认可上述两项 macOS arm64 行为，保留无历史身份及 Finder 标题匹配的边界。
 
-PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 83933752754a41e5b995ca4f69fef5d2d83c8e2376a1482df8e2f647eb651bf2
+PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 6a0bdad4faef775d573200cbef555b001f37b1fc97d266d5ff8f7ce300a19aa3
 
 PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED fe76630952b4e8acd9def5732617b77d85a1c8e4af8f07e1c30c5d5562a9e281
 
@@ -64,3 +64,7 @@ cache.restart nginx.goal.scan.reverse 核对 fd793df 同根重开及实际探测
 ## 32d035eb 发现与偏好增量
 
 dfinalunit 覆盖默认候选和显式根优先级。d-legacy 实窗只使用 PhpWebStudy 的目标程序，未出现 FlyEnv 副本及卸载隔离副本，结束后文件仍在。检查扫描在运行版本命令前过滤隔离目录。备注、选择和命令偏好仍取私有 state 的父目录，未迁移或覆盖原 PoC 配置。同版本排序继续保留原私有包的权重。
+
+## FrankenPHP 共享实现增量复核
+
+7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。

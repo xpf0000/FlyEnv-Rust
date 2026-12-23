@@ -173,19 +173,19 @@ PARITY tool.EncryptDecryptText ENC-01 post-ohmyrust-independent APPROVED a053832
 
 PARITY tool.EncryptDecryptText ENC-02 post-ohmyrust-independent APPROVED 95481e169d290440f907b42d8e22ef70fa60de6fb67696b3006054803005cf54
 
-PARITY module.neo4j NEO5 post-ohmyrust-independent APPROVED bcbca2a272eb546ff76f8c5daffd9c3d8c76a9676687f860d871aa13cf75c5c4
+PARITY module.neo4j NEO5 post-ohmyrust-independent APPROVED 7550d94d088c01a0b52c44c48806160224bfe0315d8a7ae90f2102d896737de0
 
-PARITY module.rustfs RFS6 post-ohmyrust-independent APPROVED d6688c21b71ea824033aa1a5c2fabe6bbe029dc29099afb608343e51ca63fcb5
+PARITY module.rustfs RFS6 post-ohmyrust-independent APPROVED d8bae4b681aa7b314b6a4b320b52e52fb96adf56ba92f1e2d1fa14f34d9c184c
 
 PARITY module.apache apache.foreground-service post-ohmyrust-independent APPROVED df350d7d5fda416093f45a84f6233e804c67ff1481eaef792080aa69ec9e8b4a
 
-PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED a26032d32f04e32183262e8397721b5df6677c3d647c3f07005a8abbfbc05cee
+PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED 69254740c8c546eeffba562e13594c14bc977b899908acdab6ac98ac93ed11c0
 
-PARITY tool.ImageCompress image-compress.batch post-ohmyrust-independent APPROVED f032b6ae075bb697235c1c24b4714dcdf18a6c264a9a7dbeabc9278db86934d2
+PARITY tool.ImageCompress image-compress.batch post-ohmyrust-independent APPROVED ba1a73eeea8976f343a71f58a3808cf9960f802047441b4f57c17528bbe55398
 
 PARITY module.mongodb mongodb.dbgate post-ohmyrust-independent APPROVED b5b08d8b63c86609c44ac1c4ee81526c5b1656ac982117bcc82a435f1e4d4f14
 
-PARITY module.postgresql postgresql.pgadmin-companion post-ohmyrust-independent APPROVED 401d0ed126688a37ebcfe929349946e36047c69052d77f4957bfba5c82f473cd
+PARITY module.postgresql postgresql.pgadmin-companion post-ohmyrust-independent APPROVED 9cfc5a8813c69c820d4439f6dc28c0064c9e66343938cc101be628677b1bee21
 
 PARITY tool.FileInfo tool.FileInfo.FI01 post-ohmyrust-independent APPROVED 492defaa631cdf38527b5175b364e46407c34772effd66aae65d5273fab74dc4
 
@@ -227,26 +227,30 @@ PARITY tool.rsa-key-generator tool.rsa-key-generator.R6 post-ohmyrust-independen
 
 PARITY tool.JsonParse tools.json-converter post-ohmyrust-independent APPROVED 20e93bdcaa73d872dc94d1d1967006fe1a890ea447224a5165dd7a1888f3ae49
 
-PARITY module.neo4j NEO1 post-ohmyrust-independent APPROVED aeacf1c6ab1c567b4f9a107f7cfaef9f06b8b5a71c351f6793981c21622d2543
+PARITY module.neo4j NEO1 post-ohmyrust-independent APPROVED a22dbbbea82cce5817110844ace459e5cad4fe8b51f89c9082b0689721a63e9a
 
-PARITY module.neo4j NEO2 post-ohmyrust-independent APPROVED 5f4fde0c052c9a5cb8c41eb5b04ee3a311ca344e1c3827a3350469125d909254
+PARITY module.neo4j NEO2 post-ohmyrust-independent APPROVED 033fb14eaf58622210bad58ed0a125bf36c96abb7748d3bb64de1d3bd3a87707
 
-PARITY module.neo4j NEO3 post-ohmyrust-independent APPROVED 1c62ebeb222ea4da3a31bf7f68f236ba1fb91973143a6407d65badfceba28149
+PARITY module.neo4j NEO3 post-ohmyrust-independent APPROVED e771d7cc33ef508820f06fa0c7fa21b00a2cde63bfb6f32030d7c56d5dc42acd
 
-PARITY module.neo4j NEO4 post-ohmyrust-independent APPROVED 88abc0851961c28c9c9786abb4bd1f7c6d288b98e24a90909667c236b589da3e
+PARITY module.neo4j NEO4 post-ohmyrust-independent APPROVED 7536c63216c7789543c215c69b512d3d29a84f56d950d542eed962ad39eec551
 
-PARITY module.neo4j NEO6 post-ohmyrust-independent APPROVED ca54c50de882f0cef75a538cb63426e47fcc9e2eb5af85d3865f9379c2b369ef
+PARITY module.neo4j NEO6 post-ohmyrust-independent APPROVED 459740f21f8088e7b6e327576055c1c022e1379b2a1e7fb300f38e975019d99e
 
-PARITY module.rustfs RFS1 post-ohmyrust-independent APPROVED 7d52e62434d429df94bfb9ef6ad184a0fd5a05a87a13693d94e3b10c8abcf2b5
+PARITY module.rustfs RFS1 post-ohmyrust-independent APPROVED af0c902143bc3241bae8beae34b720348df4c07a2073be0c5227fb653c498a2f
 
-PARITY module.rustfs RFS2 post-ohmyrust-independent APPROVED de341574e842d2cff1e86f85a349818c52c62060a7353a32e69d48dd6af641de
+PARITY module.rustfs RFS2 post-ohmyrust-independent APPROVED 8cf3daca888faa4ea28ab10dd0338ee68a335b16a0faaa1e5e27607e8fd86605
 
-PARITY module.rustfs RFS3 post-ohmyrust-independent APPROVED 595efab109ebd4dd3e5232d7c564e638e00d23d1a30668ff748c922cef6e6ef0
+PARITY module.rustfs RFS3 post-ohmyrust-independent APPROVED 9d58c596416998d1ccfb80da9f623e94d53b19cf1ebedcb32ac87b94d93f52e0
 
-PARITY module.rustfs RFS4 post-ohmyrust-independent APPROVED 5f8d7f0de019cb5d250a9342ec20f07d8b16c28e428587b79e5a621cb1dbb25c
+PARITY module.rustfs RFS4 post-ohmyrust-independent APPROVED 7fc9d87800732b4864bb22783d18771203e0491e393bd9cd3199d62106724b46
 
-PARITY module.rustfs RFS5 post-ohmyrust-independent APPROVED ce3282a0a83d391b0194efa3c98997154f60cd080683d393f8dd7d05fbb4616c
+PARITY module.rustfs RFS5 post-ohmyrust-independent APPROVED 8a6badfb55c66c4520e40a8b63f76821cf3e96729c92cac0f73c39a0e66b3ed0
 
 ## 9b6fae8d · 原版静态安装复核
 
 post-ohmyrust-independent 复核 Caddy、ClickHouse、Mailpit、MinIO、Neo4j、Nginx、RustFS 七份探针。9b6fae8d 更新 StaticVersions 对外部安装的断言，要求不再显示 Unmanaged，且卸载按钮禁用。逐份对照 mprobe 日志，两例均成功。回执仅更新该探针摘要，独立重算一致。caddy.consumers、NEO1–6、RFS1–6 原业务实现与证据不变，复签仅覆盖共享探针变化。原版目录例外由对应模块声明，未放宽这三个模块的删除权限。未据此认定重新运行其完整工作流。
+
+## FrankenPHP 共享实现增量复核
+
+7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。

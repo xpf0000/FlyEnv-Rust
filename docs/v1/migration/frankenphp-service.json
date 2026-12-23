@@ -1,22 +1,18 @@
 [
   {
-    "id": "frankenphp.foreground-service",
-    "owner": "FrankenPHP / separate Caddy engine and embedded PHP process",
+    "id": "frankenphp.entry",
+    "owner": "FrankenPHP / root",
     "source": [
-      "src/fork/module/FrankenPHP/index.ts",
-      "src/render/components/FrankenPHP/Index.vue",
-      "src/render/components/FrankenPHP/Logs.vue"
+      "src/render/components/FrankenPHP/Index.vue"
     ],
     "implementation": [
-      "crates/modules/caddy/src/service.rs",
-      "crates/modules/caddy/src/runtime.rs",
-      "src/modules/FrankenPHP/Module.tsx"
+      "src/modules/FrankenPHP/Module.tsx",
+      "src/components/ServiceManager/Index.tsx"
     ],
     "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
     "depends": [
-      "three verified engine versions",
-      "exact owned PHP and HTTP readiness",
-      "separate Caddy lifecycle"
+      "主窗、侧栏、服务表选中与备注、空状态及页面重开"
     ],
     "strategy": "ADAPT",
     "status": "IN_PROGRESS",
@@ -25,19 +21,554 @@
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-franken-native.py --frankenphp \"$HOME\"/Library/PhpWebStudy/app/frankenphp/*/frankenphp --screenshots-dir OUTPUT --mode narrow",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
     "reviews": {
       "pre": "docs/v1/reviews/frankenphp-service-pre.md",
       "post": "docs/v1/reviews/frankenphp-service-post.md"
     },
-    "evidence": [
-      "docs/v1/evidence/macos/frankenphp-service.md"
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "打开目录的 Finder 实际对象、图标色差和完整焦点链待核"
+      }
     ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.entry.forward": "PASSED",
+      "frankenphp.entry.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "四页、无版本初始页、选择与行菜单已接入",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "打开目录的 Finder 实际对象、图标色差和完整焦点链待核"
+      ],
+      "proof": {
+        "frankenphp.entry.forward": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
+          "quote": "无安装时自动显示 Static，日志无选择不创建编辑器，未写 Caddyfile"
+        },
+        "frankenphp.entry.reverse": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
+          "quote": "800 宽横滚保持操作列，菜单顺序为打开、PATH、别名，Esc 后回到原行"
+        }
+      }
+    }
+  },
+  {
+    "id": "frankenphp.discovery",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/fork/module/FrankenPHP/index.ts"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/discovery.rs",
+      "crates/modules/caddy/src/frankenphp.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "安装表、当前版本、组启动及托盘的真实二进制身份"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-frankenphp.py --frankenphp FRANKENPHP_1101 FRANKENPHP_1122 --screenshots-dir OUTPUT",
+        "command": "cargo test --locked -p flyenv-application --test franken_catalog",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/frankenphp-service.md"
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
       }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "三字段解析较严格，部分输出及失败行展示仍待对照"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.discovery.forward": "PASSED",
+      "frankenphp.discovery.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "按文件身份缓存三版本并重探失败项",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "三字段解析较严格，部分输出及失败行展示仍待对照"
+      ],
+      "proof": {
+        "frankenphp.discovery.forward": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "cccd8ee6fdd3e2cf4f100303cc3d9dc18681541e",
+          "quote": "首次非零后恢复可识别 1.12.2，重开命中，文件替换后得到 1.12.3"
+        },
+        "frankenphp.discovery.reverse": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
+          "quote": "重复目录与 stderr 样本调用计数依次 1、2、2、3，实窗外部及同版受管行并存"
+        }
+      }
+    }
+  },
+  {
+    "id": "frankenphp.catalog",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/render/components/FrankenPHP/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/franken_release.rs",
+      "crates/modules/caddy/src/packages.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "版本管理来源切换、加载失败与重开"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-franken-native.py --frankenphp \"$HOME\"/Library/PhpWebStudy/app/frankenphp/*/frankenphp --screenshots-dir OUTPUT --mode download",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "错误目录来源拒绝，断网、刷新请求次数与原版差异待测"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.catalog.forward": "PASSED",
+      "frankenphp.catalog.reverse": "NOT_RUN"
+    },
+    "parity": {
+      "actual": "mac arm 目录、Static 和 Homebrew、发布链接",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "错误目录来源拒绝，断网、刷新请求次数与原版差异待测"
+      ],
+      "proof": {
+        "frankenphp.catalog.forward": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
+          "quote": "实窗真实目录首项 1.14.2，Homebrew 返回 1.13.6，无 Port 入口"
+        }
+      }
+    }
+  },
+  {
+    "id": "frankenphp.static",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/fork/module/FrankenPHP/index.ts"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/franken_release.rs",
+      "crates/modules/caddy/src/packages.rs",
+      "crates/core/src/download/managed_zip.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "静态安装进度、失败清理、卸载和已安装列表刷新"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-franken-native.py --frankenphp \"$HOME\"/Library/PhpWebStudy/app/frankenphp/*/frankenphp --screenshots-dir OUTPUT --mode download",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "受保护缓存拒绝，普通缓存准备失败的目标重下与清理仍待核"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.static.forward": "PASSED",
+      "frankenphp.static.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "无扩展缓存、单文件分段复制、0755、按安装身份移除",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "受保护缓存拒绝，普通缓存准备失败的目标重下与清理仍待核"
+      ],
+      "proof": {
+        "frankenphp.static.forward": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "5f5a4b7f44ffc447895936422fa77e5e71a98817",
+          "quote": "实窗跨页取消未发布，重试下载 1.14.2，0755，确认卸载保留缓存"
+        },
+        "frankenphp.static.reverse": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "5f5a4b7f44ffc447895936422fa77e5e71a98817",
+          "quote": "带硬链接缓存报错未增加代次，解除后离线安装，不继承 quarantine，外部同版保留"
+        }
+      }
+    }
+  },
+  {
+    "id": "frankenphp.brew",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/fork/module/FrankenPHP/index.ts"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/discovery.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "Homebrew 查询、安装升级卸载、终端任务取消和关闭"
+    ],
+    "strategy": "ADAPT",
+    "status": "BLOCKED",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test franken_catalog",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "自动添加与查询次数有差异，真实安装涉及升级既有依赖，未执行"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.brew.forward": "BLOCKED",
+      "frankenphp.brew.reverse": "BLOCKED"
+    },
+    "parity": {
+      "actual": "查询真实单配方，显式添加 tap，PTY 按任务操作",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "自动添加与查询次数有差异，真实安装涉及升级既有依赖，未执行"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "frankenphp.config",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/render/components/FrankenPHP/Config.vue"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/document.rs",
+      "crates/modules/caddy/src/runtime.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "配置页、首次启动、恢复默认、导入导出与运行中保存"
+    ],
+    "strategy": "ADAPT",
+    "status": "BLOCKED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-franken-native.py --frankenphp \"$HOME\"/Library/PhpWebStudy/app/frankenphp/*/frankenphp --screenshots-dir OUTPUT --mode restart",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "既有预检会在写入前拒绝无效配置，与原版顺序不同"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.config.forward": "PASSED",
+      "frankenphp.config.reverse": "BLOCKED"
+    },
+    "parity": {
+      "actual": "延迟创建两份模板，保存校验和运行中换代",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "既有预检会在写入前拒绝无效配置，与原版顺序不同"
+      ],
+      "proof": {
+        "frankenphp.config.forward": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
+          "quote": "还原默认草稿不动现有响应，保存新根后 62026 从 PID 2954 换至 3161"
+        }
+      }
+    }
+  },
+  {
+    "id": "frankenphp.logs",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/render/components/FrankenPHP/Logs.vue"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/frankenphp.rs",
+      "crates/modules/caddy/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "日志页、启动追加、文件枚举和历史日志保护"
+    ],
+    "strategy": "ADAPT",
+    "status": "BLOCKED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-franken-native.py --frankenphp \"$HOME\"/Library/PhpWebStudy/app/frankenphp/*/frankenphp --screenshots-dir OUTPUT --mode service",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "root 只读文件改名及失败恢复未实测，链接保护保留"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.logs.forward": "PASSED",
+      "frankenphp.logs.reverse": "BLOCKED"
+    },
+    "parity": {
+      "actual": "版本分流、清空与轮转，旧日志不提权",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "root 只读文件改名及失败恢复未实测，链接保护保留"
+      ],
+      "proof": {
+        "frankenphp.logs.forward": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "cccd8ee6fdd3e2cf4f100303cc3d9dc18681541e",
+          "quote": "实窗分别读取 8.5.5 和 8.4.16 的输出与错误，轮转后取消保持新文件，确认清空当前通道并保留轮转旧档"
+        }
+      }
+    }
+  },
+  {
+    "id": "frankenphp.foreground-service",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/fork/module/FrankenPHP/index.ts"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/service.rs",
+      "crates/modules/caddy/src/runtime.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "服务行、侧栏、托盘、分组、重启、退出和跨引擎隔离"
+    ],
+    "strategy": "ADAPT",
+    "status": "BLOCKED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-franken-native.py --frankenphp \"$HOME\"/Library/PhpWebStudy/app/frankenphp/*/frankenphp --screenshots-dir OUTPUT --mode default --alternate",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "早退 139，停旧顺序、额外 PID、监听和 worker 等保护未签结"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.foreground-service.forward": "BLOCKED",
+      "frankenphp.foreground-service.reverse": "BLOCKED"
+    },
+    "parity": {
+      "actual": "两秒下限，保留私有 JSON、进程身份及有监听时的就绪检查",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "早退 139，停旧顺序、额外 PID、监听和 worker 等保护未签结"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "frankenphp.sites",
+    "owner": "FrankenPHP / root",
+    "source": [
+      "src/fork/module/FrankenPHP/Host.ts"
+    ],
+    "implementation": [
+      "src/modules/FrankenPHP/Module.tsx",
+      "crates/modules/caddy/src/runtime.rs",
+      "crates/modules/caddy/src/document.rs"
+    ],
+    "acceptance": "docs/v1/modules/frankenphp-service.md",
+    "acceptanceTarget": "module.frankenphp",
+    "depends": [
+      "Host、TLS、站点日志、模板、MCP 上下文及独立端口"
+    ],
+    "strategy": "ADAPT",
+    "status": "BLOCKED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked -p flyenv-application --test host_sites caddy_and_frankenphp -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/frankenphp-service-pre.md",
+      "post": "docs/v1/reviews/frankenphp-service-post.md"
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "issue": "原版按 ID 补缺、旧端口回落、用户模板及清理与现行 Host 所有权差异未闭合"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/frankenphp-native.md"
+    ],
+    "assertions": {
+      "frankenphp.sites.forward": "BLOCKED",
+      "frankenphp.sites.reverse": "BLOCKED"
+    },
+    "parity": {
+      "actual": "按引擎组织站点，删除导入时尊重用户原文，兼容旧 storage",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "原版按 ID 补缺、旧端口回落、用户模板及清理与现行 Host 所有权差异未闭合"
+      ],
+      "proof": {}
     }
   }
 ]

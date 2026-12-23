@@ -123,7 +123,7 @@ Reviewer /root/review。对照固定原版 c39c72df、前审、5259fc88 后工�
 - E7。抽屉恢复启动按钮，过渡控件消失，两次失败都未留下服务 PID。没有更改 MySQL 的服务代码。
 - 动画时间过程以共享 ToastMotion 的 mm2 探针为据。每 32 ms 读取原生值，在同一错误和成功通道分别验证进场和退场的中间值、时长、目标与完成状态。MySQL 实窗验证承载位置、关闭及失败恢复。pg2 另验处理中消息与错误并存。堆叠移动和减少动态效果仅代码复核。未重打发行包。
 
-PARITY module.mysql mysql.entry /root/post APPROVED ee563853cbd1572bdeee84c1af06d6ec02d8f644779bd3efe9bfe3759f68175d
+PARITY module.mysql mysql.entry /root/post APPROVED 53e579ef65f7c29fe721222b5cd86f6bb323c4ef9408d32f5c30e4b042540c87
 
 ## MacPorts 成功查询的提醒增量
 
@@ -142,3 +142,7 @@ PARITY module.mysql mysql.packages /root/post APPROVED 711031959642d4d95d7e57be7
 ## mysql.entry · 提示图标复核
 
 /root/post 核对 7f899f66 至 a18827a0。原版 c39c72df 的 Element.ts 启用关闭按钮，style/index.scss 对状态图标和关闭按钮设置 align-self: center。公共 MessageLayer 改用方形 SVG，保留抽屉宿主、关闭回调、计时和动画。核对[实窗截图](../evidence/macos/module.nginx/toast-icons.md)与 iview 原件一致，双行错误、成功、处理中均居中。itest 两例通过，普通提示和独立任务图标、关闭按钮均为 16 pt，纵向中心差小于 1 pt。ilog 验证正式日志清空失败与重试。MySQL 入口未变，本轮未重跑服务。
+
+## FrankenPHP 共享实现增量复核
+
+7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。

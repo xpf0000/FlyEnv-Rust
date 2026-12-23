@@ -190,7 +190,7 @@ post-nginx-independent 核对原版 Base.installSoft、Nginx._installSoftHandle�
 - nginx.goal.cache-retry。cache-extra2 覆盖五种失败。替换缓存或把父目录改为外链时抓取计数为零，外部文件不变。回环响应声明 1024 字节只返回 partial，生产流写入器报 network，无半包。新包无效与坏缓存重取后仍无效均只抓取一次，完整归档保留，暂存回收。cache-green 实测截断重取。沿用本地权限、取消及身份保护，不把本地失败当作损坏。
 - nginx.goal.install。cache-green 实际传输 16384 字节后取消，重试下载 1825696 字节，重扫、启动及 HTTP 成功。结合 held、static7 及完整命令记录核实取消重试和两版程序。原版缓存解包成功后不再核实程序，Rust 保留发布保护。cache-extra2 对合法但缺程序包误期望 io，按 shared/error.rs 映射修正后 cache-extra3 实测 missing，未发布，缓存原文不变。
 
-PARITY module.nginx nginx.goal.cache-retry post-nginx-independent APPROVED d2680c230d911f343f9384977d6093a1cdbd3fde9902fa5d0362b44423635932
+PARITY module.nginx nginx.goal.cache-retry post-nginx-independent APPROVED 6537ee845889ffdf3b52a7a3b31b4c82ded91d6ec108d3011376c4cba5aecb23
 
 PARITY module.nginx nginx.goal.install post-nginx-independent APPROVED 22050ce84a37570265df24ade508ec2a194263c113af8f7d6c70b34df05ae53e
 
@@ -215,3 +215,7 @@ d5284d11 至 99191fd4 [全局提示](../evidence/macos/module.nginx/global-toast
 ed55bffa [工具栏](../evidence/macos/module.nginx/config-toolbar.md)见 module.nginx-window-post.md。
 
 a18827a0 [提示图标](../evidence/macos/module.nginx/toast-icons.md)。按 c39c72df 居中，三图、itest、ilog 通过。
+
+## FrankenPHP 共享实现增量复核
+
+7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。

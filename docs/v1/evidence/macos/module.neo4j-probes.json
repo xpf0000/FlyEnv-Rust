@@ -96,7 +96,7 @@
         "tests/ui/verify-neo4j-delta.py",
         "frames"
       ],
-      "sha256": "75e0b818ef2a1d409a527ebe10c5de68502082b4e485ebe7b6355b8505bdac6d",
+      "sha256": "193f2765deed42291722c033ab2d881851b4fea71397d8044cb08a76f2022323",
       "exitCode": 0
     }
   }

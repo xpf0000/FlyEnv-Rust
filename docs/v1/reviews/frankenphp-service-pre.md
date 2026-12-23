@@ -1,5 +1,7 @@
 # FrankenPHP 服务、版本和配置前审
 
+> 历史服务批次及已移除脚本仅用于追溯，不作本轮门禁。当前范围见[单目标记录](../modules/frankenphp-service.md)。
+
 原版基线 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。Rust 基线 cc90ec3。两套现有 macOS arm64 安装都能从空数据目录启动并实际解释 PHP。
 
 | 原版入口与证据 | 首段核对和后续范围 |
