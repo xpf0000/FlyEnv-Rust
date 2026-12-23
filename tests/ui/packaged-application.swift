@@ -53,12 +53,15 @@ let qdrantFixture: URL? = {
     let file = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
     let base = file.deletingLastPathComponent()
     switch CommandLine.arguments[3] {
+    case "import-private-config" where file.lastPathComponent == "Nginx-Input.conf",
+         "export-private-config" where file.lastPathComponent == "Nginx-Export":
+        return isPrivateFixture(base, prefix: "flyenv-nginx-panel-") ? base : nil
     case "import-private-config" where file.lastPathComponent == "Legacy.conf":
         return isPrivateFixture(base, prefix: "flyenv-apache-delta-") ? base : nil
     case "export-private-config" where file.lastPathComponent == "Apache-Export":
         return isPrivateFixture(base, prefix: "flyenv-apache-delta-") ? base : nil
     case "cancel-open-panel", "cancel-save-panel":
-        return isPrivateFixture(file, prefix: "flyenv-apache-delta-") ? file : nil
+        return isPrivateFixture(file, prefix: "flyenv-apache-delta-") || isPrivateFixture(file, prefix: "flyenv-nginx-panel-") ? file : nil
     case "import-private-config" where file.lastPathComponent == "Input.yaml",
          "export-private-config" where file.lastPathComponent == "Qdrant-Export":
         return isPrivateFixture(base, prefix: "qd-delta-") ? base : nil
