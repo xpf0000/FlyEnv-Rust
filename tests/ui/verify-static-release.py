@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSIONS = ("1.28.0", "1.27.4")
@@ -56,7 +57,15 @@ await app.screenshot({json.dumps(str(screenshots / "static-narrow.png"))})"""
         for version in VERSIONS:
             directory = packages / f"nginx-{version}"
             receipt = json.loads((directory / ".flyenv-install.json").read_text())
-            assert receipt["version"] == version and len(receipt["sha256"]) == 64
+            # The current receipt identifies the catalog asset by version and URL.
+            # Legacy receipts additionally carried the archive digest.
+            assert receipt["version"] == version
+            asset = urlsplit(receipt["url"])
+            assert asset.scheme == "https" and asset.hostname == "github.com"
+            assert asset.path.startswith("/jingjingxyk/build-static-nginx/releases/download/")
+            assert asset.path.endswith(f"/nginx-{version}-macos-arm64.tar.xz")
+            if "sha256" in receipt:
+                assert len(receipt["sha256"]) == 64 and len(bytes.fromhex(receipt["sha256"])) == 32
             probe = subprocess.run([directory / "sbin/nginx", "-v"], capture_output=True, check=True)
             assert f"nginx/{version}" in (probe.stdout + probe.stderr).decode()
         version = VERSIONS[0]

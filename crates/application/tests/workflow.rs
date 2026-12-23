@@ -712,3 +712,51 @@ fn macos_factory_and_legacy_startup() {
         old
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires a locally installed nginx"]
+fn factory_mime_types_are_effective() {
+    let temp = tempdir().unwrap();
+    let b = TestClient::open(temp.path().into()).unwrap();
+    let bin = call(&b, "scan", Value::Null)[0]["bin"].clone();
+    let port = available();
+    let config = call(&b, "configRead", json!({}));
+    let web = temp.path().join("www");
+    fs::create_dir(&web).unwrap();
+    for file in ["style.css", "unknown.flyenv"] {
+        fs::write(web.join(file), "mime sample").unwrap();
+    }
+    let text = config["text"].as_str().unwrap().replacen(
+        "http {",
+        &format!(
+            "http {{\n    server {{ listen 127.0.0.1:{port}; root \"{}\"; }}",
+            web.display()
+        ),
+        1,
+    );
+    call(
+        &b,
+        "configSave",
+        json!({"revision":config["revision"],"text":text}),
+    );
+    assert_eq!(call(&b, "start", json!({"bin":bin}))["state"], "running");
+    for (file, mime) in [
+        ("style.css", "text/css"),
+        ("unknown.flyenv", "application/octet-stream"),
+    ] {
+        let mut socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        write!(socket, "GET /{file} HTTP/1.0\r\nHost: localhost\r\n\r\n").unwrap();
+        let mut response = String::new();
+        socket.read_to_string(&mut response).unwrap();
+        assert!(
+            response.contains(&format!("Content-Type: {mime}\r\n")),
+            "{response}"
+        );
+        assert!(response.ends_with("mime sample"));
+    }
+    call(&b, "stop", json!({"bin":bin}));
+}

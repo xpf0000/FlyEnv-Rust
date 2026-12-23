@@ -13,60 +13,121 @@ struct Http<'a> {
 }
 
 fn inspect(text: &str) -> Option<Http<'_>> {
+    // Quotes and escapes can hide block delimiters, comments or semicolons.
+    let mut quote = None;
+    let mut escaped = false;
+    let mut comment = false;
+    let mut variable = false;
     let mut depth = 0usize;
-    let mut offset = 0;
+    let mut start = 0;
     let mut inside = false;
     let mut http = None;
-    for raw in text.split_inclusive('\n') {
-        offset += raw.len();
-        let line = raw.split('#').next()?.trim();
-        if line.is_empty() {
-            continue;
-        }
-        if line == "}" {
-            depth = depth.checked_sub(1)?;
-            if depth == 0 {
-                inside = false;
+    for (i, ch) in text.char_indices() {
+        if comment {
+            if ch == '\n' {
+                start = i + 1;
+                comment = false;
             }
             continue;
         }
-        let body = line.strip_suffix(['{', ';'])?.trim();
-        if body.contains(['{', '}', ';', '\\', '"', '\'']) {
-            return None;
+        if escaped {
+            escaped = false;
+            continue;
         }
-        if line.ends_with('{') {
-            if depth == 0 && body == "http" {
-                if http.is_some() {
+        if ch == '\\' {
+            escaped = true;
+            continue;
+        }
+        if let Some(end) = quote {
+            if ch == end {
+                quote = None;
+            }
+            continue;
+        }
+        if variable {
+            if ch == '}' {
+                variable = false;
+            } else if !ch.is_ascii_alphanumeric() && ch != '_' {
+                return None;
+            }
+            continue;
+        }
+        match ch {
+            '{' if text[..i].ends_with('$') => variable = true,
+            '"' | '\'' => quote = Some(ch),
+            '#' => {
+                if !text[start..i].trim().is_empty() {
                     return None;
                 }
-                inside = true;
-                http = Some(Http {
-                    offset,
-                    names: BTreeSet::new(),
-                    sites: false,
-                    other_include: false,
-                });
+                comment = true;
             }
-            depth += 1;
-        } else if inside && depth == 1 {
-            let block = http.as_mut()?;
-            let name = body.split_whitespace().next()?;
-            block.names.insert(name);
-            if name == "include" {
-                match body.strip_prefix(name)?.trim() {
-                    "flyenv-sites.conf" => block.sites = true,
-                    "mime.types" => (),
-                    _ => block.other_include = true,
+            '}' => {
+                if !text[start..i].trim().is_empty() {
+                    return None;
                 }
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    inside = false;
+                }
+                start = i + 1;
             }
+            '{' => {
+                if depth == 0 && text[start..i].trim() == "http" {
+                    if http.is_some() {
+                        return None;
+                    }
+                    inside = true;
+                    let rest = &text[i + 1..];
+                    let header = rest.split_once('\n').map(|(line, _)| line);
+                    let offset = header
+                        .filter(|line| line.trim().is_empty() || line.trim_start().starts_with('#'))
+                        .map_or(0, |line| i + 2 + line.len());
+                    http = Some(Http {
+                        offset,
+                        names: BTreeSet::new(),
+                        sites: false,
+                        other_include: false,
+                    });
+                }
+                depth += 1;
+                start = i + 1;
+            }
+            ';' => {
+                if inside && depth == 1 {
+                    let block = http.as_mut()?;
+                    let body = text[start..i].trim();
+                    let name = body.split_whitespace().next()?;
+                    block.names.insert(name);
+                    if name == "include" {
+                        match body.strip_prefix(name)?.trim() {
+                            "flyenv-sites.conf"
+                            | "\"flyenv-sites.conf\""
+                            | "'flyenv-sites.conf'" => block.sites = true,
+                            "mime.types" => (),
+                            _ => block.other_include = true,
+                        }
+                    }
+                }
+                start = i + 1;
+            }
+            _ => (),
         }
     }
-    if depth == 0 { http } else { None }
+    if depth == 0 && quote.is_none() && !escaped && !variable {
+        http
+    } else {
+        None
+    }
 }
 
 fn repaired(text: &str) -> Option<String> {
+    // The shared writer preserves a single line-ending convention. Avoid
+    // normalizing unrelated user edits when the old file mixes both.
+    if text.contains("\r\n") && text.replace("\r\n", "").contains('\n') {
+        return None;
+    }
     let http = inspect(text)?;
-    if http.other_include {
+    if http.offset == 0 || http.other_include {
         return None;
     }
     let newline = if text[..http.offset].ends_with("\r\n") {
@@ -116,11 +177,33 @@ fn legacy_paths_preserve_user_values_and_skip_ambiguous_configs() {
     assert_eq!(result.matches('\n').count(), result.matches("\r\n").count());
     assert_eq!(repaired(&result), None);
     for complex in [
+        "http {\r\n}\n",
         "http {\n",
         "http {\n}\nhttp {\n}\n",
         "http {\n include custom.conf;\n}",
         "http { proxy_temp_path p; }",
     ] {
         assert_eq!(repaired(complex), None);
+    }
+}
+
+#[test]
+fn restore_finds_only_direct_site_includes() {
+    for name in [
+        "flyenv-sites.conf",
+        "\"flyenv-sites.conf\"",
+        "'flyenv-sites.conf'",
+    ] {
+        let config = format!(
+            "http {{\n include {name}; # managed\n server {{ root /var/www/${{host}}; return 200 \"ok # }};\"; }}\n}}"
+        );
+        assert!(inspect(&config).is_some_and(|http| http.sites));
+    }
+    for text in [
+        "http { # include flyenv-sites.conf;\n}",
+        "http { server { include flyenv-sites.conf; } }",
+        "http { server { return 200 'include flyenv-sites.conf;'; } }",
+    ] {
+        assert!(!inspect(text).is_some_and(|http| http.sites));
     }
 }

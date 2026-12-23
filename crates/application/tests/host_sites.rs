@@ -23,7 +23,7 @@ fn with_base_listener(text: &str, port: u16) -> String {
         assert!(!text.contains("127.0.0.1:18088"));
         text.replacen(
             "http {",
-            &format!("http {{\n    server {{\n        listen 127.0.0.1:{port};\n        return 200;\n    }}"),
+            &format!("http {{\n    server {{ listen 127.0.0.1:{port}; return 200 \"ok\"; }}"),
             1,
         )
     } else {
@@ -1191,6 +1191,7 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         json!({
             "revision":config["revision"],
             "text":with_base_listener(config["text"].as_str().unwrap(), base_port)
+                .replace("include flyenv-sites.conf;", "include 'flyenv-sites.conf';")
         }),
     );
     assert_eq!(
