@@ -38,7 +38,7 @@ impl Plan {
             .tempdir_in(runtime_root)?;
         let original = directory.path().join("Caddyfile");
         let (mut content, storage_name, import) = module.runtime_input(text)?;
-        let sites = module.effective_sites(storage_name, import)?;
+        let sites = module.effective_sites(text, storage_name, import)?;
         let snapshots = tls::snapshot(&module.owner.path, &sites, module.engine.label())?;
         let site_revision = snapshots.revision;
         let storage = module.owner.path.join(storage_name);
@@ -155,12 +155,24 @@ impl CaddyModule {
     // path tokens when the application's data directory contains spaces.
     pub(super) fn effective_sites(
         &self,
+        text: &str,
         storage: &str,
         import: Option<usize>,
     ) -> Result<SiteConfiguration> {
-        // Pre-template configurations and FrankenPHP used implicit injection.
-        if storage == "ssl" && import.is_none() {
-            return Ok(SiteConfiguration::default());
+        // The old Native template injected sites without an import. Limit this
+        // compatibility path to its private storage block. Removing the wildcard
+        // from the FlyEnv template must remove the corresponding listeners.
+        if import.is_none() {
+            let implicit = match self.engine {
+                Engine::Caddy => storage != "ssl",
+                Engine::FrankenPhp => {
+                    let path = document::quote(&self.owner.path.join("storage"))?;
+                    text.contains(&format!("storage file_system {{\n  root {path}\n }}"))
+                }
+            };
+            if !implicit {
+                return Ok(SiteConfiguration::default());
+            }
         }
         self.registered_sites(import.is_some())
     }

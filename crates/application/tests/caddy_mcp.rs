@@ -65,7 +65,13 @@ impl Client {
                 let p = self.api("mcp.ext.pendingApproval", json!({}));
                 if let Some(prompt) = p.as_array().unwrap().first() {
                     assert_eq!(prompt["name"], name);
-                    assert!(prompt["detail"].as_str().unwrap().contains("flag: caddy"));
+                    let flag = args["flag"].as_str().unwrap();
+                    assert!(
+                        prompt["detail"]
+                            .as_str()
+                            .unwrap()
+                            .contains(&format!("flag: {flag}"))
+                    );
                     assert_eq!(
                         self.api(
                             "mcp.ext.answerApproval",
@@ -152,7 +158,9 @@ fn lifecycle() {
     let owner = c.root.join("caddy");
     assert_eq!(
         info["configFiles"],
-        json!(["Caddyfile"].map(|name| json!({"name":name,"exists":false,"path":owner.join(name)})))
+        json!(
+            ["Caddyfile"].map(|name| json!({"name":name,"exists":false,"path":owner.join(name)}))
+        )
     );
     assert_eq!(info["logFiles"][0]["path"], json!(owner.join("caddy.log")));
     let http = bind();
@@ -160,7 +168,10 @@ fn lifecycle() {
     let a = http.local_addr().unwrap();
 
     let current = c.api("caddy.configRead", json!({}));
-    c.api("caddy.configSave",json!({"revision":current["revision"],"text":caddy_fixture::http_site(&current, a.port())}));
+    c.api(
+        "caddy.configSave",
+        json!({"revision":current["revision"],"text":caddy_fixture::http_site(&current, a.port())}),
+    );
     drop(http);
     let mut last = Value::Null;
     for op in ["start_service", "restart_service"] {
@@ -192,4 +203,118 @@ fn lifecycle() {
     c.selected("stop_service");
     assert_eq!(c.selected("service_status")["running"], false);
     assert!(TcpStream::connect(a).is_err());
+}
+
+#[test]
+#[ignore = "FLYENV_CADDY_BIN points to a macOS FrankenPHP executable"]
+fn frankenphp_site() {
+    if isolated_child("frankenphp_site") {
+        return;
+    }
+    let c = Client::new();
+    let bin = source();
+    let dir = bin.parent().unwrap();
+    let rows = c.api("frankenphp.scan", json!({"dirs":[dir]}));
+    let row = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["bin"] == json!(bin))
+        .unwrap();
+    let version = &row["version"];
+    let args = json!({"flag":"frankenphp","version":version});
+    let invoke = |op| c.call(op, args.clone(), false);
+    c.api(
+        "frankenphpPreferences.save",
+        json!({"selected":bin,"dirs":[dir],"notes":{}}),
+    );
+    let info = invoke("get_service_exec_info");
+    assert_eq!(info["bin"], json!(bin));
+    assert_eq!(info["configFiles"][0]["exists"], false);
+    let config = c.api("frankenphp.configRead", json!({}));
+    let owner = c.root.join("frankenphp");
+    let original = fs::read(owner.join("Caddyfile.default")).unwrap();
+    assert_eq!(original, config["text"].as_str().unwrap().as_bytes());
+    assert!(!owner.join("www").exists());
+    for bad in [
+        json!({"text":"garbage","revision":config["revision"]}),
+        json!({"text":"#stale","revision":"old"}),
+    ] {
+        assert!(
+            c.app
+                .request("frankenphp.configSave", &bad.to_string())
+                .is_err()
+        );
+        assert_eq!(original, fs::read(owner.join("Caddyfile")).unwrap());
+    }
+    let document = c.root.join("project");
+    fs::create_dir(&document).unwrap();
+    fs::write(
+        document.join("probe.php"),
+        "<?php echo PHP_SAPI, '/', PHP_VERSION;",
+    )
+    .unwrap();
+    let socket = bind();
+    let addr = socket.local_addr().unwrap();
+    let http = bind().local_addr().unwrap().port();
+    drop(socket);
+    let base = c.api("hosts.ext.sites", json!({}));
+    let saved = c.api(
+        "hosts.ext.saveSite",
+        json!({"revision":base["revision"],"site":{
+            "name":"local.test","alias":"alias.test","root":document,
+            "httpPort":http,"httpsPort":0,"apachePort":0,"apacheHttpsPort":0,
+            "useSsl":false,"cert":"","key":"","phpBin":null,"caddyPort":0,"caddyHttpsPort":0,
+            "frankenphpPort":addr.port(),"frankenphpHttpsPort":0
+        }}),
+    );
+    assert!(saved["applyError"].is_null(), "{saved}");
+    let mut old = Value::Null;
+    for action in ["start_service", "restart_service"] {
+        invoke(action);
+        let status = invoke("service_status");
+        assert_eq!(status["runningVersions"], json!([version]));
+        let pid = c.api("frankenphp.status", json!({}))["pid"].clone();
+        assert!(pid.is_number() && pid != old);
+        old = pid;
+        let mut stream = TcpStream::connect(addr).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(6)))
+            .unwrap();
+        write!(
+            stream,
+            "GET /probe.php HTTP/1.0\r\nHost: alias.test\r\n\r\n"
+        )
+        .unwrap();
+        let reply = std::io::read_to_string(stream).unwrap();
+        let marker = format!("frankenphp/{}", row["components"]["php"].as_str().unwrap());
+        assert!(reply.contains(&marker), "{reply}");
+        println!("{action}: pid {old}, {addr} {marker}");
+    }
+    invoke("stop_service");
+    assert!(TcpStream::connect(addr).is_err());
+    let without_import = config["text"]
+        .as_str()
+        .unwrap()
+        .split_once("import \"")
+        .unwrap()
+        .0;
+    c.api(
+        "frankenphp.configSave",
+        json!({"text":without_import,"revision":config["revision"]}),
+    );
+    invoke("start_service");
+    assert!(
+        TcpStream::connect(addr).is_err(),
+        "disabled import still served the registered site"
+    );
+    invoke("stop_service");
+    assert_eq!(original, fs::read(owner.join("Caddyfile.default")).unwrap());
+    assert!(
+        invoke("get_service_exec_info")["logFiles"]
+            .as_array()
+            .unwrap()
+            .len()
+            >= 3
+    );
 }

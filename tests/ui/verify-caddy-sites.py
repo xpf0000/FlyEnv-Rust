@@ -130,8 +130,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
             )
             editor = f"{module}-config-editor"
             default = (home / module / "Caddyfile.default").read_text()
-            new_config = (default + f"\nhttp://127.0.0.1:{local_port} {{\n bind 127.0.0.1\n respond ready\n}}\n"
-                          if module == "caddy" else default.replace(":8181", f":{local_port}"))
+            new_config = default + f"\nhttp://127.0.0.1:{local_port} {{\n bind 127.0.0.1\n respond ready\n}}\n"
             steps(
                 f'await app.paste("id:{editor}",{{text:" "}})\nawait app.keyboard.press("mod+a")\n'
                 f'await app.paste("id:{editor}",{{text:{json.dumps(new_config)}}})\n'

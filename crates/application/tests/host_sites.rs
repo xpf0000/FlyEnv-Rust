@@ -899,7 +899,7 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
                 &format!("{module}.configSave"),
                 json!({
                     "revision": config["revision"],
-                    "text": if module == "caddy" { caddy_fixture::http_site(&config, new) } else { config["text"].as_str().unwrap().replace("8181", &new.to_string()) },
+                    "text": caddy_fixture::http_site(&config, new),
                 }),
             );
         }

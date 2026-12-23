@@ -120,7 +120,7 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
                 &app,
                 &format!("{engine}.configSave"),
                 json!({
-                    "revision":file["revision"], "text": if engine == "caddy" { caddy_fixture::http_site(&file,port) } else { file["text"].as_str().unwrap().replace("8181",&port.to_string()) }
+                    "revision":file["revision"], "text": caddy_fixture::http_site(&file,port)
                 }),
             );
         }

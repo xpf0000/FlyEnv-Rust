@@ -34,6 +34,9 @@ impl CaddyModule {
             files::checked_private_file(&main, root)?;
             return Ok(());
         }
+        if self.engine == Engine::FrankenPhp {
+            frankenphp::prepare_site_logs(self)?;
+        }
         let backup = root.join("Caddyfile.default");
         if backup.try_exists()? || backup.is_symlink() {
             files::checked_private_file(&backup, root)?;

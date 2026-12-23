@@ -37,7 +37,12 @@ impl Publisher for FrankenRelease {
     }
 
     fn catalog(cache: &Path) -> Result<Vec<String>> {
-        SOURCE.catalog(cache)
+        // Base._fetchOnlineVersion resolves transport failures with no rows.
+        // Keep invalid source identities and filesystem errors visible.
+        match SOURCE.catalog(cache) {
+            Err(error) if matches!(error.code, "network" | "catalog") => Ok(Vec::new()),
+            result => result,
+        }
     }
 
     fn valid(version: &str) -> bool {

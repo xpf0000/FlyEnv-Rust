@@ -90,7 +90,7 @@ impl CaddyModule {
             .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
         let file = self.config_file("Caddyfile")?;
         let (_, storage, import) = self.runtime_input(&file.text)?;
-        let sites = self.effective_sites(storage, import)?;
+        let sites = self.effective_sites(&file.text, storage, import)?;
         if !sites.tls.is_empty()
             && let Some(active) = lock(&self.runtime)?.as_ref()
         {
@@ -203,10 +203,9 @@ impl CaddyModule {
             }
             None => {
                 let streams = |kind| {
-                    super::output::open_append(
-                        &self.owner.path,
-                        &frankenphp::startup_name(&plan.version, kind)?,
-                    )
+                    let name = frankenphp::startup_name(&plan.version, kind)?;
+                    frankenphp::prepare_log(&self.owner.path, &name)?;
+                    super::output::open_append(&self.owner.path, &name)
                 };
                 (None, streams("out")?, streams("error")?)
             }
@@ -385,15 +384,18 @@ impl CaddyModule {
             return Ok(old);
         }
         if watched.is_none() {
+            let dir = self.vhosts()?;
+            let parent = dir
+                .parent()
+                .ok_or_else(|| Error::new("ownership", "Missing vhost parent"))?;
+            if parent.is_symlink() || dir.is_symlink() {
+                return Err(Error::new("ownership", "Linked Caddy vhost directory"));
+            }
+            fs::create_dir_all(dir)?;
+            if self.engine == Engine::FrankenPhp
+                && self.owner.path.join("Caddyfile").try_exists()?
             {
-                let dir = self.vhosts()?;
-                let parent = dir
-                    .parent()
-                    .ok_or_else(|| Error::new("ownership", "Missing vhost parent"))?;
-                if parent.is_symlink() || dir.is_symlink() {
-                    return Err(Error::new("ownership", "Linked Caddy vhost directory"));
-                }
-                fs::create_dir_all(dir)?;
+                frankenphp::prepare_site_logs(self)?;
             }
             self.ensure_config()?;
         }

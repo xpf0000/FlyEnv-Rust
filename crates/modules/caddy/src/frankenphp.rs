@@ -107,3 +107,67 @@ pub(super) fn existing_logs(
     }
     Ok(files)
 }
+
+// FlyEnv 96a8f0bf keeps legacy root-owned logs without changing their owner
+// or mode. Only operate inside the already assigned, writable parent.
+pub(super) fn prepare_log(root: &Path, name: &str) -> Result<()> {
+    use std::fs::{self, File};
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let path = root.join(name);
+    if !path.try_exists()? && !path.is_symlink() {
+        return Ok(());
+    }
+    flyenv_core::files::checked_private_file(&path, root)?;
+    let error = match File::options()
+        .append(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(&path)
+    {
+        Ok(_) => return Ok(()),
+        Err(error) => error,
+    };
+    let meta = path.symlink_metadata()?;
+    if error.kind() != std::io::ErrorKind::PermissionDenied
+        || !meta.is_file()
+        || meta.uid() != 0
+        || meta.nlink() != 1
+    {
+        return Err(error.into());
+    }
+    let backup = tempfile::Builder::new()
+        .prefix(&format!("{name}.previous-{}-", std::process::id()))
+        .tempfile_in(root)?
+        .into_temp_path();
+    let saved = backup.keep().map_err(|error| error.error)?;
+    if let Err(error) = fs::rename(&path, &saved) {
+        fs::remove_file(saved)?;
+        return Err(error.into());
+    }
+    File::options()
+        .create_new(true)
+        .write(true)
+        .mode(0o600)
+        .open(path)?;
+    Ok(())
+}
+
+pub(super) fn prepare_site_logs(module: &CaddyModule) -> Result<()> {
+    let directory = module.vhosts()?.with_file_name("logs");
+    if !directory.try_exists()? {
+        return Ok(());
+    }
+    if directory.canonicalize()? != directory {
+        return Err(Error::new("ownership", "Linked vhost log directory"));
+    }
+    for entry in std::fs::read_dir(&directory)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file()
+            && let Some(name) = entry.file_name().to_str()
+            && name.ends_with(".frankenphp.log")
+            && !name.contains(".previous-")
+        {
+            prepare_log(&directory, name)?;
+        }
+    }
+    Ok(())
+}

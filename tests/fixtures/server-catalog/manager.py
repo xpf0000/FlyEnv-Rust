@@ -16,7 +16,7 @@ if not args:
 with (root / "calls").open("a") as output:
     print(manager, *args, file=output)
 
-formulae = {"httpd": "2.4.65", "deno": "2.9.9", "r-nacos": "0.8.6", "hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
+formulae = {"dunglas/frankenphp/frankenphp": "1.12.2", "httpd": "2.4.65", "deno": "2.9.9", "r-nacos": "0.8.6", "hashicorp/tap/consul": "2.1.1", "etcd": "3.7.4", "nginx": "1.28.0", "redis": "8.2.2", "fixture/cache/redis@7": "7.4.7",
             "postgresql": "18.4", "postgresql@17": "17.10"}
 ports = {"apache2": ("2.4.64", "The extremely popular second version of the Apache http server"),
          "apache1": ("1.3.42", "Legacy Apache"),
@@ -34,10 +34,14 @@ def marker(name):
 if manager == "brew" and args[0] == "shellenv":
     print(f'export HOMEBREW_CELLAR="{root}/Cellar";')
 elif manager == "brew" and args == ["tap"]:
+    if (root / "franken-tapped").exists():
+        print("dunglas/frankenphp")
     if (root / "rnacos-tapped").exists():
         print("r-nacos/r-nacos")
     if (root / "tapped").exists():
         print("hashicorp/tap")
+elif manager == "brew" and args == ["tap", "dunglas/frankenphp"]:
+    (root / "franken-tapped").touch(exist_ok=False)
 elif manager == "brew" and args == ["tap", "hashicorp/tap"]:
     (root / "tapped").touch(exist_ok=False)
 elif manager == "brew" and args == ["tap", "r-nacos/r-nacos"]:
@@ -57,6 +61,11 @@ elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
     if args[3:] == ["r-nacos"] and (root / "rnacos-tapped").read_text() == "official":
         args[3] = "r-nacos/r-nacos/r-nacos"
         formulae[args[3]] = formulae["r-nacos"]
+    if args[3:] == ["frankenphp"]:
+        assert (root / "franken-tapped").is_file()
+        if (root / "untrusted").exists():
+            sys.exit("Refusing to load formula from untrusted tap dunglas/frankenphp")
+        args[3] = "dunglas/frankenphp/frankenphp"
     if args[3:] == ["consul"]:
         assert (root / "tapped").is_file()
         args[3] = "hashicorp/tap/consul"
