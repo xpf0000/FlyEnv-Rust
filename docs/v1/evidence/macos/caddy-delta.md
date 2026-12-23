@@ -25,8 +25,8 @@
 | CAD.service.direct | 18338d5f | PASSED | 首次进入不点选版本，从行内启动 2.11.2，lsof 和 ps 核 PID 46504 及可执行路径，真实回环 HTTP 正文匹配。 |
 | CAD.service.transition | 18338d5f | PASSED | 端口 52577 被测试进程占用时不抢占，释放后重试成功。InstalledRows 另验证只有目标行显示进度。 |
 | CAD.service.consumers | adb6b1d7 | PASSED | 新增首站直达 HTTP 200，冲突保留记录。启动组使用另一版本，侧栏及系统托盘可停机，MCP 经批准换代。 |
-| CAD.messages.error | 18338d5f | PASSED | 占端口只出现一个英文 message-error，距顶部 16，旧 notice-close 为零，截图核对位置和端口。 |
-| CAD.messages.lifetime | 18338d5f | PASSED | 首次失败 6200 ms 后自动消失，核收据后终止 PID 46532，意外退出通知手动关闭后不重弹，重试 PID 46602。 |
+| CAD.messages.error | 53af8bdb | PASSED | 下载失败只显示一条顶部居中的全局错误，距顶 16，旧 notice-close 为零，保留行内 Retry。 |
+| CAD.messages.lifetime | 53af8bdb | PASSED | 下载错误手动关闭后往返不重弹。重试后切至服务页仍可见，悬停移出并等待 6200 ms 后消失。 |
 | CAD.installations.first | 18338d5f | PASSED | 未预选且未点击时首个可用 2.11.2 已选中，失效路径也回退，另验有效选择重开。 |
 | CAD.installations.coexist | 7c7c98dd | PASSED | 两个实际版本 2.8.4 与 2.11.2 分别在 52453、52454 返回预期 HTTP 和访问日志，切换保留配置。 |
 | CAD.installations.path | b1fc0488 | PASSED | defaults 使用未追加 Caddy 目录的宿主 PATH，命中 PhpWebStudy/env/caddy/caddy。commands 另在私有 zsh 登录环境核对软链、别名和版本。 |
@@ -110,3 +110,9 @@ D1–D4 细化上述两个断言。冻结 macOS arm64 App.tsx，独立数据根�
 - D4　`python3 tests/ui/verify-caddy.py --restore-running --caddy BIN1 BIN2`，冻结 App.tsx 会话 51057，退出 0。恢复时仍是原 PID，主文件未动。保存后 PID 293 → 387、512 → 613，旧端口均拒绝连接，停止后两份文件一致。双窗常规用例首轮因热更新作废，隔离运行后 64590、64591 返回预期 HTTP，保存换进程，日志、停止、重开和切换通过。沿用既有外改和冲突证据，本轮另跑 caddy_service 的 watch、回滚、冲突和草稿边界。`node --experimental-transform-types --test tests/architecture/config-restarts.mjs` 四项通过，虚拟时钟验证 800ms、最多重试一次及取消。
 - L1／L2　架构、Caddy 局部 TS、Clippy -D warnings 通过。ohmyrust 90 分，零错误，布尔参数和 clone 密度两条警告。全仓 nsh check 仍报上述 Neo4j TS2339。首次轮转遇过滤项冲突，修正后两版默认保留五份、显式十份。caddy_mcp、caddy_sites_tls、frankenphp_service、host_sites 和 host_legacy_php 的相关真实用例通过。导入处理调整后补跑轮转、TLS 和站点用例通过。
 - 额外复测 `cargo test --locked -p flyenv-application --test caddy_service corrupt_static -- --ignored --nocapture` 在 GitHub v2.11.9 发布元数据处返回 403，剩余额度为 0，未进入配置步骤。额度恢复后可单跑此项。未改安装实现，沿用原先真实下载安装、损坏缓存修复和移除证据，本次网络请求不计通过。未重跑打包、Windows 或 Linux。
+
+## 静态下载错误提示 · 53af8bdb
+
+- 前审 /root/review 核对 c39c72df 的 Caddy/Index.vue、VersionManager/static/setup.ts、ModuleStaticItem.ts 和 fork/module/Base/index.ts。原版 installSoft 直接使用 row.url 或本地缓存，失败更新行状态。全局 toast 按用户反馈补齐。Rust 原有发布资产 ID 和 SHA-512 校验流程不变。下载任务仍归 StaticController，切页保留，终态解订阅。仅 Caddy 为受管静态操作指定 messageError。
+- macOS arm64，`python3 tests/ui/verify-caddy-static.py --failure-toast --screenshots-dir OUTPUT`。隔离目录预置版本列表，向本次窗口提供不可用的代理，实际触发 2.11.9 发布信息请求失败。此测试未模拟 GitHub 的 403 响应。首次 3500 ms 未消失，原因未单独确定。显式悬停移出并等待 6200 ms 后通过，App.tsx 会话 51270。[全局错误截图](caddy-delta/native/download-error.png)。未发布包。沿用 18338d5f 的服务占端口及退出提示证据。
+- /root/post 复核差异和窗口证据通过。Caddy 局部 TypeScript 和架构检查通过。GitHub 限流窗口结束后单跑上述 corrupt_static，真实下载、缓存修复、运行中移除通过，旧身份保留 PID 5822，确认后释放 51305。仍可能受 API 配额影响。

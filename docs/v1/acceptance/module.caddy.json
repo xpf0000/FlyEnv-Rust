@@ -141,8 +141,8 @@
       "behavior": "caddy.foreground-service",
       "assertion": "CAD.messages.error",
       "artifact": "docs/v1/evidence/macos/caddy-delta.md",
-      "revision": "18338d5f",
-      "quote": "占端口只出现一个英文 message-error，距顶部 16，旧 notice-close 为零，截图核对位置和端口。",
+      "revision": "53af8bdb",
+      "quote": "下载失败只显示一条顶部居中的全局错误，距顶 16，旧 notice-close 为零，保留行内 Retry。",
       "observed": {
         "visible": 1,
         "duplicates": 0,
@@ -155,8 +155,8 @@
       "behavior": "caddy.foreground-service",
       "assertion": "CAD.messages.lifetime",
       "artifact": "docs/v1/evidence/macos/caddy-delta.md",
-      "revision": "18338d5f",
-      "quote": "首次失败 6200 ms 后自动消失，核收据后终止 PID 46532，意外退出通知手动关闭后不重弹，重试 PID 46602。"
+      "revision": "53af8bdb",
+      "quote": "下载错误手动关闭后往返不重弹。重试后切至服务页仍可见，悬停移出并等待 6200 ms 后消失。"
     },
     "installations.first": {
       "result": "PASSED",
