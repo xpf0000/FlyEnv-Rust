@@ -10,6 +10,7 @@ struct Http<'a> {
     names: BTreeSet<&'a str>,
     sites: bool,
     other_include: bool,
+    has_user: bool,
 }
 
 fn inspect(text: &str) -> Option<Http<'_>> {
@@ -22,6 +23,7 @@ fn inspect(text: &str) -> Option<Http<'_>> {
     let mut start = 0;
     let mut inside = false;
     let mut http = None;
+    let mut has_user = false;
     for (i, ch) in text.char_indices() {
         if comment {
             if ch == '\n' {
@@ -87,12 +89,16 @@ fn inspect(text: &str) -> Option<Http<'_>> {
                         names: BTreeSet::new(),
                         sites: false,
                         other_include: false,
+                        has_user: false,
                     });
                 }
                 depth += 1;
                 start = i + 1;
             }
             ';' => {
+                if depth == 0 && text[start..i].split_whitespace().next() == Some("user") {
+                    has_user = true;
+                }
                 if inside && depth == 1 {
                     let block = http.as_mut()?;
                     let body = text[start..i].trim();
@@ -114,13 +120,43 @@ fn inspect(text: &str) -> Option<Http<'_>> {
         }
     }
     if depth == 0 && quote.is_none() && !escaped && !variable {
-        http
+        let mut block = http?;
+        block.has_user = has_user;
+        Some(block)
     } else {
         None
     }
 }
 
+fn account() -> Option<String> {
+    use nix::unistd::{User, geteuid};
+    let uid = geteuid();
+    if uid.is_root() {
+        return None;
+    }
+    let user = User::from_uid(uid).ok()??.name;
+    (!user.is_empty()
+        && user
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)))
+    .then_some(user)
+}
+
 fn repaired(text: &str) -> Option<String> {
+    repair_with(text, account)
+}
+
+// Only exact factory output may be upgraded to a managed site include.
+// Older private installations already have all paths but no user directive.
+pub(super) fn started_factory(text: &str) -> bool {
+    legacy_factory(text) || repaired(FACTORY).as_deref() == Some(text)
+}
+
+fn legacy_factory(text: &str) -> bool {
+    repair_with(FACTORY, || None).as_deref() == Some(text)
+}
+
+fn repair_with(text: &str, account: impl FnOnce() -> Option<String>) -> Option<String> {
     // The shared writer preserves a single line-ending convention. Avoid
     // normalizing unrelated user edits when the old file mixes both.
     if text.contains("\r\n") && text.replace("\r\n", "").contains('\n') {
@@ -147,11 +183,21 @@ fn repaired(text: &str) -> Option<String> {
     }
     let mut result = text.to_owned();
     result.insert_str(http.offset, &missing);
+    if !http.has_user
+        && let Some(name) = account()
+    {
+        result.insert_str(0, &format!("user {name};{newline}"));
+    }
     Some(result)
 }
 
 impl NginxModule {
     pub(super) fn prepare_temp_paths(&self) -> Result<()> {
+        flyenv_shared::managed::ManagedDirectory {
+            path: self.root.clone(),
+            lease: Arc::clone(&self.instance),
+        }
+        .create_subdirectory(Path::new("common/run"))?;
         let _write = lock(&self.file_write)?;
         let config = self.read_config()?;
         if let Some(text) = repaired(&config.text) {
@@ -161,7 +207,9 @@ impl NginxModule {
     }
 
     pub(super) fn restore_template(&self, text: String) -> Result<String> {
-        if text == FACTORY && inspect(&self.read_config()?.text).is_some_and(|http| http.sites) {
+        if (text == FACTORY || legacy_factory(&text))
+            && inspect(&self.read_config()?.text).is_some_and(|http| http.sites)
+        {
             return Ok(sites::with_site_include(&text));
         }
         Ok(text)
@@ -232,4 +280,43 @@ impl NginxModule {
         }
         Ok(())
     }
+}
+
+#[test]
+fn only_exact_factory_text_is_auto_upgraded() {
+    assert!(started_factory(&repaired(FACTORY).unwrap()));
+    assert!(started_factory(&repair_with(FACTORY, || None).unwrap()));
+    assert!(!started_factory(&format!(
+        "{}# custom",
+        repaired(FACTORY).unwrap()
+    )));
+    let custom = "user own staff;\nhttp {\n}\n";
+    let fixed = repair_with(custom, || panic!("explicit user must be preserved")).unwrap();
+    assert!(fixed.starts_with("user own staff;\n"));
+    assert_eq!(fixed.matches("_temp_path run/").count(), 5);
+    assert!(repair_with(&fixed, || panic!("must not rewrite")).is_none());
+}
+
+#[test]
+fn restore_legacy_default_keeps_live_sites_but_does_not_rewrite_user_copies() -> Result<()> {
+    let root = tempfile::tempdir()?;
+    let module = NginxModule::open(root.path().into())?;
+    let legacy = repair_with(FACTORY, || None).unwrap();
+    let main = module.config();
+    let backup = main.with_file_name("nginx.conf.default");
+    fs::write(&main, sites::with_site_include(&legacy))?;
+    fs::write(&backup, &legacy)?;
+    use flyenv_module_api::module::ConfigProvider;
+    assert_eq!(
+        module.default_text()?,
+        Some(sites::with_site_include(&legacy))
+    );
+    assert_eq!(fs::read_to_string(&backup)?, legacy);
+    let custom = format!("{legacy}# edited\n");
+    fs::write(&backup, &custom)?;
+    assert_eq!(module.default_text()?, Some(custom));
+    fs::write(main, &legacy)?;
+    fs::write(backup, &legacy)?;
+    assert_eq!(module.default_text()?, Some(legacy));
+    Ok(())
 }

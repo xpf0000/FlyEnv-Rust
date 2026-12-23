@@ -700,6 +700,18 @@ fn macos_factory_and_legacy_startup() {
     let original = call(&b, "configRead", json!({}));
     let template = original["text"].as_str().unwrap();
     assert_eq!(call(&b, "configDefault", json!({})), template);
+    assert!(!template.contains("_temp_path"));
+    let run = root.path().join("nginx/common/run");
+    fs::remove_dir(&run).unwrap();
+    let external = root.path().join("outside");
+    fs::create_dir(&external).unwrap();
+    std::os::unix::fs::symlink(&external, &run).unwrap();
+    assert_eq!(
+        b.dispatch("start", args.clone()).unwrap_err().code,
+        "outsideRoot"
+    );
+    assert_eq!(fs::read_dir(&external).unwrap().count(), 0);
+    fs::remove_file(&run).unwrap();
     let running = call(&b, "start", args.clone());
     assert_eq!(running["state"], "running");
     let sockets = std::process::Command::new("/usr/sbin/lsof")
@@ -715,12 +727,26 @@ fn macos_factory_and_legacy_startup() {
     assert_eq!(sockets.status.code(), Some(1));
     assert!(sockets.stdout.is_empty() && sockets.stderr.is_empty());
     call(&b, "stop", args.clone());
-    assert_eq!(call(&b, "configRead", json!({})), original);
-    let old = template.replace("    proxy_temp_path run/proxy_temp;\n", "");
+    assert!(run.is_dir());
+    let first = call(&b, "configRead", json!({}));
+    let text = first["text"].as_str().unwrap();
+    assert_eq!(text.matches("_temp_path run/").count(), 5);
+    let account = std::process::Command::new("/usr/bin/id")
+        .arg("-un")
+        .output()
+        .unwrap();
+    assert!(account.status.success());
+    let username = String::from_utf8(account.stdout).unwrap();
+    assert!(text.starts_with(&format!("user {};\n", username.trim())));
+    assert_eq!(call(&b, "configDefault", json!({})), template);
+    assert_eq!(call(&b, "start", args.clone())["state"], "running");
+    call(&b, "stop", args.clone());
+    assert_eq!(call(&b, "configRead", json!({})), first);
+    let old = text.replace("    proxy_temp_path run/proxy_temp;\n", "");
     let saved = call(
         &b,
         "configSave",
-        json!({"revision":original["revision"],"text":old}),
+        json!({"revision":first["revision"],"text":old}),
     );
     call(&b, "check", args.clone());
     assert_eq!(

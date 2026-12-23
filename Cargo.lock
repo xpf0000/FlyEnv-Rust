@@ -1822,6 +1822,7 @@ dependencies = [
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "nix 0.32.0",
  "reqwest",
  "serde",
  "serde_json",

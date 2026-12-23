@@ -106,8 +106,11 @@ impl NginxModule {
                 })
                 && words.next().is_none()
         });
+        let factory = config.text == FACTORY || config.text == DEFAULT;
+        #[cfg(target_os = "macos")]
+        let factory = factory || crate::prepare::started_factory(&config.text);
         let can_upgrade = !includes_exist
-            && (config.text == FACTORY || config.text == DEFAULT)
+            && factory
             && !sites.content.include.is_empty()
             && fs::read(files::checked_private_file(&self.config(), &self.root)?)?
                 == config.text.as_bytes();

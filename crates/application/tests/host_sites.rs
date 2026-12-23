@@ -1124,6 +1124,24 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         "nginx.scan",
         json!({"dirs":[nginx.parent().unwrap()]}),
     );
+    // The first site may be created after startup has populated the temp paths.
+    #[cfg(target_os = "macos")]
+    {
+        assert_eq!(
+            call(&app, "nginx.startVersion", json!({"bin":nginx}))["state"],
+            "running"
+        );
+        call(&app, "nginx.stopVersion", json!({"bin":nginx}));
+        let after = call(&app, "nginx.configRead", json!({}));
+        assert_eq!(
+            after["text"]
+                .as_str()
+                .unwrap()
+                .matches("_temp_path run/")
+                .count(),
+            5
+        );
+    }
     assert!(call(&app, "hosts.ext.siteCertificateAuthority", json!({})).is_null());
     #[cfg(target_os = "macos")]
     assert_eq!(
@@ -1210,15 +1228,30 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
     #[cfg(target_os = "macos")]
     {
         let before = call(&app, "nginx.configRead", json!({}));
-        let backup = Path::new(before["path"].as_str().unwrap()).with_file_name("nginx.conf.default");
+        let backup =
+            Path::new(before["path"].as_str().unwrap()).with_file_name("nginx.conf.default");
         let bytes = fs::read(&backup).unwrap();
         let draft = call(&app, "nginx.configDefault", json!({}));
         assert_eq!(call(&app, "nginx.configRead", json!({})), before);
         let retry = call(&app, "nginx.configDefault", json!({}));
         assert_eq!(draft, retry);
-        assert_eq!(draft.as_str().unwrap().matches("include flyenv-sites.conf;").count(), 1);
-        call(&app, "nginx.configSave", json!({"revision":before["revision"], "text":retry}));
-        assert_eq!(call(&app, "nginx.restart", json!({"bin":nginx}))["state"], "running");
+        assert_eq!(
+            draft
+                .as_str()
+                .unwrap()
+                .matches("include flyenv-sites.conf;")
+                .count(),
+            1
+        );
+        call(
+            &app,
+            "nginx.configSave",
+            json!({"revision":before["revision"], "text":retry}),
+        );
+        assert_eq!(
+            call(&app, "nginx.restart", json!({"bin":nginx}))["state"],
+            "running"
+        );
         assert_eq!(fetch("one.private.test"), "certificate fixture");
         assert_eq!(fs::read(&backup).unwrap(), bytes);
     }

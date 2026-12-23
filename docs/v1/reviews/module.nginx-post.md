@@ -86,7 +86,7 @@ post-nginx-independent 核对 0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2、[用户
 
 补核 Module.tsx 的 monitor 增量。仅停止超时后的 stopping 状态延续原有只读 status 轮询，未改变权限失败的启动检查、重启校验、文件处理或错误通知。上述权限实测仍适用。
 
-PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED f93bfe58ba68b03e8c9af5474a0103752c42550050bdadcfc12fa50dd5e042d0
+PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED 39793e03d5731815784dbedc019b5d2d9b90e43d6eff504b87b52333324b2046
 
 ## 切换失败和双版本缓存补核
 
@@ -116,9 +116,9 @@ held 在隔离回环代理观察到 GitHub 的 CONNECT，请求在 TLS 前保持
 
 PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED 09c17f3e6890b1b6cdc6144fa8a7ebd0733406b3556e7e9c1cfb865352caf17d
 
-PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED e2453fb5f7bbb8ace60002f40fdfb7f097943a5ca09dd7cadbc4e426cf356fd9
+PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED 0864a49b3802f3c97a8999a070f0d3369a1eb702b047a1e890105768275e9bd2
 
-PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 3f4dbbb63e2210e4177a0b37694404c54cb0f5bbd7a1a512a4820999139a52d2
+PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED a00ffab0a8953b74c422de40f4870bc5cfe8d1349062ee4f8abb5c59234bc643
 
 ## nginx.goal.common · macOS arm64
 

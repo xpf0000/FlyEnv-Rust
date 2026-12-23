@@ -22,12 +22,17 @@ await app.waitUntil(() => app.enabled("id:config-default"))''')
             assets = [n for n in original.namelist() if n.startswith("common/conf/")
                       and not n.endswith(("/", "/nginx.conf"))]
             assert len(assets) == 14
+            expected = (original.read("common/conf/nginx.conf")
+                        .replace(b"user root owner;\n", b"")
+                        .replace(b"#PREFIX#/common/logs/access.log", b"logs/access.log")
+                        .replace(b"keepalive_timeout  120;", b"keepalive_timeout 120;")
+                        .replace(b"    include #VHostPath#/*.conf;\n", b""))
             for name in assets:
                 assert (conf / Path(name).name).read_bytes() == original.read(name), name
         main = conf / "nginx.conf"
         default = conf / "nginx.conf.default"
         initial = main.read_bytes()
-        assert initial == default.read_bytes()
+        assert initial == default.read_bytes() == expected
         outside = home / "outside"
         outside.write_bytes(initial.replace(b"keepalive_timeout 120;", b"keepalive_timeout 177;"))
         assert outside.read_bytes() != initial
