@@ -118,7 +118,7 @@ PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED 9e79667cd8ef
 
 PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED 539865fa221e745493c76af9e569cab1addf1cf7f87be942155b0a32e62cc616
 
-PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 35a7fcf79140e86aba2278c1b1556395f4398a31918d51cb177d57079b4143df
+PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 15d43cdf23b22dbfc22c7aa868deae27805d8f5f2e75baf1fec6645ed5d469fa
 
 ## nginx.goal.common · macOS arm64
 
@@ -145,17 +145,17 @@ post-nginx-independent 按[生命周期证据](../evidence/macos/module.nginx/li
 
 nginx.goal.group-selection 暂不签结。group12 从偏好 A 冷启绑定 B 得 25477，直接启动 A 得 25540，再经命名启动组切到 B 得 25585，核对 ps、偏好和 PID 文件，停止仍选择 B。已运行 B 时该脚本点组按钮执行停止，未覆盖再次请求 start 时跳过同一实例。Model.sequence 有跳过分支，需另验 PID 保持。
 
-PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED f466942f36349f15f0da2215a6599351a5a1ab5b75c542fa805ddf3af2f9a782
+PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 94b4076d343ca2257a0f1dc8fc9d95cd31a96ec31636ab1164a66d8a10602bf8
 
 PARITY module.nginx nginx.goal.mcp post-nginx-independent APPROVED ca5522babdc364c3b18e760baf88a051e5b13129a43267dcb541df846c4b3d4e
 
-PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED 7da0f28904e0e854a9eac67b6f196f56bf6f5361142a832d7cd9a3a114705e78
+PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED 25219a4f452bd72907084d54354341c7d86c5565b7fd063194bfb26f5a663755
 
-PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED 3fcbdd10a95786c9537c4c4eb21219ddac5124b96785b58dc0cea833a2fa680d
+PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED 78820b3ac0b8387f127c90e1868bc41250a40d123a5673c8f04f8a97a2ad2e78
 
 ## MacPorts 增量影响复核
 
-复核 fb80b9ba 后差异。macOS package_catalog 注册 PortQuery.installed，VersionProvider.ts 传 portPresenceOnly，ManagerTable 仅对 port 读取。静态版本、默认配置、MIME、保存重启、日志及生命周期未变，沿用旧实测。
+复核 fb80b9ba 后差异。macOS 注册 PortQuery.installed，仅 port 读取 portPresenceOnly。静态版本、默认配置、MIME、保存重启、日志及生命周期未变，沿用旧实测。
 
 nginx.goal.port 暂不签结。原版 Nginx/index.ts 的可选数字后缀、HTTP(S) 描述及 /opt/local/sbin 下同名文件判断均在查询链有对应实现。port-red 捕获多余的 port installed 调用，port-green 的隔离目录测试保留 nginx 和 nginx12，排除描述不符的 nginx34，验证同名路径及不再调用 installed。标记同时改变已安装勾选、隐藏激活版本状态和剪贴板短命令。CatalogOperations 仍用已解析的管理器路径构造实际操作。未以查询测试代替实窗和安装卸载验证。
 
@@ -211,3 +211,5 @@ logs.rotate nginx.goal.read-log.forward 双日志轮转与清空失败均已核�
 
 
 复核 d5284d11 至 99191fd4 [全局提示](../evidence/macos/module.nginx/global-toast.md)。原版 c39c72df Conf/setup.ts 写入成功后提示成功。scm2 核对顶部无路径与文件字节，sr5 离页重启换 PID，sdf、slog2 通过。读写、恢复、启动失败原因未改，任务错误与普通反馈共层独立关闭。
+
+ed55bffa [工具栏](../evidence/macos/module.nginx/config-toolbar.md)复核见 module.nginx-window-post.md。

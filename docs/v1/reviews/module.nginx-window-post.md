@@ -10,7 +10,7 @@ post-nginx-independent，macOS arm64，原版 c39c72df。复核 d11f6a26 与 con
 
 本项限 NG06 文件与草稿行为。公共配置工具的存量差异见 conf-tools.md。原版另存统一建议 apache-custom.conf，当前传入已打开文件的名称。原版请求显示隐藏文件，此次未验面板的隐藏文件选项。未据此确认全部面板选项或其他平台一致。
 
-PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED dce03a9dca7dd4cbdc308a0e7638714a2b3fe7b7a31c70e0c5f716adf4e4a633
+PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED 6f3140b3fd93fd6ac1aab594dda7f223e62bc484315eb7af0bffe43fce2029c8
 
 ## 4b159b4d 静态表增量
 
@@ -50,3 +50,9 @@ d-panels 返回 0。原生打开和另存取消未写入。导入 173 的未保�
 post-nginx-independent 对照 d5284d11 至 99191fd4 与 c39c72df 的 Conf/setup.ts。saveCustom 在取消时返回，仅在写入后显示 base.success。Files.tsx 的 saved 回调不再附路径，导入、导出、超限保护和主文件提交条件未改。见[全局提示](../evidence/macos/module.nginx/global-toast.md)。
 
 macOS arm64 的 spanels2、spanels3 均确认取消另存后无提示且目录为空，另存确认后顶部显示 Success，文件逐字节等于未提交草稿，主文件未变。后续超限导入时 AX 驱动返回 13，未到达错误提示断言。超限保护沿用前次 d-panels 实测，本次签结依据限于已验证的保存反馈与未改动的文件流程。
+
+## nginx.goal.restore · 工具栏复核
+
+post-nginx-independent 核对 1dd93f4c 至 ed55bffa 和[实窗证据](../evidence/macos/module.nginx/config-toolbar.md)。原版 c39c72df Nginx/Config.vue 使用 Conf/tool.vue 的模式切换及五个文件操作。按用户要求，Files.tsx 以 fileCard 隐藏额外命令并撤掉检查回调。截图左侧七项保留，右侧搜索、检查与重载均消失。配置保存、导入导出、双日志入口及后端校验无改动。
+
+macOS arm64 的 tcheck、tdefault、tlegacy 均退出 0。核实默认副本缺失时禁用，⌘F 仍可搜索。草稿 147 往返日志页后仍在，主文件保持 143。显式保存后与副本字节一致，离页后外改为 151，返回时读到新值。旧记录中通过重载按钮放弃草稿的路径仅代表历史版本。三个打包脚本检查了定位改动，未实跑发行包。

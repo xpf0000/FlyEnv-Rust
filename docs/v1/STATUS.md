@@ -1,5 +1,7 @@
 # IN_PROGRESS
 
+2026-12-23 macOS arm64 [Nginx 配置工具栏](evidence/macos/module.nginx/config-toolbar.md)已移除右侧三个按钮，保留快捷搜索。
+
 2026-12-23 macOS arm64 已验。[保存与全局 Toast](evidence/macos/module.nginx/global-toast.md)统一主窗与抽屉提示。Windows、Linux 未验。
 
 2026-12-23 macOS arm64 已验。[MacPorts 版本页](evidence/macos/module.nginx/port-notice.md)隐藏索引超过两周的提醒，保留其他诊断。

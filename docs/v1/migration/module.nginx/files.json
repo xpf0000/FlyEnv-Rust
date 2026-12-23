@@ -362,7 +362,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/module.nginx/config.md",
-      "docs/v1/evidence/macos/module.nginx/alignment.md"
+      "docs/v1/evidence/macos/module.nginx/alignment.md",
+      "docs/v1/evidence/macos/module.nginx/config-toolbar.md"
     ],
     "assertions": {
       "nginx.goal.restore.forward": "PASSED",
@@ -375,22 +376,22 @@
       "open": [],
       "proof": {
         "nginx.goal.restore.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
-          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
-          "quote": "配置主文件 143，读取旧版默认副本后草稿为 147，切换日志页并返回仍保留 147。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/config-toolbar.md",
+          "revision": "ed55bffaba4b55acf93e7c5dfc0c89c01f242b8c",
+          "quote": "主文件为 143，载入默认副本后草稿为 147，往返日志页仍为 147，磁盘保持 143。",
           "result": "PASSED"
         },
         "nginx.goal.restore.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
-          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
-          "quote": "确认重载回到 143，切走后外部改为 151，重进干净文档读到 151。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/config-toolbar.md",
+          "revision": "ed55bffaba4b55acf93e7c5dfc0c89c01f242b8c",
+          "quote": "明确保存后主文件与默认副本一致，离页后外部改为 151，返回时读取到 151，未使用重载按钮。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "artifact": "docs/v1/evidence/macos/module.nginx/config-toolbar.md",
         "command": "python3 -B tests/ui/verify-nginx-legacy.py",
         "exitCode": 0
       }

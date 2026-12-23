@@ -1,5 +1,7 @@
 # COMPLETE — module.nginx macOS V1 · arm64
 
+2026-12-23 macOS arm64 [Nginx 配置工具栏](../evidence/macos/module.nginx/config-toolbar.md)已移除右侧三个按钮，保留快捷搜索。
+
 [保存与全局 Toast](../evidence/macos/module.nginx/global-toast.md)覆盖保存、另存和错误反馈。
 
 [MacPorts 版本页](../evidence/macos/module.nginx/port-notice.md)隐藏索引超过两周的提醒，保留其他诊断。
