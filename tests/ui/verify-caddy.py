@@ -18,6 +18,7 @@ from node_window import application_environment, show_node_navigation
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--caddy", nargs=2, type=Path, required=True)
 parser.add_argument("--screenshots-dir", type=Path)
+parser.add_argument("--restore-running", action="store_true")
 args = parser.parse_args()
 bins = [b.resolve(strict=True) for b in args.caddy]
 versions = [subprocess.check_output([bin, "version"], text=True).split()[0] for bin in bins]
@@ -94,6 +95,34 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
             (www / "index.html").write_text("FlyEnv Caddy")
             contents = default + (f'\nhttp://127.0.0.1:{ports[i]} {{\n bind 127.0.0.1\n'
                                   f' root * "{www}"\n file_server\n log\n}}\n')
+            if args.restore_running:
+                steps(save(contents) + 'await app.press("id:tab-service")\n' + power(i, True))
+                owner = pid(ports[i])
+                assert get(ports[i]) == (200, "FlyEnv Caddy")
+                steps('await app.press("id:tab-config")\nawait app.waitUntil(()=>app.enabled("id:config-default"))\n'
+                      'await app.press("id:config-default")\nawait app.wait(250)')
+                assert config.read_text() == contents and pid(ports[i]) == owner
+                steps('await app.press("id:config-save")\n'
+                      'await app.waitUntil(()=>app.texts().some(v=>v.startsWith("Saved")))\n'
+                      'await app.press("id:notice-close")')
+                assert config.read_text() == default
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline:
+                    files = list((config.parent / "runtime").glob("run-*/engine.pid"))
+                    if len(files) == 1 and files[0].read_text().strip().isdigit():
+                        new = int(files[0].read_text())
+                        if new != owner and b"caddy.json" in subprocess.run(
+                                ["ps", "-p", str(new), "-o", "command="], capture_output=True).stdout:
+                            break
+                    time.sleep(.15)
+                else:
+                    raise AssertionError("No new foreground owner after default save")
+                with socket.socket() as probe:
+                    assert probe.connect_ex(("127.0.0.1", ports[i])) != 0
+                steps('await app.press("id:tab-service")\n' + power(i, False))
+                assert config.read_text() == default == config.with_name("Caddyfile.default").read_text()
+                print(f"{release} restored live {owner} -> {new}, released {ports[i]}, stopped")
+                continue
             steps(save(contents) + 'await app.press("id:config-check")\n'
                   'await app.waitUntil(()=>app.texts().some(v=>v.includes("Configuration check passed")))\n'
                   'await app.press("id:notice-close")\nawait app.press("id:tab-service")\n' + power(i, True)
@@ -128,6 +157,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
             with socket.socket() as probe:
                 assert probe.connect_ex(("127.0.0.1", ports[i])) != 0
             print(f"Caddy {release} HTTP, saved restart, access log and stopped owner on port {ports[i]}", flush=True)
+    if args.restore_running:
+        raise SystemExit(0)
     with live_window("App.tsx", home, env=env, startup_timeout=300, reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as steps:
         row = quote(str(bins[-1]), safe="")
         steps(enter + f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n' + power(1, True))
