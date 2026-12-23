@@ -1,5 +1,6 @@
 import { signal } from "nsh"
-import { BackendError, request, type VersionPreferenceChange, type VersionPreferences as NginxPreferences } from "../../bridge"
+import { t } from "../../lang"
+import { BackendError, request, type Service, type VersionPreferenceChange, type VersionPreferences as NginxPreferences } from "../../bridge"
 import { nginx, type Installation } from "./Api"
 import { fail as notifyFailure, notify } from "../../core/Notification"
 import { InstalledController } from "../../core/Module/ModuleInstalledItem"
@@ -98,12 +99,31 @@ export function fail(err: unknown) {
   notifyFailure(err, key)
 }
 
+// Service rows and named startup groups both run through InstalledController's
+// single-flight action. A failed stop must leave the old selection intact.
+let generation = 0
+async function startInstallation(bin: string, bound = false): Promise<Service> {
+  const owner = generation
+  const previous = service()
+  if (previous?.state === "running" && previous.bin === bin && previous.pid) return previous
+  if (previous?.state === "running" && previous.bin) {
+    const stopped = await nginx.stopVersion(previous.bin)
+    if (stopped.state !== "stopped" || stopped.error) throw new Error(stopped.error || t("waitService"))
+    if (owner !== generation || service() !== previous) throw new Error(t("busy"))
+    service.set(stopped)
+  }
+  if (!installations().some(item => item.bin === bin && item.version)) throw new Error(t("wrongBinary"))
+  if (selected() !== bin || profile().selected !== bin) selectVersion(bin)
+  return bound ? nginx.startVersion(bin) : nginx.control("start", bin)
+}
+
 // The module owns its binary selection, service controller and persisted profile.
 export const installed = new InstalledController<Installation>({
   scan: (force) => nginx.scanReport(profile().dirs, force),
   status: nginx.status,
-  control: nginx.control,
-  startVersion: nginx.startVersion, stopVersion: nginx.stopVersion,
+  control: (action, bin) => action === "start" ? startInstallation(bin) : nginx.control(action, bin),
+  startVersion: bin => startInstallation(bin, true),
+  stopVersion: nginx.stopVersion,
   restartSaved: nginx.restartSaved,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },
   fail,
@@ -130,6 +150,7 @@ export const {
 } = installed
 
 export function invalidateInstalled() {
+  generation++
   profileLoaded.set(false)
   invalidate()
 }

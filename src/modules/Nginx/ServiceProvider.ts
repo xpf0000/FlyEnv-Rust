@@ -33,7 +33,12 @@ export const installedProvider: ServiceManagerProvider<Installation> = {
   moduleId: "nginx",
   environment: true,
   aliases: true,
-  service: { status: service, busy: serviceBusy, run: serviceAction },
+  service: {
+    status: service,
+    busy: serviceBusy,
+    canSwitchVersion: true,
+    run: (action, bin) => serviceAction(action, bin, action === "stop" && !!bin),
+  },
   notes: { get: (bin) => profile().notes[bin] || "", save: saveNote },
   directories: { load: ensureProfile, refresh: refreshAfterChange, choose: nginx.chooseScanDirectory, get: () => profile().dirs, save: saveDirs },
   extraDetails: (item) => [
