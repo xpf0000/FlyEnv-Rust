@@ -12,6 +12,7 @@ export interface InstalledVersion {
 }
 
 export interface ProcessStatus {
+  generation?: number
   state: string
   bin: string | null
   pid: number | null
