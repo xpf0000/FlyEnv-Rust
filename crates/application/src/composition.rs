@@ -536,12 +536,13 @@ pub(crate) fn register(
                 let root = root.clone();
                 let store = store.clone();
                 let modules = modules.clone();
-                let native = Arc::new(native.with_sites(Arc::new(move |logs| {
+                let native = Arc::new(native.with_sites(Arc::new(move |logs, imported| {
                     let path = root.join("hosts/host.json");
                     if !path.is_symlink() && !path.try_exists()? {
                         return Ok(flyenv_caddy::SiteConfiguration::default());
                     }
-                    let sites = open_sites(&store, &root)?.list()?;
+                    let mut sites = open_sites(&store, &root)?.list()?;
+                    sites.items.retain(|site| !imported.contains(&site.id));
                     let rendered = flyenv_hosts::render_caddy(&sites, engine, logs, |bin| {
                         let registry = modules
                             .get()

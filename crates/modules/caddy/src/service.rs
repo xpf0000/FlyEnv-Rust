@@ -80,16 +80,21 @@ impl CaddyModule {
     }
 
     pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {
-        let sites = self.registered_sites()?;
         let state = self.status()?;
         if state.state != Phase::Running {
+            let sites = self.registered_sites(false)?;
             return Ok((sites.warnings, !sites.content.is_empty()));
         }
         let bin = state
             .bin
             .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
-        if !sites.tls.is_empty() {
-            tls::check_storage(&self.owner.path.join("storage"))?;
+        let file = self.config_file("Caddyfile")?;
+        let (_, storage, import) = self.runtime_input(&file.text)?;
+        let sites = self.effective_sites(storage, import)?;
+        if !sites.tls.is_empty()
+            && let Some(active) = lock(&self.runtime)?.as_ref()
+        {
+            tls::check_storage(&active.storage)?;
         }
         let revision = tls::snapshot(&self.owner.path, &sites, self.engine.label())?.revision;
         if !lock(&self.runtime)?
@@ -180,8 +185,8 @@ impl CaddyModule {
             fs::remove_file(&receipt)?;
         }
         let mut pending_tls = plan.tls_probes.clone();
-        if !pending_tls.is_empty() {
-            tls::check_storage(&self.owner.path.join("storage"))?;
+        if !pending_tls.is_empty() || plan.storage.ends_with("ssl") {
+            tls::check_storage(&plan.storage)?;
         }
         let addresses = plan
             .addresses
@@ -206,8 +211,13 @@ impl CaddyModule {
                 (None, streams("out")?, streams("error")?)
             }
         };
-        let engine_pid =
-            (self.engine == Engine::FrankenPhp).then(|| plan.directory.path().join("engine.pid"));
+        let engine_pid = (self.engine == Engine::FrankenPhp || plan.addresses.is_empty())
+            .then(|| plan.directory.path().join("engine.pid"));
+        if let Some(file) = &engine_pid
+            && file.try_exists()?
+        {
+            fs::remove_file(file)?;
+        }
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(*intent)?;
@@ -275,6 +285,7 @@ impl CaddyModule {
 impl CheckProvider for CaddyModule {
     fn check(&self, bin: &Path) -> Result<String> {
         let _guard = lock(&self.files)?;
+        self.ensure_config()?;
         let plan = Plan::new(self, bin, &self.config_file("Caddyfile")?.text)?;
         Ok(plan
             .addresses
@@ -370,6 +381,19 @@ impl CaddyModule {
             && matches!(action, ServiceAction::Start | ServiceAction::StartVersion)
         {
             return Ok(old);
+        }
+        if watched.is_none() {
+            if self.engine == Engine::Caddy {
+                let dir = self.vhosts()?;
+                let parent = dir
+                    .parent()
+                    .ok_or_else(|| Error::new("ownership", "Missing vhost parent"))?;
+                if parent.is_symlink() || dir.is_symlink() {
+                    return Err(Error::new("ownership", "Linked Caddy vhost directory"));
+                }
+                fs::create_dir_all(dir)?;
+            }
+            self.ensure_config()?;
         }
         let file = self.config_file("Caddyfile")?;
         if let Some(expected) = watched {

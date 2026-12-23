@@ -46,6 +46,16 @@ impl CaddyModule {
             let global = loggers.remove("global_log").unwrap_or_else(|| json!({}));
             loggers.insert("default".into(), global);
         }
+        // Site access logs can cause adapt to emit a filter-only default
+        // logger. Keep its exclusions but use the template's rotation policy.
+        if self.engine == Engine::Caddy
+            && loggers["default"].get("writer").is_none()
+            && let Some(global) = loggers.get("global_log")
+            && global["writer"]["filename"].as_str().map(Path::new) == Some(&journal)
+        {
+            let writer = global["writer"].clone();
+            loggers["default"]["writer"] = writer;
+        }
         let mut paths = Vec::new();
         for (name, logger) in loggers {
             let writer = &mut logger["writer"];

@@ -1,4 +1,6 @@
 #![cfg(unix)]
+#[path = "support/caddy.rs"]
+mod caddy_fixture;
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
 use std::{
@@ -101,9 +103,9 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
             .collect();
         drop(held);
         let app = AppContext::open(data.clone()).unwrap();
-        for (engine, bin, default, port) in [
-            ("caddy", &caddy, "8180", ports[0]),
-            ("frankenphp", &frankenphp, "8181", ports[1]),
+        for (engine, bin, port) in [
+            ("caddy", &caddy, ports[0]),
+            ("frankenphp", &frankenphp, ports[1]),
         ] {
             call(
                 &app,
@@ -118,7 +120,7 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
                 &app,
                 &format!("{engine}.configSave"),
                 json!({
-                    "revision":file["revision"], "text": file["text"].as_str().unwrap().replace(default,&port.to_string())
+                    "revision":file["revision"], "text": if engine == "caddy" { caddy_fixture::http_site(&file,port) } else { file["text"].as_str().unwrap().replace("8181",&port.to_string()) }
                 }),
             );
         }
@@ -181,7 +183,8 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
             }
             let private_ca = data
                 .join(engine)
-                .join("storage/pki/authorities/local/root.crt");
+                .join(if engine == "caddy" { "ssl" } else { "storage" })
+                .join("pki/authorities/local/root.crt");
             assert!(private_ca.is_file());
             fs::write(document.join("index.html"), expected).unwrap();
             let result = Command::new("/usr/bin/curl")
@@ -258,7 +261,7 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
         );
         fs::write(&cert, original_certificate).unwrap();
         fs::write(&key, original_key).unwrap();
-        let storage = data.join("caddy/storage");
+        let storage = data.join("caddy/ssl");
         let authority = storage.join("pki");
         let temporarily_retained = storage.join("pki-retained");
         let unrelated = root.join("unrelated-pki");

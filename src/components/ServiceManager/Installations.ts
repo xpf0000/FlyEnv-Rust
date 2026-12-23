@@ -130,7 +130,7 @@ export function installationTable(module: string, name: string, client: TableCli
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
 export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean,
-  options?: { switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean; selectFirst?: boolean; onError?: (error: unknown) => void }) {
+  options?: { retryRestart?: boolean; switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean; selectFirst?: boolean; onError?: (error: unknown) => void }) {
   const source = discovery(module, client, current, options?.selectFirst)
   const reported = signal("")
   const onError = options?.onError
@@ -162,7 +162,7 @@ export function serviceInstallationTable(module: string, name: string, client: S
       return client.control(action, bin)
     },
     startVersion: client.startVersion, stopVersion: client.stopVersion,
-    restartSaved: client.restartSaved,
+    retryRestart: options?.retryRestart, restartSaved: client.restartSaved,
     check: { run: client.check, checked: output => notify("checkOk", output) }
   }, current)
   const { select, provider } = bindings(module, name, client, current, source.preferences, list)

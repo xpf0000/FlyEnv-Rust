@@ -89,7 +89,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-appkit-") as temp, ExitSta
                   f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
                   'await app.press("id:tab-config")\nawait app.waitFor("id:caddy-config-editor")')
             default = config.with_name("Caddyfile.default").read_text()
-            contents = default.replace(":8180", f":{ports[i]}")
+            www = config.parent / "www"
+            www.mkdir(exist_ok=True)
+            (www / "index.html").write_text("FlyEnv Caddy")
+            contents = default + (f'\nhttp://127.0.0.1:{ports[i]} {{\n bind 127.0.0.1\n'
+                                  f' root * "{www}"\n file_server\n log\n}}\n')
             steps(save(contents) + 'await app.press("id:config-check")\n'
                   'await app.waitUntil(()=>app.texts().some(v=>v.includes("Configuration check passed")))\n'
                   'await app.press("id:notice-close")\nawait app.press("id:tab-service")\n' + power(i, True)

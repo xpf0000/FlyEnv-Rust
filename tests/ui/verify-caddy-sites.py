@@ -46,7 +46,7 @@ def shot(name):
 
 def response(port, path, engine):
     if args.https:
-        ca = home / engine / "storage" / "pki" / "authorities" / "local" / "root.crt"
+        ca = home / engine / ("ssl" if engine == "caddy" else "storage") / "pki" / "authorities" / "local" / "root.crt"
         context = ssl.create_default_context(cafile=ca)
         with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
             with context.wrap_socket(connection, server_hostname="chosen.test") as protected:
@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
         identity = saved["id"]
         assert saved["port"]["caddy" + stored_suffix] == caddy
         assert saved["port"]["frankenphp" + stored_suffix] == frankenphp
-        for module, default_port, local_port in [("caddy", 8180, caddy_home), ("frankenphp", 8181, franken_home)]:
+        for module, local_port in [("caddy", caddy_home), ("frankenphp", franken_home)]:
             row = quote(str(bins[module]), safe="")
             steps(
                 click(f"nav-{module}") + wait(f"{module}-tabs") + click("tab-service") +
@@ -129,7 +129,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
                 click("tab-config") + wait(f"{module}-config-editor")
             )
             editor = f"{module}-config-editor"
-            new_config = (home / module / "Caddyfile.default").read_text().replace(f":{default_port}", f":{local_port}")
+            default = (home / module / "Caddyfile.default").read_text()
+            new_config = (default + f"\nhttp://127.0.0.1:{local_port} {{\n bind 127.0.0.1\n respond ready\n}}\n"
+                          if module == "caddy" else default.replace(":8181", f":{local_port}"))
             steps(
                 f'await app.paste("id:{editor}",{{text:" "}})\nawait app.keyboard.press("mod+a")\n'
                 f'await app.paste("id:{editor}",{{text:{json.dumps(new_config)}}})\n'

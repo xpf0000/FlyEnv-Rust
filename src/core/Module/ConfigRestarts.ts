@@ -5,6 +5,7 @@ interface RestartOwner {
   selected(): string
   available(): boolean
   busy(): boolean
+  retryRestart?: boolean
   restart(bin: string, generation: number): Promise<Service>
   observe(service: Service): void
   activity(delta: number): void
@@ -85,7 +86,7 @@ export class ConfigRestarts {
         this.cancel()
         return
       }
-      if (code === "busy" && target.retries < 1) {
+      if ((code === "busy" || this.owner.retryRestart) && target.retries < 1) {
         target.retries++
         target.changed = true
       } else {

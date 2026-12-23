@@ -98,7 +98,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-delta-") as tmp, socket.so
     with live_window("App.tsx", home, env=env, startup_timeout=300, background=args.mode != "tray",
                      reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as step:
         step(enter + wait("service-start-" + key) + wait("service-start-" + other) + selected)
-        contents = config.read_text().replace(":8180", f":{port}")
+        assert not config.exists()
+        contents = ("{\n admin off\n auto_https off\n}\n"
+                    f"http://127.0.0.1:{port} {{\n bind 127.0.0.1\n respond \"FlyEnv Caddy\"\n}}\n")
         config.write_text(contents)
         if args.mode == "service":
             step("".join(f'await app.setViewport({width},800)\n' + shot(str(width) + "-service")
@@ -131,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-delta-") as tmp, socket.so
             step(press("switch-caddy") + wait("service-start-" + other))
             assert not listener()
         else:
-            config.write_text(contents.replace("file_server", "respond external"))
+            config.write_text(contents.replace("FlyEnv Caddy", "external"))
             expect_body("external")
             assert listener() != pid
             current = listener()

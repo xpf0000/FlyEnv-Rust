@@ -1,4 +1,6 @@
 #![cfg(unix)]
+#[path = "support/caddy.rs"]
+mod caddy_fixture;
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
 use std::{
@@ -873,9 +875,9 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
             call(&app, &format!("{module}Preferences.save"), prefs);
         }
         let _php = call(&app, "php.startVersion", json!({"bin":fpm}));
-        for (module, old, new) in [
-            ("caddy", "8180", ports[4]),
-            ("frankenphp", "8181", ports[5]),
+        for (module, new) in [
+            ("caddy", ports[4]),
+            ("frankenphp", ports[5]),
         ] {
             let config = call(&app, &format!("{module}.configRead"), json!({}));
             call(
@@ -883,7 +885,7 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
                 &format!("{module}.configSave"),
                 json!({
                     "revision": config["revision"],
-                    "text": config["text"].as_str().unwrap().replace(old, &new.to_string()),
+                    "text": if module == "caddy" { caddy_fixture::http_site(&config, new) } else { config["text"].as_str().unwrap().replace("8181", &new.to_string()) },
                 }),
             );
         }

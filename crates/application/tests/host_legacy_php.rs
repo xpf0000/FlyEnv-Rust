@@ -1,5 +1,7 @@
 #![cfg(unix)]
 
+#[path = "support/caddy.rs"]
+mod caddy_fixture;
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
 use std::{env, fs, net::TcpListener, path::PathBuf, process::Command};
@@ -78,7 +80,7 @@ fn inherited_php_uses_one_verified_minor_and_preserves_the_registration() {
         &app,
         "caddy.configSave",
         json!({"revision":ports_config["revision"],
-        "text":ports_config["text"].as_str().unwrap().replace("8180",&ports[2].to_string())}),
+        "text":caddy_fixture::http_site(&ports_config,ports[2])}),
     );
     let file = data.join("hosts/host.json");
     let bytes = serde_json::to_vec_pretty(&original).unwrap();

@@ -107,7 +107,9 @@ pub struct SiteConfiguration {
     pub warnings: Vec<String>,
 }
 
-pub type SiteSource = Arc<dyn Fn(&Path) -> Result<SiteConfiguration> + Send + Sync>;
+pub type SiteSource = Arc<
+    dyn Fn(&Path, &std::collections::BTreeSet<String>) -> Result<SiteConfiguration> + Send + Sync,
+>;
 
 pub type FirstSiteCheck = Arc<dyn Fn(&str) -> Result<bool> + Send + Sync>;
 
@@ -146,11 +148,32 @@ impl CaddyModule {
         self
     }
 
-    fn registered_sites(&self) -> Result<SiteConfiguration> {
+    fn registered_sites(&self, imported: bool) -> Result<SiteConfiguration> {
         let Some(source) = &self.sites else {
             return Ok(SiteConfiguration::default());
         };
-        source(&self.owner.path.join("logs"))
+        // FlyEnv retains a site's existing <id>.conf. Let the wildcard load it
+        // once, without also synthesizing routes or claiming its listeners.
+        let mut existing = std::collections::BTreeSet::new();
+        if imported {
+            let dir = self.vhosts()?;
+            if dir.try_exists()? {
+                if dir.canonicalize()? != dir {
+                    return Err(Error::new("ownership", "Linked Caddy vhost directory"));
+                }
+                for entry in std::fs::read_dir(dir)? {
+                    let entry = entry?;
+                    if let Some(id) = entry
+                        .file_name()
+                        .to_str()
+                        .and_then(|s| s.strip_suffix(".conf"))
+                    {
+                        existing.insert(id.to_owned());
+                    }
+                }
+            }
+        }
+        source(&self.owner.path.join("logs"), &existing)
     }
 
     fn for_engine(
@@ -160,10 +183,12 @@ impl CaddyModule {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, engine.manifest().type_flag)?;
-        for directory in ["www", "storage", "home", "runtime"] {
-            owner.create_subdirectory(Path::new(directory))?;
+        if engine == Engine::FrankenPhp {
+            for directory in ["www", "storage", "home", "runtime"] {
+                owner.create_subdirectory(Path::new(directory))?;
+            }
+            document::initialize_frankenphp(&owner.path)?;
         }
-        document::initialize(&owner.path, engine)?;
         owner.mark_initialized()?;
         Ok(Self {
             #[cfg(target_os = "macos")]

@@ -100,11 +100,11 @@ def verify(app, nginx, caddy, fpm, replacement, base):
 
     with ExitStack() as sockets:
         ports = []
-        for _ in range(6):
+        for _ in range(5):
             reserved = sockets.enter_context(socket.socket())
             reserved.bind(('127.0.0.1', 0))
             ports.append(reserved.getsockname()[1])
-    nginx_site, caddy_site, nginx_static, caddy_static, nginx_base, caddy_base = ports
+    nginx_site, caddy_site, nginx_static, caddy_static, nginx_base = ports
 
     file = home / 'hosts/host.json'
     assert json.loads(file.read_text()) == []
@@ -116,7 +116,6 @@ def verify(app, nginx, caddy, fpm, replacement, base):
     original = json.dumps([legacy, static]).encode()
     file.write_bytes(original)
     nginx_conf = home / 'nginx/common/conf/nginx.conf'
-    caddy_conf = home / 'caddy/Caddyfile'
 
     def fpm_pid(binary):
         php_dir = home / 'php' / ('php-' + hashlib.sha256(os.fsencode(binary)).hexdigest()[:16])
@@ -138,7 +137,6 @@ def verify(app, nginx, caddy, fpm, replacement, base):
         drive(child, 'press', 'site-apply')
         await_result(lambda: 'include flyenv-sites.conf;' in nginx_conf.read_text(), 'Nginx did not stage the site include')
         local_port(nginx_conf, '127.0.0.1:18088', nginx_base)
-        local_port(caddy_conf, '127.0.0.1:8180', caddy_base)
         for module in ('nginx', 'caddy'):
             start(child, module)
 

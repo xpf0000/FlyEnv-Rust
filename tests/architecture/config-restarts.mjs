@@ -79,3 +79,37 @@ test("only transient busy retries once and terminal failures surface independent
   assert.equal(pending.length, 3)
   assert.deepEqual(errors, [busy])
 })
+
+test("opted-in restart retries a failed bind once without following a replacement generation", async t => {
+  const { owner, scheduler, pending, errors } = fixture(t)
+  owner.retryRestart = true
+  const listen = { code: "listen" }
+  scheduler.capture()()
+  for (let i = 0; i < 2; i++) {
+    t.mock.timers.tick(800)
+    assert.equal(pending[i].generation, 1)
+    pending[i].reject(listen)
+    await settle()
+  }
+  t.mock.timers.tick(1600)
+  assert.equal(pending.length, 2)
+  assert.deepEqual(errors, [listen])
+  for (const code of ["superseded", "closed", "closing"]) {
+    scheduler.capture()()
+    t.mock.timers.tick(800)
+    const count = pending.length
+    pending.at(-1).reject({ code })
+    await settle()
+    t.mock.timers.tick(1600)
+    assert.equal(pending.length, count)
+  }
+  scheduler.capture()()
+  t.mock.timers.tick(800)
+  const count = pending.length
+  pending.at(-1).reject(listen)
+  await settle()
+  scheduler.cancel()
+  t.mock.timers.tick(1600)
+  assert.equal(pending.length, count)
+  assert.deepEqual(errors, [listen])
+})

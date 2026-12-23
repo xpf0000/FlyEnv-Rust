@@ -51,7 +51,7 @@ export function createCaddyModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("caddy")
     const table = serviceInstallationTable("caddy", "Caddy", client, current, {
-      selectFirst: true, bindRowStop: true, onError: messageError,
+      selectFirst: true, bindRowStop: true, retryRestart: true, onError: messageError,
       switchVersion: bin => client.control("start", bin),
     })
     const { list, provider } = table
@@ -102,7 +102,7 @@ export function createCaddyModule(sessions: TerminalSessions) {
         <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} /> },
       { id: "versions", title: () => t("versions"), page: () => <><VersionManager provider={versions} /><Removal /></> },
       { id: "config", title: () => t("config"), page: () =>
-        <Configuration editorId="caddy-config-editor" language="conf" document={document} tools={client.configTools}
+        <Configuration editorId="caddy-config-editor" language="conf" document={document} tools={{ ...client.configTools, reloadDefault: client.configTools.defaults }}
           check={{ disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check") }} /> },
       { id: "logs", title: () => t("caddy.log"), page: () =>
         <LogView editorId="caddy-log" label="caddy.log" read={cursor => client.readLog(log, cursor)}

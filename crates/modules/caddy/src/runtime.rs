@@ -20,6 +20,7 @@ pub(super) struct Plan {
     pub addresses: BTreeSet<SocketAddr>,
     pub probe: String,
     pub logs: Vec<PathBuf>,
+    pub storage: PathBuf,
     pub policy: Option<super::archive::Policy>,
     pub version: String,
     pub sites: SiteConfiguration,
@@ -36,21 +37,23 @@ impl Plan {
             .prefix("run-")
             .tempdir_in(runtime_root)?;
         let original = directory.path().join("Caddyfile");
-        let sites = module.registered_sites()?;
+        let (mut content, storage_name, import) = module.runtime_input(text)?;
+        let sites = module.effective_sites(storage_name, import)?;
         let snapshots = tls::snapshot(&module.owner.path, &sites, module.engine.label())?;
         let site_revision = snapshots.revision;
-        let storage = module.owner.path.join("storage");
-        if !sites.tls.is_empty() {
-            module.owner.create_subdirectory(Path::new("storage"))?;
+        let storage = module.owner.path.join(storage_name);
+        if !sites.tls.is_empty() || storage_name == "ssl" {
+            module.owner.create_subdirectory(Path::new(storage_name))?;
             tls::check_storage(&storage)?;
         }
         let (tls, site_content) = tls::Tls::prepare(&storage, directory.path(), &sites, snapshots)?;
-        let content = if site_content.is_empty() {
-            text.to_owned()
-        } else {
+        if !site_content.is_empty() {
             module.owner.create_subdirectory(Path::new("logs"))?;
-            format!("{text}\n{site_content}")
-        };
+            content.insert_str(
+                import.unwrap_or(content.len()),
+                &format!("\n{site_content}\n"),
+            );
+        }
         fs::write(&original, content)?;
         let output = execute(
             module
@@ -82,7 +85,7 @@ impl Plan {
         };
         let addresses = prepare_routes(
             &mut adapted,
-            &module.owner.path,
+            &storage,
             &probe,
             module.engine,
             &handlers,
@@ -91,7 +94,7 @@ impl Plan {
         let logs = module.runtime_logs(&mut adapted)?;
         let validation = directory.path().join("validate.json");
         let mut validation_config = super::journal::validation_config(&adapted, directory.path());
-        if !tls.probes.is_empty() {
+        if adapted.get("storage").is_some() {
             validation_config["storage"]["root"] =
                 json!(directory.path().join("validation-storage"));
         }
@@ -118,6 +121,7 @@ impl Plan {
             addresses,
             probe,
             logs,
+            storage,
             policy,
             version,
             sites,
@@ -138,7 +142,7 @@ impl Plan {
         let mut cmd = module.command(&self.bin);
         cmd.args([action, "--config"])
             .arg(self.directory.path().join("caddy.json"));
-        if module.engine == Engine::FrankenPhp {
+        if module.engine == Engine::FrankenPhp || self.addresses.is_empty() {
             cmd.arg("--pidfile")
                 .arg(self.directory.path().join("engine.pid"));
         }
@@ -147,6 +151,78 @@ impl Plan {
 }
 
 impl CaddyModule {
+    // Preserve the literal FlyEnv substitutions on disk. Caddy needs quoted
+    // path tokens when the application's data directory contains spaces.
+    pub(super) fn effective_sites(
+        &self,
+        storage: &str,
+        import: Option<usize>,
+    ) -> Result<SiteConfiguration> {
+        // Pre-template configurations and FrankenPHP used implicit injection.
+        if storage == "ssl" && import.is_none() {
+            return Ok(SiteConfiguration::default());
+        }
+        self.registered_sites(import.is_some())
+    }
+
+    pub(super) fn runtime_input(
+        &self,
+        text: &str,
+    ) -> Result<(String, &'static str, Option<usize>)> {
+        let mut import = None;
+        if self.engine != Engine::Caddy {
+            return Ok((text.to_owned(), "storage", None));
+        }
+        let root = &self.owner.path;
+        let ssl = root.join("ssl");
+        let hosts = self.vhosts()?;
+        let mut content = String::with_capacity(text.len());
+        let mut name = "storage";
+        let tokens = [
+            ("root", ssl),
+            ("output file", root.join("caddy.log")),
+            ("import", hosts.join("*")),
+        ];
+        for line in text.split_inclusive('\n') {
+            let trimmed = line.trim_start();
+            let mut rewritten = None;
+            for (directive, path) in &tokens {
+                let Some(value) = trimmed
+                    .strip_prefix(directive)
+                    .and_then(|s| s.strip_prefix(char::is_whitespace))
+                else {
+                    continue;
+                };
+                let value = value.trim_start();
+                let quoted = document::quote(path)?;
+                let Some(tail) = value
+                    .strip_prefix(path.to_string_lossy().as_ref())
+                    .or_else(|| value.strip_prefix(&quoted))
+                else {
+                    continue;
+                };
+                if !tail.is_empty() && !tail.starts_with(char::is_whitespace) {
+                    continue;
+                }
+                if *directive == "root" {
+                    name = "ssl";
+                }
+                rewritten = Some(format!(
+                    "{}{}{}",
+                    &line[..line.len() - value.len()],
+                    quoted,
+                    tail
+                ));
+                if *directive == "import" {
+                    import.get_or_insert(content.len() + rewritten.as_ref().map_or(0, String::len));
+                }
+                break;
+            }
+            content.push_str(rewritten.as_deref().unwrap_or(line));
+        }
+        Ok((content, name, import))
+    }
+
     pub(super) fn command(&self, bin: &Path) -> Command {
         let home = self.owner.path.join("home");
         let mut cmd = Command::new(bin);
@@ -183,18 +259,24 @@ fn execute(command: &mut Command, message: &str) -> Result<Output> {
 
 fn prepare_routes(
     config: &mut Value,
-    root: &Path,
+    storage_dir: &Path,
     probe: &str,
     engine: Engine,
     handlers: &Value,
     tls: &tls::Tls,
 ) -> Result<BTreeSet<SocketAddr>> {
+    // The original template intentionally has no listener or admin override.
+    // Enforce supervision only in the disposable JSON, never in the editor.
+    let original = engine == Engine::Caddy && storage_dir.ends_with("ssl");
+    if original && config.get("admin").is_none() {
+        config["admin"] = json!({"disabled":true});
+    }
     if config.pointer("/admin/disabled") != Some(&Value::Bool(true)) {
         return Err(Error::new("config", "Caddyfile must set 'admin off'"));
     }
     if let Some(storage) = config.get("storage")
         && (storage["module"] != "file_system"
-            || storage["root"].as_str().map(Path::new) != Some(root.join("storage").as_path()))
+            || storage["root"].as_str().map(Path::new) != Some(storage_dir))
     {
         return Err(Error::new(
             "config",
@@ -202,7 +284,7 @@ fn prepare_routes(
         ));
     }
     if !tls.probes.is_empty() && config.get("storage").is_none() {
-        config["storage"] = json!({"module": "file_system", "root": root.join("storage")});
+        config["storage"] = json!({"module": "file_system", "root": storage_dir});
     }
     tls.approve(config)?;
     let apps = config
@@ -242,6 +324,9 @@ fn prepare_routes(
             "Caddy automatic trust installation must be disabled",
         ));
     }
+    if original && !apps.contains_key("http") && tls.probes.is_empty() && apps.contains_key("pki") {
+        return Ok(BTreeSet::new());
+    }
     let servers = apps
         .get_mut("http")
         .and_then(|http| http.get_mut("servers"))
@@ -252,6 +337,9 @@ fn prepare_routes(
     let mut addresses = BTreeSet::new();
     let mut active_tls = BTreeSet::new();
     for server in servers.values_mut() {
+        if original && server.pointer("/automatic_https/disable").is_none() {
+            server["automatic_https"]["disable"] = json!(true);
+        }
         if server.pointer("/automatic_https/disable") != Some(&Value::Bool(true)) {
             return Err(Error::new(
                 "config",

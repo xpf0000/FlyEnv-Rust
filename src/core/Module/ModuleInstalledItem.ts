@@ -16,6 +16,7 @@ export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
   control(action: Exclude<ServiceAction, "check">, bin: string): Promise<Service>
   startVersion?(bin: string): Promise<Service>
   stopVersion?(bin: string): Promise<Service>
+  retryRestart?: boolean
   restartSaved?(bin: string, generation: number): Promise<Service>
   check?: { run(bin: string): Promise<{ output: string }>; checked(output: string): void }
 }
@@ -148,6 +149,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
       selected: () => this.current()?.bin ?? "",
       available: currentOwner,
       busy: this.serviceBusy,
+      retryRestart: provider.retryRestart,
       restart,
       activity: (delta) => this.configFlights.update((count) => count + delta),
       observe: (state) => {

@@ -62,6 +62,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-static-") as tmp:
                  press("version-delete-back") + press("version-delete-cancel"))
             assert receipt.exists()
             config = home / "caddy/Caddyfile"
+            assert not config.exists()
+            config.write_bytes(b"# keep across uninstall\n")
             before = config.read_bytes()
             step(press(button) + press("version-delete-force") +
                  'await app.paste("id:version-delete-input",{text:"Force Delete"})\n' +

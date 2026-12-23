@@ -1,6 +1,8 @@
 //! Exercise two real foreground Caddy installations through the production registry.
 #![cfg(unix)]
 
+#[path = "support/caddy.rs"]
+mod caddy_fixture;
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
 use std::{
@@ -76,10 +78,7 @@ fn foreground_versions_keep_one_config_and_preserve_live_http_on_conflict() {
     let original = call(&context, "caddy.configRead", json!({}));
     let factory = call(&context, "caddy.configDefault", json!({}));
     assert_eq!(original["text"], factory);
-    let contents = original["text"]
-        .as_str()
-        .unwrap()
-        .replace(":8180", &format!(":{port}"));
+    let contents = caddy_fixture::http_site(&original, port);
     let saved = call(
         &context,
         "caddy.configSave",
@@ -254,10 +253,7 @@ exec "$dir/engine" "$@"
     let before = unused();
     let target = unused();
     assert_ne!(before, target);
-    let contents = original["text"]
-        .as_str()
-        .unwrap()
-        .replace(":8180", &format!(":{before}"));
+    let contents = caddy_fixture::http_site(&original, before);
     let saved = call(
         &app,
         "caddy.configSave",
@@ -400,8 +396,7 @@ fn both_engines_rotate_the_owned_journal_and_continue_after_clear() {
             .local_addr()
             .unwrap()
             .port();
-        let changed = factory
-            .replace(":8180", &format!(":{port}"))
+        let changed = caddy_fixture::http_site(&config, port)
             .replace("roll_size 1gb", "roll_size 1mib");
         call(
             &app,
@@ -643,9 +638,8 @@ fn watch_external_edits_without_adopting_an_invalid_or_transient_file() {
         .local_addr()
         .unwrap()
         .port();
-    let text = std::fs::read_to_string(&path)
-        .unwrap()
-        .replace(":8180", &format!(":{port}"));
+    let config = call(&app, "caddy.configRead", json!({}));
+    let text = caddy_fixture::http_site(&config, port);
     std::fs::write(&path, &text).unwrap();
     let old = call(&app, "caddy.start", json!({"bin":bin}));
     let poll = || call(&app, "caddy.ext.reloadChanged", json!({}));
@@ -723,10 +717,7 @@ fn corrupt_static_cache_and_running_removal() {
         .local_addr()
         .unwrap()
         .port();
-    let config = original["text"]
-        .as_str()
-        .unwrap()
-        .replace(":8180", &format!(":{port}"));
+    let config = caddy_fixture::http_site(&original, port);
     call(
         &app,
         "caddy.configSave",

@@ -75,11 +75,11 @@ def verify(app, nginx, caddy, base):
 
     with ExitStack() as sockets:
         ports = []
-        for _ in range(6):
+        for _ in range(5):
             reserved = sockets.enter_context(socket.socket())
             reserved.bind(('127.0.0.1', 0))
             ports.append(reserved.getsockname()[1])
-    nginx_http, nginx_https, caddy_http, caddy_https, nginx_base, caddy_base = ports
+    nginx_http, nginx_https, caddy_http, caddy_https, nginx_base = ports
     settings = home / 'hosts/host.json'
     assert json.loads(settings.read_text()) == []
     host = 'certificate.test'
@@ -117,7 +117,6 @@ def verify(app, nginx, caddy, base):
         leaf_der = ssl.PEM_cert_to_DER_cert(leaf_bytes.decode())
         for conf, before, port in [
             (home / 'nginx/common/conf/nginx.conf', '127.0.0.1:18088', nginx_base),
-            (home / 'caddy/Caddyfile', '127.0.0.1:8180', caddy_base),
         ]:
             text = conf.read_text()
             assert text.count(before) == 1

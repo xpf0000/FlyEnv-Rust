@@ -1,4 +1,6 @@
 #![cfg(target_os = "macos")]
+#[path = "support/caddy.rs"]
+mod caddy_fixture;
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
 use std::{
@@ -150,7 +152,7 @@ fn lifecycle() {
     let owner = c.root.join("caddy");
     assert_eq!(
         info["configFiles"],
-        json!(["Caddyfile"].map(|name| json!({"name":name,"exists":true,"path":owner.join(name)})))
+        json!(["Caddyfile"].map(|name| json!({"name":name,"exists":false,"path":owner.join(name)})))
     );
     assert_eq!(info["logFiles"][0]["path"], json!(owner.join("caddy.log")));
     let http = bind();
@@ -158,7 +160,7 @@ fn lifecycle() {
     let a = http.local_addr().unwrap();
 
     let current = c.api("caddy.configRead", json!({}));
-    c.api("caddy.configSave",json!({"revision":current["revision"],"text":current["text"].as_str().unwrap().replace(":8180",&format!(":{}",a.port()))}));
+    c.api("caddy.configSave",json!({"revision":current["revision"],"text":caddy_fixture::http_site(&current, a.port())}));
     drop(http);
     let mut last = Value::Null;
     for op in ["start_service", "restart_service"] {

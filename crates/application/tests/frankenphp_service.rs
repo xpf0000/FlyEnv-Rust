@@ -1,6 +1,8 @@
 //! Exercise two real embedded PHP engines through the production registry.
 #![cfg(unix)]
 
+#[path = "support/caddy.rs"]
+mod caddy_fixture;
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
 use std::{
@@ -85,7 +87,7 @@ fn embedded_php_versions_share_no_service_state_or_journal_with_caddy() {
     let caddy = call(
         &app,
         "caddy.configSave",
-        json!({"text":caddy["text"].as_str().unwrap().replace(":8180",&format!(":{caddy_port}")),"revision":caddy["revision"]}),
+        json!({"text":caddy_fixture::http_site(&caddy,caddy_port),"revision":caddy["revision"]}),
     );
     let other_owner = call(&app, "caddy.start", json!({"bin":caddy_bin}));
     assert!(http(caddy_port, "/").contains("FlyEnv Caddy"));
