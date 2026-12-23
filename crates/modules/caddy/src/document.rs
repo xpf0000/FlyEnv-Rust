@@ -15,35 +15,6 @@ pub(super) fn quote(path: &Path) -> Result<String> {
     ))
 }
 
-pub(super) fn initialize_frankenphp(root: &Path) -> Result<()> {
-    let (default, index, body) = (
-        format!(
-            "{{\n admin off\n auto_https off\n skip_install_trust\n frankenphp {{\n  num_threads 2\n  # php_ini memory_limit 256M\n  # max_requests 500\n }}\n storage file_system {{\n  root {}\n }}\n log {{\n  output file {} {{\n   roll_size 100mb\n   roll_keep 5\n   roll_keep_for 720h\n  }}\n }}\n}}\nhttp://127.0.0.1:8181 {{\n bind 127.0.0.1\n root * {}\n php_server\n log\n}}\n",
-            quote(&root.join("storage"))?,
-            quote(&root.join(Engine::FrankenPhp.journal()))?,
-            quote(&root.join("www"))?
-        ),
-        "www/index.php",
-        "<?php echo 'FlyEnv FrankenPHP · PHP ', PHP_VERSION, ' · ', PHP_SAPI, PHP_EOL;\n",
-    );
-    for (name, bytes) in [
-        ("Caddyfile.default", default.as_bytes()),
-        ("Caddyfile", default.as_bytes()),
-        (index, body.as_bytes()),
-    ] {
-        let path = root.join(name);
-        if path.try_exists()? || path.is_symlink() {
-            files::checked_private_file(&path, root)?;
-            continue;
-        }
-        let directory = path.parent().ok_or_else(|| Error::new("path", name))?;
-        let mut file = tempfile::NamedTempFile::new_in(directory)?;
-        file.write_all(bytes)?;
-        file.persist_noclobber(&path).map_err(|error| error.error)?;
-    }
-    Ok(())
-}
-
 impl CaddyModule {
     pub(super) fn vhosts(&self) -> Result<PathBuf> {
         let base = self
@@ -51,15 +22,12 @@ impl CaddyModule {
             .path
             .parent()
             .ok_or_else(|| Error::new("ownership", "Missing Caddy base directory"))?;
-        Ok(base.join("vhost/caddy"))
+        Ok(base.join("vhost").join(self.engine.manifest().type_flag))
     }
 
     // Caller owns files. The main file alone gates initialization. An existing
     // main, even if empty, never authorizes a repair of its default copy.
     pub(super) fn ensure_config(&self) -> Result<()> {
-        if self.engine != Engine::Caddy {
-            return Ok(());
-        }
         let root = &self.owner.path;
         let main = root.join("Caddyfile");
         if main.try_exists()? || main.is_symlink() {
@@ -73,8 +41,7 @@ impl CaddyModule {
         if root.canonicalize()? != *root {
             return Err(Error::new("ownership", "Caddy directory changed"));
         }
-        let ssl = self.owner.create_subdirectory(Path::new("ssl"))?;
-        let log = root.join("caddy.log");
+        let log = root.join(self.engine.journal());
         let vhosts = self.vhosts()?;
         let unix_path = |path: PathBuf| {
             path.into_os_string()
@@ -83,8 +50,17 @@ impl CaddyModule {
                 .filter(|s| !s.contains(['\n', '\r']))
                 .ok_or_else(|| Error::new("config", "Unsupported Caddy directory name"))
         };
-        let text = include_str!("Caddyfile")
-            .replacen("##SSL_ROOT##", &unix_path(ssl)?, 1)
+        let template = match self.engine {
+            Engine::Caddy => {
+                let ssl = self.owner.create_subdirectory(Path::new("ssl"))?;
+                include_str!("Caddyfile").replacen("##SSL_ROOT##", &unix_path(ssl)?, 1)
+            }
+            Engine::FrankenPhp if self.chinese.as_ref().is_some_and(|read| read()) => {
+                include_str!("frankenphp.zh.Caddyfile").to_owned()
+            }
+            Engine::FrankenPhp => include_str!("frankenphp.Caddyfile").to_owned(),
+        };
+        let text = template
             .replacen("##LOG_FILE##", &unix_path(log)?, 1)
             .replacen("##VHOST-DIR##", &unix_path(vhosts)?, 1);
         let stage = || -> Result<tempfile::NamedTempFile> {
@@ -154,7 +130,7 @@ impl ConfigProvider for CaddyModule {
         let _guard = lock(&self.files)?;
         self.ensure_config()?;
         let path = self.owner.path.join("Caddyfile.default");
-        if self.engine == Engine::Caddy && !path.is_symlink() && !path.try_exists()? {
+        if !path.is_symlink() && !path.try_exists()? {
             return Ok(None);
         }
         Ok(Some(self.config_file("Caddyfile.default")?.text))
@@ -170,7 +146,7 @@ impl ConfigProvider for CaddyModule {
             ));
         }
         let selected = PathBuf::from(self.get_preferences()?.selected);
-        let bin = if self.engine == Engine::Caddy && !selected.try_exists()? {
+        let bin = if !selected.try_exists()? {
             None
         } else {
             let bin = selected;

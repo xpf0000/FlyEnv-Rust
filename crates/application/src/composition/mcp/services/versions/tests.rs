@@ -239,7 +239,6 @@ fn macos_catalog_flags_match_registered_capabilities() -> Result<()> {
                     | "apache"
                     | "caddy"
                     | "elasticsearch"
-                    | "frankenphp"
                     | "java"
                     | "mailpit"
                     | "mariadb"

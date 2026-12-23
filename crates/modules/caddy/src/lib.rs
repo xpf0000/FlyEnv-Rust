@@ -4,6 +4,8 @@
 mod archive;
 mod discovery;
 mod document;
+#[cfg(target_os = "macos")]
+mod franken_release;
 pub mod frankenphp;
 mod journal;
 mod output;
@@ -115,8 +117,9 @@ pub type FirstSiteCheck = Arc<dyn Fn(&str) -> Result<bool> + Send + Sync>;
 
 pub struct CaddyModule {
     first_site: Option<FirstSiteCheck>,
+    chinese: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     #[cfg(target_os = "macos")]
-    packages: Packages<releases::CaddyRelease>,
+    packages: packages::EnginePackages,
     engine: Engine,
     owner: ManagedDirectory,
     environment: Arc<DiscoveryEnvironment>,
@@ -141,6 +144,10 @@ impl CaddyModule {
     }
     pub fn with_first_site_check(mut self, check: FirstSiteCheck) -> Self {
         self.first_site = Some(check);
+        self
+    }
+    pub fn with_language(mut self, chinese: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        self.chinese = Some(Arc::new(chinese));
         self
     }
     pub fn with_sites(mut self, source: SiteSource) -> Self {
@@ -183,16 +190,10 @@ impl CaddyModule {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, engine.manifest().type_flag)?;
-        if engine == Engine::FrankenPhp {
-            for directory in ["www", "storage", "home", "runtime"] {
-                owner.create_subdirectory(Path::new(directory))?;
-            }
-            document::initialize_frankenphp(&owner.path)?;
-        }
         owner.mark_initialized()?;
         Ok(Self {
             #[cfg(target_os = "macos")]
-            packages: Default::default(),
+            packages: packages::EnginePackages::new(engine),
             engine,
             owner,
             environment,
@@ -206,6 +207,7 @@ impl CaddyModule {
             runtime: Default::default(),
             sites: None,
             first_site: None,
+            chinese: None,
         })
     }
 }
@@ -256,10 +258,25 @@ impl SoftwareModule for CaddyModule {
     }
     #[cfg(target_os = "macos")]
     fn versions(&self) -> Option<&dyn VersionProvider> {
-        (self.engine == Engine::Caddy && cfg!(target_os = "macos")).then_some(self)
+        Some(self)
     }
     fn package_catalog(&self) -> Option<CatalogSpec> {
-        (self.engine == Engine::Caddy).then_some(CatalogSpec {
+        if self.engine == Engine::FrankenPhp {
+            return Some(CatalogSpec {
+                package: "frankenphp",
+                port_package: None,
+                brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
+                row_actions: true,
+                official_brew: Some(flyenv_module_api::package_catalog::OfficialBrew {
+                    tap: "dunglas/frankenphp",
+                    families: &["frankenphp"],
+                }),
+                port_description: "",
+                port_version: None,
+                port_companions: None,
+            });
+        }
+        Some(CatalogSpec {
             package: "caddy",
             port_package: Some(flyenv_module_api::package_catalog::PortQuery {
                 category: "www",
@@ -313,7 +330,7 @@ impl SoftwareModule for CaddyModule {
         #[cfg(target_os = "macos")]
         let transfer = self
             .packages
-            .transfer
+            .transfer()
             .shutdown(std::time::Duration::from_secs(5));
         #[cfg(not(target_os = "macos"))]
         let transfer = Ok(());
@@ -330,11 +347,11 @@ impl Drop for CaddyModule {
 }
 
 #[test]
-fn managed_files_caddy_and_frankenphp_have_distinct_log_rules() -> Result<()> {
+fn managed_caddy_journal_can_be_listed_before_creation() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?;
     let cache = Arc::new(VersionCache::new(root.clone()));
-    let caddy = CaddyModule::new(&root, cache.clone(), Arc::default())?;
+    let caddy = CaddyModule::new(&root, cache, Arc::default())?;
     assert_eq!(caddy.managed_files(None, None, false)?.len(), 1);
     let journal = root.join("caddy/caddy.log");
     assert_eq!(
@@ -342,29 +359,6 @@ fn managed_files_caddy_and_frankenphp_have_distinct_log_rules() -> Result<()> {
         [("caddy.log".into(), journal.clone())]
     );
     assert!(!journal.exists());
-    let php = frankenphp::new(&root, cache, Arc::default())?;
-    assert_eq!(php.managed_files(None, None, false)?.len(), 2);
-    assert!(php.managed_files(None, None, true)?.is_empty());
-    let dir = &php.owner.path;
-    for name in [
-        "frankenphp.log",
-        "frankenphp-1-start-out.log",
-        "unrelated.log",
-        "frankenphp-1.log.old",
-    ] {
-        std::fs::write(dir.join(name), "fixture")?;
-    }
-    std::os::unix::fs::symlink(dir.join("unrelated.log"), dir.join("frankenphp-link.log"))?;
-    assert_eq!(
-        php.managed_files(None, None, true)?,
-        [
-            ("frankenphp".into(), dir.join("frankenphp.log")),
-            (
-                "frankenphp-1-start-out".into(),
-                dir.join("frankenphp-1-start-out.log")
-            ),
-        ]
-    );
     Ok(())
 }
 

@@ -466,7 +466,11 @@ fn install_with<P: Publisher>(
     }
     let (_, extension) = P::ARCHIVE;
     let archive = staging.path().join(format!("download.{extension}"));
-    let cached = cache.join(format!("{}-{version}.{extension}", P::BIN));
+    let cached = cache.join(if extension.is_empty() {
+        format!("{}-{version}", P::BIN)
+    } else {
+        format!("{}-{version}.{extension}", P::BIN)
+    });
     validate()?;
     let prepare = || -> Result<(tempfile::TempDir, PathBuf)> {
         ctx.installing()?;

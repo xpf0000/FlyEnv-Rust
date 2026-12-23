@@ -44,14 +44,6 @@ app
       for (const kind of ["access", "error"])
         names["/apache-proof/common/logs/" + kind + "_log"] = "apache-" + kind + ".log"
     }
-    if (process.env.FLYENV_CAPTURE_VIEWS === "frankenphp") {
-      for (const version of ["1.10.1", "1.12.2"]) {
-        for (const stream of ["out", "error"]) {
-          const file = `frankenphp-${version}-start-${stream}.log`
-          names["/service-proof/frankenphp/" + file] = file
-        }
-      }
-    }
     if (process.env.FLYENV_CAPTURE_VIEWS === "elasticsearch") {
       const rows = JSON.parse(fs.readFileSync(path.join(root, "elasticsearch-rows.json"), "utf8"))
       if (rows.length !== 2) throw Error("Expected two Elasticsearch installations")
@@ -121,15 +113,6 @@ app
     }
     ipcMain.handle("proof-file", (evt, method, name, value) => {
       let target = Object.hasOwn(names, name) ? names[name] : undefined
-      if (process.env.FLYENV_CAPTURE_VIEWS === "frankenphp" &&
-          ["/service-proof/frankenphp/Caddyfile", "/service-proof/frankenphp/Caddyfile.default"].includes(name)) {
-        const selected = new URL(evt.senderFrame.url).searchParams.get("selected")
-        if (selected === "0" || selected === "1") {
-          const profiles = JSON.parse(fs.readFileSync(path.join(root, "frankenphp-profiles.json"), "utf8"))
-          const version = profiles.rows[Number(selected)].version
-          if (["1.10.1", "1.12.2"].includes(version)) target = version + ".Caddyfile"
-        }
-      }
       if (sqlProfiles) {
         const query = new URL(evt.senderFrame.url).searchParams
         const family = query.get("family")

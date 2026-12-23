@@ -34,9 +34,7 @@ impl CaddyModule {
 impl InstallationProvider for CaddyModule {
     #[cfg(target_os = "macos")]
     fn installation_revision(&self) -> u64 {
-        self.packages
-            .revision
-            .load(std::sync::atomic::Ordering::Acquire)
+        self.packages.revision()
     }
     fn check_command_target(&self, bin: &Path) -> Result<()> {
         self.verified_bin(bin).map(drop)
@@ -66,20 +64,19 @@ impl InstallationProvider for CaddyModule {
             system_roots: &[],
         };
         #[cfg(target_os = "macos")]
-        let packages = self.owner.path.join(releases::CaddyRelease::DIRECTORY);
+        let packages = self.owner.path.join(self.packages.directory());
         #[cfg(not(target_os = "macos"))]
         let managed = None;
         #[cfg(target_os = "macos")]
-        let managed = (self.engine == Engine::Caddy).then_some(packages.as_path());
+        let managed = Some(packages.as_path());
         let candidates =
             discover_with_layout(layout, managed, dirs, &permit, &self.environment, batch)?;
         let mut result = InstallationScan::default();
         let mut known = BTreeMap::new();
         for candidate in candidates {
             #[cfg(target_os = "macos")]
-            if managed.is_some()
-                && (candidate.source == "PoC" || candidate.bin.starts_with(&packages))
-                && !Packages::<releases::CaddyRelease>::owned_bin(&packages, &candidate.bin)
+            if (candidate.source == "PoC" || candidate.bin.starts_with(&packages))
+                && !self.packages.owned_bin(&packages, &candidate.bin)
             {
                 continue;
             }

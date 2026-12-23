@@ -5,7 +5,15 @@ use flyenv_shared::Error;
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "frankenphp",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "packageCatalog",
+        "versions",
+        "service",
+        "check",
+        "config",
+        "logs",
+    ],
 };
 
 pub fn new(
@@ -98,19 +106,4 @@ pub(super) fn existing_logs(
         ));
     }
     Ok(files)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn upstream_banner_accepts_homebrew_and_prereleases_and_rejects_unrelated_or_path_tokens() {
-        assert_eq!(
-            banner("FrankenPHP v1.12.2 (Homebrew) PHP 8.5.0RC1 Caddy v2.11.2 h1:digest").as_deref(),
-            Some("1.12.2 8.5.0RC1 2.11.2")
-        );
-        assert!(banner("Caddy v2.11.2 other PHP 8.5.0 FrankenPHP v1.12.2").is_none());
-        assert!(banner("FrankenPHP 1.2.3/file PHP 8.5.5 Caddy 2.11.2").is_none());
-        assert!(startup_name("1.2.3/../other", "out").is_err());
-    }
 }

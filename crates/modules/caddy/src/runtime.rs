@@ -170,9 +170,6 @@ impl CaddyModule {
         text: &str,
     ) -> Result<(String, &'static str, Option<usize>)> {
         let mut import = None;
-        if self.engine != Engine::Caddy {
-            return Ok((text.to_owned(), "storage", None));
-        }
         let root = &self.owner.path;
         let ssl = root.join("ssl");
         let hosts = self.vhosts()?;
@@ -180,7 +177,7 @@ impl CaddyModule {
         let mut name = "storage";
         let tokens = [
             ("root", ssl),
-            ("output file", root.join("caddy.log")),
+            ("output file", root.join(self.engine.journal())),
             ("import", hosts.join("*")),
         ];
         for line in text.split_inclusive('\n') {
@@ -204,7 +201,7 @@ impl CaddyModule {
                 if !tail.is_empty() && !tail.starts_with(char::is_whitespace) {
                     continue;
                 }
-                if *directive == "root" {
+                if *directive == "root" && self.engine == Engine::Caddy {
                     name = "ssl";
                 }
                 rewritten = Some(format!(
@@ -234,7 +231,8 @@ impl CaddyModule {
             .env("PATH", "/usr/bin:/bin")
             .env("LC_ALL", "C");
         if self.engine == Engine::FrankenPhp {
-            cmd.env("PHPRC", &home)
+            cmd.current_dir(bin.parent().unwrap_or(&self.owner.path))
+                .env("PHPRC", &home)
                 .env("PHP_INI_SCAN_DIR", &home)
                 .env("TMPDIR", &home);
         }
@@ -268,7 +266,7 @@ fn prepare_routes(
     // The original template intentionally has no listener or admin override.
     // Enforce supervision only in the disposable JSON, never in the editor.
     let original = engine == Engine::Caddy && storage_dir.ends_with("ssl");
-    if original && config.get("admin").is_none() {
+    if (original || engine == Engine::FrankenPhp) && config.get("admin").is_none() {
         config["admin"] = json!({"disabled":true});
     }
     if config.pointer("/admin/disabled") != Some(&Value::Bool(true)) {
@@ -324,7 +322,10 @@ fn prepare_routes(
             "Caddy automatic trust installation must be disabled",
         ));
     }
-    if original && !apps.contains_key("http") && tls.probes.is_empty() && apps.contains_key("pki") {
+    if !apps.contains_key("http")
+        && tls.probes.is_empty()
+        && ((original && apps.contains_key("pki")) || engine == Engine::FrankenPhp)
+    {
         return Ok(BTreeSet::new());
     }
     let servers = apps
@@ -337,7 +338,9 @@ fn prepare_routes(
     let mut addresses = BTreeSet::new();
     let mut active_tls = BTreeSet::new();
     for server in servers.values_mut() {
-        if original && server.pointer("/automatic_https/disable").is_none() {
+        if (original || engine == Engine::FrankenPhp)
+            && server.pointer("/automatic_https/disable").is_none()
+        {
             server["automatic_https"]["disable"] = json!(true);
         }
         if server.pointer("/automatic_https/disable") != Some(&Value::Bool(true)) {

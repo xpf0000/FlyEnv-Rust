@@ -208,7 +208,7 @@ await build({
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/(?:ServiceManager\/EXT\/store|Mysql\/Manage\/manage)|util\/AsyncComponent))$/,
         replacement: resolve("mysql-family-adapters.mjs"),
       }] : []),
-      ...(apache || nginxWindow || caddy ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
+      ...(apache || nginxWindow || caddy || franken ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
       ...(apacheHosts ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element)|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
         replacement: resolve("apache-hosts-adapters.mjs"),

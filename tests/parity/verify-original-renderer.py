@@ -29,7 +29,7 @@ parser.add_argument("--consul-fixtures", type=Path, help="Directory with private
 parser.add_argument("--etcd-fixtures", type=Path, help="Private directory captured by verify-etcd.py")
 parser.add_argument("--memcached-fixture",type=Path,help="Actual selected/running Memcached installation row from its AppKit workflow")
 parser.add_argument("--apache-host-fixture", type=Path, help="Two site registrations exported by verify-host-sites.py")
-parser.add_argument("--frankenphp-fixtures", type=Path, help="Two live profiles, Caddyfiles and startup logs from verify-original-frankenphp.py")
+parser.add_argument("--frankenphp-fixtures", type=Path, help="Directory containing profiles.json with scanned FrankenPHP rows")
 parser.add_argument("--apache-fixtures", type=Path, help="Private Apache window snapshot from verify-apache.py")
 parser.add_argument("--app-log-fixtures", type=Path, help="Actual wide and narrow journal snapshots from verify-app-log.py")
 parser.add_argument("--original-checkout", type=Path, default=ROOT.parent / "FlyEnv")
@@ -247,11 +247,13 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
             if frankenphp_fixtures is None:
                 parser.error("--views frankenphp requires --frankenphp-fixtures")
             shutil.copyfile(frankenphp_fixtures / "profiles.json", tmp / "frankenphp-profiles.json")
-            for version in ("1.10.1", "1.12.2"):
-                for name in (version + ".Caddyfile", *(f"frankenphp-{version}-start-{stream}.log" for stream in ("out", "error"))):
-                    shutil.copyfile(frankenphp_fixtures / name, tmp / name)
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
+            renderer = tmp / "service-renderer.mjs"
+            source = 'import FrankenPHPAside from "./src/render/components/FrankenPHP/aside.vue"\n' + renderer.read_text()
+            renderer.write_text(source.replace('class: compact ? "aside fold" : "aside expanded" })',
+                'class: compact ? "aside fold" : "aside expanded" }, () => h("div", {class:"aside-inner"}, '
+                '[h("ul", {class:"menu top-menu"}, [h(FrankenPHPAside)])]))'))
         elif views == "nginx-window":
             binary = Path(shutil.which("nginx")).resolve()
             version = subprocess.check_output([binary, "-v"], stderr=subprocess.STDOUT, text=True).strip().split("/")[-1]

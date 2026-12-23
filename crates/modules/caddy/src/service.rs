@@ -233,7 +233,8 @@ impl CaddyModule {
             *lock(&self.runtime)? = Some(plan);
         }
 
-        let deadline = Instant::now() + Duration::from_secs(6);
+        let started = Instant::now();
+        let deadline = started + Duration::from_secs(6);
         loop {
             check_active()?;
             lock(&self.service)?.require_intent(*intent)?;
@@ -246,10 +247,11 @@ impl CaddyModule {
                     }),
                 ));
             }
-            if let Some(pid) = fs::read_to_string(&receipt)
-                .ok()
-                .and_then(|text| text.trim().parse::<u32>().ok())
-                .filter(|pid| *pid > 1)
+            if (self.engine != Engine::FrankenPhp || started.elapsed() >= Duration::from_secs(2))
+                && let Some(pid) = fs::read_to_string(&receipt)
+                    .ok()
+                    .and_then(|text| text.trim().parse::<u32>().ok())
+                    .filter(|pid| *pid > 1)
                 && engine_pid.as_ref().is_none_or(|file| {
                     fs::read_to_string(file)
                         .ok()
@@ -383,7 +385,7 @@ impl CaddyModule {
             return Ok(old);
         }
         if watched.is_none() {
-            if self.engine == Engine::Caddy {
+            {
                 let dir = self.vhosts()?;
                 let parent = dir
                     .parent()

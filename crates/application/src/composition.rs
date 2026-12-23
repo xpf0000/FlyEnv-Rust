@@ -530,7 +530,12 @@ pub(crate) fn register(
                             }))
                     }
                     flyenv_hosts::CaddyEngine::FrankenPhp => {
+                        let directory = root.clone();
                         flyenv_caddy::frankenphp::new(&root, cache.clone(), environment.clone())?
+                            .with_language(move || {
+                                crate::settings::get(&directory)
+                                    .is_ok_and(|settings| settings.is_chinese())
+                            })
                     }
                 };
                 let root = root.clone();
