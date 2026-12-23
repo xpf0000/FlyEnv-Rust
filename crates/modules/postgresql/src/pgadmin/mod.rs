@@ -109,10 +109,9 @@ impl Panel {
         }
         o.mark_initialized()?;
         let _ = self.owner.set(o);
-        Ok(self
-            .owner
+        self.owner
             .get()
-            .ok_or_else(|| Error::new("internal", "Missing pgAdmin owner"))?)
+            .ok_or_else(|| Error::new("internal", "Missing pgAdmin owner"))
     }
     fn phase(&self, phase: &'static str, error: Option<String>) -> Result<()> {
         *lock(&self.state)? = Status {

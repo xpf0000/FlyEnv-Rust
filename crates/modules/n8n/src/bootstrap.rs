@@ -15,9 +15,8 @@ pub(super) struct Bootstrap {
 }
 impl Drop for Bootstrap {
     fn drop(&mut self) {
-        self.stop.send(()).unwrap_or_else(|_| {
-            // A closed receiver means the worker no longer needs a stop signal.
-        });
+        // A closed receiver means the worker no longer needs a stop signal.
+        self.stop.send(()).unwrap_or(());
         if let Some(worker) = self.thread.take() {
             let _ = worker.join();
         }

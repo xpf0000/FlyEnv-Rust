@@ -61,9 +61,8 @@ impl Server {
                         }
                         listen(listener, accounts, receiver).await
                     });
-                exited.send(()).unwrap_or_else(|_| {
-                    // The recipient is gone. Its cancellation does not change the worker result.
-                });
+                // The recipient is gone. Its cancellation does not change the worker result.
+                exited.send(()).unwrap_or(());
                 result
             })?;
         let Ok(_bound) = started.recv() else {
@@ -111,9 +110,8 @@ impl Server {
             return Ok(());
         };
         self.stopping = true;
-        self.commands.send(Command::Stop).unwrap_or_else(|_| {
-            // A closed receiver means the worker no longer needs a stop signal.
-        });
+        // A closed receiver means the worker no longer needs a stop signal.
+        self.commands.send(Command::Stop).unwrap_or(());
         if !worker.is_finished()
             && matches!(
                 self.done.recv_timeout(timeout),
@@ -144,28 +142,27 @@ async fn listen(
     let mut reap = tokio::time::interval(Duration::from_secs(1));
     let result = loop {
         tokio::select! {
-                    biased;
-                    request = commands.recv() => match request {
-                        None | Some(Command::Stop) => break Ok(()),
-                        Some(Command::Disconnect(user, reply)) => {
-                            let result = drain(&mut sessions,|s|s.login.belongs_to(&user));
-                            reply.send(result).unwrap_or_else(|_| {
-        // The recipient is gone. Its cancellation does not change the worker result.
-        });
-                        }
-                    },
-                    _ = reap.tick() => {
-                        sessions.retain(|s| s.worker.as_ref().is_some_and(|worker| !worker.is_finished()));
-                    },
-                    next = listener.accept(), if sessions.len() < MAX_SESSIONS => match next {
-                        Ok((stream,peer)) => match Session::new(stream, peer, accounts.clone()) {
-                            Ok(session) => sessions.push(session),
-                            Err(e) => break Err(e),
-                        },
-                        Err(e) if matches!(e.kind(), std::io::ErrorKind::ConnectionAborted | std::io::ErrorKind::Interrupted) => continue,
-                        Err(error) => break Err(error.into()),
-                    }
+            biased;
+            request = commands.recv() => match request {
+                None | Some(Command::Stop) => break Ok(()),
+                Some(Command::Disconnect(user, reply)) => {
+                    let result = drain(&mut sessions,|s|s.login.belongs_to(&user));
+                    // The recipient is gone. Its cancellation does not change the worker result.
+                    reply.send(result).unwrap_or(());
                 }
+            },
+            _ = reap.tick() => {
+                sessions.retain(|s| s.worker.as_ref().is_some_and(|worker| !worker.is_finished()));
+            },
+            next = listener.accept(), if sessions.len() < MAX_SESSIONS => match next {
+                Ok((stream,peer)) => match Session::new(stream, peer, accounts.clone()) {
+                    Ok(session) => sessions.push(session),
+                    Err(e) => break Err(e),
+                },
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::ConnectionAborted | std::io::ErrorKind::Interrupted) => continue,
+                Err(error) => break Err(error.into()),
+            }
+        }
     };
     drop(listener);
     result.and(drain(&mut sessions, |_| true))
@@ -247,9 +244,8 @@ impl Session {
     }
     fn cancel(&mut self) {
         if let Some(stop) = self.stop.take() {
-            stop.send(()).unwrap_or_else(|_| {
-                // A closed receiver means the worker no longer needs a stop signal.
-            });
+            // A closed receiver means the worker no longer needs a stop signal.
+            stop.send(()).unwrap_or(());
         }
     }
     fn join(&mut self) -> Result<()> {

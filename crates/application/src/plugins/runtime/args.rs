@@ -154,7 +154,13 @@ mod tests {
     }
     #[test]
     fn five_schemas_reject_extra_keys_and_enforce_scope_before_approval() {
-        assert_eq!(MANIFEST.as_ref().unwrap()["mcp"]["tools"].as_array().unwrap().len(), 5);
+        assert_eq!(
+            MANIFEST.as_ref().unwrap()["mcp"]["tools"]
+                .as_array()
+                .unwrap()
+                .len(),
+            5
+        );
         for (method, mut args) in [
             ("search", json!({"scope":"global"})),
             ("get", json!({"scope":"global","id":ID})),

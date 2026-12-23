@@ -158,6 +158,17 @@ dependency N/A 配置内可选凭据与 KMS 路径不构成独立模块依赖选
 drawer N/A Console 由系统浏览器打开，没有应用内抽屉。
 terminal N/A fork 启动后台服务，原版没有交互终端会话。
 
+## cf94fedd 之后的维护复核
+
+核对旧实测所列两个 owner 文件与 cf94fedd 提交的字节一致。此次 DBGate 和 pgAdmin 直接返回同一个 ok_or_else 的 Result，保留 OnceLock、错误码和诊断文字。未改目标校验、面板归属、认证、回收或等待顺序。新版 SHA-256 如下。
+
+- af2f1c8de158425c674b81464fe76fabd5b1a2185356979e6406bd360ae9a15a crates/modules/mongodb/src/dbgate/mod.rs
+- 8ba43dd82ce9ff3324eb6b8ddd4b7b618402e34607afcfeb3d9e90bf9f6db38f crates/modules/postgresql/src/pgadmin/mod.rs
+
+DNS、FTP、HTTP Serve、MCP、n8n 五模块六文件中九处发送在接收端关闭时原本就返回单元值。改用 unwrap_or(()) 后通知次数、先后顺序及工作线程返回值不变。args.rs 仅对五种工具的长度断言换行。cleanup-check 外层共 53 项通过、5 项忽略。json-oh4 新增一次独立补验，已通过可编辑导出、Finder 定位、保存 720 pt 分栏并重开恢复。保留上文旧轮超时记录。
+
+mongo-new 的真实 MongoDB 端口 52315，DBGate 3001，认证后查到测试库并停止。pg-new 两项通过，拒绝外部监听，两个实例端口 52671、52737 分别注册，pgAdmin 5051 两次完成回收。last-clippy 返回 0，architecture-final 通过。FTP 的额外缩进用 git diff -w 复核，除四处通知外无执行变化。
+
 PARITY tool.EncryptDecryptText ENC-01 post-ohmyrust-independent APPROVED a05383223a503c73d2a75b2e17befc726a9790f2e5a58d629632f7150524c856
 
 PARITY tool.EncryptDecryptText ENC-02 post-ohmyrust-independent APPROVED 95481e169d290440f907b42d8e22ef70fa60de6fb67696b3006054803005cf54
@@ -172,9 +183,9 @@ PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED 91cc29cda
 
 PARITY tool.ImageCompress image-compress.batch post-ohmyrust-independent APPROVED f032b6ae075bb697235c1c24b4714dcdf18a6c264a9a7dbeabc9278db86934d2
 
-PARITY module.mongodb mongodb.dbgate post-ohmyrust-independent APPROVED 38eaa53590c6fa85be875a7e3976855135693dd07b9deca39b23417c7caa3141
+PARITY module.mongodb mongodb.dbgate post-ohmyrust-independent APPROVED b5b08d8b63c86609c44ac1c4ee81526c5b1656ac982117bcc82a435f1e4d4f14
 
-PARITY module.postgresql postgresql.pgadmin-companion post-ohmyrust-independent APPROVED 75d5c734f4be6349e871775dedd0297715df50aae75671aa62d9987f2b64e0b0
+PARITY module.postgresql postgresql.pgadmin-companion post-ohmyrust-independent APPROVED 401d0ed126688a37ebcfe929349946e36047c69052d77f4957bfba5c82f473cd
 
 PARITY tool.FileInfo tool.FileInfo.FI01 post-ohmyrust-independent APPROVED 492defaa631cdf38527b5175b364e46407c34772effd66aae65d5273fab74dc4
 

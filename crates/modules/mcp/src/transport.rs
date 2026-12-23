@@ -100,9 +100,8 @@ impl Listener {
     }
     pub(super) fn stop(&mut self) {
         if let Some(close) = self.close.take() {
-            close.send(()).unwrap_or_else(|_| {
-                // A closed receiver means the worker no longer needs a stop signal.
-            });
+            // A closed receiver means the worker no longer needs a stop signal.
+            close.send(()).unwrap_or(());
         }
         if let Some(worker) = self.worker.take()
             && worker.thread().id() != thread::current().id()
