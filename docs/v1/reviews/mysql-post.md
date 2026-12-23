@@ -123,7 +123,7 @@ Reviewer /root/review。对照固定原版 c39c72df、前审、5259fc88 后工�
 - E7。抽屉恢复启动按钮，过渡控件消失，两次失败都未留下服务 PID。没有更改 MySQL 的服务代码。
 - 动画时间过程以共享 ToastMotion 的 mm2 探针为据。每 32 ms 读取原生值，在同一错误和成功通道分别验证进场和退场的中间值、时长、目标与完成状态。MySQL 实窗验证承载位置、关闭及失败恢复。pg2 另验处理中消息与错误并存。堆叠移动和减少动态效果仅代码复核。未重打发行包。
 
-PARITY module.mysql mysql.entry /root/post APPROVED e5e174ed6c53a7c54ec624b515f56b27e9ba3fa2699b6950d7df0e287776ddd4
+PARITY module.mysql mysql.entry /root/post APPROVED ee563853cbd1572bdeee84c1af06d6ec02d8f644779bd3efe9bfe3759f68175d
 
 ## MacPorts 成功查询的提醒增量
 
@@ -138,3 +138,7 @@ PARITY module.mysql mysql.packages /root/post APPROVED 711031959642d4d95d7e57be7
 ## mysql.entry · 全局提示复核
 
 /root/post 核对 d5284d11 至 99191fd4，沿用 E7、E8 起点。Manage 的 MessageLayer modal 仍独占当前窗口提示。Main 和 Node.js 包抽屉已移除单独渲染，普通事件按身份替换，任务保留独立关闭及计时。macOS arm64 的 smy 通过，MySQL 8.0.46 实窗 failed-start.png 顶部仅一条错误，保留端口占用原因，抽屉仍在。snotify 两例通过，含并发与旧事件关闭保护。见[共用证据](../evidence/macos/module.nginx/global-toast.md)。未改服务控制或数据访问。
+
+## mysql.entry · 提示图标复核
+
+/root/post 核对 7f899f66 至 a18827a0。原版 c39c72df 的 Element.ts 启用关闭按钮，style/index.scss 对状态图标和关闭按钮设置 align-self: center。公共 MessageLayer 改用方形 SVG，保留抽屉宿主、关闭回调、计时和动画。核对[实窗截图](../evidence/macos/module.nginx/toast-icons.md)与 iview 原件一致，双行错误、成功、处理中均居中。itest 两例通过，普通提示和独立任务图标、关闭按钮均为 16 pt，纵向中心差小于 1 pt。ilog 验证正式日志清空失败与重试。MySQL 入口未变，本轮未重跑服务。

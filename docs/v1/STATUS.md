@@ -1,5 +1,7 @@
 # IN_PROGRESS
 
+2026-12-23 macOS arm64 [全局 Toast 图标居中](evidence/macos/module.nginx/toast-icons.md)已验证单行、多行和任务消息。
+
 2026-12-23 macOS arm64 [Nginx 配置工具栏](evidence/macos/module.nginx/config-toolbar.md)已移除右侧三个按钮，保留快捷搜索。
 
 2026-12-23 macOS arm64 已验。[保存与全局 Toast](evidence/macos/module.nginx/global-toast.md)统一主窗与抽屉提示。Windows、Linux 未验。
