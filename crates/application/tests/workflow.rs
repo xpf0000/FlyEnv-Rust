@@ -535,8 +535,42 @@ fn live_install_cancel_retry_serve_uninstall() {
         "running"
     );
     call(&b, "stop", Value::Null);
-    call(&b, "uninstall", confirmed);
+    call(&b, "uninstall", confirmed.clone());
     assert!(managed_versions().is_empty());
+    #[cfg(target_os = "macos")]
+    {
+        let file = temp.path().join("nginx/cache").join(format!(
+            "static-nginx-{}.tar.xz",
+            first["version"].as_str().unwrap()
+        ));
+        let bytes = fs::read(&file).unwrap();
+        assert_eq!(bytes.len() as u64, installed["bytes"].as_u64().unwrap());
+        call(&b, "download", args.clone());
+        let hit = finished(&b);
+        assert_eq!(hit["state"], "installed");
+        assert_eq!(hit["bytes"], 0);
+        assert_eq!(hit["percent"], 100.0);
+        assert_eq!(managed_versions().len(), 1);
+        call(&b, "uninstall", confirmed.clone());
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+        fs::write(&file, &bytes[..bytes.len() / 2]).unwrap();
+        call(&b, "download", args.clone());
+        let retry = finished(&b);
+        assert_eq!(retry["state"], "installed");
+        assert_eq!(retry["bytes"], installed["bytes"]);
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+        call(&b, "uninstall", confirmed);
+        fs::remove_file(&file).unwrap();
+        let outside = temp.path().join("external");
+        fs::write(&outside, "keep").unwrap();
+        std::os::unix::fs::symlink(&outside, &file).unwrap();
+        call(&b, "download", args);
+        let rejected = finished(&b);
+        assert_eq!(rejected["state"], "error");
+        assert_eq!(rejected["bytes"], 0);
+        assert_eq!(fs::read_to_string(outside).unwrap(), "keep");
+        assert!(file.is_symlink());
+    }
     println!("real download/install/uninstall: load observed managed row count 0 -> 1 -> 0");
     assert_eq!(
         fs::read_dir(temp.path().join("nginx/packages"))

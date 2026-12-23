@@ -220,6 +220,61 @@ impl NginxModule {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn cached_release(
+    context: &InstallContext,
+    version: &str,
+    archive: &Path,
+    fetch: impl FnOnce() -> Result<()>,
+    extract: impl Fn() -> Result<tempfile::TempDir>,
+) -> Result<tempfile::TempDir> {
+    use flyenv_core::download::managed_zip::{cached_archive, directory_entry_matches};
+    let root = context
+        .destination()
+        .ancestors()
+        .nth(2)
+        .ok_or_else(|| Error::new("ownership", context.destination().display()))?;
+    let dir = root.join("cache");
+    if !dir.is_symlink() && !dir.try_exists()? {
+        fs::create_dir(&dir)?;
+    }
+    let cache = dir.join(format!("static-nginx-{version}.tar.xz"));
+    let validate = || -> Result<()> {
+        context.ensure_active()?;
+        if dir.canonicalize()? != dir || !dir.is_dir() {
+            return Err(Error::new("ownership", dir.display()));
+        }
+        Ok(())
+    };
+    validate()?;
+    if let Some(source) = cached_archive(context, &cache, archive)? {
+        match context.extract_cached(&extract) {
+            Ok(tree) => return Ok(tree),
+            Err(error) => {
+                validate()?;
+                let damaged = matches!(error.code, "archive" | "archivePath")
+                    || (error.code == "io"
+                        && flyenv_shared::archive::broken_tar_xz(archive, || {
+                            context.ensure_active()
+                        })?);
+                if !damaged || !directory_entry_matches(&cache, &source)? {
+                    return Err(error);
+                }
+                validate()?;
+                fs::remove_file(&cache)?;
+                fs::remove_file(archive)?;
+            }
+        }
+    }
+    fetch()?;
+    validate()?;
+    // The complete archive survives uninstall. Never replace a concurrent file.
+    if let Err(error) = fs::hard_link(archive, &cache) {
+        tracing::warn!("Nginx archive cache: {error}");
+    }
+    extract()
+}
+
 fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
     let url = descriptor(release)?;
     let staging = context.staging()?;
@@ -229,13 +284,28 @@ fn install_release(release: &Release, context: &InstallContext) -> Result<()> {
     } else {
         Format::TarXz
     };
-    let runtime = runtime()?;
-    runtime.block_on(context.cancellable(async {
-        let response = client()?.get(url.clone()).send().await.map_err(network)?;
-        write_download(response, &archive, context).await
-    }))?;
-    context.installing()?;
-    let tree = unpack(&archive, &staging, format)?;
+    let fetch = || -> Result<()> {
+        runtime()?.block_on(context.cancellable(async {
+            let response = client()?.get(url.clone()).send().await.map_err(network)?;
+            write_download(response, &archive, context).await
+        }))
+    };
+    let extract = || {
+        context.ensure_active()?;
+        unpack(&archive, &staging, format)
+    };
+    #[cfg(target_os = "macos")]
+    let tree = if format == Format::TarXz {
+        cached_release(context, &release.version, &archive, fetch, extract)?
+    } else {
+        fetch()?;
+        extract()?
+    };
+    #[cfg(not(target_os = "macos"))]
+    let tree = {
+        fetch()?;
+        extract()?
+    };
     context.ensure_active()?;
     let root = if format == Format::Zip {
         tree.path().join(format!("nginx-{}", release.version))
@@ -304,4 +374,69 @@ mod static_catalog_tests {
         assert!(!rows()[0].managed);
         assert!(rows()[0].installed);
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn cached_install_counts_fetches_and_clears_progress_before_retry() -> Result<()> {
+    use flyenv_core::download::{Transfer, TransferState};
+    use std::{sync::mpsc, time::Duration};
+    for (failure, expected) in [(None, 0), (Some("archive"), 1), (Some("permission"), 0)] {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().canonicalize()?;
+        fs::create_dir(root.join("cache"))?;
+        fs::create_dir(root.join("packages"))?;
+        let cache = root.join("cache/static-nginx-1.0.tar.xz");
+        fs::write(&cache, b"cached")?;
+        let transfer = Arc::new(Transfer::default());
+        let monitor = transfer.clone();
+        let (tx, rx) = mpsc::channel();
+        transfer.start("1.0", &root.join("packages/nginx-1.0"), move |ctx| {
+            let staging = ctx.staging()?;
+            let archive = staging.path().join("download");
+            let mut calls = 0;
+            let result = cached_release(
+                ctx,
+                "1.0",
+                &archive,
+                || {
+                    calls += 1;
+                    let progress = monitor.snapshot()?;
+                    assert_eq!(progress.state, TransferState::Downloading);
+                    assert_eq!(progress.percent, None);
+                    fs::write(&archive, b"new")?;
+                    Ok(())
+                },
+                || {
+                    if fs::read(&archive)? == b"cached" {
+                        let progress = monitor.snapshot()?;
+                        assert_eq!(progress.state, TransferState::Installing);
+                        assert_eq!(progress.percent, Some(100.0));
+                    }
+                    if let Some(code) = failure {
+                        return Err(Error::new(code, "fixture"));
+                    }
+                    Ok(tempfile::tempdir_in(staging.path())?)
+                },
+            );
+            tx.send((calls, result.as_ref().err().map(|e| e.code)))
+                .unwrap();
+            ctx.publish(staging, result?.path())
+        })?;
+        assert_eq!(
+            rx.recv_timeout(Duration::from_secs(5)).unwrap(),
+            (expected, failure)
+        );
+        transfer.shutdown(Duration::from_secs(3))?;
+        let bytes = fs::read(cache)?;
+        assert_eq!(
+            bytes,
+            if expected == 0 {
+                b"cached".as_slice()
+            } else {
+                b"new".as_slice()
+            }
+        );
+    }
+    Ok(())
 }

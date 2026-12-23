@@ -243,6 +243,24 @@ impl InstallContext {
         self.update(|progress| progress.metadata_source = Some(source))
     }
 
+    /// A complete local archive has no network bytes. If extraction fails,
+    /// restore the pending download state before a provider retries.
+    pub fn extract_cached<T>(&self, extract: impl FnOnce() -> Result<T>) -> Result<T> {
+        self.ensure_active()?;
+        self.update(|progress| {
+            progress.state = TransferState::Installing;
+            progress.percent = Some(100.0);
+        })?;
+        let result = extract();
+        if result.is_err() {
+            self.update(|progress| {
+                progress.state = TransferState::Downloading;
+                progress.percent = None;
+            })?;
+        }
+        result
+    }
+
     pub fn installing(&self) -> Result<()> {
         self.ensure_active()?;
         self.update(|progress| progress.state = TransferState::Installing)

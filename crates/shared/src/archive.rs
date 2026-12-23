@@ -429,6 +429,20 @@ fn xz_bounded(file: File, limit: u64) -> Result<impl Read> {
     ))
 }
 
+/// After extraction reports an ambiguous I/O error, distinguish a broken
+/// stream from an output failure before evicting an existing cache entry.
+#[cfg(target_os = "macos")]
+pub fn broken_tar_xz(input: &Path, mut check: impl FnMut() -> Result<()>) -> Result<bool> {
+    let decoded = xz(File::open(input)?)?;
+    let result = visit_tar(decoded, UNPACK_LIMIT, |_| check());
+    check()?;
+    match result {
+        Ok(()) => Ok(false),
+        Err(error) if matches!(error.code, "io" | "archive") => Ok(true),
+        Err(error) => Err(error),
+    }
+}
+
 fn decode_tar(
     extract: &mut Extraction<'_>,
     decoded: impl Read,

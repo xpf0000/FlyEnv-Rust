@@ -355,7 +355,7 @@ impl<P: Publisher> Packages<P> {
     }
 }
 
-fn cached_archive(ctx: &InstallContext, cache: &Path, archive: &Path) -> Result<Option<File>> {
+pub fn cached_archive(ctx: &InstallContext, cache: &Path, archive: &Path) -> Result<Option<File>> {
     if !cache.try_exists()? && !cache.is_symlink() {
         return Ok(None);
     }
@@ -377,7 +377,7 @@ fn cached_archive(ctx: &InstallContext, cache: &Path, archive: &Path) -> Result<
     Ok(Some(source))
 }
 
-fn directory_entry_matches(path: &Path, file: &File) -> Result<bool> {
+pub fn directory_entry_matches(path: &Path, file: &File) -> Result<bool> {
     let old = file.metadata()?;
     let new = path.symlink_metadata()?;
     Ok(old.ino() == new.ino() && old.dev() == new.dev())
