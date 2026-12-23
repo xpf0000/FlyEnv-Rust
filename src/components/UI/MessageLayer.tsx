@@ -1,5 +1,9 @@
-import { cleanup, Overlay, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, Image, Overlay, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Button, Toast } from "nsh/base"
+import ErrorIcon from "../../../assets/icons/element-plus/CircleCloseFilled.svg"
+import SuccessIcon from "../../../assets/icons/element-plus/SuccessFilled.svg"
+import InfoIcon from "../../../assets/icons/element-plus/InfoFilled.svg"
+import CloseIcon from "../../../assets/icons/element-plus/Close.svg"
 import { windowMessages, message, notice, type Notice } from "../../core/Notification"
 import { ToastMotion, toastRows } from "./ToastMotion"
 import { t } from "../../lang"
@@ -65,16 +69,16 @@ function MessageToast(p: {
     class={"flex-row items-center gap-2 rounded px-4 " + (bad ? "border py-3 bg-error-alert border-error-label/20"
       : info ? "border py-3 bg-muted border-border" : "min-h-[42px] py-2.5 bg-success-alert")}
     style={{ maxWidth: windowSize().width * .7 }} onMouseEnter={p.pause} onMouseLeave={p.resume}>
-    <View class={"size-3.5 rounded-full items-center justify-center " +
-      (bad ? "bg-error-label" : info ? "bg-muted-foreground" : "bg-success-label")}>
-      <Text class="text-xs text-white">{bad ? "×" : info ? "i" : "✓"}</Text>
-    </View>
+    <Image testID={p.kind + "-icon"} src={bad ? ErrorIcon : info ? InfoIcon : SuccessIcon}
+      class={"size-4 shrink-0 " + (bad ? "tint-error-label" : info ? "tint-muted-foreground" : "tint-success-label")} />
     <Scroll class="shrink min-w-0" style={{ maxHeight: windowSize().height * .7 - 26 }}>
       <Text class={"select-text " + (bad ? "text-sm text-error-label" : info
         ? "text-sm text-muted-foreground" : "text-base text-success-label")}
         style={{ lineHeight: bad || info ? 18 : 22 }}>{label()}</Text>
     </Scroll>
     <Button testID={p.kind + "-close"} accessibilityLabel={t("close")} onPress={p.dismiss}
-      class="size-3.5 items-center justify-center"><Text class="text-sm text-disabled">×</Text></Button>
+      class="size-4 shrink-0 items-center justify-center">
+      <Image src={CloseIcon} class="size-4 tint-disabled" />
+    </Button>
   </Toast>
 }

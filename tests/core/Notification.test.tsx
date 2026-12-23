@@ -18,21 +18,33 @@ test("notifications preserve history, domain error details and reactive translat
 
 test("notices share the top layer with tasks and dismiss only their own event", async () => {
   const app = await open("./NotificationProbe.tsx", { platform: "macos", width: 700, height: 500 })
+  const centered = (kind: string, tone: string) => {
+    const toast = app.layout("id:" + kind + "-" + tone)!
+    for (const part of ["icon", "close"]) {
+      const box = app.layout("id:" + kind + "-" + part)!
+      expect(box.width === 16 && box.height === 16).toBe(true)
+      expect(Math.abs(box.y + box.height / 2 - toast.y - toast.height / 2) < 1).toBe(true)
+    }
+  }
   await app.press("id:pending")
   await app.waitFor("id:notice-info")
+  centered("notice", "info")
   await app.press("id:saved")
   await app.press("id:finish")
   await app.waitFor("id:notice-success")
+  centered("notice", "success")
   expect(app.count("id:notice-close")).toBe(1)
   expect(app.accessibility("id:notice-success")?.label).toBe("Saved · example.conf")
   const saved = app.layout("id:notice-success")!
   expect(Math.abs(saved.y - 16) < 1 && Math.abs(saved.x + saved.width / 2 - 350) < 1).toBe(true)
   await app.press("id:error")
   await app.waitFor("id:notice-error")
+  centered("notice", "error")
   expect(app.accessibility("id:notice-error")?.label).toContain("bind() failed")
   expect(app.count("id:notice-success")).toBe(0)
   await app.press("id:task")
   await app.waitFor("id:message-info")
+  centered("message", "info")
   const task = app.layout("id:message-info")!
   expect(app.layout("id:notice-error")!.y >= task.y + task.height + 15).toBe(true)
   await app.press("id:message-close")
