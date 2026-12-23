@@ -28,7 +28,8 @@
       "post": "docs/v1/reviews/module.nginx-final-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/final.md"
+      "docs/v1/evidence/macos/module.nginx/final.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.spawn.forward": "PASSED",
@@ -37,19 +38,19 @@
     "parity": {
       "origin": "PROJECT_REQUIRED",
       "change": "MODIFY",
-      "actual": "使用 common 前缀和受管配置、错误日志、PID，daemon off 前台运行。保留先验重启与监督器 PID 回执保护。",
+      "actual": "在准备配置前检查外部活 PID，保留启动前复核、监督器回执与停止保护。",
       "open": [],
       "proof": {
         "nginx.goal.spawn.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
-          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
-          "quote": "真实 nginx 在 common 使用 -p、-e、-c、-g 及 daemon off，回环站点可访问，停止释放 PID。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "实际启动检查普通用户、五类临时目录、无隐式监听，服务停止后可重复启动。",
           "result": "PASSED"
         },
         "nginx.goal.spawn.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
-          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
-          "quote": "只读 access.log 启动失败显示本次拒绝，inode 和原文不变，未产生 previous 文件。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "有在用 PID 时返回 inUse，配置字节、PID 原文未变，未创建 access.log。",
           "result": "PASSED"
         }
       },
@@ -60,8 +61,8 @@
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
-        "command": "python3 -B tests/ui/verify-nginx-permission.py",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "cargo test --locked -p flyenv-application --test workflow -- --include-ignored --skip live_install --skip services_and_terminal --test-threads=1",
         "exitCode": 0
       }
     },
@@ -246,12 +247,15 @@
     "id": "nginx.goal.default-file",
     "owner": "NG08 首次初始化与重开",
     "source": [
-      "src/main/utils/NginxConf.ts"
+      "src/main/utils/NginxConf.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts"
     ],
     "implementation": [
       "crates/modules/nginx/src/lib.rs",
       "crates/modules/nginx/src/files.rs",
-      "crates/modules/nginx/src/module.rs"
+      "crates/modules/nginx/src/module.rs",
+      "crates/platform/src/paths.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -271,7 +275,8 @@
       "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/factory.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.default-file.forward": "PASSED",
@@ -280,7 +285,7 @@
     "parity": {
       "origin": "PROJECT_REQUIRED",
       "change": "MODIFY",
-      "actual": "保留已初始化标记，不因重新打开而覆盖或重建手删数据。",
+      "actual": "每次初始化检查主文件。缺失则重建，保留已有正规副本或辅助文件，主文件已存在时不补默认副本。",
       "authority": {
         "path": "AGENTS.md",
         "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
@@ -288,22 +293,22 @@
       "open": [],
       "proof": {
         "nginx.goal.default-file.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
-          "quote": "首次成功初始化主副本字节相同，启动只修订主配置，默认副本保持原文。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "显式覆盖根包含中文及空格，主文件和默认副本相同，重新打开已初始化目录可补回缺失主文件。",
           "result": "PASSED"
         },
         "nginx.goal.default-file.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
-          "quote": "重开不覆盖手改，已有主文件不补缺副本，已初始化后手删主文件仍保留缺失状态。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "主文件存在时保留编辑内容，主文件缺失时不覆盖单独修改的默认副本。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
         "command": "cargo test --locked -p flyenv-nginx --test factory",
         "exitCode": 0
       }
@@ -356,7 +361,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/config.md"
+      "docs/v1/evidence/macos/module.nginx/config.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.restore.forward": "PASSED",
@@ -369,23 +375,23 @@
       "open": [],
       "proof": {
         "nginx.goal.restore.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
-          "revision": "b8059a6b6462a721e8ccdb59a62a9e561816dcfb",
-          "quote": "挂载后改副本再恢复，草稿为 173，主文件仍为 120，显式保存后才变为 173。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "配置主文件 143，读取旧版默认副本后草稿为 147，切换日志页并返回仍保留 147。",
           "result": "PASSED"
         },
         "nginx.goal.restore.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
-          "revision": "e5850d5c8414f3a0d789533b9877e1e8609e24bc",
-          "quote": "缺副本重开时禁用恢复，挂载后替换为外链则报错，草稿仍为 120 且未写主配置。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "确认重载回到 143，切走后外部改为 151，重进干净文档读到 151。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/config.md",
-        "command": "python3 -B tests/ui/verify-nginx-default.py",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "python3 -B tests/ui/verify-nginx-legacy.py",
         "exitCode": 0
       }
     },
@@ -410,11 +416,15 @@
     "id": "nginx.goal.sites",
     "owner": "NG08 受管站点和自定义配置",
     "source": [
-      "src/main/utils/NginxConf.ts"
+      "src/main/utils/NginxConf.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts"
     ],
     "implementation": [
       "crates/modules/nginx/src/sites.rs",
-      "crates/modules/nginx/src/prepare.rs"
+      "crates/modules/nginx/src/prepare.rs",
+      "crates/platform/src/paths.rs",
+      "crates/modules/nginx/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -434,40 +444,41 @@
       "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/factory.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.sites.forward": "PASSED",
       "nginx.goal.sites.reverse": "PASSED"
     },
     "parity": {
-      "origin": "PROJECT_REQUIRED",
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
-      "actual": "保留私有挂载、精确字节和修订保护，不直接引入全局站点通配符。",
+      "actual": "按原版引用 server/vhost/nginx/*.conf 和 common/logs/access.log，保留受管站点的精确字节及修订保护。",
       "authority": {
-        "path": "AGENTS.md",
-        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+        "path": "docs/v1/approvals/module.nginx-server.json",
+        "quote": "需要使用旧版的数据文件夹, 否则旧版用户的数据,已经下载的模块版本都不能用了."
       },
       "open": [],
       "proof": {
         "nginx.goal.sites.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
-          "quote": "首次启动后创建站点，HTTPS 实际返回 certificate fixture，恢复带引号引用并重启仍成功。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "旧版 server/vhost/nginx 下回环站点被真实进程加载，产生请求对应的双日志。",
           "result": "PASSED"
         },
         "nginx.goal.sites.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
-          "quote": "带 BOM 主文件不自动接管，手删引用不擅自补回，旧出厂副本恢复仅为已挂载站点补引用，手改副本保持不变。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "旧版主配置保留本地监听站点引用，未向另一候选数据根写入站点文件。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-        "command": "cargo test --locked -p flyenv-application --test host_sites generated_site_certificate -- --ignored",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "python3 -B tests/ui/verify-nginx-legacy.py",
         "exitCode": 0
       }
     },
@@ -609,7 +620,7 @@
     "parity": {
       "origin": "PROJECT_REQUIRED",
       "change": "MODIFY",
-      "actual": "缺项时仅为明确结构写入，保护显式用户及不明确配置。",
+      "actual": "识别当前前缀的原版站点引用，缺项时修复路径和原版 root 占位，保留其他显式用户及不明确配置。",
       "authority": {
         "path": "AGENTS.md",
         "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"

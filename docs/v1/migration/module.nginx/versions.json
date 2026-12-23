@@ -83,11 +83,15 @@
     "id": "nginx.goal.install",
     "owner": "NG04 下载、解包与重扫",
     "source": [
-      "src/fork/module/Nginx/index.ts"
+      "src/fork/module/Nginx/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts"
     ],
     "implementation": [
       "src/modules/Nginx/VersionProvider.ts",
-      "crates/modules/nginx/src/download.rs"
+      "crates/modules/nginx/src/download.rs",
+      "crates/platform/src/paths.rs",
+      "crates/modules/nginx/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -107,7 +111,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/retry.md"
+      "docs/v1/evidence/macos/module.nginx/retry.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.install.forward": "PASSED",
@@ -124,23 +129,23 @@
       "open": [],
       "proof": {
         "nginx.goal.install.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
-          "revision": "540dac20d185e9852ed42a067a9caa89fa4d7806",
-          "quote": "实窗 1.28.0 与 1.27.4 完成发布，逐一验证版本输出、可执行文件及发行收据。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "受管文件发布到共享 app 后可查询，缓存位置与原版一致。",
           "result": "PASSED"
         },
         "nginx.goal.install.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
-          "revision": "540dac20d185e9852ed42a067a9caa89fa4d7806",
-          "quote": "只有 README 的合法缓存解包后返回 missing，安装目录为空，归档原字节保留。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "替换 app 为外链或另一真实目录均未通过目录身份检查，缺失可执行文件的归档不发布。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/retry.md",
-        "command": "python3 -B tests/ui/verify-static-release.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "cargo test --locked -p flyenv-nginx -p flyenv-platform",
         "exitCode": 0
       }
     },
@@ -190,7 +195,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/switch-cache.md"
+      "docs/v1/evidence/macos/module.nginx/switch-cache.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.cache-hit.forward": "PASSED",
@@ -203,23 +209,23 @@
       "open": [],
       "proof": {
         "nginx.goal.cache-hit.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
-          "revision": "8f515938fd69c8908576806e2689950837228e77",
-          "quote": "真实 1.28.0 缓存重装传输 0 字节，安装终态 100%。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "使用 server/cache 中有效 tar.xz 离线发布到 app/nginx-1.28.0，保留同版本缓存。",
           "result": "PASSED"
         },
         "nginx.goal.cache-hit.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
-          "revision": "8f515938fd69c8908576806e2689950837228e77",
-          "quote": "同一解包路径计数器证实命中时归档抓取 0 次，解包前 Installing 已为 100%。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "server 换为外链时返回 ownership，外部目录未生成 cache。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/switch-cache.md",
-        "command": "cargo test --locked -p flyenv-application --test workflow live_install -- --ignored --nocapture",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "cargo test --locked -p flyenv-nginx -p flyenv-platform",
         "exitCode": 0
       }
     },

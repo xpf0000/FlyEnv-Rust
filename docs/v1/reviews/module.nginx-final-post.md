@@ -67,14 +67,24 @@ drawer N/A 没有数据库连接详情抽屉，配置对话框由配置组覆盖
 
 PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 587710c3a93ccfd7b7f50b2936a87558fab1408305b52be192ea3de2fc4fcf16
 
-PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED 57f71567d71f2918e8d1501372584eb1d09ac5694dc63a720a922d840d6848dc
+PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED d90d9e76cad5eda4bf8c35c247e1ec619a69d3a8de58df5f52bca3f247a5d19e
 
-PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED a28aa8c26eef03bd39a55c85be34742b28d735ec9c8f7d6a7b3d8f09d4f905b2
+PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED ebb4cf24d9c2c92005a98753e39d32f2343314c479b89cd5fa37cb2b1a014a03
 
-PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED 48b99a4594a32cc2d85c26ffd343c845b9c2de52b7788cee9755b8edd57f1b21
+PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED ae7dce3ff9de94d40544b6191bc64e472a32cbdffdfa72d67070d9f19a1048cc
 
-PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED bf9784fc06f108ba344b2e0d403e8bc81383af8b80d70a1c861e54bad78e8b36
+PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED c5cb92af1b4c63fb79c47f3bcb0cb1b07f317400467dc605c84ef62053016987
 
 PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED 2d9fa44c11ccc4f5927b8db1f0fb710630e09ee6cfa4278baa54b47dfdd7d3d7
 
-PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED 30f01822c9525bf20ea41c9c0d0997d6d98821d068f6ece4889710b02bbde671
+PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED d908d0b5e25947c63e7d69a5cb63fb66537d9a1c0deb9bc51ff84dc7ee39e51f
+
+## 旧版数据目录增量
+
+post-nginx-independent。沿用原有双向计划。依照[增量前审](nginx-config-log-delta.md)核对 8ef31049 至 32d035eb、用户确认与[实窗记录](../evidence/macos/module.nginx/alignment.md)。下列结论更新前述私有前缀、缺主文件、全局站点及安装目录的适用范围。其他行为继续按原实测边界判断。
+
+- 原版 c39c72df 的 RunPath.ts、ServerPath.ts 优先取非空覆盖路径，其次取已有 PhpWebStudy，最后取 FlyEnv。正式配置和双日志位于所选目录的 server/nginx/common。公共发现和静态安装使用 app，原版缓存位于 server/cache。Rust 偏好、锁、私有目录清扫继续留在自己的数据根。指定 FLYENV_POC_HOME 隔离工作文件，若要隔离发现还需另设 FLYENV_DATA_ROOT。测试只用临时 HOME 或专用目录，不推断两端可同时写入。
+- oldroot 中已有旧错误日志，窗口却显示 No Logs。d-legacy 的三张实窗图分别可见 151、原文 legacy-error-visible 与同一 flyenv-missing-779 请求的 404 和打开失败。读取副本后 147 草稿跨页保留，确认重载回到 143，外部改写后重进为 151。d-log-errors 验只读清空失败、重试和切页隔离。dfinalunit 在中文及空格覆盖根按身份清空并保留未选目录。d-common 首轮仍按单空格查找，实窗已有原版双空格 144，更新精确字节期望后 d-common2 通过。
+- 首轮审查发现活 PID 检查晚于配置准备。现无自有子进程时先核对 PID，只有 ESRCH 表示该进程不存在，启动前再核一次。dwork2 的十例含外部 PID 占用时配置与 PID 不变且无访问日志、拒绝重定向日志、MIME、生效路径和真实监听。drestart 核对重启时停止失败及关闭边界，d-permission 保留拒绝原因且未备份。启动与切换仍沿用原生命周期，未重测跨 Redis 终端。
+- 复核 MCP 服务 PID 从 errorLog 派生，站点 include 与两日志按同一服务器根生成。dmcp 七例通过。卸载目录由后端 packageRoot 返回，未按前缀字尾猜测。dwire 为 82 个 DTO 或枚举、607 个方法。darch、darchself、dnsh 和 dclippy2 通过，审计仍有 212 个警告。直接配方、MacPorts 与终端控制流程不变，未重做系统包安装或在线下载。
+- 原有缓存重试及卸载后保留策略仍适用。检查发布前和解包后对 app 的目录身份复核，server 外链在创建缓存前拒绝。dfinalunit 在共享 app 从 server/cache 离线安装并保留归档，替换目录和缺程序的归档均遭拒绝。未授权给旧版程序补发卸载收据。

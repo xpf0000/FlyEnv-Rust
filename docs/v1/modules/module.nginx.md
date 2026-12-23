@@ -2,6 +2,10 @@
 
 原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。Rust 起点 def1b833c7ae00cd2cd6a108125ec22c2a5e0468，续验起点 b328ff58c79ed4be4a11408da9075b5deb653d6f。原有四份任务与规范文件的指纹保存在[独立前审](../reviews/module.nginx-pre.md)。代码及验收提交 8c298705e7ae6cb7100bdaad47e9e4c191264be2，最终生产文件摘要见[冻结验收记录](../evidence/macos/module.nginx/final.md)。
 
+## 旧版数据目录
+
+macOS 正常入口按原版全局路径读取配置、默认副本、日志及已下载版本。两端使用同一份数据，保存与清空操作会影响原版。显式 FLYENV_POC_HOME 仍隔离工作文件。见[增量前审](../reviews/nginx-config-log-delta.md)和[实窗证据及复测命令](../evidence/macos/module.nginx/alignment.md)。以下为此前的迁移基线。
+
 ## 范围与结果
 
 - 本体 CLOSED 0，DELTA 25，NEW 12。37 项均已核验，74 条双向断言通过。共享 version.static-table 单列两条。只核 Nginx 在 macOS 的正式入口及其直接消费者。未验 Windows、Linux、其他架构和发行签名。

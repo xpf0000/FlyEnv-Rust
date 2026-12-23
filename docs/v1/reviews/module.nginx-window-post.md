@@ -10,7 +10,7 @@ post-nginx-independent，macOS arm64，原版 c39c72df。复核 d11f6a26 与 con
 
 本项限 NG06 文件与草稿行为。公共配置工具的存量差异见 conf-tools.md。原版另存统一建议 apache-custom.conf，当前传入已打开文件的名称。原版请求显示隐藏文件，此次未验面板的隐藏文件选项。未据此确认全部面板选项或其他平台一致。
 
-PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED 9dd102509e12dd634732fcc07a73bb2f7c74eccc391ff1dad223cec3d2cf085b
+PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED e2b4878aa4fc84a0af5d33042d3f0ec1a80b59706c93c2e91be8e86bc67d4104
 
 ## 4b159b4d 静态表增量
 
@@ -18,9 +18,9 @@ PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED 9dd102509e
 - 独立实窗复现早期仅依靠扫描行导致缺程序无法清理，修复后以有效收据及空 sbin 再测，精确输入 Force Delete 后仅临时目标消失。另在独立根初始化并重开 App.tsx，点 1.28.0 的卸载及 version-delete-reveal。初次目录创建晚于加载，此后逐窗读取未命中和超时。最终先获取 Finder 各窗口目标 URL，再逐窗复核，仅关闭精确匹配该临时根 nginx/packages/nginx-1.28.0/ 的窗口。收据字节与残留目录完整。原版 showItemInFolder 在父目录定位，当前 open_path 打开目录本身，保留此差异，签署限确认、取消和失败停删边界。
 - nginx.goal.static-ui。比对原版 static/index.vue、StaticTable.tsx 与真实 static7、static-remove、held，核对复制发行链接、下载互斥与离页后取消未发布。原版下载中禁用操作，Rust 保留原有取消保护。frames-log 的 StaticVersionsProbe 使用生产表格与受控 Transfer。独立查看四帧，按 y=433、x=[355,681) 用 magick 的八位 RGB 输出复算，100% 为 326 像素，25% 为 80，未知总量 0 B 和 1.0 KiB 均为零。逐帧断言另一行禁用。进度图仅证明受控输入渲染。
 
-PARITY module.nginx nginx.goal.static-ui post-nginx-independent APPROVED 20609a18a6886296c92a1146e086e182df7815f8c82cbcd4fcc2abb4ff5fa5bd
+PARITY module.nginx nginx.goal.static-ui post-nginx-independent APPROVED e85d62a1b0bf9f93dd038b12926ad1a4f23367df6c02d71cb213f6c88e74f356
 
-PARITY module.nginx nginx.goal.uninstall post-nginx-independent APPROVED 8e8b5961e6c7e923ba9ddd52b33bee158da652541925f059ccc76e686d4a9e7e
+PARITY module.nginx nginx.goal.uninstall post-nginx-independent APPROVED ba074e678c09e77382ba6bb766b1bc861982cfb27399384dd6dfe88f64afaaa3
 
 ## 最终验收复核
 
@@ -38,3 +38,9 @@ static.initial nginx.goal.static-ui.reverse 受控未知总量两帧均无蓝色
 static.partial nginx.goal.static-ui.forward 受控 25% 帧为 80/326 像素，完成填满，与实际传输记录分列。
 
 config.persist nginx.goal.custom.forward 120 与 173 的草稿分离，放弃、另存和显式保存各有实测，外改冲突保留。
+
+## 32d035eb 目录与卸载增量
+
+核对静态页按 packageRoot 生成展示路径，Finder 与卸载仍校验后端目录和收据。d-removal 停止超时后保留二进制与收据。d-legacy 的旧版程序不补发收据。下载进度呈现未修改，沿用受控实窗帧和实际取消记录。
+
+d-panels 返回 0。原生打开和另存取消未写入。导入 173 的未保存草稿另存后与输入逐字节相同，主配置仍是原文。再次导入超过 5 MiB 的文件未覆盖草稿，显式保存后主文件等于先前导入的有效内容。

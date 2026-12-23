@@ -30,9 +30,9 @@ module.rs 只增只读操作，Store 未改组启动绑定、停止检查和失�
 
 逐条核对 selection.md 和 service.json 的四条双向断言。identity-sources-log 对应 verify-package-sources.py 读取旧三字段偏好，浏览 Brew 与 MacPorts 再切回版本页，文件内容与原始序列化文本相同。identity-table 两次实窗通过。认可上述两项 macOS arm64 行为，保留无历史身份及 Finder 标题匹配的边界。
 
-PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 49e0f6538807fdaa4cc1c5bbdd3799945eff103b1bdd4a0bac835febbb10d343
+PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED e16bb5c9378141629c51cfca5e9b9737e88ffc694de36c0e24fbb94e0d5fe723
 
-PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED 567a6e5e8322a3fb8d61459f923dc5c0bfb2d72317b09f5d47a266ec1343f09d
+PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED 9c04805c75d9fec8692e74c0c8cfef21ee796a7356fba9c084910f351dfe82d7
 
 ## a271d5ed 扫描与命令复核
 
@@ -42,11 +42,11 @@ PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED 567a6e5
 - nginx.goal.path 对照 ServiceManager/EXT/index.vue 的环境来源与更新入口。scan-path 中两项属于环境，首个命中项独占 in_path。跟踪 Commands.ts 到 command_env.rs，保留原有确认、修订与扫描归属检查。command-ui 与独立复跑均在一次性 HOME、ZDOTDIR 操作，取消时两个配置保持原文，确认后 bash 与 zsh 均解析至同一选定程序，重开后从菜单移除且程序保留。command-api 三项通过，覆盖切换后别名仍指向原程序、越权拒绝和部分写入修复。
 - nginx.goal.alias 对照 EXT/alias.vue 与 aliasEdit.vue 按 bin 维护的编辑、取消和删除。command-ui 取消配置写入时保留草稿且未生成命令，确认后两种 shell 均可运行 webtest -v。独立用 PYTHONPATH=tests/ui python3 -B 从标准输入运行 verify-nginx-commands.py 的内存副本，在第二次开窗删除前追加编辑操作。打开 alias-edit 对应记录，核实名称 webtest，输入 ignored 后按 alias-cancel，等待编辑器消失，逐字节比较 alias.json 和 webtest 包装脚本均未变。再取消删除、确认删除和移除 PATH，退出 0。追加操作仅作独立复核，未修改测试文件。
 
-PARITY module.nginx nginx.goal.alias post-nginx-independent APPROVED 2533f3401886557a0e66be4143d4b0bacc363f55c92b3990b0517c8341daf668
+PARITY module.nginx nginx.goal.alias post-nginx-independent APPROVED e7a0037ab311089f6b8d2c33fa71f41e671155b35ffd5c95738f9babc7f89ce9
 
-PARITY module.nginx nginx.goal.path post-nginx-independent APPROVED d307264b254e9b1169d5668d58a20fb88d093bbbfb3e1b6949dff14e2d9dd384
+PARITY module.nginx nginx.goal.path post-nginx-independent APPROVED 721f073faa099279049a7f3eaa9c51379723ea70efbcccf25db32bff5b8599d1
 
-PARITY module.nginx nginx.goal.scan post-nginx-independent APPROVED fbf90b85724f4599e88f52dbf6da61ff4f5a8ca83d27bf6285faf1c4c753a183
+PARITY module.nginx nginx.goal.scan post-nginx-independent APPROVED 678d147dabd0696e02c6626a5882b3a5e2d11672bb746a96d8558952459a0284
 
 ## 最终验收复核
 
@@ -60,3 +60,7 @@ installations.path nginx.goal.path.forward 登录 shell 首命中与别名独立
 installations.rows nginx.goal.notes.forward rows11 同版双程序重开保留独立备注和选择，坏行不能启动。
 
 cache.restart nginx.goal.scan.reverse 核对 fd793df 同根重开及实际探测计数，结合新身份实测，目录枚举另计。
+
+## 32d035eb 发现与偏好增量
+
+dfinalunit 覆盖默认候选和显式根优先级。d-legacy 实窗只使用 PhpWebStudy 的目标程序，未出现 FlyEnv 副本及卸载隔离副本，结束后文件仍在。检查扫描在运行版本命令前过滤隔离目录。备注、选择和命令偏好仍取私有 state 的父目录，未迁移或覆盖原 PoC 配置。同版本排序继续保留原私有包的权重。

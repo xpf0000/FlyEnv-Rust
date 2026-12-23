@@ -253,14 +253,18 @@
     "id": "nginx.goal.read-log",
     "owner": "NG07 error 与 access",
     "source": [
-      "src/render/components/Log/setup.ts"
+      "src/render/components/Log/setup.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts"
     ],
     "implementation": [
       "src/modules/Nginx/Files.tsx",
       "crates/modules/nginx/src/files.rs",
       "crates/modules/nginx/src/module.rs",
       "src/components/Log/index.tsx",
-      "crates/core/src/files.rs"
+      "crates/core/src/files.rs",
+      "crates/platform/src/paths.rs",
+      "crates/modules/nginx/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -281,7 +285,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-      "docs/v1/evidence/macos/module.nginx/final.md"
+      "docs/v1/evidence/macos/module.nginx/final.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.read-log.forward": "PASSED",
@@ -294,23 +299,23 @@
       "open": [],
       "proof": {
         "nginx.goal.read-log.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
-          "quote": "缺失时禁操作，空文件就绪后可刷新，切页时仅展示所选日志的新增正文。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "旧版错误日志首行可见，真实请求 flyenv-missing-779 的 404 及文件打开失败分属访问和错误日志。",
           "result": "PASSED"
         },
         "nginx.goal.read-log.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
-          "quote": "粘贴不能改写访问日志，离开后替换成失效链接未触发旧页错误，错误日志仍跟随追加。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "旧 PoC 文件仍保留原文，未选择的 FlyEnv 根未生成 server，访问日志初始空文件可刷新。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-        "command": "python3 -B tests/ui/verify-log-files.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "python3 -B tests/ui/verify-nginx-legacy.py",
         "exitCode": 0
       }
     },
@@ -363,7 +368,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/lifecycle.md"
+      "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.clear-log.forward": "PASSED",
@@ -376,23 +382,23 @@
       "open": [],
       "proof": {
         "nginx.goal.clear-log.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
-          "quote": "确认清空访问日志后长度为零，错误日志正文仍是 separate-error。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "显式覆盖根里的旧错误日志读到 legacy error，按游标身份清空后原文件长度为零。",
           "result": "PASSED"
         },
         "nginx.goal.clear-log.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-          "revision": "fb80b9bae2a52a4eb6cf94995d8c0c1f390a3010",
-          "quote": "只读访问日志报 Permission denied，inode、0400 权限及正文均未变，未提权。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "未创建的访问日志回报不存在，清空错误日志未触及未选根。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-        "command": "python3 -B tests/ui/verify-nginx-log-errors.py",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "cargo test --locked -p flyenv-nginx --test factory",
         "exitCode": 0
       }
     },
@@ -417,12 +423,15 @@
     "id": "nginx.goal.template",
     "owner": "NG08 新根和手改主配置",
     "source": [
-      "static/zip/macOS/nginx-common.zip"
+      "static/zip/macOS/nginx-common.zip",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts"
     ],
     "implementation": [
       "crates/modules/nginx/src/lib.rs",
       "crates/modules/nginx/src/files.rs",
-      "crates/modules/nginx/src/module.rs"
+      "crates/modules/nginx/src/module.rs",
+      "crates/platform/src/paths.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -442,7 +451,8 @@
       "post": "docs/v1/reviews/module.nginx-factory-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/factory.md"
+      "docs/v1/evidence/macos/module.nginx/factory.md",
+      "docs/v1/evidence/macos/module.nginx/alignment.md"
     ],
     "assertions": {
       "nginx.goal.template.forward": "PASSED",
@@ -451,7 +461,7 @@
     "parity": {
       "origin": "PROJECT_REQUIRED",
       "change": "MODIFY",
-      "actual": "保留无 root、无默认监听、私有站点与已初始化标记。",
+      "actual": "缺主文件时按实际前缀、站点目录渲染原版配置。保留无 root worker 与无默认监听保护。",
       "authority": {
         "path": "AGENTS.md",
         "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
@@ -459,23 +469,23 @@
       "open": [],
       "proof": {
         "nginx.goal.template.forward": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
-          "quote": "初始主副本相同，无预置临时路径。单 worker、1024 连接、512/128、200m、sendfile on 和 keepalive 120 均保留。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "固定原版 zip 的 14 个辅助文件逐字节一致，主副本仅移除 root worker 指令并替换两个路径。",
           "result": "PASSED"
         },
         "nginx.goal.template.reverse": {
-          "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-          "revision": "cb105b6976c3a0aeb7092d0298f34c362394afd0",
-          "quote": "新根真实 master 运行时 lsof 未发现 TCP 监听，未新增默认端口或 root worker。",
+          "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+          "revision": "32d035ebe0370face1414856ffc57484fce55f24",
+          "quote": "替换默认副本为链接后恢复失败，编辑器仍保留原值，主文件未改变。",
           "result": "PASSED"
         }
       }
     },
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/module.nginx/factory.md",
-        "command": "cargo test --locked -p flyenv-application --test workflow macos_factory -- --ignored",
+        "artifact": "docs/v1/evidence/macos/module.nginx/alignment.md",
+        "command": "python3 -B tests/ui/verify-nginx-assets.py",
         "exitCode": 0
       }
     },

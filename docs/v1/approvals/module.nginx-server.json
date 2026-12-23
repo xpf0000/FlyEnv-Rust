@@ -1,0 +1,9 @@
+{
+  "target": "module.nginx",
+  "behavior": "nginx.goal.sites",
+  "scope": "NG08 受管站点和自定义配置",
+  "approvedBy": "user",
+  "source": "2026-12-23 用户确认共享旧版目录，并补充数据目录属于全局逻辑",
+  "decision": "MODIFY",
+  "statement": "需要使用旧版的数据文件夹, 否则旧版用户的数据,已经下载的模块版本都不能用了."
+}

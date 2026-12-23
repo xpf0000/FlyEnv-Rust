@@ -10,7 +10,7 @@
 
 | 可恢复的工作 | 真实结果与待办 |
 | --- | --- |
-| [Nginx](modules/module.nginx.md) | COMPLETE — macOS V1 arm64，37/37 项、74 条双向断言通过，[34 项场景](acceptance/module.nginx.json) · [验收记录](evidence/macos/module.nginx/final.md)。 |
+| [Nginx](modules/module.nginx.md) | COMPLETE — macOS V1 arm64，37/37 项、74 条双向断言通过，[34 项场景](acceptance/module.nginx.json) · [验收记录](evidence/macos/module.nginx/final.md) · [全局数据目录与双日志](evidence/macos/module.nginx/alignment.md)。 |
 | [MongoDB](modules/mongodb.md) | COMPLETE — MongoDB macOS V1，arm64 5/5 行为、20/20 断言，[验收报告](evidence/macos/mongodb-goal/README.md)。 |
 | 文件信息 | [tool.FileInfo](modules/file-info.md) macOS arm64 COMPLETE，5 项 VERIFIED，17/17 断言通过。 |
 | SSL证书工具 | [tool.SSLMake](modules/sslmake.md) macOS arm64 COMPLETE，5 项 VERIFIED，15/15 断言通过。 |
