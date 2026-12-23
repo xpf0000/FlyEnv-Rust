@@ -138,7 +138,7 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             assert target.read_bytes() == before and other.read_bytes() == untouched
             drive(child, 'press', 'log-clear')
             drive(child, 'press-title', 'Confirm')
-            drive(child, 'wait-label', 'Log cleared')
+            drive(child, 'wait-label', 'Success')
             drive(child, 'press', 'notice-close')
             assert target.stat().st_size == 0 and other.read_bytes() == untouched
             if target == access:
@@ -170,12 +170,13 @@ def verify(program, bundle_id, nginx, base, *, check_folder_cancel, check_scan_f
             assert previous.read_bytes() == rotated and error.read_bytes() == untouched
             drive(child, 'wait-label', 'The file changed on disk. Reload to review the current version. '
                   '· Log file changed before clearing')
-            drive(child, 'press', 'notice-close')
+            drive(child, 'press', 'message-close')
             drive(child, 'press', 'log-refresh')
             drive(child, 'enabled', 'log-clear')
             drive(child, 'press', 'log-clear')
             drive(child, 'press-title', 'Confirm')
-            drive(child, 'wait-label', 'Log cleared')
+            drive(child, 'wait-label', 'Success')
+            drive(child, 'press', 'notice-close')
             assert access.stat().st_size == 0 and previous.read_bytes() == rotated
             assert serve(port) and int((prefix / 'logs/nginx.pid').read_text()) == owner
             print('After rotation, Nginx kept both logs until the replacement was reviewed and confirmed.', flush=True)

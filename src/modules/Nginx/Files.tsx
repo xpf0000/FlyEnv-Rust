@@ -4,7 +4,7 @@ import { DocumentController } from "../../core/Module/DocumentController"
 import { nginx } from "./Api"
 import { t } from "../../lang/index"
 import { notify } from "../../core/Notification"
-import { fail, selected, saveWithRestart, serviceAction, serviceBusy } from "./Store"
+import { fail, selected, saveWithRestart, serviceAction, serviceBusy, serviceFailure } from "./Store"
 import { confirm } from "../../components/UI/index"
 import { CommonFields } from "./CommonFields"
 
@@ -43,7 +43,8 @@ export function Logs(p: { kind: "access" | "error" }) {
       read={(cursor) => nginx.readLog(kind, cursor)}
       reveal={() => nginx.revealLog(kind)}
       clear={(cursor) => nginx.clearConfirmedLog(kind, cursor)}
-      fail={fail}
+      onCleared={() => notify("success")}
+      fail={serviceFailure}
     />
   )
 }

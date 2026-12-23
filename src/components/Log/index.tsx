@@ -28,6 +28,7 @@ export function LogView(p: {
   read(cursor?: LogCursor): Promise<LogChunk>
   reveal(): Promise<void>
   clear(cursor?: LogCursor): Promise<unknown>
+  onCleared?(): void
   presentation?: "application" | "drawer"
   fail(error: unknown): void
 }) {
@@ -134,7 +135,8 @@ export function LogView(p: {
       await p.clear(confirmedCursor)
       if (alive) {
         text.set("")
-        notify("logCleared")
+        if (p.onCleared) p.onCleared()
+        else notify("logCleared")
         pendingReset = true
       }
     } catch (error) {

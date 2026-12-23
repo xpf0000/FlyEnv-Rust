@@ -116,7 +116,7 @@ export function fail(err: unknown) {
   notifyFailure(err, failureKey(err))
 }
 
-function serviceFailure(err: unknown) {
+export function serviceFailure(err: unknown) {
   messageError(err, failureKey(err))
 }
 
