@@ -62,3 +62,7 @@
 
 - a6faa02d1dda59503d3b73068a3d1bea908d9c76。[实窗和数据](module.nginx/selection.md)与[独立后审](../../reviews/module.nginx-selection-post.md)。离线换版反例已修复。新增可选 identity，可信只读操作 nginx.ext.versionProfile，旧 get/saveChecked 三字段保持。旧三字段记录缺少先前版本，首次匹配按 bin 兼容，不单独补写。verify-package-sources.py --module nginx 实窗四段通过，旧偏好文件逐字节未变。
 - python3 scripts/check-wire.py --write --self-test，82 类型与 606 方法匹配。python3 scripts/check-architecture.py --self-test 反例和 --runtime 均通过。cargo test --locked -p flyenv-application --test capabilities module_owned_readonly 1/1，--lib version_migration::tests 5 通过 2 忽略，--test nginx_mcp -- --ignored --nocapture 在同样两个独立程序上 1/1。rustfmt、Nginx 定向 tsc、Clippy 通过，首次 Clippy 指出 or_else 无需延迟，改为 or 后通过。
+
+## 安装行及命令
+
+- 65740e41、a271d5ed。[PATH、扫描及别名](module.nginx/commands.md)均在独立临时 HOME 完成，未改用户 shell。后审另验实际修改别名后取消，登记与命令字节不变。

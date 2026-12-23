@@ -33,3 +33,17 @@ module.rs 只增只读操作，Store 未改组启动绑定、停止检查和失�
 PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 81c689af09d7c54f16bd27d6f6c6f6f33165926c120218c284ae623533a7d4ea
 
 PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED 22739050d2af27e7f96a4372aed27d3bd0dbbaa48bac844ba9e0c69e5bedd898
+
+## a271d5ed 扫描与命令复核
+
+逐项核对 commands.md 和 service.json 的六条断言。本次增量为测试，def1b833 至此提交的扫描、别名弹窗和终端配置写入实现未改。范围限 macOS arm64。
+
+- nginx.goal.scan 对照 c39c72df 的 Nginx/index.ts 355–388。原版去重后入队执行 -v。Rust discovery 规范化路径，受限扫描许可内逐项探测并利用缓存。scan-path 的独立进程把搜索目录、链接与 PATH 重叠，四个程序严格检查单一参数，调用各一次，三项按 9.10.0、9.9.0、8.1.0 排序。无效项保留 version 和 nginx/invalid。identity-table 展示诊断且无启动按钮，移除目录保留原文件。沿用起点对可识别程序名称的校验。未将旧版性能测量视为当前端到端耗时。
+- nginx.goal.path 对照 ServiceManager/EXT/index.vue 的环境来源与更新入口。scan-path 中两项属于环境，首个命中项独占 in_path。跟踪 Commands.ts 到 command_env.rs，保留原有确认、修订与扫描归属检查。command-ui 与独立复跑均在一次性 HOME、ZDOTDIR 操作，取消时两个配置保持原文，确认后 bash 与 zsh 均解析至同一选定程序，重开后从菜单移除且程序保留。command-api 三项通过，覆盖切换后别名仍指向原程序、越权拒绝和部分写入修复。
+- nginx.goal.alias 对照 EXT/alias.vue 与 aliasEdit.vue 按 bin 维护的编辑、取消和删除。command-ui 取消配置写入时保留草稿且未生成命令，确认后两种 shell 均可运行 webtest -v。独立用 PYTHONPATH=tests/ui python3 -B 从标准输入运行 verify-nginx-commands.py 的内存副本，在第二次开窗删除前追加编辑操作。打开 alias-edit 对应记录，核实名称 webtest，输入 ignored 后按 alias-cancel，等待编辑器消失，逐字节比较 alias.json 和 webtest 包装脚本均未变。再取消删除、确认删除和移除 PATH，退出 0。追加操作仅作独立复核，未修改测试文件。
+
+PARITY module.nginx nginx.goal.alias post-nginx-independent APPROVED 486bc1e3572b5f6a166f071094be7765e6056539735d02f026681ab6dd1a1575
+
+PARITY module.nginx nginx.goal.path post-nginx-independent APPROVED 4a45a8243a25dbdcf87d2a1fce9a61f6b1a65eaafb727f6adbcce60e754d247e
+
+PARITY module.nginx nginx.goal.scan post-nginx-independent APPROVED 0c96e07471b3a752733e4766a7a6d0525cc91b9b91480149624cb3ea4b556364

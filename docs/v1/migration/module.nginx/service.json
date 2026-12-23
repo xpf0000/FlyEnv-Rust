@@ -92,7 +92,8 @@
     ],
     "implementation": [
       "crates/modules/nginx/src/scan.rs",
-      "src/modules/Nginx/Store.ts"
+      "src/modules/Nginx/Store.ts",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -101,31 +102,66 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/commands.md"
     ],
     "assertions": {
-      "nginx.goal.scan.forward": "NOT_RUN",
-      "nginx.goal.scan.reverse": "NOT_RUN"
+      "nginx.goal.scan.forward": "PASSED",
+      "nginx.goal.scan.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "环境 PATH、错误行及版本来源"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "自定义及公共目录去重，队列执行 -v，保留诊断并按版本排序",
+      "open": [],
+      "proof": {
+        "nginx.goal.scan.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+          "revision": "a271d5ede91d88feca35353e45b024a651a87322",
+          "quote": "有效项按 9.10.0、9.9.0、8.1.0 降序，路径交叠和别名没有增加探测，四个程序各执行一次 -v。",
+          "result": "PASSED"
+        },
+        "nginx.goal.scan.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+          "revision": "a271d5ede91d88feca35353e45b024a651a87322",
+          "quote": "无效项保留 version 错误及 nginx/invalid，真实窗口中无法识别的文件无启动按钮，移除目录未删除程序。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+        "command": "cargo test --locked -p flyenv-nginx --test discovery nginx_discovery -- --nocapture",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "无效项保留 version 错误及 nginx/invalid，真实窗口中无法识别的文件无启动按钮，移除目录未删除程序。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.selection",
@@ -299,7 +335,10 @@
     "implementation": [
       "src/modules/Nginx/ServiceProvider.ts",
       "src/modules/Nginx/Store.ts",
-      "crates/modules/nginx/src/preferences.rs"
+      "crates/modules/nginx/src/preferences.rs",
+      "src/components/ServiceManager/Commands.ts",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "crates/application/src/command_env.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -308,31 +347,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/commands.md"
     ],
     "assertions": {
-      "nginx.goal.path.forward": "NOT_RUN",
-      "nginx.goal.path.reverse": "NOT_RUN"
+      "nginx.goal.path.forward": "PASSED",
+      "nginx.goal.path.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "PATH 与环境实际更新需隔离授权"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "区分环境和应用 PATH，显式操作更新对应安装。保留起点已有的 shell 配置写入确认和安装归属校验。",
+      "open": [],
+      "proof": {
+        "nginx.goal.path.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+          "revision": "a271d5ede91d88feca35353e45b024a651a87322",
+          "quote": "AppKit 确认后受管链接解析至被选 Nginx，bash 与 zsh 读取私有配置均命中同一程序。",
+          "result": "PASSED"
+        },
+        "nginx.goal.path.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+          "revision": "a271d5ede91d88feca35353e45b024a651a87322",
+          "quote": "取消时无链接且两个文件保持原文，重开后经菜单移除链接，两个配置中均已移除该路径，原程序仍在。",
+          "result": "PASSED"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+        "command": "python3 -B tests/ui/verify-nginx-commands.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "取消时无链接且两个文件保持原文，重开后经菜单移除链接，两个配置中均已移除该路径，原程序仍在。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.alias",
@@ -343,7 +421,11 @@
     "implementation": [
       "src/modules/Nginx/ServiceProvider.ts",
       "src/modules/Nginx/Store.ts",
-      "crates/modules/nginx/src/preferences.rs"
+      "crates/modules/nginx/src/preferences.rs",
+      "src/components/ServiceManager/Commands.ts",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "crates/application/src/command_env.rs",
+      "src/components/ServiceManager/AliasDialogs.tsx"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -352,31 +434,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/commands.md"
     ],
     "assertions": {
-      "nginx.goal.alias.forward": "NOT_RUN",
-      "nginx.goal.alias.reverse": "NOT_RUN"
+      "nginx.goal.alias.forward": "PASSED",
+      "nginx.goal.alias.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "实机确认与取消、独立别名执行"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "按二进制维护别名，取消不能提交待编辑内容。保留起点已有的 shell 配置写入确认和安装归属校验。",
+      "open": [],
+      "proof": {
+        "nginx.goal.alias.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+          "revision": "a271d5ede91d88feca35353e45b024a651a87322",
+          "quote": "webtest 指向选中二进制，两个独立 shell 运行 webtest -v 均得到 nginx version，重开后仍可编辑。",
+          "result": "PASSED"
+        },
+        "nginx.goal.alias.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+          "revision": "a271d5ede91d88feca35353e45b024a651a87322",
+          "quote": "取消保存时编辑器保留 webtest 且未生成命令，取消删除后文件仍在，确认删除后文件消失。",
+          "result": "PASSED"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/commands.md",
+        "command": "python3 -B tests/ui/verify-nginx-commands.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "取消保存时编辑器保留 webtest 且未生成命令，取消删除后文件仍在，确认删除后文件消失。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.switch",
