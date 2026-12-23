@@ -103,6 +103,7 @@ fn module_owned_readonly_operations_have_closed_input_and_route_names() {
     .unwrap();
     assert_eq!(log, prefix.join("logs/access.log"));
     for (route, args, code) in [
+        ("nginx.ext.versionProfile", r#"{"path":"/"}"#, "argument"),
         ("nginx.ext.logPath", "{}", "argument"),
         ("nginx.ext.logPath", r#"{"kind":"../secrets"}"#, "argument"),
         ("nginx.ext.prefix", r#"{"path":"/"}"#, "argument"),

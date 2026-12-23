@@ -517,7 +517,7 @@ fn serialize_bridge_contracts() {
     );
     let bin_prefix = call("nginx.ext.prefix", json!({}));
     let log = call("nginx.ext.logPath", json!({"kind":"access"}));
-    let operations = json!({"prefix":{"args":{},"result":bin_prefix},"logPath":{"args":{"kind":"access"},"result":log}});
+    let operations = json!({"versionProfile":{"args":{},"result":call("nginx.ext.versionProfile",json!({}))},"prefix":{"args":{},"result":bin_prefix},"logPath":{"args":{"kind":"access"},"result":log}});
     // Check the module's actual exported table, including untested additions.
     use flyenv_module_api::module::SoftwareModule;
     let other = tempfile::tempdir().unwrap();

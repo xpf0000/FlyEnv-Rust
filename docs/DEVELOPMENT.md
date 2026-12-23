@@ -34,6 +34,10 @@
 
 ## 按改动选择验证
 
+Nginx 的 `nginxPreferences.get/saveChecked` 仍使用 dirs、notes 和 selected 三字段。受管的 `nginx-preferences.json` 在选版时由 Rust 根据已扫描项保存可选 identity，`nginx.ext.versionProfile` 只读返回同一份偏好和身份。普通刷新按安装目录和版本核对，失效时选首个可用项。已有三字段文件没有历史版本，按 bin 兼容，不因打开文件补写，直到下一次明确选版或自动回退。身份只用于显示与选版，不授权执行程序。
+
+在 macOS 上用 `python3 -B tests/ui/verify-nginx-selection.py` 验证失效路径、更新后重开及同路径换版，用 `node --experimental-transform-types tests/architecture/nginx-selection.mjs` 检查扫描与偏好竞争。运行 `python3 -B tests/ui/verify-nginx-notes.py` 需已有辅助功能权限并让测试宿主短暂获得前台焦点。加 `--path` 时检查 Finder 是否打开本次临时安装目录，只关闭命中该唯一名称的窗口。
+
 工具箱 → 开发 → SSL证书使用系统 /usr/bin/openssl。在隔离目录运行 `python3 -B tests/ui/verify-ssl.py wide narrow issue panels`，panels 使用辅助功能操作 AppKit 和 Finder。签发写入所选目录，复用根会更新其旁 .srl，测试不修改系统信任。[验收范围](v1/modules/sslmake.md)
 
 环境变量工具从 Tools → Development → System Env 进入。它直接读取用户 HOME 的配置，单设 FLYENV_POC_HOME 不隔离这些文件。用 `python3 -B tests/ui/verify-system-env.py save` 创建专用 HOME，其他用例见[验收索引](v1/evidence/macos/system-env/README.md)。

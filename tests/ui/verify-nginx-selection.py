@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix="nginx-choice-") as tmp:
         while time.monotonic() < deadline:
             value = json.loads(profile.read_text())
             if value["selected"] == path:
-                assert value == {**original, "selected": path}
+                assert {k: value[k] for k in original} == {**original, "selected": path}
                 return
             time.sleep(0.05)
         raise AssertionError(f"Selection not persisted: {Path(value['selected']).name}")
@@ -49,4 +49,17 @@ with tempfile.TemporaryDirectory(prefix="nginx-choice-") as tmp:
     with live_window("App.tsx", home) as steps:
         check(steps, older)
     assert profile.stat().st_mtime_ns == saved
-    print("Nginx stale preference, changed version and preserved selection passed")
+    binary(custom, "old", "9.7.0")
+    with live_window("App.tsx", home) as steps:
+        check(steps, latest)
+    identity = json.loads(profile.read_text())["identity"]
+    assert identity == {"version":"9.11.0", "bin":latest, "installDir":str(custom/"new")}
+    # A replacement can remain first. Persist its version even when the path is unchanged.
+    binary(custom, "new", "9.12.0")
+    with live_window("App.tsx", home) as steps:
+        check(steps, latest)
+        deadline = time.monotonic() + 4
+        while json.loads(profile.read_text())["identity"]["version"] != "9.12.0":
+            assert time.monotonic() < deadline, "Version identity stayed stale"
+            time.sleep(0.05)
+    print("Nginx stale preference, changed version, preserved selection and offline downgrade passed")

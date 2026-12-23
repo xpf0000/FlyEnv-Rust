@@ -86,7 +86,7 @@ post-nginx-independent 核对 0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2、[用户
 
 补核 Module.tsx 的 monitor 增量。仅停止超时后的 stopping 状态延续原有只读 status 轮询，未改变权限失败的启动检查、重启校验、文件处理或错误通知。上述权限实测仍适用。
 
-PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED 123b7fd2834fe624cb7c3cf59f431f4efe45c039b96d54f244e6d96af8ebccf8
+PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED f93bfe58ba68b03e8c9af5474a0103752c42550050bdadcfc12fa50dd5e042d0
 
 ## 切换失败和双版本缓存补核
 
@@ -100,7 +100,7 @@ PARITY module.nginx nginx.goal.cache-hit post-nginx-independent APPROVED 994f04c
 
 PARITY module.nginx nginx.goal.cache-retain post-nginx-independent APPROVED 52596514cbea85193dc1445a675e4b61679384e1666ad97847403ff19a53e026
 
-PARITY module.nginx nginx.goal.switch post-nginx-independent APPROVED 691bc70dfea518cd492388aede83cdf03f04712960c84f7ba3ad6f6191046e69
+PARITY module.nginx nginx.goal.switch post-nginx-independent APPROVED d36fa15c9714301f4402dc79f09342bec218fedc629297ce50a9f7c2e36e5af9
 
 ## NG08 与 NG09 定向签结 · e5850d5c
 
@@ -114,11 +114,11 @@ post-nginx-independent 核对[配置证据](../evidence/macos/module.nginx/confi
 
 held 在隔离回环代理观察到 GitHub 的 CONNECT，请求在 TLS 前保持等待，跨页返回后取消，出现 Retry、连接关闭、其他版本恢复可操作，无安装目录残件或归档。static6 的真实下载在 20 秒内仍未观察到 Retry，超时屏幕为 Uninstall。隔离结果只证明发布前等待阶段可取消。下载与取消不在本次签结范围。
 
-PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED fd682613bfe77ec4af0ba856ff08e275d582215f742a1590b9d509228d09efd8
+PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED 09c17f3e6890b1b6cdc6144fa8a7ebd0733406b3556e7e9c1cfb865352caf17d
 
 PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED e2453fb5f7bbb8ace60002f40fdfb7f097943a5ca09dd7cadbc4e426cf356fd9
 
-PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 825131791fb0e322aace611c4fc6a5e2a4317e7f21c9b925731ea2b918760ef6
+PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 3f4dbbb63e2210e4177a0b37694404c54cb0f5bbd7a1a512a4820999139a52d2
 
 ## nginx.goal.common · macOS arm64
 
@@ -145,13 +145,13 @@ post-nginx-independent 按[生命周期证据](../evidence/macos/module.nginx/li
 
 nginx.goal.group-selection 暂不签结。group12 从偏好 A 冷启绑定 B 得 25477，直接启动 A 得 25540，再经命名启动组切到 B 得 25585，核对 ps、偏好和 PID 文件，停止仍选择 B。已运行 B 时该脚本点组按钮执行停止，未覆盖再次请求 start 时跳过同一实例。Model.sequence 有跳过分支，需另验 PID 保持。
 
-PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 96912c7169b24c0625401888d96d5dba57be66f30a06a92c794646fcb318d4bc
+PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 249bdd5542a062b82bf544e0037c9c584592e70fdb5b812dda9b6b5fcd393e68
 
-PARITY module.nginx nginx.goal.mcp post-nginx-independent APPROVED af1c0d9d74832d05c57ffbd7c26180969ed42aa8344d3354f7b9cd43a88e9bde
+PARITY module.nginx nginx.goal.mcp post-nginx-independent APPROVED 3cf2fe0f1a29741997be0f808a552c4eccad8433b2e40cc1fe90be7bd9c9f205
 
-PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED 0c5dde21f77bcf4a518574f4b954bead30d557994e4e541ad1eb3f2a8d52e130
+PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED fdef643baacaa87c7fed1ff015d6ac8e2f5bf82c3dfc20709b8951d27c8522f3
 
-PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED 2d56c7f692216e67730d82f595220b4e726428bc028d837bb7c180678db4ed60
+PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED edfc82611d10277cd74ed6d3ef5f03be9db3060d94fb43e50ea52fe75a47aa6f
 
 ## MacPorts 增量影响复核
 
@@ -166,9 +166,9 @@ post-nginx-independent 对照原版 StartupGroupRuntime 的已安装成员适配
 - nginx.goal.group。独立运行 node --experimental-transform-types tests/architecture/nginx-groups.mjs 通过。真实 GroupModel.sequence 和 serviceTargets 配合隔离控制器，允许继续时首项失败、Nginx 启动，整体仍失败。再次启动依次 failed、skipped，未回滚。
 - nginx.goal.group-selection。group12 的真实进程及偏好路径见前文。补充夹具连续两次请求 start，控制器仅收到一次对应 bin，模拟 PID 678 保持。前者验同版本异路径的冷启和切换，后者验已运行成员的跳过逻辑。未据模拟 PID 宣称重复启动分支有实机 PID 观测，未延伸到全局开关。
 
-PARITY module.nginx nginx.goal.group post-nginx-independent APPROVED 0eed6cd71af51cc7d7ad0ac199a0ab136ad54b342715af2306d8b6f76c906905
+PARITY module.nginx nginx.goal.group post-nginx-independent APPROVED 0513ee905beb104dc0dd7b076d28e6a671e239b70dd7623dba7fe3e43764d985
 
-PARITY module.nginx nginx.goal.group-selection post-nginx-independent APPROVED 42000ecc8fc51762221174bd5b7185dd39791fd4a8e01e751faf1839a7aafabd
+PARITY module.nginx nginx.goal.group-selection post-nginx-independent APPROVED 086875b85857245cd12f7ec5c85ae93bc35f8b64c8734ce0583fdfc0f0062b69
 
 ## nginx.goal.port · macOS arm64 查询与判定
 
@@ -179,7 +179,7 @@ post-nginx-independent 复核 89344096 后的 module.rs 增量。生产入口仍
 
 核对 [886cb971 双向证据](../evidence/macos/module.nginx/port.md)，上述查询与文件判断通过。
 
-PARITY module.nginx nginx.goal.port post-nginx-independent APPROVED 2796890dc3e6a15510bcc419058d2969e2719504d4fdb1ac1765a7eb9e788276
+PARITY module.nginx nginx.goal.port post-nginx-independent APPROVED 055abf9326acee34e1edb64e509492337974cd9e447e2e1e268e4970a4a5dbb0
 
 复核 cdfda5eb 后 download.rs 仅为 macOS 测试引入 cache_failures，生产下载、命中和卸载均未变，cache-hit 与 cache-retain 旧证据有效。
 

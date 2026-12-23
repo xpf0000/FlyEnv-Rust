@@ -26,7 +26,7 @@ let disk = { dirs: [], notes: {}, selected: "/missing" }
 const saved = []
 const errors = []
 globalThis.fixture = {
-  errors, nginx: { scanReport: () => read() },
+  errors, nginx: { scanReport: () => read(), specific: async (name) => { assert.equal(name, "versionProfile"); return disk } },
   async request(method, payload) {
     if (method === "nginxPreferences.get") return disk
     assert.equal(method, "nginxPreferences.saveChecked")

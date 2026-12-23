@@ -3,5 +3,7 @@
   "LogKind": ["access","error"],
   "PrefixArgs": {},
   "LogPathArgs": {"kind":"LogKind"},
-  "operations": {"prefix":{"args":"PrefixArgs","result":"string"},"logPath":{"args":"LogPathArgs","result":"string"}}
+  "SelectedIdentity": {"bin":"string","installDir":"string","version":"string"},
+  "VersionProfile": {"dirs":"string[]","notes":"Record<string,string>","selected":"string","identity?":"SelectedIdentity"},
+  "operations": {"versionProfile":{"args":"PrefixArgs","result":"VersionProfile"},"prefix":{"args":"PrefixArgs","result":"string"},"logPath":{"args":"LogPathArgs","result":"string"}}
 }

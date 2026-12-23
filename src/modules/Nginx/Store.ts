@@ -2,6 +2,7 @@ import { signal } from "nsh"
 import { t } from "../../lang"
 import { BackendError, request, type Service, type VersionPreferenceChange, type VersionPreferences as NginxPreferences } from "../../bridge"
 import { nginx, type Installation } from "./Api"
+import type { SelectedIdentity } from "./Wire"
 import { fail as notifyFailure, notify } from "../../core/Notification"
 import { InstalledController } from "../../core/Module/ModuleInstalledItem"
 import { checkScanDirectories } from "../../core/Module/VersionPreferences"
@@ -11,7 +12,12 @@ export const profile = signal<NginxPreferences>(emptyProfile)
 export const profileLoaded = signal(false)
 let writes = Promise.resolve()
 let profileRevision = 0
-function persistProfile(change: (saved: NginxPreferences) => NginxPreferences | undefined) {
+let savedIdentity: SelectedIdentity | undefined
+function persistProfile(
+  change: (saved: NginxPreferences) => NginxPreferences | undefined,
+  choosing = false,
+) {
+  const owner = generation
   profileRevision++
   const write = writes.then(async () => {
     const expected = await request<NginxPreferences>("nginxPreferences.get")
@@ -19,6 +25,10 @@ function persistProfile(change: (saved: NginxPreferences) => NginxPreferences | 
     if (!value) return
     const next = await request<NginxPreferences>("nginxPreferences.saveChecked",
       { expected, value } satisfies VersionPreferenceChange)
+    if (owner !== generation) return
+    if (choosing) {
+      savedIdentity = installations().find(row => row.bin === next.selected)
+    }
     profile.set(next)
   })
   writes = write.catch(fail)
@@ -26,9 +36,10 @@ function persistProfile(change: (saved: NginxPreferences) => NginxPreferences | 
 }
 async function readProfile(current: () => boolean) {
   const revision = profileRevision
-  const p = await request<NginxPreferences>("nginxPreferences.get")
+  const { identity, ...p } = await nginx.specific("versionProfile", {})
   if (!current()) return
   if (revision === profileRevision) {
+    savedIdentity = identity
     profile.set(p)
     selected.set(p.selected)
   }
@@ -60,7 +71,7 @@ export async function refreshVersionPreferences(current: () => boolean) {
 }
 export function selectVersion(bin: string) {
   selected.set(bin)
-  void persistProfile(saved => ({ ...saved, selected: bin })).catch(() => {})
+  void persistProfile(saved => ({ ...saved, selected: bin }), true).catch(() => {})
 }
 export function saveNote(bin: string, value: string) {
   return persistProfile(saved => {
@@ -156,6 +167,7 @@ export const {
 
 export function invalidateInstalled() {
   generation++
+  savedIdentity = undefined
   profileLoaded.set(false)
   invalidate()
 }
@@ -176,7 +188,7 @@ async function discoverAndSelect(discover: () => Promise<boolean>) {
   if (owner !== generation) return false
   const revision = profileRevision
   const saved = profile().selected
-  const previous = installations().find(row => row.bin === saved)
+  const previous = savedIdentity?.bin === saved ? savedIdentity : installations().find(row => row.bin === saved)
   const ok = await discover()
   if (!ok || owner !== generation || revision !== profileRevision || !profileLoaded()) return ok
   const rows = installations()
@@ -186,10 +198,11 @@ async function discoverAndSelect(discover: () => Promise<boolean>) {
   const choice = match ?? rows.find(row => !!row.version)
   if (!choice) return ok
   selected.set(choice.bin)
-  if (choice.bin !== saved) {
+  if (choice.bin !== saved || (previous && !match)) {
     void persistProfile(current =>
       owner === generation && current.selected === saved && selected() === choice.bin
-        ? { ...current, selected: choice.bin } : undefined
+        ? { ...current, selected: choice.bin } : undefined,
+      true,
     ).catch(() => {})
   }
   return ok

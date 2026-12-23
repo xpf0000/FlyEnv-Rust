@@ -4,7 +4,19 @@ export type PrefixArgs = Record<string, never>
 export interface LogPathArgs {
   kind: LogKind
 }
+export interface SelectedIdentity {
+  bin: string
+  installDir: string
+  version: string
+}
+export interface VersionProfile {
+  dirs: string[]
+  notes: Record<string,string>
+  selected: string
+  identity?: SelectedIdentity
+}
 export interface Operations {
+  versionProfile: { args: PrefixArgs; result: VersionProfile }
   prefix: { args: PrefixArgs; result: string }
   logPath: { args: LogPathArgs; result: string }
 }

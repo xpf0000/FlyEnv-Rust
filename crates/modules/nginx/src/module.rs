@@ -130,6 +130,7 @@ impl SoftwareModule for NginxModule {
     fn operations(&self) -> Vec<flyenv_module_api::module::ModuleOperation<'_>> {
         use flyenv_module_api::module::ModuleOperation;
         vec![
+            ModuleOperation::new("versionProfile", |_: NoArgs| self.version_profile()),
             ModuleOperation::new("prefix", |_: NoArgs| Ok(self.prefix())),
             ModuleOperation::new("logPath", |args: LogPathArgs| self.log_path(&args.kind)),
         ]
