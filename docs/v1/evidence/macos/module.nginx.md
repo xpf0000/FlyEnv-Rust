@@ -70,3 +70,9 @@
 ## 首次启动与模板终态
 
 - cb105b69。[五项补验](module.nginx/factory.md)和[独立复核](../../reviews/module.nginx-factory-post.md)取代前期初始化即写五项的记录。根和 NSH 锁文件只增加 Nginx 对已锁定 nix 的引用。架构和模块 Clippy 通过。host_sites.rs 全文件格式检查仍涉及起点已有第 889 行非本目标格式，保留原状。
+
+## 配置交换与未决边界
+
+- d11f6a26。[原生面板与文件字节](module.nginx/panels.md)和[独立后审](../../reviews/module.nginx-window-post.md)确认草稿、取消、正式保存与超限。另存建议文件名仍与原版不同，隐藏文件选项未验。
+- NG04 的旧卸载实测仅证明普通确认、取消、运行中拒绝及保留缓存。原版 src/render/components/ServiceManager/delDialog.vue 的确定按钮定位文件，受管目录强删另需输入 Force Delete。Rust 的 catalog_rows 尚不返回 removal_identity，不能据旧测试关闭确认后换目录、停止失败及手动定位。
+- python3 scripts/check-migration.py --target module.nginx --self-test 退出 1，缺 docs/v1/acceptance/module.nginx.json。未完成九项，尚未做当前冻结运行验收。

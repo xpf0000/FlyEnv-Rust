@@ -175,7 +175,9 @@
     "implementation": [
       "src/modules/Nginx/Files.tsx",
       "crates/modules/nginx/src/files.rs",
-      "crates/modules/nginx/src/module.rs"
+      "crates/modules/nginx/src/module.rs",
+      "src/components/Conf/index.tsx",
+      "crates/core/src/files.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -184,31 +186,66 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-window-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/panels.md"
     ],
     "assertions": {
-      "nginx.goal.custom.forward": "NOT_RUN",
-      "nginx.goal.custom.reverse": "NOT_RUN"
+      "nginx.goal.custom.forward": "PASSED",
+      "nginx.goal.custom.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "文件面板导入、导出、取消和超限"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "导入超过 5 MiB 拒绝，允许文件只更新草稿，另存与取消不覆盖主配置",
+      "open": [],
+      "proof": {
+        "nginx.goal.custom.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/panels.md",
+          "revision": "d11f6a26e7b1cbbde836bc3a6b487bc504614319",
+          "quote": "原生打开只更新草稿，另存文件与草稿字节一致，主配置未改。",
+          "result": "PASSED"
+        },
+        "nginx.goal.custom.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/panels.md",
+          "revision": "d11f6a26e7b1cbbde836bc3a6b487bc504614319",
+          "quote": "取消另存未生成文件，超限导入后草稿仍为 173，显式保存才改变主配置。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/panels.md",
+        "command": "python3 -B tests/ui/verify-nginx-panels.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "取消另存未生成文件，超限导入后草稿仍为 173，显式保存才改变主配置。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.read-log",
