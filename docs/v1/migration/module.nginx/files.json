@@ -6,7 +6,9 @@
       "src/fork/module/Nginx/index.ts"
     ],
     "implementation": [
-      "crates/modules/nginx/src/service.rs"
+      "crates/modules/nginx/src/service.rs",
+      "src/modules/Nginx/ServiceProvider.ts",
+      "src/modules/Nginx/Store.ts"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -15,31 +17,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-final-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.spawn.forward": "PASSED",
-      "nginx.goal.spawn.reverse": "NOT_RUN"
+      "nginx.goal.spawn.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "先检查、停止与启动失败传播差异"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "使用 common 前缀和受管配置、错误日志、PID，daemon off 前台运行。保留先验重启与监督器 PID 回执保护。",
+      "open": [],
+      "proof": {
+        "nginx.goal.spawn.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "真实 nginx 在 common 使用 -p、-e、-c、-g 及 daemon off，回环站点可访问，停止释放 PID。",
+          "result": "PASSED"
+        },
+        "nginx.goal.spawn.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "只读 access.log 启动失败显示本次拒绝，inode 和原文不变，未产生 previous 文件。",
+          "result": "PASSED"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+        "command": "python3 -B tests/ui/verify-nginx-permission.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "只读 access.log 启动失败显示本次拒绝，inode 和原文不变，未产生 previous 文件。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.verify",
@@ -57,31 +98,70 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-final-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
-      "nginx.goal.verify.forward": "NOT_RUN",
-      "nginx.goal.verify.reverse": "NOT_RUN"
+      "nginx.goal.verify.forward": "PASSED",
+      "nginx.goal.verify.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "PID 易主、延迟失败、轮询代次"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "2 秒后每 500ms 核归属，首次有效表判定，消失或易主报本轮错误，十次不可读沿用原判。保留先验重启与监督器 PID 回执保护。",
+      "open": [],
+      "proof": {
+        "nginx.goal.verify.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "PID 与回执相符仍观察两秒，再间隔 500ms 复核，真实 1.28.0 和 1.27.4 通过。",
+          "result": "PASSED"
+        },
+        "nginx.goal.verify.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "提前写 PID 后一秒 bind 失败不报成功，PID 改为 1 被拒，诊断均不含旧日志。",
+          "result": "PASSED"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+        "command": "cargo test --locked -p flyenv-nginx --test startup",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "提前写 PID 后一秒 bind 失败不报成功，PID 改为 1 被拒，诊断均不含旧日志。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.mime",

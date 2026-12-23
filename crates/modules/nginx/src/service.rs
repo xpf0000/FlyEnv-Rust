@@ -183,6 +183,8 @@ impl NginxModule {
             )?;
             owner.attach(child);
         }
+        #[cfg(target_os = "macos")]
+        let observe_at = Instant::now() + Duration::from_secs(2);
         let until = Instant::now() + Duration::from_secs(8);
         loop {
             let state = self.status()?;
@@ -201,6 +203,42 @@ impl NginxModule {
                     || fs::read_to_string(receipt.path())
                         .is_ok_and(|owned| owned.trim() == raw.trim()))
             {
+                #[cfg(target_os = "macos")]
+                {
+                    let check = || -> Result<()> {
+                        if self.status()?.state != Phase::Starting {
+                            return Err(service_error("Nginx exited during startup"));
+                        }
+                        if !fs::read_to_string(&pidfile).is_ok_and(|text| text.trim() == raw.trim())
+                            || !fs::read_to_string(receipt.path())
+                                .is_ok_and(|text| text.trim() == raw.trim())
+                        {
+                            return Err(service_error("Nginx startup PID changed"));
+                        }
+                        Ok(())
+                    };
+                    // A master can publish its PID while retrying a failed bind.
+                    // Start the two-second observation period at spawn, not PID publication.
+                    thread::sleep(observe_at.saturating_duration_since(Instant::now()));
+                    let verified = verify_owner(
+                        bin,
+                        pid,
+                        flyenv_platform::process::process_arguments,
+                        || {
+                            thread::sleep(Duration::from_millis(500));
+                            check()
+                        },
+                    )
+                    .and_then(|_| check());
+                    if let Err(error) = verified {
+                        let message = tail(&error_log, offset)?;
+                        return Err(if message.is_empty() {
+                            error
+                        } else {
+                            service_error(message)
+                        });
+                    }
+                }
                 let mut s = lock(&self.service)?;
                 s.ready(pid);
                 return Ok(());
@@ -258,4 +296,86 @@ impl Drop for NginxModule {
             tracing::warn!("Nginx shutdown: {error}");
         }
     }
+}
+
+#[cfg(target_os = "macos")]
+fn verify_owner(
+    bin: &Path,
+    pid: u32,
+    mut inspect: impl FnMut(u32) -> std::io::Result<(std::ffi::OsString, Vec<std::ffi::OsString>)>,
+    mut wait: impl FnMut() -> Result<()>,
+) -> Result<()> {
+    // Keep the original verdict if macOS cannot return any process record.
+    // The caller still requires a live supervisor and matching PID receipts.
+    for _ in 0..10 {
+        wait()?;
+        match inspect(pid) {
+            Ok((exe, args)) => {
+                let executable = Path::new(&exe);
+                if executable == bin
+                    || executable.canonicalize().is_ok_and(|path| path == bin)
+                    || args.get(1).is_some_and(|arg| {
+                        Path::new(arg) == bin
+                            && matches!(
+                                executable.file_name().and_then(|name| name.to_str()),
+                                Some("sh" | "bash" | "zsh")
+                            )
+                    })
+                {
+                    return Ok(());
+                }
+                return Err(service_error("Nginx startup PID has changed owner"));
+            }
+            Err(error) if error.raw_os_error() == Some(nix::libc::ESRCH) => {
+                return Err(service_error("Nginx exited during startup"));
+            }
+            Err(_) => {}
+        }
+    }
+    Ok(())
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn startup_retries_only_unreadable_process_records() -> Result<()> {
+    let bin = Path::new("/test/nginx");
+    let mut calls = 0;
+    verify_owner(
+        bin,
+        42,
+        |pid| {
+            assert_eq!(pid, 42);
+            calls += 1;
+            Err(std::io::ErrorKind::PermissionDenied.into())
+        },
+        || Ok(()),
+    )?;
+    assert_eq!(calls, 10);
+    calls = 0;
+    verify_owner(
+        bin,
+        42,
+        |_| {
+            calls += 1;
+            if calls < 3 {
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
+            Ok((bin.into(), vec![]))
+        },
+        || Ok(()),
+    )?;
+    assert_eq!(calls, 3);
+    calls = 0;
+    let result = verify_owner(
+        bin,
+        42,
+        |_| {
+            calls += 1;
+            Ok(("/other".into(), vec![bin.into()]))
+        },
+        || Ok(()),
+    );
+    assert!(result.is_err());
+    assert_eq!(calls, 1);
+    Ok(())
 }

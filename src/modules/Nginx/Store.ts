@@ -1,9 +1,10 @@
+import { NginxLifecycle } from "./Lifecycle"
 import { signal } from "nsh"
 import { t } from "../../lang"
 import { BackendError, request, type Service, type VersionPreferenceChange, type VersionPreferences as NginxPreferences } from "../../bridge"
 import { nginx, type Installation } from "./Api"
 import type { SelectedIdentity } from "./Wire"
-import { fail as notifyFailure, notify } from "../../core/Notification"
+import { fail as notifyFailure, messageError, notify } from "../../core/Notification"
 import { InstalledController } from "../../core/Module/ModuleInstalledItem"
 import { checkScanDirectories } from "../../core/Module/VersionPreferences"
 
@@ -87,7 +88,7 @@ export async function saveDirs(dirs: string[], expected?: readonly string[]) {
     return { ...saved, dirs }
   })
 }
-export function fail(err: unknown) {
+function failureKey(err: unknown) {
   const keys: Record<string, string> = {
     portInUse: "portInUse",
     permission: "permission",
@@ -108,19 +109,27 @@ export function fail(err: unknown) {
     running: "waitService",
     inUse: "waitService",
   }
-  const key = err instanceof BackendError ? keys[err.code] : undefined
-  notifyFailure(err, key)
+  return err instanceof BackendError ? keys[err.code] : undefined
+}
+
+export function fail(err: unknown) {
+  notifyFailure(err, failureKey(err))
+}
+
+function serviceFailure(err: unknown) {
+  messageError(err, failureKey(err))
 }
 
 // Service rows and named startup groups both run through InstalledController's
 // single-flight action. A failed stop must leave the old selection intact.
+const lifecycle = new NginxLifecycle(() => new Error(t("nginxTimeout")), serviceFailure)
 let generation = 0
 async function startInstallation(bin: string, bound = false): Promise<Service> {
   const owner = generation
   const previous = service()
   if (previous?.state === "running" && previous.bin === bin && previous.pid) return previous
   if (previous?.state === "running" && previous.bin) {
-    const stopped = await nginx.stopVersion(previous.bin)
+    const stopped = await lifecycle.guard(nginx.stopVersion(previous.bin))
     if (stopped.state !== "stopped" || stopped.error) throw new Error(stopped.error || t("waitService"))
     // Polling may replace the snapshot during graceful shutdown. Only a
     // different operation or a replacement master supersedes this request.
@@ -139,13 +148,28 @@ async function startInstallation(bin: string, bound = false): Promise<Service> {
 export const installed = new InstalledController<Installation>({
   scan: (force) => nginx.scanReport(profile().dirs, force),
   status: nginx.status,
-  control: (action, bin) => action === "start" ? startInstallation(bin) : nginx.control(action, bin),
-  startVersion: bin => startInstallation(bin, true),
+  control: (action, bin) => action === "start" ? lifecycle.guard(startInstallation(bin)) : nginx.control(action, bin),
+  startVersion: bin => lifecycle.guard(startInstallation(bin, true)),
   stopVersion: nginx.stopVersion,
   restartSaved: nginx.restartSaved,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },
-  fail,
+  fail: serviceFailure,
 })
+// Multiple readers can await the same poll. A command already reports its own failure.
+let exited: number | undefined
+const poll = installed.refreshStatus
+installed.refreshStatus = async () => {
+  const before = installed.service()
+  if (!await poll()) return false
+  const after = installed.service()
+  if (before?.state === "running" && after?.state === "error" && after.error &&
+      before.generation === after.generation && !installed.serviceBusy() && exited !== after.generation) {
+    exited = after.generation
+    messageError(after.error, "nginxExited")
+  }
+  return true
+}
+installed.serviceAction = lifecycle.wrap(installed.serviceAction)
 export const {
   installations,
   staleInstallations,
@@ -167,6 +191,8 @@ export const {
 
 export function invalidateInstalled() {
   generation++
+  lifecycle.reset()
+  exited = undefined
   savedIdentity = undefined
   profileLoaded.set(false)
   invalidate()

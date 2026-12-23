@@ -27,7 +27,7 @@ export default function NginxPage(p: { versions: ReturnType<typeof createVersion
       id: "service",
       title: () => t("service"),
       page: () => (
-        <ServiceManager provider={installedProvider} onNavigate={choose} />
+        <ServiceManager showServiceStatus={false} provider={installedProvider} onNavigate={choose} />
       ),
     },
     {

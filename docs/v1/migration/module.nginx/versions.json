@@ -7,7 +7,9 @@
     ],
     "implementation": [
       "src/modules/Nginx/VersionProvider.ts",
-      "crates/modules/nginx/src/download.rs"
+      "crates/modules/nginx/src/download.rs",
+      "src/components/VersionManager/Index.tsx",
+      "src/components/VersionManager/PackageSources.ts"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -16,31 +18,66 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-final-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
-      "nginx.goal.catalog.forward": "NOT_RUN",
-      "nginx.goal.catalog.reverse": "NOT_RUN"
+      "nginx.goal.catalog.forward": "PASSED",
+      "nginx.goal.catalog.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "三源切换、刷新失败、主页"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "静态优先，记忆所选源，显式官网与刷新分别触发",
+      "open": [],
+      "proof": {
+        "nginx.goal.catalog.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "无偏好进入 Static，切至 MacPorts 后离开 Version 再回仍选 MacPorts，浏览器确认官网完整地址。",
+          "result": "PASSED"
+        },
+        "nginx.goal.catalog.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "Brew 查询失败不展示安装按钮，MacPorts 仍可读取，解除故障显式刷新恢复 nginx 行。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+        "command": "python3 -B tests/ui/verify-nginx-catalog.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "Brew 查询失败不展示安装按钮，MacPorts 仍可读取，解除故障显式刷新恢复 nginx 行。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.install",
@@ -233,7 +270,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/retry.md"
+      "docs/v1/evidence/macos/module.nginx/retry.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.cache-retry.forward": "PASSED",
@@ -399,7 +437,8 @@
       "docs/v1/evidence/macos/module.nginx/progress/unknown.png",
       "docs/v1/evidence/macos/module.nginx/progress/received.png",
       "docs/v1/evidence/macos/module.nginx/progress/known.png",
-      "docs/v1/evidence/macos/module.nginx/progress/complete.png"
+      "docs/v1/evidence/macos/module.nginx/progress/complete.png",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.static-ui.forward": "PASSED",
@@ -484,7 +523,8 @@
       "post": "docs/v1/reviews/module.nginx-window-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/uninstall.md"
+      "docs/v1/evidence/macos/module.nginx/uninstall.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.uninstall.forward": "PASSED",
@@ -552,31 +592,66 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-final-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
-      "nginx.goal.brew.forward": "NOT_RUN",
-      "nginx.goal.brew.reverse": "NOT_RUN"
+      "nginx.goal.brew.forward": "PASSED",
+      "nginx.goal.brew.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "逐项信任、安装、终端失败与重读"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Homebrew 查询 nginx，包操作显示终端，取消和完成确认清理对应任务",
+      "open": [],
+      "proof": {
+        "nginx.goal.brew.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "私有管理器收到 brew info --json --formula nginx，确认后终端运行 homebrew/core/nginx。",
+          "result": "PASSED"
+        },
+        "nginx.goal.brew.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "取消零安装，私有 PTY 退出 23 后重读仍为 Install，无安装标记且未调用 tap。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+        "command": "python3 -B tests/ui/verify-nginx-catalog.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "取消零安装，私有 PTY 退出 23 后重读仍为 Install，无安装标记且未调用 tap。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.port",

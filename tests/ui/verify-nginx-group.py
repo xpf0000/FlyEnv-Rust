@@ -25,6 +25,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-nginx-group-") as tmp:
     show_node_navigation(home)
     visibility = home / "module-visibility.json"
     flags = json.loads(visibility.read_text())
+    inventory = Path(__file__).resolve().parents[2] / "docs/v1/INVENTORY.json"
+    for entry in json.loads(inventory.read_text())["entries"]:
+        if entry["id"].startswith("module."):
+            flags["showItem"][entry["id"].removeprefix("module.")] = False
     flags["showItem"].update({"nginx": True, "startup-group": True, "node": False})
     visibility.write_text(json.dumps(flags))
     dirs = home / "custom"

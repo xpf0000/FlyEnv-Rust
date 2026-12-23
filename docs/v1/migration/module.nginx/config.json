@@ -116,7 +116,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/lifecycle.md"
+      "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.save.forward": "PASSED",
@@ -197,7 +198,8 @@
       "post": "docs/v1/reviews/module.nginx-window-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/panels.md"
+      "docs/v1/evidence/macos/module.nginx/panels.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.custom.forward": "PASSED",
@@ -278,7 +280,8 @@
       "post": "docs/v1/reviews/module.nginx-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/lifecycle.md"
+      "docs/v1/evidence/macos/module.nginx/lifecycle.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.read-log.forward": "PASSED",

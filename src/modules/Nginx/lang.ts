@@ -1,6 +1,8 @@
 import { registerMessages } from "../../lang/index"
 
 const messages = {
+  nginxExited: ["Nginx exited unexpectedly.", "Nginx 意外退出。"],
+  nginxTimeout: ["Nginx startup timed out.", "Nginx 启动超时。"],
   invalidConfig: ["Nginx reported an error.", "Nginx 报告了错误。"],
   noVersion: ["No installed Nginx version found.", "未发现已安装的 Nginx 版本。"],
   confirmRemove: [

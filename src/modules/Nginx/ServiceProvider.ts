@@ -34,7 +34,11 @@ export const installedProvider: ServiceManagerProvider<Installation> = {
   environment: true,
   aliases: true,
   service: {
-    status: service,
+    // The command or the transition observer presents the failure once.
+    status: () => {
+      const state = service()
+      return state?.error ? { ...state, error: null } : state
+    },
     busy: serviceBusy,
     canSwitchVersion: true,
     run: (action, bin) => serviceAction(action, bin, action === "stop" && !!bin),

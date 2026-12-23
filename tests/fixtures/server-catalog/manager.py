@@ -51,6 +51,9 @@ elif manager == "brew" and args[:3] == ["search", "-q", "--formula"]:
     search = {"/^deno$/": "deno", "/^redis@[0-9.]+$/": "fixture/cache/redis@7", "/^postgresql@[0-9.]+$/": "postgresql@17"}
     print(search[args[3]])
 elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
+    if args[3:] == ["nginx"] and (root / "nginx-query-fails").exists():
+        print("private-query-failure", file=sys.stderr)
+        sys.exit(22)
     if args[3:] == ["r-nacos"] and (root / "rnacos-tapped").read_text() == "official":
         args[3] = "r-nacos/r-nacos/r-nacos"
         formulae[args[3]] = formulae["r-nacos"]
@@ -91,6 +94,9 @@ elif args[0] in {"install", "uninstall"}:
     else:
         flags = ["--follow-dependents", "-v"] if action == "uninstall" else ["-v"]
         assert args == [action, *flags, name] and name in ports
+    if manager == "brew" and name == "nginx" and (root / "nginx-install-fails").exists():
+        (root / "failed-pty").touch()
+        sys.exit(23)
     if manager == "brew" and (root / "cancel-test").is_file():
         import signal
 

@@ -1,90 +1,5 @@
 [
   {
-    "id": "nginx.goal.aside",
-    "owner": "NG01 主窗、折叠栏与开关",
-    "source": [
-      "src/render/components/Nginx/aside.vue"
-    ],
-    "implementation": [
-      "src/modules/Nginx/Module.tsx",
-      "src/modules/Nginx/Store.ts"
-    ],
-    "acceptance": "docs/v1/modules/module.nginx.md",
-    "acceptanceTarget": "module.nginx",
-    "depends": [
-      "侧栏按可见性导航，开关独立触发且显示禁用原因"
-    ],
-    "strategy": "ADAPT",
-    "queue": "DELTA",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "NOT_RUN",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
-    },
-    "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
-    ],
-    "assertions": {
-      "nginx.goal.aside.forward": "NOT_RUN",
-      "nginx.goal.aside.reverse": "NOT_RUN"
-    },
-    "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "侧栏开关与托盘各态、图标、折叠和焦点"
-      ],
-      "proof": {}
-    }
-  },
-  {
-    "id": "nginx.goal.tabs",
-    "owner": "NG01 模块装载和重入",
-    "source": [
-      "src/render/components/Nginx/Index.vue"
-    ],
-    "implementation": [
-      "src/modules/Nginx/Index.tsx"
-    ],
-    "acceptance": "docs/v1/modules/module.nginx.md",
-    "acceptanceTarget": "module.nginx",
-    "depends": [
-      "服务、版本、配置、错误日志、访问日志顺序，缺当前版本转版本页，否则会话记页"
-    ],
-    "strategy": "ADAPT",
-    "queue": "DELTA",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "NOT_RUN",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
-    },
-    "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
-    ],
-    "assertions": {
-      "nginx.goal.tabs.forward": "NOT_RUN",
-      "nginx.goal.tabs.reverse": "NOT_RUN"
-    },
-    "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "五页顺序及无选中重进，800 和宽屏同状态"
-      ],
-      "proof": {}
-    }
-  },
-  {
     "id": "nginx.goal.scan",
     "owner": "NG02 首扫、目录增删与刷新",
     "source": [
@@ -113,7 +28,8 @@
       "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/commands.md"
+      "docs/v1/evidence/macos/module.nginx/commands.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.scan.forward": "PASSED",
@@ -195,7 +111,8 @@
       "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/selection.md"
+      "docs/v1/evidence/macos/module.nginx/selection.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.selection.forward": "PASSED",
@@ -276,7 +193,8 @@
       "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/selection.md"
+      "docs/v1/evidence/macos/module.nginx/selection.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.notes.forward": "PASSED",
@@ -358,7 +276,8 @@
       "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/commands.md"
+      "docs/v1/evidence/macos/module.nginx/commands.md",
+      "docs/v1/evidence/macos/module.nginx/final.md"
     ],
     "assertions": {
       "nginx.goal.path.forward": "PASSED",
@@ -578,50 +497,6 @@
         "resolution": "停止超时仍为 A，旧 PID 消失后也未擅自启动 B，原页重新点击才切换。"
       }
     ]
-  },
-  {
-    "id": "nginx.goal.flight",
-    "owner": "NG03 行与侧栏生命周期",
-    "source": [
-      "src/render/core/Module/ModuleInstalledItem.ts"
-    ],
-    "implementation": [
-      "src/modules/Nginx/Store.ts",
-      "src/modules/Nginx/ServiceProvider.ts",
-      "crates/modules/nginx/src/service.rs"
-    ],
-    "acceptance": "docs/v1/modules/module.nginx.md",
-    "acceptanceTarget": "module.nginx",
-    "depends": [
-      "合并重入，等待前序停止，超时释放，迟到结果不得更新现态"
-    ],
-    "strategy": "ADAPT",
-    "queue": "DELTA",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "NOT_RUN",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
-    },
-    "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
-    ],
-    "assertions": {
-      "nginx.goal.flight.forward": "NOT_RUN",
-      "nginx.goal.flight.reverse": "NOT_RUN"
-    },
-    "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "迟到和重复请求"
-      ],
-      "proof": {}
-    }
   },
   {
     "id": "nginx.goal.group",

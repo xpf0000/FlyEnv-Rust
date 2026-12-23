@@ -1,0 +1,240 @@
+[
+  {
+    "id": "nginx.goal.aside",
+    "owner": "NG01 主窗、折叠栏与开关",
+    "source": [
+      "src/render/components/Nginx/aside.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Module.tsx",
+      "src/modules/Nginx/Store.ts",
+      "src/app/layout/Aside.tsx"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "侧栏按可见性导航，开关独立触发且显示禁用原因"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-final-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/final.md"
+    ],
+    "assertions": {
+      "nginx.goal.aside.forward": "PASSED",
+      "nginx.goal.aside.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "侧栏按可见性导航，开关独立触发且显示禁用原因",
+      "open": [],
+      "proof": {
+        "nginx.goal.aside.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "保留访问日志页面时侧栏启动私有 master，隐藏主窗 HTTP 仍响应，实际托盘停止后端口关闭。",
+          "result": "PASSED"
+        },
+        "nginx.goal.aside.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "启动等待中开关禁用，800 只保留图标导航，宽窗展开恢复开关。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+        "command": "python3 -B tests/ui/verify-nginx-nav.py OUTPUT",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "启动等待中开关禁用，800 只保留图标导航，宽窗展开恢复开关。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.tabs",
+    "owner": "NG01 模块装载和重入",
+    "source": [
+      "src/render/components/Nginx/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Index.tsx",
+      "src/modules/Nginx/ServiceProvider.ts"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "服务、版本、配置、错误日志、访问日志顺序，缺当前版本转版本页，否则会话记页"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-final-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/final.md"
+    ],
+    "assertions": {
+      "nginx.goal.tabs.forward": "PASSED",
+      "nginx.goal.tabs.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "服务、版本、配置、错误日志、访问日志顺序，缺当前版本转版本页，否则会话记页",
+      "open": [],
+      "proof": {
+        "nginx.goal.tabs.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "三档宽度按横坐标核对 Service、Version、Configuration、Error Log、Log，并逐一点击。",
+          "result": "PASSED"
+        },
+        "nginx.goal.tabs.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "已有选择时从设置返回仍为访问日志，空偏好冷启实际进入 Version 和 Static。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+        "command": "python3 -B tests/ui/verify-nginx-nav.py OUTPUT",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "已有选择时从设置返回仍为访问日志，空偏好冷启实际进入 Version 和 Static。"
+      }
+    ]
+  },
+  {
+    "id": "nginx.goal.flight",
+    "owner": "NG03 行与侧栏生命周期",
+    "source": [
+      "src/render/core/Module/ModuleInstalledItem.ts"
+    ],
+    "implementation": [
+      "src/modules/Nginx/Store.ts",
+      "src/modules/Nginx/ServiceProvider.ts",
+      "crates/modules/nginx/src/service.rs",
+      "src/modules/Nginx/Lifecycle.ts",
+      "src/modules/Nginx/lang.ts"
+    ],
+    "acceptance": "docs/v1/modules/module.nginx.md",
+    "acceptanceTarget": "module.nginx",
+    "depends": [
+      "合并重入，等待前序停止，超时释放，迟到结果不得更新现态"
+    ],
+    "strategy": "ADAPT",
+    "queue": "DELTA",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.nginx-pre.md",
+      "post": "docs/v1/reviews/module.nginx-final-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/module.nginx/final.md"
+    ],
+    "assertions": {
+      "nginx.goal.flight.forward": "PASSED",
+      "nginx.goal.flight.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "合并重入，等待前序停止，超时释放，迟到结果不得更新现态",
+      "open": [],
+      "proof": {
+        "nginx.goal.flight.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "相同启动共享同一 Promise，旧停止未完成前不调用启动，停止失败不继续。",
+          "result": "PASSED"
+        },
+        "nginx.goal.flight.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+          "revision": "cf94fedd66947dd281569eb8402f7bfb32d4f098",
+          "quote": "模拟前置和桥调用超时，迟到成功未覆盖重试，失效后不报告旧错误，定时器清零。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/final.md",
+        "command": "node --experimental-transform-types tests/ui/nginx-lifecycle.mjs",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "模拟前置和桥调用超时，迟到成功未覆盖重试，失效后不报告旧错误，定时器清零。"
+      }
+    ]
+  }
+]

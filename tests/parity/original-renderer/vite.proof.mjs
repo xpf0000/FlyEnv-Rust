@@ -12,6 +12,7 @@ const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
+const nginxWindow = process.env.FLYENV_CAPTURE_VIEWS === "nginx-window"
 const caddy = process.env.FLYENV_CAPTURE_VIEWS === "caddy"
 const apache = process.env.FLYENV_CAPTURE_VIEWS === "apache"
 const consulSources = process.env.FLYENV_CAPTURE_VIEWS === "consul-sources"
@@ -21,8 +22,8 @@ const consul = process.env.FLYENV_CAPTURE_VIEWS === "consul"
 const rnacos = process.env.FLYENV_CAPTURE_VIEWS === "rnacos"
 const qdrant = process.env.FLYENV_CAPTURE_VIEWS === "qdrant"
 const languagePair = process.env.FLYENV_CAPTURE_VIEWS === "bun-deno"
-const serviceFixture = languagePair || franken || caddy || apache || etcd || consul || rnacos || qdrant
-const versionPage = caddy ? "Caddy" : apache ? "Apache" : qdrant ? "Qdrant" : rnacos ? "Rnacos" : consulSources ? "Consul" : null
+const serviceFixture = languagePair || franken || nginxWindow || caddy || apache || etcd || consul || rnacos || qdrant
+const versionPage = nginxWindow ? "Nginx" : caddy ? "Caddy" : apache ? "Apache" : qdrant ? "Qdrant" : rnacos ? "Rnacos" : consulSources ? "Consul" : null
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const about = process.env.FLYENV_CAPTURE_VIEWS === "about"
@@ -207,7 +208,7 @@ await build({
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/(?:ServiceManager\/EXT\/store|Mysql\/Manage\/manage)|util\/AsyncComponent))$/,
         replacement: resolve("mysql-family-adapters.mjs"),
       }] : []),
-      ...(apache || caddy ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
+      ...(apache || nginxWindow || caddy ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
       ...(apacheHosts ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element)|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
         replacement: resolve("apache-hosts-adapters.mjs"),
