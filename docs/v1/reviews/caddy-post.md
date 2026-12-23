@@ -100,3 +100,14 @@ project N/A Site 是直接消费者，Caddy 不提供项目运行时选择器
 dependency N/A 无独立依赖配置页，首站冷启动另验
 drawer N/A 原版四个页签没有服务详情抽屉
 ```
+
+## 默认配置 D1–D4 增量后审
+
+Reviewer /root/post 对照 [D1–D4 前审](caddy-pre.md)、固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 和 082c8dd9 后的本轮改动。只读核对实际源码、脚本、主 Agent 的运行记录和截图，未重复启动测试。结论适用于 macOS arm64 的 Caddy 默认配置，取代旧证据中对默认 8180 演示站的假设。
+
+- **D1 初始化通过。** 原版 fork/module/Caddy/index.ts 的 initConfig 以主文件缺失为条件。document.rs 在文件锁内处理首次读取和启动，空主文件也保留，缺副本不修补。cd-red 记录旧行为失败，cd-green 和 cd-run3 核对状态及扫描未创建文件、主副本并发首读、旧副本替换和链接拒绝。用 uchg 固定旧副本后第二次发布失败，调用报错，已写主文件保留。解除标记并重开仍读到旧副本，删除主文件才重新初始化。
+- **D2 模板和导入通过。** 对固定提交的 static/tmpl/macOS/Caddyfile 作逐字节比较。cd-window2 用 tests/parity/caddy-default.cjs 执行原版初始化函数片段，模拟文件接口，在同一数据根比对两个实窗文件，各 683 字节。核实 ssl、caddy.log、vhost/caddy 三处替换，保留 CA、日志轮转、PHP 片段和通配导入。初审指出末尾无条件追加会绕过注释。复审确认在运行快照内按导入位置插入受管内容，已有 ID 文件排除同 ID 合成路由。cd-run3 两版在含空格和中文的根目录，以不同 Host 同端口分别读回 imported、managed，已有 ID 文件返回 existing，注释导入后端口可重新绑定。未改写磁盘模板。旧 storage 配置与 FrankenPHP 保留隐式加载的兼容行为。
+- **D3 恢复与保存通过。** cd-window1 对照脚本失败未计入。cd-window2 及 cd-ui2 的 first-open、default-draft、missing-copy 图核对首次打开、外部改副本后点击读取新内容、草稿脏态及删副本再进入禁用。未改保存不动 mtime，恢复时主文件不动，保存后仅主文件更新，副本时间戳不变。cd-run3 补验未选版本和偏好指向已消失程序时仍可保存。现存程序继续要求核实身份与配置验证。
+- **D4 服务通过。** cd-run 首次因自动 HTTPS 约束失败。改在临时 JSON 内隔离管理端与自动 HTTPS，cd-run3 验证 2.8.4 和 2.11.2 未访问配置页即可启动，engine.pid 与进程相符，PID 96308、96536 均无 TCP 监听。cd-real 的轮转策略冲突单列失败，修复后 cd-rotate 通过，另核 cd-tls、cd-hosts 的站点、证书及相邻引擎结果。首次双窗受热更新影响作废。cd-2windows2 和 cd-2wexit2 记录复测退出 0，显式配置的 64590、64591 均验证 HTTP、保存重启、日志和停止，重开保留配置及选择。ConfigRestarts 的 retryRestart 只由 Caddy 启用，沿用 800 ms 调度和代次检查。主 Agent 报告 config-restarts.mjs 四项通过，复核测试断言绑定失败最多重试一次，取消、关闭及代次失效均不重试。此项为模拟时钟测试，真实回滚和停止另见服务测试。
+
+上述四项初审缺口均有对应处置。保留私有 CA、运行快照、回环监听限制和进程监管。原版行为对照脚本只证明初始化结果，未将其计为原版整窗实测。未扩展至其他平台或系统信任安装。

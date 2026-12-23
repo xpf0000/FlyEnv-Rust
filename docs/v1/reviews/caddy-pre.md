@@ -29,3 +29,14 @@ git log 路径、-S caddy、-G caddy 与 git show 核对 885e2c2b 删除前最�
 | `caddy.consumers` | C7 | 站点 ID 修复、首站启动、运行中重启和打开站点选端口的范围前审通过。 |
 
 以上对照仅覆盖原始 C1–C7 前审，未复核后续实现或运行结果。
+
+## caddy.foreground-service 增量前审 D1–D4
+
+reviewer /root/review 先独立从同一原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 复查，再与主 Agent 的默认配置方案对照。以下是范围核实及待验断言。
+
+- D1 初始化。render/components/Caddy/Config.vue 查主文件，缺失才 IPC initConfig 并 update。fork/module/Caddy/index.ts 启动先修 vhost 再初始化。BaseDir/caddy/Caddyfile 跨版本共用，已存在即保留，空文件、无效内容和副本缺失都不触发重建。主文件缺失时建 ssl，模板生成主文件与同内容 Caddyfile.default，单独残留的旧副本随之替换。服务页和扫描不创建。配置与默认并发首读要共享初始化结果，测写入部分失败及重开。
+- D2 模板。configs/plugs.build.ts 展平 static/tmpl/macOS/Caddyfile。接受编译嵌入，逐字核对 37 行与末尾 LF。仅将 ##SSL_ROOT##、##LOG_FILE##、##VHOST-DIR## 替换为 BaseDir 下 caddy/ssl、caddy/caddy.log、vhost/caddy 的 Unix 路径。保留 storage、global_log（1gb、5、720h）、skip_install_trust、pki、set-log（1gb、5、4320h）、enable-php-select 和末行通配 import。a5b1d27f 改为 FlyEnv-Root-CA，0939a763 修正 unix//tmp，00ea40c8 两处改用 {args[0]}。模板本身不添加测试站或管理端指令。
+- D3 恢复。render/components/Conf/{index.vue,setup.ts} 直接读主文件，无版本也能编辑。副本缺失禁用恢复，点击时读磁盘副本，仅改草稿，取消不写。原版仅监听默认路径，首建可能不刷新。getDefault 与 loadCustom 把比较基线改为草稿，直接保存可能无动作。接受刷新副本状态、按磁盘基线判断脏态的修复，验证首次打开、外部改副本和恢复后直接保存。
+- D4 保存及服务。按钮或 Cmd+S，无变化不写，有变化仅写主文件。045c01f7 引入当前版运行且空闲时延后 800ms 重启、失败再试一次及追赶期间保存。原 timer 未接收句柄，须防重复重启或停止后复活。4ce79270 将 macOS 改为前台 run --config 主文件 --watch，Base 默认 INT，停止保留文件。核停机保存、外部编辑生效、运行中保存失败恢复和无站点启动。空站按本代存活子进程核 pidfile，排除旧 PID 与意外监听。
+
+**对照结论**　D1–D4 范围前审通过。接受保留安全验证、私有 CA、旧 storage 兼容和管理端隔离。运行快照按需引用含空格路径，在 import 位置加载受管站点，须验证保留自定义导入、不重复载入、不把快照改写回磁盘模板。以上只审原版与方案，未核实现、实窗或 OS 结果。

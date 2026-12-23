@@ -163,6 +163,8 @@ python3 scripts/measure-architecture.py \
 
 ### 验证 Caddy 运行中清空和归档
 
+Caddy 首次打开配置或启动才生成原版模板和副本。新目录没有示例站点，也不预占 8180。需要 HTTP 的用例应在隔离目录显式添加站点。用 Node 24 和相邻的原版 Git 仓库运行 `python3 tests/ui/verify-caddy-actions.py defaults /tmp/caddy-defaults`，脚本从固定提交提取初始化函数，比对两份文件。配置 FLYENV_TEST_CADDY_BINS 后运行 `cargo test --locked -p flyenv-application --test caddy_defaults -- --include-ignored --nocapture`。用 `python3 tests/ui/verify-caddy.py --restore-running --caddy BIN1 BIN2` 核实运行时恢复、保存和释放监听。
+
 准备两套已安装的 Caddy，将规范二进制路径用冒号分隔写入 FLYENV_TEST_CADDY_BINS。运行 `cargo test --locked -p flyenv-application --test caddy_service -- --ignored --skip corrupt_static --nocapture --test-threads=1`，使用临时应用目录和回环监听验证外部编辑、停止覆盖和 gzip 归档。原版 1gb/5/720h 的换算、运行期清空与输出失败见[日志验收](v1/evidence/macos/caddy-journal.md)。
 
 macOS 的 `corrupt_static` 单测和 `tests/ui/verify-caddy-static.py` 需要联网访问官方发布源，各自在临时根内安装和删除 2.11.9。首站测试用 `python3 tests/ui/verify-caddy-first-site.py --caddy CADDY_BIN`，加 `--conflict` 检查占端口后的数据保留。双服务手动启动脚本预置只读项目，避免触发新增首站策略。原生导入、另存和覆盖确认需要已解锁的交互桌面。见 [Caddy 测试入口及适用条件](v1/evidence/macos/caddy-delta.md)。

@@ -5,7 +5,10 @@
     "source": [
       "src/fork/module/Caddy/index.ts",
       "src/render/components/Caddy/Index.vue",
-      "src/render/components/Caddy/Config.vue"
+      "src/render/components/Caddy/Config.vue",
+      "static/tmpl/macOS/Caddyfile",
+      "src/render/components/Conf/setup.ts",
+      "src/fork/module/Host/vhostName.ts"
     ],
     "implementation": [
       "crates/modules/caddy/src/service.rs",
@@ -17,9 +20,9 @@
     ],
     "acceptance": "docs/v1/modules/caddy-service.md",
     "depends": [
-      "verified Caddy binary",
+      "verified binary for service and validation, optional for editing",
       "native adapt and validate",
-      "owned HTTP readiness"
+      "owned process readiness and configured endpoint probes"
     ],
     "strategy": "ADAPT",
     "status": "VERIFIED",
@@ -71,6 +74,15 @@
         "stage": "post",
         "status": "RESOLVED",
         "resolution": "解锁桌面后完成原生连续取消、导入、另存、重开目录及同名覆盖。逐字节核对通过。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "D1–D4 按固定版本 initConfig、恢复默认、站点导入与运行时保存范围核对。"
+      },
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "补验副本写失败重开、失效选择、导入位置与 ID 去重、限次重试。见 CAD.config.persist 和 CAD.config.effective。"
       }
     ],
     "assertions": {

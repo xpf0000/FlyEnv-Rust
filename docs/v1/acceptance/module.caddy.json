@@ -277,16 +277,16 @@
       "behavior": "caddy.foreground-service",
       "assertion": "CAD.config.persist",
       "artifact": "docs/v1/evidence/macos/caddy-delta.md",
-      "revision": "b1fc0488",
-      "quote": "自定义文件首次打开保留，未改保存 mtime_ns 不变，恢复默认只改草稿，点击保存后逐字等于 Caddyfile.default；已有窗口验证重开。"
+      "revision": "56b0ec27",
+      "quote": "首次进入配置页，两份文件均与原版输出逐字一致。未改保存不写，外改副本后恢复只改草稿，保存只写主文件。删副本重开禁用恢复。"
     },
     "config.effective": {
       "result": "PASSED",
       "behavior": "caddy.foreground-service",
       "assertion": "CAD.config.effective",
       "artifact": "docs/v1/evidence/macos/caddy-delta.md",
-      "revision": "18338d5f",
-      "quote": "两版本 Cmd+S 后实际 PID 与 HTTP 内容变化；外部稳定修改在同端口换为 PID 46532，临时或无效改动保留原服务。"
+      "revision": "71ed058d",
+      "quote": "双版本运行中恢复默认后，保存才更换 PID 并释放 51055、51056。空模板无 TCP 监听，自定义和受管站点共存，注释导入后均停用。"
     },
     "logs.rotate": {
       "result": "PASSED",

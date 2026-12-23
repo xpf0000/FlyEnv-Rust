@@ -2,9 +2,9 @@
 
 2026-12-23 · [范围和恢复入口](../../modules/caddy-service.md) · [前审](../../reviews/caddy-pre.md) · [后审](../../reviews/caddy-post.md) · [34 项正式报告](../../acceptance/module.caddy.json)
 
-固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 1fc8ff05，应用实现止于 e857368d。b1fc0488 补 defaults 测试。9f22e93a 因后审指出异目录正例缺失，补测 caddy_draft，单项退出 0。每行 SHA 是所测路径的版本，后续未改变该结果所依赖的行为。开发宿主 App.tsx 使用隔离 FLYENV_POC_HOME、私有临时目录、回环高端口，拒绝测试中热更新。部分截图由 NSH 窗口内绘制，不能证明锁屏下的系统面板。原版 Electron 在真实 Vue 组件中注入版本数据，不证明整套外部系统。未做签名发行、系统信任、真实包管理器写入或其他平台验证。
+固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 1fc8ff05，首轮应用实现止于 e857368d。默认配置增量从 082c8dd9 到 56b0ec27，71ed058d 仅补实窗测试。b1fc0488 补 defaults 测试。9f22e93a 因后审指出异目录正例缺失，补测 caddy_draft，单项退出 0。每行 SHA 是所测路径的版本，后续未改变该结果所依赖的行为。开发宿主 App.tsx 使用隔离 FLYENV_POC_HOME、私有临时目录、回环高端口，拒绝测试中热更新。部分截图由 NSH 窗口内绘制，不能证明锁屏下的系统面板。原版 Electron 在真实 Vue 组件中注入版本数据，不证明整套外部系统。未做签名发行、系统信任、真实包管理器写入或其他平台验证。
 
-[原版六图](caddy-delta/original/) · [原生窗口 24 图](caddy-delta/native/) · [真实下载六图](caddy-delta/static/) · [公共十组](module.caddy-probes.json) · [共用 PTY](minio-delta.md)。原版 1200 的[服务表](caddy-delta/original/original-caddy-1200-service.png)与[新版服务表](caddy-delta/native/1200-service.png)按同一状态比较。原版侧栏邻项不作为验收依据。
+[原版六图](caddy-delta/original/) · [原生窗口截图](caddy-delta/native/) · [真实下载六图](caddy-delta/static/) · [公共十组](module.caddy-probes.json) · [共用 PTY](minio-delta.md)。原版 1200 的[服务表](caddy-delta/original/original-caddy-1200-service.png)与[新版服务表](caddy-delta/native/1200-service.png)按同一状态比较。原版侧栏邻项不作为验收依据。
 
 ## 断言与适用边界
 
@@ -39,8 +39,8 @@
 | CAD.packages.partial | e857368d | PASSED | 部分元数据失败保留 sample 和 sample@2，独立失败另报，PackageCatalogProbe 对 installationKnown=false 不生成安装命令。 |
 | CAD.packages.trust | e857368d | PASSED | Caddy 只取直接 core 配方。隔离 brew 安装后刷新，取消卸载零变更，确认命令仅命中 homebrew/core/caddy，隔离 port 取消无安装。 |
 | CAD.upgrade.preview | e857368d | PASSED | 升级和清理预览均取消，无 mutations。公共升级探针 11 项通过，另核同版 keg 优先与仅 revision 可更新。 |
-| CAD.config.persist | b1fc0488 | PASSED | 自定义文件首次打开保留，未改保存 mtime_ns 不变，恢复默认只改草稿，点击保存后逐字等于 Caddyfile.default；已有窗口验证重开。 |
-| CAD.config.effective | 18338d5f | PASSED | 两版本 Cmd+S 后实际 PID 与 HTTP 内容变化；外部稳定修改在同端口换为 PID 46532，临时或无效改动保留原服务。 |
+| CAD.config.persist | 56b0ec27 | PASSED | 首次进入配置页，两份文件均与原版输出逐字一致。未改保存不写，外改副本后恢复只改草稿，保存只写主文件。删副本重开禁用恢复。 |
+| CAD.config.effective | 71ed058d | PASSED | 双版本运行中恢复默认后，保存才更换 PID 并释放 51055、51056。空模板无 TCP 监听，自定义和受管站点共存，注释导入后均停用。 |
 | CAD.logs.rotate | 18338d5f | PASSED | 404 可搜索，替换 inode 后旧确认拒绝，重读中文后取消保留，确认清空而旧文件不变，真实 writer 清空后继续写入。 |
 | CAD.tasks.owner | e857368d | PASSED | Static 任务跨页继续，取消无残包。运行中的受管版本拒绝旧删除身份，不停止无关实例，当前收据删除时回收目标监听。 |
 | CAD.tasks.partial | adb6b1d7 | PASSED | 预占 53186 导致首站启动失败，host.json 保存成功，错误可见，释放后编辑未重新触发首站启动。 |
@@ -100,3 +100,13 @@ python3 tests/ui/verify-caddy-first-site.py --caddy "$B" --conflict
 - 已有文件改写为保护标记后，系统覆盖提示依次返回 `Selected Cancel in the native overwrite prompt for Caddyfile-custom.conf` 和 `Selected Replace in the native overwrite prompt for Caddyfile-custom.conf`。逐次读取目标及受管文件，最后点击配置保存，全部字节断言通过。驱动退出后临时根已回收。
 
 独立后审确认补验结果后，`python3 scripts/check-migration.py --target module.caddy --self-test` 退出 0，27 项自测通过。三个行为均为 VERIFIED，正式报告覆盖 34 个通过断言，十组公共探针的源码摘要均匹配。
+
+## 默认配置增量 · 56b0ec27 和 71ed058d
+
+D1–D4 细化上述两个断言。冻结 macOS arm64 App.tsx，独立数据根，未操作用户原版配置。固定提交下的模板原样嵌入，三处路径按数据根替换。原版初始化函数用模拟文件接口执行，实际文件来自新版窗口。
+
+- D1／D3　`python3 tests/ui/verify-caddy-actions.py defaults /tmp/cd-ui2`。首测对照脚本未处理原版 TypeScript 非空断言，修正后比对两个文件，各 683 字节。[服务页](caddy-delta/native/defaults-host-path.png)未创建文件。[首次打开](caddy-delta/native/defaults-first-open.png)未改保存 mtime 不变。外部改副本后[恢复草稿](caddy-delta/native/defaults-default-draft.png)，显式保存后副本 mtime 不变。[副本缺失](caddy-delta/native/defaults-missing-copy.png)重开保留主文件。
+- D1／D2　`cargo test --locked -p flyenv-application --test caddy_defaults -- --include-ignored --nocapture` 两项通过。首次红测为查询状态即写入。补并发首读、空文件、残留副本、链接拒绝、uchg 使第二次发布失败后重开、无版本和失效偏好。真实启动首测暴露自动 HTTPS 字段兼容问题，调整运行 JSON 后两版通过。后审补测导入位置和 ID。2.8.4、2.11.2 的 PID 96308、96536 无 TCP 监听。含空格中文目录下分别以 64719、64726 同端口区分 Host，返回 imported 与 managed。同 ID 磁盘配置返回 existing。注释 import 后端口可重新绑定。
+- D4　`python3 tests/ui/verify-caddy.py --restore-running --caddy BIN1 BIN2`，冻结 App.tsx 会话 51057，退出 0。恢复时仍是原 PID，主文件未动。保存后 PID 293 → 387、512 → 613，旧端口均拒绝连接，停止后两份文件一致。双窗常规用例首轮因热更新作废，隔离运行后 64590、64591 返回预期 HTTP，保存换进程，日志、停止、重开和切换通过。沿用既有外改和冲突证据，本轮另跑 caddy_service 的 watch、回滚、冲突和草稿边界。`node --experimental-transform-types --test tests/architecture/config-restarts.mjs` 四项通过，虚拟时钟验证 800ms、最多重试一次及取消。
+- L1／L2　架构、Caddy 局部 TS、Clippy -D warnings 通过。ohmyrust 90 分，零错误，布尔参数和 clone 密度两条警告。全仓 nsh check 仍报上述 Neo4j TS2339。首次轮转遇过滤项冲突，修正后两版默认保留五份、显式十份。caddy_mcp、caddy_sites_tls、frankenphp_service、host_sites 和 host_legacy_php 的相关真实用例通过。导入处理调整后补跑轮转、TLS 和站点用例通过。
+- 额外复测 `cargo test --locked -p flyenv-application --test caddy_service corrupt_static -- --ignored --nocapture` 在 GitHub v2.11.9 发布元数据处返回 403，剩余额度为 0，未进入配置步骤。额度恢复后可单跑此项。未改安装实现，沿用原先真实下载安装、损坏缓存修复和移除证据，本次网络请求不计通过。未重跑打包、Windows 或 Linux。
