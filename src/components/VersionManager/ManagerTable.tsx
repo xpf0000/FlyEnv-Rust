@@ -73,6 +73,9 @@ async function copy(command: string) {
   }
 }
 
+const oldPortIndexNotice =
+  "Warning: port definitions are more than two weeks old, consider updating them by running 'port selfupdate'."
+
 export function ManagerTable(p: {
   spacious?: boolean
   manager: Manager
@@ -81,6 +84,10 @@ export function ManagerTable(p: {
 }) {
   const width = signal(640)
   const port = () => p.manager === "port"
+  const visibleWarnings = () => {
+    const warnings = p.catalog.data()?.warnings ?? []
+    return port() ? warnings.filter(line => line !== oldPortIndexNotice) : warnings
+  }
   const formulaNames = () => !port() && !!p.operations?.showFormulaNames
   const restricted = (row: Parameters<typeof trustCommand>[0]) =>
     !port() && !!p.operations?.inlineBrew && !!trustCommand(row, p.operations.tap, p.catalog.data()?.program)
@@ -168,7 +175,7 @@ export function ManagerTable(p: {
       <If when={!port() && !!p.catalog.updates?.error()}>
         <UpdateWarning error={p.catalog.updates?.error() ?? ""} />
       </If>
-      <Each of={p.catalog.data()?.warnings ?? []}>
+      <Each of={visibleWarnings()}>
         {(warning) => (
           <If when={warning().includes("untrusted tap") && p.catalog.data()?.rows.some(restricted)}
             else={<Text class="select-text px-3 py-1 text-sm text-muted-foreground">{warning()}</Text>}>
@@ -349,7 +356,7 @@ export function ManagerTable(p: {
             label={t(
               p.catalog.loading()
                 ? "loading"
-                : p.catalog.data()?.warnings.length
+                : visibleWarnings().length
                   ? "managerCatalog.partialEmpty"
                   : "managerCatalog.empty",
             )}

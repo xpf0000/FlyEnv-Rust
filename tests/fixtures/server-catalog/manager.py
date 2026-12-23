@@ -65,6 +65,13 @@ elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
                        "linked_keg": None} for name in args[3:]]))
 elif manager == "port" and args[:4] == ["search", "--name", "--line", "--regex"]:
     module = args[4].split("[")[0].lstrip("^")
+    if module == "nginx" and (root / "port-notices").exists():
+        print("Warning: port definitions are more than two weeks old, consider updating them by running 'port selfupdate'.", file=sys.stderr)
+        if (root / "port-empty").exists():
+            sys.exit(0)
+        if (root / "port-failure").exists():
+            sys.exit("private-port-failure")
+        print("Warning: private catalog diagnostic", file=sys.stderr)
     for name, (version, description) in ports.items():
         if name.startswith(module):
             print(name, version, "server", description, sep="\t")
