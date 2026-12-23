@@ -158,7 +158,7 @@ export class Versions {
     this.update(version, { state: "idle", error: null, warning: null, percent: null })
     try {
       if (local) {
-        if (managed(local.bin)) { notify("nodeVersions.bound", undefined, true); return }
+        if (managed(local.bin) || this.local()?.legacyCurrent === local.bin) { notify("nodeVersions.bound", undefined, true); return }
         if (!local.removalIdentity || !await confirm(t("uninstall"), local.bin) || this.disposed) return
         const result = await client.uninstall({ version, confirmed: true, removalIdentity: local.removalIdentity })
         if (result.warning) notify("success", result.warning, true)

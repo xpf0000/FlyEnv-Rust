@@ -45,6 +45,7 @@ fn descriptor(release: &Release) -> Result<Url> {
     }
     Url::parse(&release.url).map_err(|e| Error::new("url", e))
 }
+#[cfg(not(target_os = "macos"))]
 fn owned_package(dir: &Path) -> bool {
     dir.symlink_metadata().is_ok_and(|m| m.is_dir())
         && dir
@@ -94,13 +95,29 @@ pub(super) fn removal_identity(packages: &Path, dir: &Path, version: &str) -> Re
         Ok((meta.dev(), meta.ino()))
     };
     let entry = identity(dir)?;
-    let receipt = flyenv_core::files::checked_private_file(&dir.join(".flyenv-install.json"), dir)?;
-    let stamp = Fingerprint::read(&receipt)?;
-    let release: Release = serde_json::from_str(&flyenv_core::files::import_config(&receipt)?)
-        .map_err(|_| changed())?;
-    if release.version != version || Fingerprint::read(&receipt)? != stamp {
-        return Err(changed());
-    }
+    let receipt = dir.join(".flyenv-install.json");
+    // Only the original AppDir layout predates receipts. A broken or invalid
+    // receipt must never fall back to the receiptless installation path.
+    let stamp = match receipt.symlink_metadata() {
+        Err(error)
+            if error.kind() == std::io::ErrorKind::NotFound
+                && packages.file_name().is_some_and(|name| name == "app") =>
+        {
+            None
+        }
+        Err(error) => return Err(error.into()),
+        Ok(_) => {
+            let receipt = flyenv_core::files::checked_private_file(&receipt, dir)?;
+            let stamp = Fingerprint::read(&receipt)?;
+            let release: Release =
+                serde_json::from_str(&flyenv_core::files::import_config(&receipt)?)
+                    .map_err(|_| changed())?;
+            if release.version != version || Fingerprint::read(&receipt)? != stamp {
+                return Err(changed());
+            }
+            Some(stamp)
+        }
+    };
     let executable = dir.join("sbin/nginx");
     let bin = if executable.try_exists()? || executable.is_symlink() {
         identity(&dir.join("sbin"))?;
@@ -110,6 +127,9 @@ pub(super) fn removal_identity(packages: &Path, dir: &Path, version: &str) -> Re
     } else {
         None
     };
+    if stamp.is_none() && bin.is_none() {
+        return Err(changed());
+    }
     serde_json::to_string(&(identity(packages)?, entry, stamp, bin)).map_err(|_| changed())
 }
 
@@ -125,6 +145,11 @@ fn catalog_rows(packages: &Path, releases: &[Release]) -> Result<Vec<ReleaseInfo
             ));
         }
         let dir = packages.join(format!("nginx-{}", r.version));
+        #[cfg(target_os = "macos")]
+        let removal_identity = removal_identity(packages, &dir, &r.version).ok();
+        #[cfg(target_os = "macos")]
+        let managed = removal_identity.is_some();
+        #[cfg(not(target_os = "macos"))]
         let managed = owned_package(&dir);
         result.push(ReleaseInfo {
             version: r.version.clone(),
@@ -132,11 +157,7 @@ fn catalog_rows(packages: &Path, releases: &[Release]) -> Result<Vec<ReleaseInfo
             installed: package_present(&dir),
             managed,
             #[cfg(target_os = "macos")]
-            removal_identity: if managed {
-                removal_identity(packages, &dir, &r.version).ok()
-            } else {
-                None
-            },
+            removal_identity,
             #[cfg(not(target_os = "macos"))]
             removal_identity: None,
         });
@@ -477,6 +498,31 @@ fn install_release(
 #[cfg(test)]
 mod static_catalog_tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn original_package_can_be_removed_without_a_receipt() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().canonicalize()?;
+        let packages = root.join("app");
+        let dir = packages.join("nginx-1.28.0");
+        let bin = dir.join("sbin/nginx");
+        fs::create_dir_all(dir.join("sbin"))?;
+        fs::write(&bin, "nginx")?;
+        let mut module = NginxModule::open(root.join("private"))?;
+        module.packages = packages.clone();
+        module.package_dir = Arc::new(File::open(&packages)?);
+        let releases = [Release {
+            version: "1.28.0".into(),
+            url: "https://nginx.org/".into(),
+        }];
+        let row = catalog_rows(&packages, &releases)?.remove(0);
+        assert!(row.installed && row.managed);
+        assert!(!dir.join(".flyenv-install.json").exists());
+        module.uninstall_confirmed("1.28.0", row.removal_identity.as_deref())?;
+        assert!(!dir.exists());
+        Ok(())
+    }
+
     #[test]
     fn receipt_without_the_platform_executable_is_only_removable() {
         let temp = tempfile::tempdir().unwrap();
@@ -485,14 +531,19 @@ mod static_catalog_tests {
             url: format!("https://nginx.org/download/nginx-{v}.zip"),
         };
         let releases = [release("1.2"), release("1.11.3.0")];
-        let rows = || catalog_rows(temp.path(), &releases).unwrap();
+        let packages = temp.path().canonicalize().unwrap();
+        let rows = || catalog_rows(&packages, &releases).unwrap();
         assert_eq!(rows()[0].version, "1.11.3.0");
         assert!(!rows()[0].managed);
         assert!(catalog_rows(temp.path(), &[release("1.2"), release("1.2")]).is_err());
         let root = temp.path().join("nginx-1.11.3.0");
         fs::create_dir(&root).unwrap();
         let root = root.as_path();
-        fs::write(root.join(".flyenv-install.json"), "{}").unwrap();
+        fs::write(
+            root.join(".flyenv-install.json"),
+            r#"{"version":"1.11.3.0","url":"https://nginx.org/"}"#,
+        )
+        .unwrap();
         assert!(rows()[0].managed);
         assert!(!rows()[0].installed);
         assert!(!package_present(root));

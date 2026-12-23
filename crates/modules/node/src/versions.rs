@@ -146,7 +146,7 @@ impl Packages {
             .collect())
     }
     fn release(&self, v: &str) -> Result<Arc<Release<Node>>> {
-        if !Node::valid(v) {
+        if parts(v).is_none() {
             return Err(Error::new("version", "Unsupported Node release"));
         }
         Ok(lock(&self.transfers)?
@@ -179,7 +179,20 @@ impl Packages {
         let mut warnings = Vec::new();
         let mut legacy_current = None;
         let mut legacy_binding = false;
-        for legacy in legacy_roots() {
+        let shared = flyenv_platform::paths::ServerPaths::for_profile(
+            self.owner
+                .path
+                .parent()
+                .ok_or_else(|| Error::new("path", "Missing profile"))?,
+        )?;
+        let fallback;
+        let sources = if let Some(paths) = shared {
+            std::slice::from_ref(&paths.run)
+        } else {
+            fallback = legacy_roots();
+            &fallback
+        };
+        for legacy in sources {
             let link = legacy.join("env/node");
             if link.is_symlink() || link.exists() {
                 legacy_binding = true;
@@ -200,11 +213,24 @@ impl Packages {
                 }
             };
             for (version, bin) in rows_in_source {
-                rows.entry(version.clone()).or_insert(Local {
-                    version,
-                    bin,
-                    removal_identity: None,
-                });
+                if rows.contains_key(&version) {
+                    continue;
+                }
+                let removal_identity = if shared.is_some() {
+                    self.release(&version)
+                        .and_then(|release| release.inspect_installation(&self.owner, &version))
+                        .unwrap_or_default()
+                } else {
+                    None
+                };
+                rows.insert(
+                    version.clone(),
+                    Local {
+                        version,
+                        bin,
+                        removal_identity,
+                    },
+                );
             }
         }
         let mut versions: Vec<_> = rows.into_values().collect();
@@ -268,7 +294,7 @@ impl VersionProvider for NodeModule {
     }
     fn install(&self, version: &str) -> Result<Progress> {
         let packages = &self.packages;
-        if !lock(&packages.catalog)?.iter().any(|v| v == version) {
+        if !Node::valid(version) || !lock(&packages.catalog)?.iter().any(|v| v == version) {
             return Err(Error::new("catalog", "Select a listed Node release"));
         }
         let release = packages.release(version)?;
@@ -321,10 +347,19 @@ impl VersionProvider for NodeModule {
         let identity = identity
             .ok_or_else(|| Error::new("ownership", "Confirm the selected Node installation"))?;
         let release = packages.release(v)?;
-        let bin = packages
-            .root()?
-            .join(Node::dirname(v))
-            .join(Node::EXECUTABLE);
+        let local = packages.local()?;
+        let bin = local
+            .versions
+            .into_iter()
+            .find(|row| row.version == v && row.removal_identity.as_deref() == Some(identity))
+            .ok_or_else(|| Error::new("ownership", "Node installation changed since confirmation"))?
+            .bin;
+        if local.legacy_current.as_ref() == Some(&bin) {
+            return Err(Error::new(
+                "running",
+                "Switch the active Node version before removing it",
+            ));
+        }
         let root = packages
             .owner
             .path

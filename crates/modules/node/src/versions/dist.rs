@@ -97,6 +97,12 @@ impl Publisher for Node {
     const DIRECTORY: &'static str = "nodejs";
     const STAGING_MARKER: Option<&'static str> = Some(".flyenv-node-transfer");
     const ARCHIVE: (Format, &'static str) = (Format::TarXz, "tar.xz");
+    fn flyenv_dirs(version: &str) -> Vec<PathBuf> {
+        parts(version)
+            .map(|_| Path::new("nodejs").join(Self::dirname(version)))
+            .into_iter()
+            .collect()
+    }
     fn dirname(version: &str) -> String {
         format!("v{version}")
     }

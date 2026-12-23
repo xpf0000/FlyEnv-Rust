@@ -96,7 +96,7 @@ impl<const CLIENT: bool> FrpModule<CLIENT> {
         let mut catalog = Vec::with_capacity(rows.len());
         for row in rows {
             let release = self.packages.entry(&mut jobs, &row);
-            let removal_identity = match release.inspect_release(&self.owner, &row) {
+            let removal_identity = match release.inspect_installation(&self.owner, &row) {
                 Ok(identity) => identity,
                 Err(error) if matches!(error.code, "missing" | "ownership") => None,
                 Err(error) => return Err(error),

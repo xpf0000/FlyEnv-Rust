@@ -54,6 +54,25 @@ impl managed_zip::Publisher for Publisher {
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tgz");
     const MAX_PACKAGE: u64 = 384 * 1024 * 1024;
 
+    fn flyenv_dirs(version: &str) -> Vec<PathBuf> {
+        if !valid(version) {
+            return vec![];
+        }
+        vec![
+            Path::new("kafka").join(version),
+            PathBuf::from(format!("static-kafka-{version}")),
+        ]
+    }
+    fn flyenv_resources(dir: &Path, version: &str) -> Result<Option<String>> {
+        let jar = dir
+            .join("libs")
+            .join(format!("kafka-clients-{version}.jar"));
+        flyenv_core::files::checked_private_file(&jar, dir)?;
+        tree::identity(dir, || {
+            flyenv_platform::command::check_active().map_err(Error::from)
+        })
+        .map(Some)
+    }
     fn dirname(version: &str) -> String {
         version.to_owned()
     }

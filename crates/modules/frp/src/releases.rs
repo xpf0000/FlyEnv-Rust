@@ -130,6 +130,12 @@ impl<const CLIENT: bool> managed_zip::Publisher for Publisher<CLIENT> {
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
     const MAX_PACKAGE: u64 = LIMIT;
 
+    fn flyenv_dirs(version: &str) -> Vec<PathBuf> {
+        self::version(version)
+            .then(|| Path::new(Self::BIN).join(version))
+            .into_iter()
+            .collect()
+    }
     fn dirname(value: &str) -> String {
         value.to_owned()
     }

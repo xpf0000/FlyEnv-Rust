@@ -9,11 +9,6 @@ import installed from "../../../assets/icons/ok.svg"
 
 registerMessages("versionTable", {
   library: ["Library", "库"],
-  unmanaged: ["Unmanaged", "未托管"],
-  unmanagedTip: [
-    "This installation has no FlyEnv receipt and must be managed outside FlyEnv.",
-    "此安装没有 FlyEnv 收据，请在 FlyEnv 外管理。",
-  ],
 })
 
 function RowTip(p: { text: string }) {
@@ -123,7 +118,7 @@ export function StaticTable(p: { source: StaticSource }) {
     const hasTask = () => p.source.forRow
       ? !!task() && !["idle", "installed"].includes(task()!.state)
       : !!target() && rowKey(item()) === rowKey(target()!)
-    const remove = () => item().managed ?? item().installed
+    const remove = () => item().installed || item().managed
     const action = () => {
       if (hasTask() && owner().active()) return "cancel"
       if (remove()) return "uninstall"
@@ -177,19 +172,13 @@ export function StaticTable(p: { source: StaticSource }) {
           </If>
         </View>
         <View class={centeredColumn}>
-          <If when={!!item().version && item().installed && item().managed === false}>
-            <View tooltip={<RowTip text={t("versionTable.unmanagedTip")} />}>
-              <Text class={faint} accessibilityLabel={t("versionTable.unmanagedTip")}>
-                {t("versionTable.unmanaged")}
-              </Text>
-            </View>
-          </If>
-          <If when={!!item().version && (!item().installed || item().managed !== false)}>
+          <If when={!!item().version}>
             <Button
               testID={id()}
               class={button + " h-8 px-2"}
               accessibilityLabel={t(action()) + " " + title(item())}
               disabled={
+                (item().managed === false && action() === "uninstall") ||
                 (item().disabled && action() !== "cancel") ||
                 owner().busy() ||
                 (owner().active() && !hasTask())

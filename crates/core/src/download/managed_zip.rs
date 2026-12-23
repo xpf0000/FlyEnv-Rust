@@ -1,5 +1,6 @@
 //! Transfer lifecycle for module-owned macOS release archives.
 //! A module supplies the release URL, archive layout and stop policy.
+mod flyenv;
 use super::{InstallContext, Progress, Transfer, client, http::write_archive, network, runtime};
 use crate::files::{checked_private_file, import_config};
 use flyenv_module_api::download::ReleaseInfo;
@@ -63,6 +64,12 @@ pub trait Publisher: Default + Send + Sync + 'static {
     }
     fn catalog(cache: &Path) -> Result<Vec<String>>;
     fn valid(version: &str) -> bool;
+    fn flyenv_dirs(_version: &str) -> Vec<PathBuf> {
+        Vec::new()
+    }
+    fn flyenv_resources(_dir: &Path, _version: &str) -> Result<Option<String>> {
+        Ok(None)
+    }
     fn root(tree: &Path, version: &str) -> PathBuf;
     fn verify(_ctx: &InstallContext, _root: &Path, _version: &str) -> Result<()> {
         Ok(())
@@ -95,7 +102,9 @@ pub struct Packages<P: Publisher> {
 struct Snapshot {
     root: (u64, u64),
     directory: (u64, u64),
-    receipt: Fingerprint,
+    receipt: Option<Fingerprint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    original: Option<PathBuf>,
     bin: Fingerprint,
     #[serde(skip_serializing_if = "Option::is_none")]
     bundled_config: Option<Fingerprint>,
@@ -106,7 +115,14 @@ struct Snapshot {
 impl Snapshot {
     fn identity(&self) -> Result<String> {
         let bytes = serde_json::to_vec(self).map_err(|e| Error::new("ownership", e))?;
-        Ok(format!("{:x}", Sha256::digest(bytes)))
+        let digest = format!("{:x}", Sha256::digest(bytes));
+        // Bind the dialog to the same path even if several roots contain this version.
+        match &self.original {
+            Some(dir) => {
+                serde_json::to_string(&(digest, dir)).map_err(|e| Error::new("ownership", e))
+            }
+            None => Ok(digest),
+        }
     }
 }
 
@@ -163,7 +179,8 @@ fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snap
     Ok(Snapshot {
         root: directory_id(root)?,
         directory,
-        receipt: before,
+        receipt: Some(before),
+        original: None,
         bin: data.executable,
         bundled_config: data.bundled_config,
         resources: data.resources,
@@ -314,12 +331,21 @@ impl<P: Publisher> Packages<P> {
             return Err(changed());
         }
         let warning = self.transfer.while_idle(|| {
-            let root = owner.path.join(P::DIRECTORY);
-            let dir = root.join(P::dirname(version));
+            let dir = expected
+                .original
+                .clone()
+                .unwrap_or_else(|| owner.path.join(P::DIRECTORY).join(P::dirname(version)));
+            let root = dir.parent().ok_or_else(changed)?;
             let check = |path: &Path| -> Result<()> {
-                if snapshot::<P>(&root, path, version)? != *expected
-                    || bundled_config::<P>(path)? != expected.bundled_config
-                {
+                let current = if let Some(original) = &expected.original {
+                    if identity.is_none() {
+                        return Err(changed());
+                    }
+                    flyenv::snapshot_at::<P>(root, path, original, version)?
+                } else {
+                    snapshot::<P>(root, path, version)?
+                };
+                if current != *expected || bundled_config::<P>(path)? != expected.bundled_config {
                     return Err(changed());
                 }
                 P::check_removal(path)?;
@@ -333,7 +359,7 @@ impl<P: Publisher> Packages<P> {
             before_remove(&dir, &verify)?;
             let trash = tempfile::Builder::new()
                 .prefix(".uninstall-")
-                .tempdir_in(&root)?;
+                .tempdir_in(root)?;
             verify()?;
             let moved = trash.path().join("package");
             fs::rename(&dir, &moved)?;

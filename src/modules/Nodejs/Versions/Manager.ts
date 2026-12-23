@@ -25,7 +25,7 @@ registerMessages("nodeVersions", {
   occupied: ["Installation directory already exists", "安装目录已存在"],
   downloadFailed: ["Download failed", "下载失败"],
   bound: ["Remove this version from PATH before uninstalling.", "请先从环境变量中移除此版本，再卸载。"],
-  external: ["Selected in the original FlyEnv. Change it there.", "此版本由原版 FlyEnv 选中，请在原版中更改。"],
+  external: ["This version is linked to env/node.", "当前 env/node 链接指向此版本。"],
   canceling: ["Stopping…", "正在停止…"],
 })
 

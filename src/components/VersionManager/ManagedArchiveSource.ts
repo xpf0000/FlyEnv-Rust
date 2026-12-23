@@ -19,7 +19,14 @@ export function managedArchiveSource(name: string, label: string, client: Client
     refreshStatus?(): Promise<unknown>
   }) {
   const removal = managedRemoval(client.openInstallation)
-  const managed = (version: string) => {
+  const managed = (version: string, identity?: string) => {
+    // Original FlyEnv snapshots include the exact directory next to the digest.
+    // Use only a scanned entry. Rust revalidates the entire token on deletion.
+    if (identity && /^\["[a-f0-9]{64}","\//.test(identity)) {
+      const [digest, directory] = JSON.parse(identity)
+      if (typeof digest !== "string" || typeof directory !== "string") return
+      return list.installations().find(item => item.installDir === directory && item.version === version)
+    }
     const matches = (item: { source: string; bin: string; installDir: string }) =>
       item.source === "PoC" && (layout?.matches?.(item.installDir, item.bin, version) ??
         (item.bin === item.installDir + "/" + (layout?.executable ?? name) &&
@@ -36,8 +43,8 @@ export function managedArchiveSource(name: string, label: string, client: Client
     watch: client.watchDownload, download: client.download, cancel: client.cancel,
     confirmUninstall: async (version, identity) => {
       // Project pages may open the source tab before the installed table.
-      if (!managed(version)) await list.scan(false)
-      const item = managed(version)
+      if (!managed(version, identity)) await list.scan(false)
+      const item = managed(version, identity)
       if (!item) throw new Error(t("versionDelete.changed"))
       return removal.ask(item, provider.notes!.get(item.bin), async () => {
         const row = (await client.catalog()).find(candidate => candidate.version === version)
@@ -45,7 +52,7 @@ export function managedArchiveSource(name: string, label: string, client: Client
       })
     },
     uninstall: async args => {
-      const item = managed(args.version)
+      const item = managed(args.version, args.removalIdentity)
       if (!item || ("serviceBusy" in list && list.serviceBusy()) || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
       // Rust verifies the confirmation snapshot before stopping and again before removal.
       const result = await client.uninstall(args).finally(() => {

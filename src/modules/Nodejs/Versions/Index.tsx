@@ -100,7 +100,7 @@ function VersionRow(p: { row: Row; state: Versions; manager?: Manager }) {
   const switching = () => !p.manager && state.switching() === version()
   const progress = () => p.manager ? undefined : state.tasks()[version()]
   const command = () => copyCommand(p.manager?.tool ?? "default", version(), state.local()?.root ?? "", p.row.local)
-  const legacy = () => !!p.row.local && !p.row.local.removalIdentity
+  const unavailable = () => !!p.row.local && !p.row.local.removalIdentity
   const activate = () => {
     if (p.manager) void p.manager.run("default", version())
     else if (p.row.local) void state.switchTo(p.row.local)
@@ -109,7 +109,7 @@ function VersionRow(p: { row: Row; state: Versions; manager?: Manager }) {
     if (p.manager) void p.manager.run(installed() ? "uninstall" : "install", version())
     else void state.change(p.row)
   }
-  const action = () => t(legacy() ? "versionTable.unmanaged" : installed() ? "uninstall" : "install")
+  const action = () => t(installed() ? "uninstall" : "install")
   return <View testID={id("row")} class="flex-row items-center border-b border-border/60 hover:bg-dropdown-focus h-[59px]"
     onMouseEnter={() => hover.set(true)} onMouseLeave={() => hover.set(false)}>
     <View class="flex-1 min-w-0 flex-row items-center">
@@ -152,9 +152,8 @@ function VersionRow(p: { row: Row; state: Versions; manager?: Manager }) {
     <View class="w-[140px] items-center">
       <If when={!!progress()} else={
         <Button testID={id("change")} accessibilityLabel={action() + " " + version()} onPress={change}
-          tooltip={legacy() ? <Tip text={t("versionTable.unmanagedTip")} fileTool /> : undefined}
-          disabled={legacy() || switching() || p.manager?.busy()} class="h-8 px-2 justify-center focus-visible:outline">
-          <Text class={legacy() ? "text-sm text-muted-foreground" : "text-sm text-primary"}>{action()}</Text>
+          disabled={unavailable() || switching() || p.manager?.busy()} class="h-8 px-2 justify-center focus-visible:outline">
+          <Text class={unavailable() ? "text-sm text-muted-foreground" : "text-sm text-primary"}>{action()}</Text>
         </Button>
       }><Busy /></If>
     </View>

@@ -23,6 +23,11 @@ fn external(dir: &Path, bin: &Path) -> bool {
 
 impl<const CLIENT: bool> FrpModule<CLIENT> {
     fn legacy_roots(&self) -> BTreeSet<PathBuf> {
+        if let Some(profile) = self.owner.path.parent()
+            && let Ok(Some(paths)) = flyenv_platform::paths::ServerPaths::for_profile(profile)
+        {
+            return BTreeSet::from([paths.app.join(Publisher::<CLIENT>::BIN)]);
+        }
         let mut roots = BTreeSet::from([self.owner.path.with_file_name("app")]);
         if let Some(base) = env::var_os("FLYENV_DATA_ROOT")
             .map(PathBuf::from)

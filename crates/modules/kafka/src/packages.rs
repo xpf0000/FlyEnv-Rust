@@ -136,7 +136,7 @@ impl VersionProvider for KafkaModule {
         let mut catalog = Vec::with_capacity(rows.len());
         for row in rows {
             let release = self.packages.entry(&mut jobs, &row.version);
-            let removal_identity = match release.inspect_release(&self.owner, &row.version) {
+            let removal_identity = match release.inspect_installation(&self.owner, &row.version) {
                 Ok(identity) => identity,
                 Err(error) if matches!(error.code, "missing" | "ownership") => None,
                 Err(error) => return Err(error),
@@ -165,7 +165,9 @@ impl VersionProvider for KafkaModule {
             return Err(Error::new("busy", "This Kafka version is being installed"));
         }
         discard_empty(&self.owner, version)?;
-        if release.inspect_release(&self.owner, version)?.is_some()
+        if release
+            .inspect_installation(&self.owner, version)?
+            .is_some()
             || self.external_installed(version)
         {
             return Ok(Progress {

@@ -228,7 +228,14 @@ impl InstallationProvider for KafkaModule {
             system_roots: &[],
         };
         let managed = self.owner.path.join(Publisher::DIRECTORY);
-        let app = self.owner.path.with_file_name("app");
+        let local_app = self.owner.path.with_file_name("app");
+        let app = flyenv_platform::paths::ServerPaths::for_profile(
+            self.owner
+                .path
+                .parent()
+                .ok_or_else(|| Error::new("path", "Missing profile"))?,
+        )?
+        .map_or(&local_app, |p| &p.app);
         // Never let a symlink in our private packages root be canonicalized
         // into an external discovery candidate. Only admit exact release paths.
         let mut roots: Vec<_> = dirs
@@ -284,7 +291,7 @@ impl InstallationProvider for KafkaModule {
             }
             let source = if owned {
                 "PoC"
-            } else if bin.starts_with(&app) {
+            } else if bin.starts_with(app) {
                 "FlyEnv"
             } else {
                 candidate.source
