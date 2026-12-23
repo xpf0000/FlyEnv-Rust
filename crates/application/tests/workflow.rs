@@ -529,13 +529,44 @@ fn live_install_cancel_retry_serve_uninstall() {
         b.dispatch("uninstall", args.clone()).unwrap_err().code,
         "confirmation"
     );
-    let confirmed = json!({"version":first["version"],"confirmed":true});
+    let confirmed = || {
+        let all = call(&b, "catalog", Value::Null);
+        let item = all
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["version"] == first["version"])
+            .unwrap();
+        assert!(item["removalIdentity"].is_string());
+        json!({"version":first["version"],"confirmed":true,"confirmation":"Force Delete","removalIdentity":item["removalIdentity"]})
+    };
+    let legacy = json!({"version":first["version"],"confirmed":true});
     assert_eq!(
-        b.dispatch("uninstall", confirmed.clone()).unwrap_err().code,
-        "running"
+        b.dispatch("uninstall", legacy).unwrap_err().code,
+        "confirmation"
     );
-    call(&b, "stop", Value::Null);
-    call(&b, "uninstall", confirmed.clone());
+    let snapshot = confirmed();
+    let dir = PathBuf::from(row["installDir"].as_str().unwrap());
+    let saved = temp.path().join("held");
+    fs::rename(&dir, &saved).unwrap();
+    fs::create_dir(&dir).unwrap();
+    fs::copy(
+        saved.join(".flyenv-install.json"),
+        dir.join(".flyenv-install.json"),
+    )
+    .unwrap();
+    fs::write(dir.join("keep"), "untouched").unwrap();
+    assert_eq!(
+        b.dispatch("uninstall", snapshot.clone()).unwrap_err().code,
+        "ownership"
+    );
+    assert_eq!(fs::read_to_string(dir.join("keep")).unwrap(), "untouched");
+    assert_eq!(call(&b, "status", Value::Null)["pid"], active["pid"]);
+    fs::rename(&dir, temp.path().join("replacement")).unwrap();
+    fs::rename(&saved, &dir).unwrap();
+    call(&b, "uninstall", snapshot.clone());
+    assert!(!dir.exists());
+    assert_ne!(call(&b, "status", Value::Null)["state"], "running");
     assert!(managed_versions().is_empty());
     #[cfg(target_os = "macos")]
     {
@@ -551,7 +582,11 @@ fn live_install_cancel_retry_serve_uninstall() {
         assert_eq!(hit["bytes"], 0);
         assert_eq!(hit["percent"], 100.0);
         assert_eq!(managed_versions().len(), 1);
-        call(&b, "uninstall", confirmed.clone());
+        assert_eq!(
+            b.dispatch("uninstall", snapshot).unwrap_err().code,
+            "ownership"
+        );
+        call(&b, "uninstall", confirmed());
         assert_eq!(fs::read(&file).unwrap(), bytes);
         fs::write(&file, &bytes[..bytes.len() / 2]).unwrap();
         call(&b, "download", args.clone());
@@ -559,7 +594,7 @@ fn live_install_cancel_retry_serve_uninstall() {
         assert_eq!(retry["state"], "installed");
         assert_eq!(retry["bytes"], installed["bytes"]);
         assert_eq!(fs::read(&file).unwrap(), bytes);
-        call(&b, "uninstall", confirmed);
+        call(&b, "uninstall", confirmed());
         fs::remove_file(&file).unwrap();
         let outside = temp.path().join("external");
         fs::write(&outside, "keep").unwrap();

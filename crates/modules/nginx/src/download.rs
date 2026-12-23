@@ -81,6 +81,38 @@ fn package_executable(dir: &Path) -> bool {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub(super) fn removal_identity(packages: &Path, dir: &Path, version: &str) -> Result<String> {
+    use flyenv_platform::version_cache::Fingerprint;
+    use std::os::unix::fs::MetadataExt;
+    let changed = || Error::new("ownership", "Nginx installation changed");
+    let identity = |path: &Path| -> Result<_> {
+        let meta = path.symlink_metadata()?;
+        if !meta.is_dir() || path.canonicalize()? != path {
+            return Err(changed());
+        }
+        Ok((meta.dev(), meta.ino()))
+    };
+    let entry = identity(dir)?;
+    let receipt = flyenv_core::files::checked_private_file(&dir.join(".flyenv-install.json"), dir)?;
+    let stamp = Fingerprint::read(&receipt)?;
+    let release: Release = serde_json::from_str(&flyenv_core::files::import_config(&receipt)?)
+        .map_err(|_| changed())?;
+    if release.version != version || Fingerprint::read(&receipt)? != stamp {
+        return Err(changed());
+    }
+    let executable = dir.join("sbin/nginx");
+    let bin = if executable.try_exists()? || executable.is_symlink() {
+        identity(&dir.join("sbin"))?;
+        Some(Fingerprint::read(
+            &flyenv_core::files::checked_private_file(&executable, dir)?,
+        )?)
+    } else {
+        None
+    };
+    serde_json::to_string(&(identity(packages)?, entry, stamp, bin)).map_err(|_| changed())
+}
+
 fn catalog_rows(packages: &Path, releases: &[Release]) -> Result<Vec<ReleaseInfo>> {
     let mut result = vec![];
     let mut versions = std::collections::HashSet::new();
@@ -99,6 +131,13 @@ fn catalog_rows(packages: &Path, releases: &[Release]) -> Result<Vec<ReleaseInfo
             url: r.url.clone(),
             installed: package_executable(&dir),
             managed,
+            #[cfg(target_os = "macos")]
+            removal_identity: if managed {
+                removal_identity(packages, &dir, &r.version).ok()
+            } else {
+                None
+            },
+            #[cfg(not(target_os = "macos"))]
             removal_identity: None,
         });
     }
@@ -176,6 +215,70 @@ impl VersionProvider for NginxModule {
             Ok(())
         })
     }
+    #[cfg(target_os = "macos")]
+    fn requires_delete_phrase(&self) -> bool {
+        true
+    }
+
+    #[cfg(target_os = "macos")]
+    fn uninstall(&self, _: &str) -> Result<()> {
+        Err(Error::new(
+            "confirmation",
+            "Confirm the selected Nginx installation",
+        ))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn uninstall_confirmed(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        let changed = || Error::new("ownership", "Nginx installation changed since confirmation");
+        let identity = identity.ok_or_else(changed)?;
+        if !super::scan::valid_version(version) {
+            return Err(Error::new("version", version));
+        }
+        let packages = self.packages();
+        let dir = packages.join(format!("nginx-{version}"));
+        let _operation = lock(&self.operations)?;
+        self.transfer.while_idle(|| {
+            let verify = |entry: &Path| {
+                if removal_identity(&packages, entry, version).is_ok_and(|token| token == identity)
+                {
+                    Ok(())
+                } else {
+                    Err(changed())
+                }
+            };
+            verify(&dir)?;
+            let state = self.status()?;
+            if matches!(
+                state.state,
+                Phase::Running | Phase::Starting | Phase::Stopping
+            ) && state.bin.as_ref().is_some_and(|bin| bin.starts_with(&dir))
+            {
+                verify(&dir)?;
+                self.stop()?;
+                if lock(&self.service)?.has_child() {
+                    return Err(Error::new("running", "Nginx is still running"));
+                }
+            }
+            // Never auto-clean a raced replacement on this or a subsequent launch.
+            let trash = tempfile::Builder::new()
+                .prefix(".removal-")
+                .tempdir_in(&packages)?;
+            let moved = trash.path().join("package");
+            verify(&dir)?;
+            fs::rename(&dir, &moved)?;
+            let recovery = trash.keep();
+            self.installed_revision
+                .fetch_add(1, std::sync::atomic::Ordering::Release);
+            if verify(&moved).is_err() {
+                return Ok(Some(format!("{}: {}", changed(), recovery.display())));
+            }
+            Ok(fs::remove_dir_all(&recovery)
+                .err()
+                .map(|error| format!("{}: {error}", recovery.display())))
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
     fn uninstall(&self, version: &str) -> Result<()> {
         let _operation = lock(&self.operations)?;
         if !super::scan::valid_version(version) {
@@ -191,6 +294,7 @@ impl VersionProvider for NginxModule {
         self.transfer.cancel()
     }
 }
+#[cfg(not(target_os = "macos"))]
 impl NginxModule {
     fn remove_installation(&self, version: &str) -> Result<()> {
         let dir = self.packages().join(format!("nginx-{version}"));

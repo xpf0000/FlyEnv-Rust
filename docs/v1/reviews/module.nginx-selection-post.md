@@ -32,7 +32,7 @@ module.rs 只增只读操作，Store 未改组启动绑定、停止检查和失�
 
 PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 81c689af09d7c54f16bd27d6f6c6f6f33165926c120218c284ae623533a7d4ea
 
-PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED 22739050d2af27e7f96a4372aed27d3bd0dbbaa48bac844ba9e0c69e5bedd898
+PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED a983a6e092171d358ad64eb39a6bd520868ef7d40d513f3eb9bd2d03b082657c
 
 ## a271d5ed 扫描与命令复核
 

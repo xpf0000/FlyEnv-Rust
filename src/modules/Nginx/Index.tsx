@@ -6,10 +6,11 @@ import VersionManager from "../../components/VersionManager/Index"
 import { Configuration, Logs } from "./Files"
 import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
 import { installedProvider } from "./ServiceProvider"
-import type { VersionManagerProvider } from "../../components/VersionManager/Provider"
+import type { createVersionProvider } from "./VersionProvider"
 
 const tab = signal("service")
-export default function NginxPage(p: { versions: VersionManagerProvider }) {
+export default function NginxPage(p: { versions: ReturnType<typeof createVersionProvider> }) {
+  const Removal = p.versions.removal.view
   let chooseOnEntry = true
   effect(() => {
     if (chooseOnEntry && profileLoaded()) {
@@ -32,7 +33,7 @@ export default function NginxPage(p: { versions: VersionManagerProvider }) {
     {
       id: "versions",
       title: () => t("versions"),
-      page: () => <VersionManager provider={p.versions} />,
+      page: () => <><VersionManager provider={p.versions} /><Removal /></>,
     },
     { id: "config", title: () => t("config"), page: Configuration },
     { id: "errorLog", title: () => t("errorLog"), page: () => <Logs kind="error" /> },

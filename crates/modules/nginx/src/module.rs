@@ -111,6 +111,25 @@ struct LogPathArgs {
 }
 
 impl SoftwareModule for NginxModule {
+    // The manual removal dialog can also reveal a managed package that lost its binary.
+    #[cfg(target_os = "macos")]
+    fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
+        let invalid = || crate::Error::new("ownership", "Select a managed Nginx directory");
+        let packages = self.packages();
+        let dir = bin.ancestors().nth(2).ok_or_else(invalid)?;
+        let version = dir
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.strip_prefix("nginx-"))
+            .filter(|version| crate::scan::valid_version(version))
+            .ok_or_else(invalid)?;
+        if dir.parent() != Some(packages.as_path()) || bin != dir.join("sbin/nginx") {
+            return Err(invalid());
+        }
+        crate::download::removal_identity(&packages, dir, version)?;
+        Ok(dir.to_owned())
+    }
+
     fn managed_files(
         &self,
         _version: Option<&str>,
