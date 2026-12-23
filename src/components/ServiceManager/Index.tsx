@@ -167,7 +167,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const fixedOffset = () => Math.min(0, width() - 2 + scrollX() - gridWidth())
   // Select triggers and hover buttons can draw above translated control cells.
   function triggerCell(length: number, trailing: () => number, content: JSX.Element) {
-    if (!rowColumn?.clipTrigger) {
+    if (!rowColumn?.clipTrigger && !(fixedColumns && componentWidth > 0)) {
       return <TableCell style={{ width: length }} class="items-center">{content}</TableCell>
     }
     const visible = () => Math.max(0, Math.min(length, length + trailing() + fixedOffset()))
