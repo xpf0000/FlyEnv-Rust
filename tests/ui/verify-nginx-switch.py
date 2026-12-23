@@ -3,6 +3,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
+import threading
 import subprocess
 import tempfile
 from urllib.parse import quote
@@ -30,15 +32,38 @@ with tempfile.TemporaryDirectory(prefix="flyenv-nginx-switch-") as tmp:
         assert str(binary) in command, command
         assert json.loads(prefs.read_text())["selected"] == str(binary)
         return pid
-    with live_window("App.tsx", home) as steps:
+    with socket.socket() as reserved, socket.socket() as upstream, live_window("App.tsx", home) as steps:
+        steps('await app.waitFor("id:tab-service")')
+        reserved.bind(("127.0.0.1", 0))
+        port = reserved.getsockname()[1]
+        upstream.bind(("127.0.0.1", 0))
+        upstream.listen()
+        upstream.settimeout(5)
+        conf = home / "nginx/common/conf/nginx.conf"
+        conf.write_text(conf.read_text().replace("http {", f"""http {{
+    server {{
+        listen 127.0.0.1:{port};
+        location / {{ proxy_pass http://127.0.0.1:{upstream.getsockname()[1]}; }}
+    }}"""))
+        reserved.close()
         steps(f'''await app.press("id:tab-service")
 await app.waitFor("id:service-start-{row(a)}")
 await app.press("id:service-start-{row(a)}")
+await app.waitFor("id:service-stop-{row(a)}", {{timeout:10000}})
 await app.waitUntil(() => app.enabled("id:service-stop-{row(a)}"))''')
         first = owner(a)
+        # Keep graceful shutdown pending across a status poll.
+        downstream = socket.create_connection(("127.0.0.1", port), timeout=5)
+        downstream.sendall(b"GET / HTTP/1.0\r\nHost: localhost\r\n\r\n")
+        held, _ = upstream.accept()
+        release = threading.Timer(4, held.close)
+        release.start()
         steps(f'''expect(app.enabled("id:service-start-{row(b)}")).toBe(true)
 await app.press("id:service-start-{row(b)}")
+await app.waitFor("id:service-stop-{row(b)}", {{timeout:10000}})
 await app.waitUntil(() => app.enabled("id:service-stop-{row(b)}"))''')
+        release.join()
+        downstream.close()
         assert owner(b) != first
         try:
             os.kill(first, 0)
@@ -47,6 +72,7 @@ await app.waitUntil(() => app.enabled("id:service-stop-{row(b)}"))''')
         else:
             raise AssertionError("Previous master survived the switch")
         steps(f'''await app.press("id:service-stop-{row(b)}")
+await app.waitFor("id:service-start-{row(b)}", {{timeout:10000}})
 await app.waitUntil(() => app.enabled("id:service-start-{row(b)}"))''')
         assert not pidfile.exists()
     with live_window("App.tsx", home) as steps:

@@ -109,7 +109,12 @@ async function startInstallation(bin: string, bound = false): Promise<Service> {
   if (previous?.state === "running" && previous.bin) {
     const stopped = await nginx.stopVersion(previous.bin)
     if (stopped.state !== "stopped" || stopped.error) throw new Error(stopped.error || t("waitService"))
-    if (owner !== generation || service() !== previous) throw new Error(t("busy"))
+    // Polling may replace the snapshot during graceful shutdown. Only a
+    // different operation or a replacement master supersedes this request.
+    const observed = service()
+    if (owner !== generation || !observed ||
+        (observed.generation !== previous.generation && observed.generation !== stopped.generation) ||
+        (observed.pid && observed.pid !== previous.pid)) throw new Error(t("busy"))
     service.set(stopped)
   }
   if (!installations().some(item => item.bin === bin && item.version)) throw new Error(t("wrongBinary"))
