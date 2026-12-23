@@ -11,3 +11,13 @@ post-nginx-independent，macOS arm64，原版 c39c72df。复核 d11f6a26 与 con
 本项限 NG06 文件与草稿行为。公共配置工具的存量差异见 conf-tools.md。原版另存统一建议 apache-custom.conf，当前传入已打开文件的名称。原版请求显示隐藏文件，此次未验面板的隐藏文件选项。未据此确认全部面板选项或其他平台一致。
 
 PARITY module.nginx nginx.goal.custom post-nginx-independent APPROVED 3173b4ca38e2283dd66b76334f18ae2d988924a4758bb61526b9dac1bd012371
+
+## 4b159b4d 静态表增量
+
+- nginx.goal.uninstall。核对 c39c72df 的 ModuleStaticItem、delDialog 和 VersionDeleteOperation，按确认对象核验，停止失败不删。static-remove 三次实窗核实取消、确认和另一版本完整，uninstall5 的收据替换反例拒绝操作且原 PID 88462 未变。remove6 验证缺执行文件仍可清理，停止段因行 ID 不匹配中断。remove7 使用 poc-实际版本 定位，真实代理保持请求，停止超时后程序和收据仍在。nsh7 和 clippy7 通过。
+- 独立实窗复现早期仅依靠扫描行导致缺程序无法清理，修复后以有效收据及空 sbin 再测，精确输入 Force Delete 后仅临时目标消失。另在独立根初始化并重开 App.tsx，点 1.28.0 的卸载及 version-delete-reveal。初次目录创建晚于加载，此后逐窗读取未命中和超时。最终先获取 Finder 各窗口目标 URL，再逐窗复核，仅关闭精确匹配该临时根 nginx/packages/nginx-1.28.0/ 的窗口。收据字节与残留目录完整。原版 showItemInFolder 在父目录定位，当前 open_path 打开目录本身，保留此差异，签署限确认、取消和失败停删边界。
+- nginx.goal.static-ui。比对原版 static/index.vue、StaticTable.tsx 与真实 static7、static-remove、held，核对复制发行链接、下载互斥与离页后取消未发布。原版下载中禁用操作，Rust 保留原有取消保护。frames-log 的 StaticVersionsProbe 使用生产表格与受控 Transfer。独立查看四帧，按 y=433、x=[355,681) 用 magick 的八位 RGB 输出复算，100% 为 326 像素，25% 为 80，未知总量 0 B 和 1.0 KiB 均为零。逐帧断言另一行禁用。进度图仅证明受控输入渲染。
+
+PARITY module.nginx nginx.goal.static-ui post-nginx-independent APPROVED 987fa5f5866d83b8488fa124a343b8a5966662ecf9b1982fd1f8cff6377124d7
+
+PARITY module.nginx nginx.goal.uninstall post-nginx-independent APPROVED 54c07d85f5477dd516cb6ecd5572c4d82162a1ad16be1147ec340f0507a96606

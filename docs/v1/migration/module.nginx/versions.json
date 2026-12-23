@@ -373,7 +373,9 @@
     ],
     "implementation": [
       "src/modules/Nginx/VersionProvider.ts",
-      "crates/modules/nginx/src/download.rs"
+      "crates/modules/nginx/src/download.rs",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -382,31 +384,74 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-window-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/progress.md",
+      "docs/v1/evidence/macos/module.nginx/progress/unknown.png",
+      "docs/v1/evidence/macos/module.nginx/progress/received.png",
+      "docs/v1/evidence/macos/module.nginx/progress/known.png",
+      "docs/v1/evidence/macos/module.nginx/progress/complete.png"
     ],
     "assertions": {
-      "nginx.goal.static-ui.forward": "NOT_RUN",
-      "nginx.goal.static-ui.reverse": "NOT_RUN"
+      "nginx.goal.static-ui.forward": "PASSED",
+      "nginx.goal.static-ui.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "首帧、部分及完成实窗像素，旧取消入口差异"
-      ],
-      "proof": {}
-    }
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "库名点击复制下载地址，下载中显示进度且禁重复安装。保留起点已有的取消保护。",
+      "open": [],
+      "proof": {
+        "nginx.goal.static-ui.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/progress.md",
+          "revision": "4b159b4d4088e580e37e91c56c4eed3928188190",
+          "quote": "真实行复制发行地址，受控 25% 帧填充 80/326 像素，100% 帧填充 326/326。",
+          "result": "PASSED"
+        },
+        "nginx.goal.static-ui.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/progress.md",
+          "revision": "4b159b4d4088e580e37e91c56c4eed3928188190",
+          "quote": "未知总量 0 B 与 1.0 KiB 两帧均为 0/326，下载时另一行禁用，跨页取消未发布。",
+          "result": "PASSED"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/progress.md",
+        "command": "python3 -B tests/ui/verify-nginx-progress.py OUTPUT",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "未知总量 0 B 与 1.0 KiB 两帧均为 0/326，下载时另一行禁用，跨页取消未发布。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.uninstall",
@@ -416,7 +461,10 @@
     ],
     "implementation": [
       "src/modules/Nginx/VersionProvider.ts",
-      "crates/modules/nginx/src/download.rs"
+      "crates/modules/nginx/src/download.rs",
+      "src/modules/Nginx/Index.tsx",
+      "src/components/ServiceManager/ManagedRemoval.tsx",
+      "crates/modules/nginx/src/module.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -425,31 +473,66 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-window-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/uninstall.md"
     ],
     "assertions": {
-      "nginx.goal.uninstall.forward": "NOT_RUN",
-      "nginx.goal.uninstall.reverse": "NOT_RUN"
+      "nginx.goal.uninstall.forward": "PASSED",
+      "nginx.goal.uninstall.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "运行中确认行为与保护差异"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "已安装项打开删除对话框，取消保留安装，停止失败不继续删除",
+      "open": [],
+      "proof": {
+        "nginx.goal.uninstall.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/uninstall.md",
+          "revision": "4b159b4d4088e580e37e91c56c4eed3928188190",
+          "quote": "两版重开取消后仍可卸载，确认只删除指定安装，另一个可执行文件保留。",
+          "result": "PASSED"
+        },
+        "nginx.goal.uninstall.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/uninstall.md",
+          "revision": "4b159b4d4088e580e37e91c56c4eed3928188190",
+          "quote": "连接未释放时停止超时，已确认卸载仍保留原始程序与收据，替换目录也未删除。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/uninstall.md",
+        "command": "python3 -B tests/ui/verify-nginx-removal.py --timeout-only",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "连接未释放时停止超时，已确认卸载仍保留原始程序与收据，替换目录也未删除。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.brew",
