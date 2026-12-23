@@ -111,7 +111,9 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
       packages.activate()
       return (await Promise.all([refreshStatus(), loadProfile(current)])).every(Boolean)
     },
-    monitor: serviceInUse,
+    // A graceful stop can outlive the request timeout. Observe the old
+    // master until it exits so the user can retry without reopening the page.
+    monitor: () => serviceInUse() || service()?.state === "stopping",
     inUse: () => serviceInUse() || versions.static.active() || versions.static.busy() || packages.pending() || versions.operations.pending() || sessions.owns("nginx"),
     tick: () => {
       void refreshStatus()

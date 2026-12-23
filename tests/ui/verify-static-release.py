@@ -27,6 +27,8 @@ test("managed Nginx release workflow", async () => {
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--cache-only", action="store_true",
+                        help="Exercise two-version cache isolation without racing a live cancellation")
     args = parser.parse_args()
     screenshots = args.screenshots_dir.resolve()
     screenshots.mkdir(parents=True, exist_ok=True)
@@ -36,7 +38,7 @@ def main():
         steps = ""
         for index, version in enumerate(VERSIONS):
             steps += f'await app.waitFor("label:Install Nginx-{version}", {{timeout:60000}})\n'
-            if index == 0:
+            if index == 0 and not args.cache_only:
                 steps += f"""await app.press("label:Copy Nginx-{version}")
 await app.waitUntil(() => (app.clipboard() ?? "").includes("nginx-{version}-macos-arm64.tar.xz"))
 await app.press("id:package-{version}")
@@ -68,6 +70,11 @@ await app.screenshot({json.dumps(str(screenshots / "static-narrow.png"))})"""
                 assert len(receipt["sha256"]) == 64 and len(bytes.fromhex(receipt["sha256"])) == 32
             probe = subprocess.run([directory / "sbin/nginx", "-v"], capture_output=True, check=True)
             assert f"nginx/{version}" in (probe.stdout + probe.stderr).decode()
+        cache = root / "nginx/cache"
+        archives = [cache / f"static-nginx-{v}.tar.xz" for v in VERSIONS]
+        snapshots = {path: (path.stat().st_ino, path.read_bytes()) for path in archives}
+        assert all(data.startswith(b"\xfd7zXZ\x00") for _, data in snapshots.values())
+        assert snapshots[archives[0]][1] != snapshots[archives[1]][1]
         version = VERSIONS[0]
         run_ui(root, f"""await app.waitFor("label:Uninstall Nginx-{version}", {{timeout:60000}})
 app.onDialog(() => "Cancel")
@@ -78,7 +85,17 @@ await app.press("id:package-{version}")
 await app.waitFor("label:Install Nginx-{version}", {{timeout:60000}})""")
         assert not (packages / f"nginx-{version}").exists()
         assert (packages / f"nginx-{VERSIONS[1]}" / "sbin/nginx").is_file()
-        print("Verified both published executables and receipts, relaunch, and isolated uninstall.")
+        for path, snapshot in snapshots.items():
+            assert (path.stat().st_ino, path.read_bytes()) == snapshot
+        run_ui(root, f"""await app.waitFor("label:Install Nginx-{version}", {{timeout:60000}})
+await app.press("id:package-{version}")
+await app.waitFor("label:Uninstall Nginx-{version}", {{timeout:60000}})""")
+        for path, snapshot in snapshots.items():
+            assert (path.stat().st_ino, path.read_bytes()) == snapshot
+        for version in VERSIONS:
+            probe = subprocess.run([packages / f"nginx-{version}/sbin/nginx", "-v"], capture_output=True, check=True)
+            assert f"nginx/{version}" in (probe.stdout + probe.stderr).decode()
+            print(f"Nginx {version} retained the same cache inode and bytes through uninstall and reinstall.")
 
 
 if __name__ == "__main__":

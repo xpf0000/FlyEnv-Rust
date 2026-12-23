@@ -1,4 +1,5 @@
 """Exercise direct row starts with two independent Nginx installations."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,10 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--failure", choices=["timeout", "start"])
+failure = parser.parse_args().failure
 
 with tempfile.TemporaryDirectory(prefix="flyenv-nginx-switch-") as tmp:
     root = Path(tmp).resolve()
@@ -56,14 +61,38 @@ await app.waitUntil(() => app.enabled("id:service-stop-{row(a)}"))''')
         downstream = socket.create_connection(("127.0.0.1", port), timeout=5)
         downstream.sendall(b"GET / HTTP/1.0\r\nHost: localhost\r\n\r\n")
         held, _ = upstream.accept()
-        release = threading.Timer(4, held.close)
+        if failure == "start":
+            original = conf.read_text()
+            conf.write_text("flyenv_unknown_directive on;\n" + original)
+        release = threading.Timer(12 if failure == "timeout" else 4, held.close)
         release.start()
-        steps(f'''expect(app.enabled("id:service-start-{row(b)}")).toBe(true)
-await app.press("id:service-start-{row(b)}")
+        try:
+            steps(f'''expect(app.enabled("id:service-start-{row(b)}")).toBe(true)
+await app.press("id:service-start-{row(b)}")''')
+            if failure:
+                reason = "Waiting for active Nginx" if failure == "timeout" else "flyenv_unknown_directive"
+                steps(f'''await app.waitUntil(() => app.texts().some(t => t.includes("{reason}")), {{timeout:14000}})''')
+                if failure == "timeout":
+                    assert owner(a) == first
+                else:
+                    assert json.loads(prefs.read_text())["selected"] == str(b)
+                    conf.write_text(original)
+            else:
+                steps(f'''await app.waitFor("id:service-stop-{row(b)}", {{timeout:10000}})
+await app.waitUntil(() => app.enabled("id:service-stop-{row(b)}"))''')
+        finally:
+            release.cancel()
+            held.close()
+            release.join()
+            downstream.close()
+        if failure:
+            steps(f'''await app.waitUntil(() => app.enabled("id:service-start-{row(b)}"))''')
+            if failure == "timeout":
+                assert not pidfile.exists()
+                assert json.loads(prefs.read_text())["selected"] == str(a)
+            steps(f'''await app.press("id:service-start-{row(b)}")
 await app.waitFor("id:service-stop-{row(b)}", {{timeout:10000}})
 await app.waitUntil(() => app.enabled("id:service-stop-{row(b)}"))''')
-        release.join()
-        downstream.close()
         assert owner(b) != first
         try:
             os.kill(first, 0)
