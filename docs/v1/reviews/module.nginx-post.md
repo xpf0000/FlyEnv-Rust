@@ -1,6 +1,6 @@
 # module.nginx 独立增量后审 · macOS arm64
 
-审查人 post-nginx-independent。结论为开放。范围限于 [前审](module.nginx-pre.md) 的 NG08、NG09。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust def1b833c7ae00cd2cd6a108125ec22c2a5e0468 至 d1c5e59200fff8c3cf26a17718090e044c957d08。两仓核对 status 和 HEAD，起点 dirty 见前审。用 git diff 核对生产代码、测试及脚本，用 Python zipfile 比对原包与嵌入资源，读取实测日志并查看六张窗口截图。未独立重跑原版或整套测试，未对 NG01–07 作结论。
+post-nginx-independent。初审仅核[前审](module.nginx-pre.md) NG08、NG09，结论开放。原版 c39c72df，Rust def1b833 至 d1c5e592，起点见前审。比对两仓状态、源码、测试、zip 资源、实测日志和六张截图。未重跑原版或全套测试。
 
 ## d1c5e592 的问题与后续复核
 
@@ -86,7 +86,7 @@ post-nginx-independent 核对 0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2、[用户
 
 补核 Module.tsx 的 monitor 增量。仅停止超时后的 stopping 状态延续原有只读 status 轮询，未改变权限失败的启动检查、重启校验、文件处理或错误通知。上述权限实测仍适用。
 
-PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED 9b9a5e4c52b8526ab20855adff7027bf789473bbf90aeb09cb2aa5ee36dd1c16
+PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED 8a3a2ac1de9fceed85aa3149a10a845b753c2c0000b017b209d9388698d786de
 
 ## 切换失败和双版本缓存补核
 
@@ -112,7 +112,7 @@ post-nginx-independent 核对[配置证据](../evidence/macos/module.nginx/confi
 
 ### 下载取消仍开放
 
-held 在隔离回环代理观察到 GitHub 的 CONNECT，请求在 TLS 前保持等待，跨页返回后取消，出现 Retry、连接关闭、其他版本恢复可操作，无安装目录残件或归档。static6 的真实下载在 20 秒内仍未观察到 Retry，超时屏幕为 Uninstall。隔离结果只证明发布前等待阶段可取消。下载与取消不在本次签结范围。
+held 在隔离代理的 GitHub CONNECT 后、TLS 前跨页取消，出现 Retry，连接关闭，其他版本可用，无残件。static6 实际下载 20 秒未见 Retry，屏幕为 Uninstall。本轮只证实发布前等待可取消。
 
 PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED 40ab4d9218b9c580e519a211d1779f5495f87d8342e8eca2b76e49925c0faf17
 
@@ -145,7 +145,7 @@ post-nginx-independent 按[生命周期证据](../evidence/macos/module.nginx/li
 
 nginx.goal.group-selection 暂不签结。group12 从偏好 A 冷启绑定 B 得 25477，直接启动 A 得 25540，再经命名启动组切到 B 得 25585，核对 ps、偏好和 PID 文件，停止仍选择 B。已运行 B 时该脚本点组按钮执行停止，未覆盖再次请求 start 时跳过同一实例。Model.sequence 有跳过分支，需另验 PID 保持。
 
-PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 30df5f87ac19a1be26e2034c2eeba8d17a1d649ab45d9d636f45d199414be419
+PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 1042a5be9725fd0881d6039e532beb1912b52ab9ad345d6a84e3c25776dcf344
 
 PARITY module.nginx nginx.goal.mcp post-nginx-independent APPROVED a563409fad0f174e7daef2cde0a38305d8d303abcdd5976c47b3f3de4c7d1d52
 
@@ -204,3 +204,5 @@ config.effective nginx.goal.save.forward 预检失败保留旧进程，站点与
 logs.rotate nginx.goal.read-log.forward 双日志轮转与清空失败均已核对。
 
 32d035eb 的全局目录、配置、日志及安装边界见[增量后审](module.nginx-final-post.md#旧版数据目录增量)。
+
+4d7cf37f 至 c69c75e1。核对[公共提示动画](../evidence/macos/module.nginx/toast-motion.md)。mm2 采到清空错误和成功进出时的透明度与位移中间值，lg、permam 验证正式页双日志与启动失败。退出不再拦截操作。减少动态效果仅核代码。

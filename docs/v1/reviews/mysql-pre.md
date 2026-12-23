@@ -71,3 +71,13 @@ Reviewer /root/review，固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。
 - 公共 util/Element.ts:16 使用 ElMessage 的 error 类型、showClose、app-el-message 和 zIndex:99999。6fe1e4df 引入 Helper 连接失败的显示替换，普通 MySQL 错误保留原文。ADAPT 以原生文本显示，保留换行，避免解释进程输出中的 HTML。
 - yarn.lock 固定 Element Plus 2.14.4。Main.vue 只提供语言。es/components/message/src 的 method、message、instance 和 theme-chalk/src/message.scss 表明挂在 body，顶部距窗顶 16px，全窗水平居中，显示在当前抽屉和遮罩之上。实际组件挂载时 nextZIndex，行内样式取 currentZIndex，不能只凭传入的 99999 判断可见性。连续消息按高度加 16px 往下排列。style/index.scss:367 限宽 70vw、限高 70vh，内容 14px 字号、18px 行高，可选中、换行、滚动，错误图标和右侧关闭叉垂直居中。
 - 默认 3000ms 自动关闭，移入停表，移出重新计时，右侧叉或文档 Escape 可关闭。建议真实端口冲突复核服务页及打开抽屉时均可见、错误只出现一次、手动关闭后仍可操作、自动消失且启动进度已恢复。以上为固定源码前审，实际层级和交互待实窗核验。
+
+## 共享提示动画增量前审
+
+独立审查人 pre-mysql-toast-independent。4d7cf37f 起点及四份用户改动摘要见下行计划。门禁按 MessageLayer.tsx 直接引用命中 mysql.entry，仅核 macOS arm64 既有消费，不重开 MySQL 迁移。
+
+- c39c72df 的 src/render/components/Mysql/Index.vue 进入 ServiceManager 或 Manage/index.vue。沿用上文已查的两条启动失败链，经 util/Element.ts 的 MessageError 交给 ElMessage。原版 yarn.lock 锁定 Element Plus 2.14.4，theme-chalk/el-message.css 的 el-message-fade-enter-from 和 leave-to 在顶部居中时向上移动自身高度，透明度为零，base.css 的透明度过渡为 300ms，位移及堆叠位置过渡为 400ms，默认 ease。app-el-message 的尺寸、换行及滚动样式不替代上述动画。
+- Rust 起点 MySQLFamily/Module.tsx 的 onError 指向 messageError。app/layout/Main.tsx 与 modules/MySQL/Manage.tsx 使用同一个 MessageLayer，由最内层宿主渲染。起点按 windowMessages 直接挂载与移除。增量限呈现，不修改定时、历史、重试、进度及进程归属。
+- E8 正向查主窗与抽屉各一条真实错误，入场、稳定顶距 16、手动或到时退场。叠加及切换宿主不得重复触发、遮挡或误关抽屉。E7 反向查启动失败后原有服务按钮恢复，不因退场重做操作或继续占用忙状态。docs/v1/evidence/macos/mysql/README.md 的 E7、E8 记录过失败恢复、同态位置与关闭，时间过程仍须增量验证，静态截图不足以证明动画。
+
+PARITY {"target":"module.mysql","behavior":"mysql.entry","platform":"macos","reviewer":"pre-mysql-toast-independent","categories":["UI","FAILURE"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/render/components/Mysql/Index.vue","expected":"服务页或管理抽屉启动失败后仅出现一条顶部居中错误提示，从上方淡入并向上淡出，关闭提示不关闭抽屉或改变服务状态","scope":"公共 MessageLayer 的 macOS 动画增量，仅复核既有 MySQL 启动失败反馈与进度恢复","forward":"E8","reverse":"E7","start":"4d7cf37f95e1e7f37cb1bdc56f9f06a17beaffb5","dirty":{".agents/skills/flyenv-migration/SKILL.md":"68c475b75736379e714f9d5adbc5e3974583dca899ec28f3a61a000016c89b44","AGENTS.md":"1f695f931ff4e6892a3ada3735d53a4a44e310822ef2c04e6c617714ef4bb65f","FlyEnv-Rust-单模块迁移-Goal任务书.md":"7f608dbc082bae5b7bf7e9e287700578f32198202d29d42d05c868c7aaaecaf2","FlyEnv-Rust-Bidirectional-Parity-Goal.md":"b8ed6bd8cdcd33c39fb446d01e5e707a06adf84a83fbfd965d1256a0a83ac315"}}

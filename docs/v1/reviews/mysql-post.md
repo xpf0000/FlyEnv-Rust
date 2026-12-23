@@ -114,3 +114,13 @@ Reviewer /root/review。对照固定原版 c39c72df、前审、5259fc88 后工�
 - **复审通过**。已撤销整个状态错误栏的隐藏逻辑。Installations.ts 仅在状态错误与最近已报告文案相同时抑制页脚重复展示。不同文案的后续异常退出仍可显示，控制器原状态保留。复核 /tmp/mtoastlog4 的 55853 会话与 /tmp/mysql-toast4 两图，8.0.46 两处失败路径和坐标断言再次通过。此前 55810 的 5.7.44 transition 回归通过，管理页启动失败图可见相同位置的消息。后续进程异步退出路径按源码复核，未在此轮主动终止进程。最后复核 control 开始时已清空 reported，避免后续经此入口启动时沿用上一轮的文案去重记录。此项为 55853 之后的源码核对。
 
 本次 MySQL 启动失败提示位置、层级、手动关闭及自动消失均通过，未发现本次目标范围内的阻断项。
+
+## 公共提示动画增量
+
+/root/post。复核 4d7cf37f 至 c69c75e1、前审和[动效证据](../evidence/macos/module.nginx/toast-motion.md)。原版 c39c72df 的 Mysql/Manage/manage.ts 调用 MessageError，Element Plus 在顶部居中时按自身高度向上偏移，透明度 300 ms，位移 400 ms。正式入口的主窗和管理抽屉仍由最内层 MessageLayer 呈现。退出只保留视图，关闭时不重复写历史，按钮、悬停与进程控制逻辑不变。
+
+- E8。my 的 MySQL 8.0.46 回环端口冲突实测通过。检查 failed-start 和 service-error 两张图及 verify-mysql.py，两个入口分别只出现一条错误，居中且顶距 16 点。手动关闭后管理抽屉仍在，主窗消息到时消失。两次均无右下角重复通知。
+- E7。抽屉恢复启动按钮，过渡控件消失，两次失败都未留下服务 PID。没有更改 MySQL 的服务代码。
+- 动画时间过程以共享 ToastMotion 的 mm2 探针为据。每 32 ms 读取原生值，在同一错误和成功通道分别验证进场和退场的中间值、时长、目标与完成状态。MySQL 实窗验证承载位置、关闭及失败恢复。pg2 另验处理中消息与错误并存。堆叠移动和减少动态效果仅代码复核。未重打发行包。
+
+PARITY module.mysql mysql.entry /root/post APPROVED e0ce55593311b926baa0f4a1dc5378109ff2af80922e72c1083f12d33d68eb7c

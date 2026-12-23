@@ -352,7 +352,8 @@
       "src/modules/Nginx/Store.ts",
       "src/app/layout/Notifications.tsx",
       "src/components/UI/MessageLayer.tsx",
-      "src/core/Notification.ts"
+      "src/core/Notification.ts",
+      "src/components/UI/ToastMotion.tsx"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -374,7 +375,8 @@
     "evidence": [
       "docs/v1/evidence/macos/module.nginx/lifecycle.md",
       "docs/v1/evidence/macos/module.nginx/alignment.md",
-      "docs/v1/evidence/macos/module.nginx/toast.md"
+      "docs/v1/evidence/macos/module.nginx/toast.md",
+      "docs/v1/evidence/macos/module.nginx/toast-motion.md"
     ],
     "assertions": {
       "nginx.goal.clear-log.forward": "PASSED",

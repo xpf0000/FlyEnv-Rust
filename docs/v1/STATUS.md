@@ -1,5 +1,7 @@
 # IN_PROGRESS
 
+2026-12-23 [Nginx 公共顶部提示动画](evidence/macos/module.nginx/toast-motion.md)已在 macOS arm64 调试窗口验证。可用 `python3 -B tests/ui/verify-nginx-log-errors.py --motion` 复测四次进出过渡。减少动态效果分支未切换系统设置实测，Windows 和 Linux 未测。
+
 2026-12-23 [双向迁移门禁](reviews/bidirectional-gate.md)已完成，40 项自测通过，历史目标等级和业务迁移检查点不变。
 
 2026-12-19 按用户要求暂停持续 Goal，并保存当前工具箱检查点。下一会话从 [交接文档](GOAL-HANDOFF.md) 复接。当前源码尚未生成发行候选包。

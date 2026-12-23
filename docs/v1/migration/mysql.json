@@ -19,7 +19,8 @@
       "src/components/UI/MessageLayer.tsx",
       "src/core/Notification.ts",
       "src/app/layout/Main.tsx",
-      "src/components/ServiceManager/Installations.ts"
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/UI/ToastMotion.tsx"
     ],
     "acceptance": "docs/v1/modules/mysql.md",
     "depends": [
@@ -39,11 +40,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/review",
+        "reviewer": "pre-mysql-toast-independent",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/review",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -100,13 +101,34 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/mysql/README.md"
+      "docs/v1/evidence/macos/mysql/README.md",
+      "docs/v1/evidence/macos/module.nginx/toast-motion.md"
     ],
     "platformRuns": {
       "macos": {
         "command": "python3 -B tests/ui/verify-mysql.py /tmp/mysql-three-final --scenario switch",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/mysql/README.md"
+      }
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "服务页或管理抽屉启动失败后仅出现一条顶部居中错误提示，从上方淡入并向上淡出，关闭提示不关闭抽屉或改变服务状态",
+      "open": [],
+      "proof": {
+        "E8": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/toast-motion.md",
+          "revision": "c69c75e1506c738dedbb25ecad273ab4bae0aadb",
+          "quote": "管理抽屉和服务页分别仅一条顶部错误，顶距 16 点，手动关闭保留抽屉，服务页到时关闭。",
+          "result": "PASSED"
+        },
+        "E7": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/toast-motion.md",
+          "revision": "c69c75e1506c738dedbb25ecad273ab4bae0aadb",
+          "quote": "启动失败后按钮恢复、进度消失，未产生服务 PID。",
+          "result": "PASSED"
+        }
       }
     }
   },
