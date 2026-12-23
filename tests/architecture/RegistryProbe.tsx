@@ -2,6 +2,8 @@ import { mount, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { Window } from "nsh/desktop"
 import { AppModules, buildNavigation, type ModuleDefinition } from "../../src/core/AppModules"
+import { createFrankenPhpModule } from "../../src/modules/FrankenPHP/Module"
+import { TerminalSessions } from "../../src/components/Terminal/Sessions"
 import { groups, modules } from "../../src/navigation"
 
 function verify() {
@@ -14,10 +16,16 @@ function verify() {
   })
   const nginx: ModuleDefinition = { ...item("nginx", 2), page: undefined, moduleType: "webServer", icon: "declared-icon" }
   const registry = new AppModules("macOS", buildNavigation([{ ...item("apache", 1), moduleType: "webServer" },
-    { ...item("caddy", 3), moduleType: "webServer" }, { ...item("frankenphp", 4), moduleType: "webServer" },
+    { ...item("caddy", 3), moduleType: "webServer" }, createFrankenPhpModule(new TerminalSessions(() => {})),
     { ...item("tomcat", 4), moduleType: "webServer" }, nginx,
+    { ...item("httpserver", 16), moduleType: "webServer" },
     { ...item("consul", 3), moduleType: "serviceGovernance" }, { ...item("etcd", 3), moduleType: "serviceGovernance" },
-    { ...item("rnacos", 4), moduleType: "serviceGovernance" }]))
+    { ...item("rnacos", 4), moduleType: "serviceGovernance" },
+    { ...item("temporal", 50), moduleType: "serviceGovernance" },
+    { ...item("temporal-cli", 51), moduleType: "serviceGovernance" }]))
+  const php = registry.get("frankenphp")
+  require(php?.asideIndex === 4 && php.isTray === true && !!php.service && !!php.startupTargets &&
+    !!php.capabilities?.includes("versions") && php.capabilities.includes("packageCatalog"), "FrankenPHP provider")
   require(registry.get("nginx")?.icon === "declared-icon", "feature owns metadata")
   require(registry.all().filter(e => e.moduleType === "webServer").map(e => e.typeFlag).join() ===
     "apache,nginx,caddy,frankenphp,tomcat,httpserver", "web group order")
@@ -26,7 +34,7 @@ function verify() {
   const ordered = groups.flatMap((group) => modules.filter((entry) =>
     entry.group === group.id && (!entry.platforms || entry.platforms.includes("macOS")))
     .sort((a,b) => group.id === "webServer" ? (a.asideIndex ?? 0) - (b.asideIndex ?? 0) : 0))
-  require(registry.all().filter(e => !["nginx", "apache", "caddy", "frankenphp", "tomcat", "consul", "etcd", "rnacos"].includes(e.typeFlag)).map((e) => e.typeFlag).join() === ordered.map((e) => e.id).join(), "catalog order and platform")
+  require(registry.all().filter(e => !["nginx", "apache", "caddy", "frankenphp", "tomcat", "httpserver", "consul", "etcd", "rnacos", "temporal", "temporal-cli"].includes(e.typeFlag)).map((e) => e.typeFlag).join() === ordered.map((e) => e.id).join(), "catalog order and platform")
   require(registry.select("nginx") && !registry.selected()?.page, "unmigrated placeholder")
   require(!registry.select("missing") && registry.activeId() === "nginx", "unknown selection")
   registry.register({ ...item("windows-tool"), platforms: ["Windows"] })

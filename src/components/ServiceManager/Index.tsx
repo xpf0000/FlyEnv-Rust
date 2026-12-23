@@ -98,7 +98,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const loadingIcon = fixedColumns ? "Loading" : "icon_refresh"
   const componentWidth = 90 * (p.provider.componentColumns?.length ?? 0)
   const wide = () => p.provider.keepColumns || width() >= 830 + componentWidth
-  const showComponents = () => componentWidth > 0 && width() >= 550 + componentWidth
+  const showComponents = () => componentWidth > 0 && (p.provider.keepColumns || width() >= 550 + componentWidth)
   const compact = () => !p.provider.keepColumns && width() < 650
   const rowControlsOnly = () => !!p.provider.service?.rowControlsOnly
   const dirsOpen = signal(false),
