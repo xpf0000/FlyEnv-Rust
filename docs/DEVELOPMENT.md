@@ -50,6 +50,8 @@ macOS 的 [ServerPaths](../crates/platform/src/paths.rs) 复用原版 RunPath.ts
 
 macOS arm64 可从签名校验后的解包应用运行 `python3 tests/ui/verify-packaged-nginx.py --app "$app" --nginx "$nginx" --check-folder-cancel --check-scan-folders --check-config-panels --check-config-export --check-config-import --check-app-log-reveal`，以及 `python3 tests/ui/verify-packaged-postgresql.py --app "$app" --pg-ctl "$pg17_ctl" "$pg18_ctl"`。文件面板用例需要已解锁的图形会话和辅助功能授权，原生目录选择通过 LaunchServices 启动本次的测试应用并使用独立数据根。[包内实际运行记录](v1/evidence/macos/release-preflight-eae1a62.md)
 
+Nginx 版本页使用 [CatalogOperations](../src/components/VersionManager/CatalogOperations.ts) 处理包操作。正常表格不显示固定公式底栏，缺少 Homebrew 时保留安装引导。复测见[版本页检查](v1/evidence/macos/module.nginx/brew-footer.md)。
+
 为 Nginx 包内检查加上 `--check-package-sources`，可用现有 Homebrew、MacPorts 和 Homebrew 已下载的 API 索引验证两个版本目录以及原生确认面板的取消流程。运行期间使用 Homebrew 索引的临时副本。[系统包管理器实测](v1/evidence/macos/package-catalog-ui.md#签名包的系统包管理器确认)
 
 ClickHouse 正常入口的验证使用 `tests/ui/verify-clickhouse.py`，需要两套官方 macOS 可执行文件。可提供原始预编译资产以覆盖 Static 安装，并提供 CH-UI 官方资产以覆盖真实面板打开、端口失败与重试。测试使用独立的数据根和回环端口。[验收命令与资产](v1/evidence/macos/clickhouse.md)

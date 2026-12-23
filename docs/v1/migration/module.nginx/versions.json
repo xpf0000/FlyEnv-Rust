@@ -609,7 +609,8 @@
       "post": "docs/v1/reviews/module.nginx-final-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx/final.md"
+      "docs/v1/evidence/macos/module.nginx/final.md",
+      "docs/v1/evidence/macos/module.nginx/brew-footer.md"
     ],
     "assertions": {
       "nginx.goal.brew.forward": "PASSED",

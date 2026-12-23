@@ -58,7 +58,7 @@ nsh test --target macos crates/terminal/tests/TerminalHarness.tsx < docs/evidenc
 - **粘贴到 PTY 在 headless 通过。** 生产终端收到中文命令后由真实 shell 输出「已粘贴0039」。AppKit 的独立测试粘贴接口要求命中仅 1 点宽的原生输入控件，当前版本在提示符及空白输入行均报告绘制行遮挡。另一次 headless 拖选后 `mod+c` 未取得复制文本。[粘贴复现步骤](evidence/terminal-paste-headless.steps) · [粘贴运行记录](evidence/terminal-paste-headless.txt) · [复制粘贴测试边界](evidence/terminal-clipboard-boundary.txt)
 - **系统剪贴板往返待验证。** 本次剪贴板含 HTML 和 Chromium 私有格式，只枚举类型。保护原内容的条件下，尚无 Cmd+C 后 Cmd+V 传回终端的系统级实测结果。跨多行和跨视口拖选也需单独验收。
 
-用户可在 Nginx 的「版本管理 → Homebrew → 检查 Homebrew」打开只读版本检查。点「终端」进入登录 shell。在独立且明确允许改动的 Homebrew 环境点击安装，核对确认对话框、实时输出、成功退出码及刷新后的已安装列表。卸载测试限于同一环境内刚才安装的 Nginx，核对取消确认以及确认后的实际结果。需要人工验证真实系统安装/卸载、密码交互、鼠标长选区跨视口、系统复制菜单和不同输入法候选窗。
+Nginx 的「版本管理 → Homebrew」现使用[目录行操作](v1/evidence/macos/module.nginx/brew-footer.md)。旧版验证用的「检查 Homebrew」与独立 shell 按钮已从该页移除，登录 shell 从全局终端打开。在独立且明确允许改动的 Homebrew 环境点击安装，核对确认对话框、实时输出、成功退出码及刷新后的已安装列表。卸载测试限于同一环境内刚才安装的 Nginx，核对取消确认以及确认后的实际结果。需要人工验证真实系统安装/卸载、密码交互、鼠标长选区跨视口、系统复制菜单和不同输入法候选窗。
 
 ## AppKit 进程内存
 

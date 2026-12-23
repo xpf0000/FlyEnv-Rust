@@ -1,5 +1,7 @@
 # COMPLETE — module.nginx macOS V1 · arm64
 
+[Homebrew 版本页验收](../evidence/macos/module.nginx/brew-footer.md)覆盖常驻底栏移除、包操作与缺管理器引导。
+
 原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。Rust 起点 def1b833c7ae00cd2cd6a108125ec22c2a5e0468，续验起点 b328ff58c79ed4be4a11408da9075b5deb653d6f。原有四份任务与规范文件的指纹保存在[独立前审](../reviews/module.nginx-pre.md)。代码及验收提交 8c298705e7ae6cb7100bdaad47e9e4c191264be2，最终生产文件摘要见[冻结验收记录](../evidence/macos/module.nginx/final.md)。
 
 [清空日志提示复核](../evidence/macos/module.nginx/toast.md)覆盖双日志成功、取消及权限失败。[公共提示动画](../evidence/macos/module.nginx/toast-motion.md)记录进出动画的原生中间帧验证。
