@@ -123,7 +123,7 @@ Reviewer /root/review。对照固定原版 c39c72df、前审、5259fc88 后工�
 - E7。抽屉恢复启动按钮，过渡控件消失，两次失败都未留下服务 PID。没有更改 MySQL 的服务代码。
 - 动画时间过程以共享 ToastMotion 的 mm2 探针为据。每 32 ms 读取原生值，在同一错误和成功通道分别验证进场和退场的中间值、时长、目标与完成状态。MySQL 实窗验证承载位置、关闭及失败恢复。pg2 另验处理中消息与错误并存。堆叠移动和减少动态效果仅代码复核。未重打发行包。
 
-PARITY module.mysql mysql.entry /root/post APPROVED e0ce55593311b926baa0f4a1dc5378109ff2af80922e72c1083f12d33d68eb7c
+PARITY module.mysql mysql.entry /root/post APPROVED e5e174ed6c53a7c54ec624b515f56b27e9ba3fa2699b6950d7df0e287776ddd4
 
 ## MacPorts 成功查询的提醒增量
 
@@ -134,3 +134,7 @@ PARITY module.mysql mysql.entry /root/post APPROVED e0ce55593311b926baa0f4a1dc53
 - 复核 ManagerTable 仅对 MacPorts 成功结果筛除完整匹配行，空表文案按剩余警告判定。Nginx 共用表格的 portred 复现原警告，portgreen 仍展示其他诊断、正常空表和非零退出错误，刷新可恢复。未执行 selfupdate，未变更查询或安装逻辑，未重打发行包。
 
 PARITY module.mysql mysql.packages /root/post APPROVED 711031959642d4d95d7e57be7d02b83e1974b9fe2b200e127a781ffd1f8277b2
+
+## mysql.entry · 全局提示复核
+
+/root/post 核对 d5284d11 至 99191fd4，沿用 E7、E8 起点。Manage 的 MessageLayer modal 仍独占当前窗口提示。Main 和 Node.js 包抽屉已移除单独渲染，普通事件按身份替换，任务保留独立关闭及计时。macOS arm64 的 smy 通过，MySQL 8.0.46 实窗 failed-start.png 顶部仅一条错误，保留端口占用原因，抽屉仍在。snotify 两例通过，含并发与旧事件关闭保护。见[共用证据](../evidence/macos/module.nginx/global-toast.md)。未改服务控制或数据访问。

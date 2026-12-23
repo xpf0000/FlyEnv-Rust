@@ -86,7 +86,7 @@ post-nginx-independent 核对 0ae767d1cdd27b4bdd3a8fdcfddab2b9a184b6e2、[用户
 
 补核 Module.tsx 的 monitor 增量。仅停止超时后的 stopping 状态延续原有只读 status 轮询，未改变权限失败的启动检查、重启校验、文件处理或错误通知。上述权限实测仍适用。
 
-PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED f82d35fd83a6fc6a7b86c526b7d7c55540225f3f38f1f89eece9ff5a91769871
+PARITY module.nginx nginx.goal.log-prepare post-nginx-independent APPROVED b912946eb927d3f70369f1cdce5ad0e33ed74f57eab07fb31e051f51f1ee3362
 
 ## 切换失败和双版本缓存补核
 
@@ -118,11 +118,11 @@ PARITY module.nginx nginx.goal.mime post-nginx-independent APPROVED 9e79667cd8ef
 
 PARITY module.nginx nginx.goal.php post-nginx-independent APPROVED 539865fa221e745493c76af9e569cab1addf1cf7f87be942155b0a32e62cc616
 
-PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 985e2979b263e5571905220d76e369eb0312256e4dcd60ce65b809109312f26f
+PARITY module.nginx nginx.goal.restore post-nginx-independent APPROVED 35a7fcf79140e86aba2278c1b1556395f4398a31918d51cb177d57079b4143df
 
 ## nginx.goal.common · macOS arm64
 
-post-nginx-independent 核对 [常用字段证据](../evidence/macos/module.nginx/common.md)及 8fa449d5。原版 Nginx/Config.vue 延时 500 ms 更新编辑器，Conf/setup.ts 保存时直接取现值。def1b833 的 [既有要求](../modules/conf-common.md)规定立即切源码或保存要保留最后有效输入，且保护嵌套和复杂配置。核对本轮四个实现文件均无改动。CommonFields 在 toggle 和 change 中同步更新共享草稿，无效输入留在表单并禁保存。按 PROJECT_REQUIRED / MODIFY 通过，仅适用于常用字段操作。
+[常用字段证据](../evidence/macos/module.nginx/common.md)与 8fa449d5 一致。原版 Nginx/Config.vue 延时 500 ms，Conf/setup.ts 保存取现值。按 def1b833 [既有要求](../modules/conf-common.md)，CommonFields 的 toggle、change 同步更新草稿，立即切源码或保存保留有效输入，无效输入禁保存。本轮四个实现文件未改。仅常用字段按 PROJECT_REQUIRED / MODIFY 通过。
 
 - nginx.goal.common.forward。common10 三段实窗通过。逐项检查九个选择框存在及对应控件是否可操作，核对 120、200m、128、512。gzip 选择 on 后禁用再启用，输入 144 后立即切源码，两项均可见。保存后全文与仅修改这两项的预期一致。
 - nginx.goal.common.reverse。清空 keepalive_timeout 时禁止保存，切源码后及保存前主文件仍为原文。独立重跑 node tests/architecture/nginx-common.mjs 通过，覆盖嵌套、注释、重复、引号、复杂词法、空值、无唯一 http 和额外指令拒绝。未据此签结整体视觉或保存重启。
@@ -145,17 +145,17 @@ post-nginx-independent 按[生命周期证据](../evidence/macos/module.nginx/li
 
 nginx.goal.group-selection 暂不签结。group12 从偏好 A 冷启绑定 B 得 25477，直接启动 A 得 25540，再经命名启动组切到 B 得 25585，核对 ps、偏好和 PID 文件，停止仍选择 B。已运行 B 时该脚本点组按钮执行停止，未覆盖再次请求 start 时跳过同一实例。Model.sequence 有跳过分支，需另验 PID 保持。
 
-PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED 4d8e44d96ace67e5c71c8419342b43acc8b4939ae1a880bfe156654ed342430a
+PARITY module.nginx nginx.goal.clear-log post-nginx-independent APPROVED f466942f36349f15f0da2215a6599351a5a1ab5b75c542fa805ddf3af2f9a782
 
 PARITY module.nginx nginx.goal.mcp post-nginx-independent APPROVED ca5522babdc364c3b18e760baf88a051e5b13129a43267dcb541df846c4b3d4e
 
-PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED 10ba2c0cdcaf30005f604866919a8fe5ee8b515ad3f4e516cf4bdfcfbc353eda
+PARITY module.nginx nginx.goal.read-log post-nginx-independent APPROVED 7da0f28904e0e854a9eac67b6f196f56bf6f5361142a832d7cd9a3a114705e78
 
-PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED 28a7194e217b840adaf898466bcbfa619d832df6b6e89fad65bb676ae8c2ddeb
+PARITY module.nginx nginx.goal.save post-nginx-independent APPROVED 3fcbdd10a95786c9537c4c4eb21219ddac5124b96785b58dc0cea833a2fa680d
 
 ## MacPorts 增量影响复核
 
-post-nginx-independent 对照 fb80b9ba 后的实际改动。module.rs 仅在 macOS 的 package_catalog 注册 PortQuery.installed 回调。VersionProvider.ts 仅向 CatalogOperations 传入 portPresenceOnly，ManagerTable 限 port 来源读取此标记。静态下载的归档选择、抓取、卸载未改，默认配置及 MIME 文件、文档保存重启、日志读写和生命周期入口均未改。对应旧断言及实测仍适用，以下复签仅更新受影响的摘要。
+复核 fb80b9ba 后差异。macOS package_catalog 注册 PortQuery.installed，VersionProvider.ts 传 portPresenceOnly，ManagerTable 仅对 port 读取。静态版本、默认配置、MIME、保存重启、日志及生命周期未变，沿用旧实测。
 
 nginx.goal.port 暂不签结。原版 Nginx/index.ts 的可选数字后缀、HTTP(S) 描述及 /opt/local/sbin 下同名文件判断均在查询链有对应实现。port-red 捕获多余的 port installed 调用，port-green 的隔离目录测试保留 nginx 和 nginx12，排除描述不符的 nginx34，验证同名路径及不再调用 installed。标记同时改变已安装勾选、隐藏激活版本状态和剪贴板短命令。CatalogOperations 仍用已解析的管理器路径构造实际操作。未以查询测试代替实窗和安装卸载验证。
 
@@ -208,3 +208,6 @@ logs.rotate nginx.goal.read-log.forward 双日志轮转与清空失败均已核�
 4d7cf37f 至 c69c75e1。核对[公共提示动画](../evidence/macos/module.nginx/toast-motion.md)。mm2 采到清空错误和成功进出时的透明度与位移中间值，lg、permam 验证正式页双日志与启动失败。退出不再拦截操作。减少动态效果仅核代码。
 
 8fd61559 [MacPorts 复核](../evidence/macos/module.nginx/port-notice.md)。过期提醒已隐藏，1.28.0 可安装，混合诊断、空表和失败重试通过。
+
+
+复核 d5284d11 至 99191fd4 [全局提示](../evidence/macos/module.nginx/global-toast.md)。原版 c39c72df Conf/setup.ts 写入成功后提示成功。scm2 核对顶部无路径与文件字节，sr5 离页重启换 PID，sdf、slog2 通过。读写、恢复、启动失败原因未改，任务错误与普通反馈共层独立关闭。

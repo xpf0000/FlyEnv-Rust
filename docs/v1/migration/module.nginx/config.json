@@ -96,7 +96,8 @@
       "src/core/Module/ConfigRestarts.ts",
       "src/core/Module/ModuleInstalledItem.ts",
       "src/core/Module/DocumentController.ts",
-      "crates/modules/nginx/src/service.rs"
+      "crates/modules/nginx/src/service.rs",
+      "src/components/UI/MessageLayer.tsx"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -117,7 +118,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/module.nginx/lifecycle.md",
-      "docs/v1/evidence/macos/module.nginx/final.md"
+      "docs/v1/evidence/macos/module.nginx/final.md",
+      "docs/v1/evidence/macos/module.nginx/global-toast.md"
     ],
     "assertions": {
       "nginx.goal.save.forward": "PASSED",
