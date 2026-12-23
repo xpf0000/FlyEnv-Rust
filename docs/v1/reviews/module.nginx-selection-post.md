@@ -24,4 +24,12 @@ module.rs 只增只读操作，Store 未改组启动绑定、停止检查和失�
 
 ## nginx.goal.notes
 
-核对 c39c72df 的 ServiceManager/index.vue 路径点击与备注事件、现有 Note.tsx 和 c72ce3a0 的 macOS 驱动。notes-native3 的单击未进入编辑，原生双击后输入中文，失焦时磁盘对应 bin 收到该值。nginx-finder2 以唯一临时目录标题匹配 Finder 窗口，未匹配 document 属性。identity-table 经笔按钮与 Enter 保存第一份安装的备注，第二份同版异路径用 Esc 取消，重开核对第一份备注和第二份选中状态。窄窗截图可见选中行和无效路径，未展示备注列。未据此判定整页视觉一致。两项新增行为待提交绑定后签结。
+核对 c39c72df 的 ServiceManager/index.vue 路径点击与备注事件、现有 Note.tsx 和 c72ce3a0 的 macOS 驱动。notes-native3 的单击未进入编辑，原生双击后输入中文，失焦时磁盘对应 bin 收到该值。nginx-finder2 以唯一临时目录标题匹配 Finder 窗口，未匹配 document 属性。identity-table 经笔按钮与 Enter 保存第一份安装的备注，第二份同版异路径用 Esc 取消，重开核对第一份备注和第二份选中状态。窄窗截图可见选中行和无效路径，未展示备注列。未据此判定整页视觉一致。
+
+## a6faa02d 绑定复核
+
+逐条核对 selection.md 和 service.json 的四条双向断言。identity-sources-log 对应 verify-package-sources.py 读取旧三字段偏好，浏览 Brew 与 MacPorts 再切回版本页，文件内容与原始序列化文本相同。identity-table 两次实窗通过。认可上述两项 macOS arm64 行为，保留无历史身份及 Finder 标题匹配的边界。
+
+PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 81c689af09d7c54f16bd27d6f6c6f6f33165926c120218c284ae623533a7d4ea
+
+PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED 22739050d2af27e7f96a4372aed27d3bd0dbbaa48bac844ba9e0c69e5bedd898

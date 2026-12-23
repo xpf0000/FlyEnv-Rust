@@ -57,3 +57,8 @@
 - 原版 App.vue 可见模块冷启和 ServiceManager 手动刷新均调用 fetchInstalled。Module.ts 按 version 与 path 核对，不匹配选择首个可用，异步保存。Homebrew 升级的 updateCurrent:false 保留选择。Nginx 普通扫描改为同会话比对安装目录和版本，失效选择排队写回，先核对偏好与模块代次。升级和外部偏好重新载入保留原专用刷新。
 - python3 -B tests/ui/verify-nginx-selection.py，AppKit 正式入口，临时 -v 可执行脚本，旧实现内存已选 9.10.0 但文件仍为 gone。修改后落盘，原路径变 9.8.0 后刷新改选 9.9.0，重开前另一路径变 9.11.0，仍保留有效的 9.9.0 且不重复写。增加等待写队列后复验。node --experimental-transform-types tests/architecture/nginx-selection.mjs 覆盖空表、失败、迟到、竞争写保护。现有 bin 字段无法复原退出期间已选路径原版本，[后审](../../reviews/module.nginx-selection-post.md)有对应反例。
 - python3 -B tests/ui/verify-service-table.py --screenshots-dir OUTPUT 实际同版本不同路径重开通过。verify-server-package-rows.py --modules nginx --mode system --screenshots-dir OUTPUT 取消两种真实源操作，比较选版前后偏好。改包源刷新接线后仅重验 --mode controlled 私有 PTY、verify-static-release.py --cache-only 三段实窗，全部通过。Nginx 限定 tsc 及架构检查通过。
+
+## 身份与备注补验
+
+- a6faa02d1dda59503d3b73068a3d1bea908d9c76。[实窗和数据](module.nginx/selection.md)与[独立后审](../../reviews/module.nginx-selection-post.md)。离线换版反例已修复。新增可选 identity，可信只读操作 nginx.ext.versionProfile，旧 get/saveChecked 三字段保持。旧三字段记录缺少先前版本，首次匹配按 bin 兼容，不单独补写。verify-package-sources.py --module nginx 实窗四段通过，旧偏好文件逐字节未变。
+- python3 scripts/check-wire.py --write --self-test，82 类型与 606 方法匹配。python3 scripts/check-architecture.py --self-test 反例和 --runtime 均通过。cargo test --locked -p flyenv-application --test capabilities module_owned_readonly 1/1，--lib version_migration::tests 5 通过 2 忽略，--test nginx_mcp -- --ignored --nocapture 在同样两个独立程序上 1/1。rustfmt、Nginx 定向 tsc、Clippy 通过，首次 Clippy 指出 or_else 无需延迟，改为 or 后通过。

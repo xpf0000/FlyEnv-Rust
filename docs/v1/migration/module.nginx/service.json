@@ -136,7 +136,10 @@
     "implementation": [
       "src/modules/Nginx/ServiceProvider.ts",
       "src/modules/Nginx/Store.ts",
-      "crates/modules/nginx/src/preferences.rs"
+      "crates/modules/nginx/src/preferences.rs",
+      "src/modules/Nginx/VersionProvider.ts",
+      "src/modules/Nginx/contract.json",
+      "crates/modules/nginx/src/module.rs"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -145,31 +148,66 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/selection.md"
     ],
     "assertions": {
-      "nginx.goal.selection.forward": "NOT_RUN",
-      "nginx.goal.selection.reverse": "NOT_RUN"
+      "nginx.goal.selection.forward": "PASSED",
+      "nginx.goal.selection.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "失效偏好与首项持久化"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按版本和路径保留当前，有效项缺失时选择首个可用项",
+      "open": [],
+      "proof": {
+        "nginx.goal.selection.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/selection.md",
+          "revision": "a6faa02d1dda59503d3b73068a3d1bea908d9c76",
+          "quote": "冷启动后有效选择未重写，退出期间已选项从 9.9.0 降为 9.7.0，重开改选 9.11.0。",
+          "result": "PASSED"
+        },
+        "nginx.goal.selection.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/selection.md",
+          "revision": "a6faa02d1dda59503d3b73068a3d1bea908d9c76",
+          "quote": "同路径仍为首项时也更新至 9.12.0，空表、失败、过期及并发改选未覆盖已有偏好。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/selection.md",
+        "command": "python3 -B tests/ui/verify-nginx-selection.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "同路径仍为首项时也更新至 9.12.0，空表、失败、过期及并发改选未覆盖已有偏好。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.notes",
@@ -180,7 +218,9 @@
     "implementation": [
       "src/modules/Nginx/ServiceProvider.ts",
       "src/modules/Nginx/Store.ts",
-      "crates/modules/nginx/src/preferences.rs"
+      "crates/modules/nginx/src/preferences.rs",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/ServiceManager/Index.tsx"
     ],
     "acceptance": "docs/v1/modules/module.nginx.md",
     "acceptanceTarget": "module.nginx",
@@ -189,31 +229,66 @@
     ],
     "strategy": "ADAPT",
     "queue": "DELTA",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.nginx-pre.md",
-      "post": "docs/v1/reviews/module.nginx-post.md"
+      "post": "docs/v1/reviews/module.nginx-selection-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/module.nginx.md"
+      "docs/v1/evidence/macos/module.nginx/selection.md"
     ],
     "assertions": {
       "nginx.goal.notes.forward": "PASSED",
-      "nginx.goal.notes.reverse": "NOT_RUN"
+      "nginx.goal.notes.reverse": "PASSED"
     },
     "parity": {
-      "origin": "UNRESOLVED",
-      "change": "UNRESOLVED",
-      "open": [
-        "双击、Esc、失焦和多路径"
-      ],
-      "proof": {}
-    }
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "路径打开，备注双击或笔编辑，Enter 和失焦保存，Esc 取消",
+      "open": [],
+      "proof": {
+        "nginx.goal.notes.forward": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/selection.md",
+          "revision": "a6faa02d1dda59503d3b73068a3d1bea908d9c76",
+          "quote": "临时安装目录名与 Finder 窗口标题相同。单击未编辑，双击输入后失焦写入切换焦点。",
+          "result": "PASSED"
+        },
+        "nginx.goal.notes.reverse": {
+          "artifact": "docs/v1/evidence/macos/module.nginx/selection.md",
+          "revision": "a6faa02d1dda59503d3b73068a3d1bea908d9c76",
+          "quote": "同版不同路径的第一份回车提交 first installation，第二份 Esc 放弃 abandoned，重开后仅保留第一份备注。",
+          "result": "PASSED"
+        }
+      }
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/module.nginx/selection.md",
+        "command": "python3 -B tests/ui/verify-nginx-notes.py",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "pre-nginx-independent",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "post-nginx-independent",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "post",
+        "resolution": "同版不同路径的第一份回车提交 first installation，第二份 Esc 放弃 abandoned，重开后仅保留第一份备注。"
+      }
+    ]
   },
   {
     "id": "nginx.goal.path",
