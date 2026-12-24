@@ -42,7 +42,7 @@
     "parity": {
       "actual": "前台 JVM、私有快照和回环 HTTP/HTTPS，失败恢复旧实例",
       "open": [
-        "原版成功条件与现有监听、HEAD、收据和配置保护差异，启动组、退出"
+        "启动成功条件与起点监听、收据和配置保护差异，意外退出提示、重复点击和停止过渡"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -94,7 +94,7 @@
     "parity": {
       "actual": "服务表首开和五页签，额外底栏已隐藏",
       "open": [
-        "实窗中英、深浅主题、窄宽与键鼠，同状态其他标签"
+        "侧栏完整视觉、键鼠焦点、加载与运行中同状态比对，其他标签"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -154,7 +154,7 @@
     "parity": {
       "actual": "PATH 两版本与受管目录首选，真实 Java 类探测",
       "open": [
-        "startup.sh 与 catalina.sh 身份、冷暖探测、PATH/alias、禁用行"
+        "startup.sh 与 catalina.sh 的旧选择身份、登录 PATH、无有效行、跨进程缓存计数"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -215,7 +215,7 @@
     "parity": {
       "actual": "实际目录、下载、跨页和确认卸载",
       "open": [
-        "原版缓存名、来源形状、取消与进度、损坏缓存、旧目录删除"
+        "版本来源和缺 bin 的归档、旧目录删除、复制中取消及进度实窗"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -396,7 +396,7 @@
     "parity": {
       "actual": "两个 XML、按目标读取 .default、拒绝旧 revision",
       "open": [
-        "保存冲突与恢复、原生导入导出、重启时序"
+        "web.xml 导入另存、保存覆盖冲突、连续编辑和自动重启失败重试"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -432,11 +432,13 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "IMPLEMENTED",
     "owner": "LogView / LogProvider",
     "implementation": [
       "crates/modules/tomcat/src/documents.rs",
-      "src/modules/Tomcat/Module.tsx"
+      "src/modules/Tomcat/Module.tsx",
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "src/components/Log/index.tsx"
     ],
     "depends": [
       "Tomcat 日志页、切换版本、缺失、轮转与清空保护"
@@ -454,9 +456,9 @@
       "docs/v1/evidence/macos/tomcat.md"
     ],
     "parity": {
-      "actual": "单页打开 logs/catalina.out，保留后端访问日志",
+      "actual": "单页读取当前 base 的 catalina.out，保留定位、刷新、清空确认和文件身份保护，权限恢复后自动重读",
       "open": [
-        "轮转、清空与定位、缺失/权限失败、共享工具顺序"
+        "原版普通重读失败后显示空值与起点错误提示、自动恢复的差异尚未签结"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -483,7 +485,25 @@
     "assertions": {
       "tomcat.catalina-log.forward": "PASSED",
       "tomcat.catalina-log.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "起点额外分段和访问日志入口",
+        "resolution": "恢复单一 Catalina 日志，站点日志保留在站点抽屉"
+      },
+      {
+        "stage": "post",
+        "issue": "读取失败后展示和重读差异",
+        "status": "OPEN"
+      }
+    ]
   },
   {
     "id": "tomcat.site",
@@ -511,7 +531,12 @@
       "src/modules/Hosts/Module.tsx",
       "crates/modules/tomcat/src/site/publication.rs",
       "src/modules/Hosts/SystemHosts.tsx",
-      "src/modules/Tomcat/SiteRow.tsx"
+      "src/modules/Tomcat/SiteRow.tsx",
+      "ext/flyenv-native/src/tomcat.rs",
+      "ext/flyenv-native/src/lib.rs",
+      "crates/modules/tomcat/src/documents.rs",
+      "src/modules/Tomcat/contract.json",
+      "src/modules/Tomcat/Wire.ts"
     ],
     "depends": [
       "Host/Tomcat 表单与列表、日志链接、证书、启动时同步及重启"
@@ -531,7 +556,7 @@
     "parity": {
       "actual": "提交站点和受管配置后进入 hosts 合并预览，仅 sync 成功继续原代次重启；回环 HTTPS、WAR、Context、Rewrite、证书延迟清理",
       "open": [
-        "原版与 ID 隔离轮转日志差异，快捷编辑、跨类型重名、Finder、保存面板、系统 hosts 实写"
+        "自定义 Valve 日志前后缀、站点抽屉边界、证书切换、真实 hosts 未授权写入"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -591,7 +616,7 @@
     "parity": {
       "actual": "MCP HTTP 按安装定位七配置和 Catalina，启动组支持绑定版本的冷启动及换版",
       "open": [
-        "托盘、Onboarding、组控异常回收及 MCP 多安装消歧"
+        "Onboarding、组控异常回收、托盘启动和 MCP 多安装消歧"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",

@@ -3,9 +3,11 @@ import argparse
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import tempfile
+import time
 from urllib.parse import quote
 
 from native_window import live_window
@@ -21,6 +23,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--distributions", nargs=2, type=Path, required=True)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--tray", action="store_true", help="Hide the main window and stop the selected JVM through its tray switch")
+    parser.add_argument("--failure", action="store_true")
+    parser.add_argument("--config", action="store_true")
     args = parser.parse_args()
     out = args.screenshots_dir.resolve()
     out.mkdir(exist_ok=True, parents=True)
@@ -36,6 +41,14 @@ def main():
         visibility = home / "module-visibility.json"
         settings = json.loads(visibility.read_text())
         settings["showItem"].update({"tomcat": True, "startup-group": True, "node": False})
+        if args.tray:
+            inventory = Path(__file__).resolve().parents[2] / "docs/v1/INVENTORY.json"
+            for item in json.loads(inventory.read_text())["entries"]:
+                if item["id"].startswith("module.") and item["id"] != "module.tomcat":
+                    settings["showItem"][item["id"].split(".", 1)[1]] = False
+            helper = base / "tray.swift"
+            helper.write_text(Path(__file__).with_name("mongodb-tray.swift").read_text().replace(
+                "tray-service-mongodb", "tray-service-tomcat"))
         visibility.write_text(json.dumps(settings))
         env = application_environment(base, base / "fnm", base / "nvm")
         env["JAVA_HOME"] = os.environ["JAVA_HOME"]
@@ -54,12 +67,13 @@ def main():
             command = subprocess.check_output(["ps", "-p", pid, "-o", "command="], text=True)
             assert str(bins[i].parent.parent) in command and str(root) in command
             print("JSP", body, "PID", pid, "port", ports[i], flush=True)
+            return int(pid)
 
         def stopped(i):
             with socket.socket() as client:
                 assert client.connect_ex(("127.0.0.1", ports[i])) != 0
 
-        with live_window("App.tsx", home, env=env, startup_timeout=900,
+        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not args.tray,
                          reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step(press("nav-tomcat") + press("tab-service") + 'await app.waitFor("id:tomcat-base-directory")')
             with socket.socket() as first, socket.socket() as second:
@@ -76,6 +90,96 @@ def main():
                     jsp = profile / "webapps/ROOT/index.jsp"
                     jsp.parent.mkdir()
                     jsp.write_text(f"Group <%= {9+i} %>")
+            if args.config:
+                start = "service-start-" + keys[1]
+                stop = "service-stop-" + keys[1]
+                step(press(start) + f'await app.waitFor("id:{stop}",{{timeout:30000}})')
+                pid = check(1)
+                conf = root / "profiles/tomcat10/conf"
+                xml = conf / "server.xml"
+                web = (conf / "web.xml").read_bytes()
+                before = xml.stat().st_mtime_ns
+                step(press("tab-server") + 'await app.waitFor("id:tomcat-server-xml")\n'
+                     'await app.waitUntil(()=>app.enabled("id:config-save"))\n'
+                     'expect(app.enabled("id:config-default")).toBe(false)\n'
+                     + press("config-save") + 'await app.wait(1600)\nexpect(app.count("id:notice-success")).toBe(0)')
+                assert xml.stat().st_mtime_ns == before and check(1) == pid
+                old = ports[1]
+                with socket.socket() as free:
+                    free.bind(("127.0.0.1", 0))
+                    new = free.getsockname()[1]
+                edited = xml.read_text().replace(f'port="{old}"', f'port="{new}"')
+                assert edited != xml.read_text()
+                step('await app.paste("id:tomcat-server-xml",{text:" "})\nawait app.keyboard.press("mod+a")\n'
+                     + f'await app.paste("id:tomcat-server-xml",{{text:{json.dumps(edited)}}})\n'
+                     + press("config-save") + 'await app.waitFor("id:notice-success")\n'
+                     'expect(app.count("id:notice-success")).toBe(1)\n'
+                     + 'console.log("toast/next tab",JSON.stringify([app.layout("id:notice-success"),app.layout("id:tab-web")]))\n'
+                     + press("notice-close") + 'await app.wait(250)\n' + press("tab-web")
+                     + 'await app.waitFor("id:tomcat-web-xml",{timeout:15000})')
+                assert xml.read_text() == edited and (conf / "web.xml").read_bytes() == web
+                until = time.monotonic() + 35
+                while time.monotonic() < until:
+                    with socket.socket() as client:
+                        if not client.connect_ex(("127.0.0.1", new)):
+                            break
+                    time.sleep(.1)
+                stopped(1)
+                ports[1] = new
+                assert check(1) != pid
+                step(press("tab-service") + press(stop) + f'await app.waitFor("id:{start}",{{timeout:30000}})')
+                stopped(1)
+                print("PASS unchanged save skipped, saved new connector, automatic restart across tabs, JSP and release")
+                return
+            if args.failure:
+                start = "service-start-" + keys[1]
+                stop = "service-stop-" + keys[1]
+                with socket.socket() as occupied:
+                    occupied.bind(("127.0.0.1", ports[1]))
+                    occupied.listen()
+                    step(press(start) +
+                         'await app.waitUntil(()=>app.count("id:notice-error")+app.count("id:message-error")===1)\n'
+                         'const row=app.count("id:notice-error")?"notice":"message"\n'
+                         'console.log("occupied",row,app.accessibility("id:"+row+"-error").label)\n'
+                         'expect(Math.abs(app.layout("id:"+row+"-error").y-16)<1).toBe(true)\n'
+                         + f'await app.screenshot({json.dumps(str(out / "tomcat-occupied.png"))})\n'
+                         + 'await app.press("id:"+row+"-close")\nawait app.wait(1500)\n'
+                           'expect(app.count("id:notice-error")+app.count("id:message-error")).toBe(0)\n')
+                    assert occupied.getsockname()[1] == ports[1]
+                step(press(start) + f'await app.waitFor("id:{stop}",{{timeout:30000}})\n')
+                pid = check(1)
+                # check() matched both our distribution and the private profile on this listener.
+                os.kill(pid, signal.SIGTERM)
+                step(f'await app.waitFor("id:{start}",{{timeout:20000}})\n'
+                     + 'console.log("exit",app.texts().slice(-8),app.count("id:message-error"),app.count("id:notice-error"))\n'
+                     + f'await app.screenshot({json.dumps(str(out / "tomcat-exit.png"))})\n'
+                     + 'await app.wait(4500)\nexpect(app.count("id:message-error")+app.count("id:notice-error")).toBe(0)')
+                stopped(1)
+                step(press(start) + f'await app.waitFor("id:{stop}",{{timeout:30000}})')
+                assert check(1) != pid
+                step(press(stop) + f'await app.waitFor("id:{start}",{{timeout:30000}})')
+                stopped(1)
+                print("PASS port conflict, retry, external JVM shutdown, retry and explicit stop")
+                return
+            if args.tray:
+                rows = [line.split(None, 2) for line in subprocess.check_output(
+                    ["ps", "-axo", "pid=,ppid=,command="], text=True).splitlines() if len(line.split(None, 2)) == 3]
+                runner, = [p for p, parent, cmd in rows if parent == str(os.getpid()) and "nsh run App.tsx" in cmd]
+                host, = [p for p, parent, cmd in rows if parent == runner and "/nsh-app-flyenv-native-macos-host --dev-server " in cmd]
+                step(press("switch-tomcat") + f'await app.waitFor("id:service-stop-{keys[1]}",{{timeout:25000}})\n'
+                     'const main=app.window("main")\nawait main.pressClose()\n'
+                     'await app.waitUntil(()=>main.state()?.visible===false)')
+                check(1)
+                subprocess.run(["swift", helper, host], check=True, timeout=45)
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    with socket.socket() as client:
+                        if client.connect_ex(("127.0.0.1", ports[1])) != 0:
+                            break
+                    time.sleep(0.2)
+                stopped(1)
+                print("Hidden window Tomcat tray stop verified")
+                return
             enter = top + press("nav-startup-group")
             step(enter + press("group-add") + 'await app.waitFor("id:group-name",{timeout:20000})\nawait app.type("id:group-name","Tomcat tests")\n' + press("group-next"))
             step(press("group-module-tomcat") + press("group-candidate-tomcat-" + keys[0])

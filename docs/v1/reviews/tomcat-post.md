@@ -111,3 +111,35 @@ tomcat-independent-post 复核 12839597 后工作区更新及主审 unit8、site
 - 共享扩展 L1。原方案向 ext/flyenv-native/src/lib.rs 新增 Tomcat 保存方法。复核 JSON 转换原 7aff9358 的两条证据仍在，排除新增 14 行后扩展字节与 45e8aaa5 一致。试算更新唯一既有 JsonParse 摘要后，默认检查还要求 B64F4、B64F5、QR4、image-compress.preview、tool.SSLMake.SSL2 和 tool.SSLMake.SSL5 绑定独立计划。未据此补签其他工具。原 JsonParse 后审已恢复起点内容。
 
 **第 11 轮之后的修订。** 复核 ext/flyenv-native/src/lib.rs 和 ohmyrust-post.md 均与 45e8aaa5 无差异，默认 python3 scripts/check-migration.py 退出 0。SiteRow 改在打开保存面板前取得 300 像素 PNG，去掉数据前缀交给已有 exportBase64File。该接口由原生面板选择路径，取消时返回 false，保存成功后定位。建议文件名为 base64.bin，与原版按网址建议 PNG 名称有差异，面板打开后未再次确认站点修订。xml.rs 改为在受管 AccessLogValve 原节点仅替换或补入 directory，保留其他属性和子节点。自定义 prefix 或 suffix 与固定读日志规则可能不匹配。上述最后两处变更仅作源码复核，不复用之前的运行证据判定已验。未签完整通过。
+
+## 2026-12-24 增量复核 · 缓存、原生面板和文档
+
+tomcat-independent-post（/root/post）核对 7d2e3507..c806f7bb、当前 Module.tsx、实窗驱动及原版 renderer 夹具。下列记录取自主执行者的 /tmp/tomcat-goal.ArlO5c，独立检查源码、回执及截图，未另行构建。uiResults 的早期非零轮次保留。configPanel3、quickRun3、documentsZh3、documentsEn4、panelRun3 均退出 0，所列开发宿主 SHA256 前缀 3aef5957cf70。托盘另取 cea01703d346，未把各次运行拼为同一进程。
+
+### tomcat.catalina-log 单项意见
+
+**认可 macOS 单页实现和下列已验路径。权限失败的展示差异仍单列，暂不签结。**
+
+- 原版 c39c72df 的 Tomcat/Logs.vue 以当前 base 的 logs/catalina.out 绑定一个 LogVM。当前 Module.tsx 只挂 server.log，VersionDocuments 取 consoleLog，documents.rs 根据选中实例解析文件。后端 access 独立保留。核对 verify-tomcat.py 与[既有双向记录](../evidence/macos/tomcat.md)，两版 JSP 后有 Catalina 正文，无访问日志分段或编辑器，磁盘保留 GET。新实窗用隔离文件注入轮转，不冒充两版 JVM 复跑。
+- documentsEn4 和 documentsZh3 显示缺失时禁用，创建后自动加载，改名并重建后只见 second Catalina record。英文轮手动刷新并定位，Swift AX 核对 Finder 选中路径，取消保留、确认清空。两轮旧文件与访问日志见证字节未变。目检 extended 下 en-missing、中英 rotated、zh-CN-denied 和 empty。左侧定位、清空，右侧搜索、刷新，与[文件工具旧后审](file-tools-post.md)所记用户对模块统一图标组的要求一致。未另点搜索，旧授权只涉及工具栏。
+- logResume 1/1。超过 2 MiB 尾读、追加增量、轮转重置、旧 ID 清空拒绝、切换版本后错目标拒绝、切回正确 ID 清零、符号链接读写拒绝并保留目标。web.xml 外部修改拒绝覆盖，重读后提交，server.xml 修订不变。
+- documentsZh3 的 000 权限出现顶部唯一通知和正文错误，禁用清空。关闭通知后无第二条任务消息，恢复 0400 后可读，确认清空报错且原文仍在。恢复 0600 后追加、截短均反映到界面。权限切换由测试执行。
+- 核实原版 Log/setup.ts:65–81 读失败调用 Tool/index.ts 的 readFileByRoot。固定提交 src/fork/Fn.ts:310–319 对非 Windows 的普通日志仍用 @shared/fs-extra 转出的 node:fs/promises.readFile，仅系统 hosts 另走专用读取。清空写失败在 macOS 直接报错。**没有发现 macOS Catalina 自动提权依据。** 原版二次读取后取 res?.data ?? ''，Rust 保留起点共享错误提示、轮询恢复和身份保护。不能据函数名推导提权要求，也不能把用户未回复当作对差异的批准。
+
+### 其他增量及限制
+
+- cacheFinal 1/1。原版 Tomcat/index.ts 的 server/cache/static-tomcat-版本.tar.gz 按默认 profile 读取，受管 staging 写临时副本，源指纹及文件身份、缓存目录身份复核，发布不覆盖。有效旧包网络 0，破损包回退 14815539 字节，旧字节均保留。符号链接未用，网络收到 131072 字节后取消，再用私有缓存重试为 0。未测复制中取消。原先在 cache 内创建临时目录的方案已撤回，公用 staging 若被外部替换，按路径清理的风险未由此测试排除。scanT 1/1，冷暖均 3 个有效，损坏 jar 后 2 个有效和 1 个错误，修复后恢复 3 个。
+- siteResume 1/1。按[用户决定](../approvals/module.tomcat-site-log.json)核实站点 ID 隔离及默认日期轮转，排除 9999-02-29 和其他目录同名文件，旧游标拒清，新游标只清最新文件。自定义 Valve 命名仍未覆盖。quickRun3 双击编辑后与 PHP 的 other.test 同名，恢复原行，未弹 Hosts 预览，登记字节与修改时间不变。与 ListTable.vue 的全类型快编比较对应，Edit.vue 只筛 Tomcat。
+- panelRun3 实窗 61028 与 site-qr 图对应。两次取消后目标目录仅有见证文件，确认得到 drawer.test:61027.png，300×300，解码为 http://drawer.test:61027，Finder 选中且登记字节未改。单根原生注册增加独立 TomcatPanel，图像来自站点 ID 和 revision，网址只供建议名，覆盖前轮 base64.bin 差异。面板停留期间再修改站点、拒写和覆盖未测。trayRun 隐藏主窗仍取得 Group 10，托盘停止后端口 60625 释放。
+- configPanel3 对 server.xml 分别两次取消打开及保存，导入后导出草稿、载入默认再导出，apache-custom.conf 逐字节匹配，源和两份配置未改。Module.tsx 给两个 XML 页共同传 apache.conf，export_config 拼接 -custom 并由系统追加扩展名，对应原版 Conf/setup.ts:206。未重复验证 web.xml 面板。
+- 原版夹具改为按 Fn.ts:406 的 fetchPathByBin 展示安装根，PATH 仍匹配 bin。originalFixed 与 framesFinal（61093，两段通过）对照 1200、1440 展开和 800 折叠截图。两行版本、七列、主版本环境标记与右侧操作位置对应，1440 可见完整安装根，窄窗路径省略。keepColumns 保留窄窗列，实窗滚动断言 Alias 移动而 Service、Action 偏移不足 2 点。原版夹具侧栏仅一个模块，原生为完整侧栏，base 路径、编辑图标有差异，不作像素一致结论。
+
+本轮仅认可上述观测，不替代权限差异决策、其他待验项及整目标验收。
+
+### 2026-12-24 运行中保存与启动失败补验
+
+/root/post 对照 verify-tomcat-consumers.py、[实测记录](../evidence/macos/tomcat.md)、两张失败截图和同一临时根的 uiResults。宿主摘要前缀 3aef5957cf70，未重跑。
+
+- failedService 退出 0。61166 被占时仅一条顶部错误，关闭 1.5 秒后未见重弹。释放后 PID 11448 返回 Group 10。核对监听进程发行目录和临时 profile 后发送 TERM，页面底部显示退出 143，两类消息计数均为零。重试 PID 11601 返回同一 JSP，显式停止释放端口。退出提示语义仍待核。
+- runningConfig 首轮等待 web.xml 5 秒超时，退出 1。runningConfig2 退出 0。未改保存后 1.6 秒检查 mtime 未变，12899/61264 仍服务。改连接器后通知范围覆盖 web.xml 标签，关闭后切页成功，未证明这是首次超时的唯一原因。server.xml 与草稿一致，web.xml 字节不变，旧端口关闭，13008/61272 返回 Group 10，停止后释放。未验证连续编辑或重启失败。
+- 两段与原始观测相符。清单中 tomcat.catalina-log 记 IMPLEMENTED，权限错误展示差异为 OPEN，符合上次限定意见。上述补验不构成整目标签结。

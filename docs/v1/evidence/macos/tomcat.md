@@ -98,3 +98,24 @@ PARITY module.tomcat tomcat.consumers tomcat.consumers.reverse 45e8aaa58f57d3ab2
 - `FLYENV_TOMCAT_ARCHIVE=TOMCAT10_ARCHIVE cargo test --locked -p flyenv-tomcat --test legacy_cache -- --ignored --exact cache_copy_and_retry --nocapture` 退出 0。隔离 HOME、FLYENV_DATA_ROOT 及目录列表夹具。完好缓存接收 0 字节，损坏缓存重新接收 14,815,539 字节，原文件不变。符号链接未用作旧缓存，收到真实 131,072 字节时拒绝重复安装并取消，私有归档未发布、安装目录为空。放入已校验归档后重试接收 0 字节并安装。未测复制中途取消。
 - 以上方 foreground 命令增加 `--exact discovery_rechecks_changed_jar_and_deduplicates_path`，退出 0。子进程 PATH 首位软链与自定义目录重复仍仅一行，显示 tc9 别名，10 排在 9 前。两发行加副本首次探测 591.83 ms，再次 65.20 ms。损坏副本 JAR 后两行有效、一个 version 错误，134.31 ms。换成 9 的 JAR 后识别新版本，152.20 ms。单次观测，不代表登录环境或性能承诺。
 - 同一命令增加 `--exact selected_documents_reject_stale_edits_and_rotated_cursors`，退出 0。外改 web.xml 后拒绝陈旧保存，重读后保存，server.xml 版本未变。Catalina 缺失、长内容、追加、换文件、切版本、清空及越界软链均核对实际文件。旧游标和另一版本不能清空当前文件。
+
+## 站点、面板与行操作 · 2026-12-24
+
+Tomcat 站点变更 c806f7bb，表格与配置 6e92ee02。开发宿主 App.tsx，NSH 拒绝热重载，以下正式窗口各用独立临时根及 JDK21。除单列的托盘用例外，最终窗口宿主 SHA-256 3aef5957cf7056bd9e2da2e58ec6d6903f8e51056ea73d942eacac8b634bbd0b。UI 脚本均传 `--screenshots-dir OUTPUT`。发行目录用上述 TOMCAT9 和 TOMCAT10。
+
+- `JAVA_HOME=JDK21 FLYENV_TEST_TOMCAT=TOMCAT10 cargo test --locked -p flyenv-application --test tomcat_sites -- --ignored --nocapture` 退出 0。用户选择读取[最新实际站点日志](../../approvals/module.tomcat-site-log.json)。固定站点 ID，排除同名异站和不成立的 9999-02-29，新轮转使旧游标清空失败，新游标只清当前文件。默认命名外，手写 Valve 的自定义前后缀和日期格式尚未覆盖。站点读取和写回的同一份快照增加 otherNames，完整编辑表单不扩大重名限制。
+- `python3 -B tests/ui/verify-tomcat-sites.py --distribution TOMCAT10 --quick` 通过。先进入站点模块创建归属再放入 PHP 行，避免测试夹具触发已有目录保护。补上备注定位标识后双击原生行，将域名改成 PHP 已占用的 other.test，回退到原网址，文件内容、mtime 不变，不触发 hosts 预览。
+- 同脚本 `--qr-panel` 通过。保留原生路径选择，取消两次，确认生成 drawer.test:61027.png。核对 300×300、Vision 解码网址、登记文件不变。原 Finder 驱动遍历多个重复的 AX 子树超时。独立临时文件确认 Finder 使用 AXTextField 的选中项 URL，改为只遍历同标题窗口的 AXChildren 并核对规范化完整路径，实测定位正确。系统 hosts 仅预览关闭。
+- `python3 -B tests/ui/verify-tomcat-consumers.py --distributions TOMCAT9 TOMCAT10 --tray` 退出 0，宿主 cea01703d3466f4f2942047a43700cb9c54fc2895b0ac1c848a1d002a046be26。侧栏启 10、隐藏主窗后仍返回 Group 10，PID 2253 端口 60625。限定测试进程托盘停机，端口关闭。后续仅改保存面板注释、配置建议名和表格列，不改托盘和服务路由。
+- 同脚本 `--failure` 通过。占用 61166 出现一次[顶部报错](tomcat/tomcat-occupied.png)，手动关闭后未重弹。重试真实 JVM 11448 返回 Group 10。确认监听 PID、测试发行和临时 profile 后发送 TERM，[页面显示退出 143](tomcat/tomcat-exit.png)，无消息副本。重试 JVM 11601 和同一 JSP，再从行内停机，端口释放。意外退出目前在表下显示，通知语义未签收。
+
+## 配置、日志与布局 · 2026-12-24
+
+`python3 -B tests/ui/verify-tomcat-documents.py --distributions TOMCAT9 TOMCAT10 --screenshots-dir OUTPUT` 按下列选项运行。
+
+- `--panels` 实测缺省发行没有 .default，不应据此期待按钮启用。临时放置 server.xml.default，再各取消两次打开和保存，真实导入后另存草稿，[载入默认](tomcat/tomcat-en-default.png)再另存。原版 Tomcat/Config.vue 的 file-ext 为 conf，Conf/setup.ts 建议 apache-custom.conf。修复按 XML 文件名推导建议名的差异后，两份输出逐字节相符，原输入、server.xml 的 mtime 和内容、web.xml 内容未改。未重复操作 web.xml 的系统面板。
+- `--locale en` 通过。缺失时定位、刷新、清空禁用，创建后显示，改名重建后[只见新内容](tomcat/tomcat-en-rotated.png)。刷新后定位，Finder 实选 catalina.out，取消保留、确认清空，旧日志及访问文件未变。首版驱动把 Swift 的 /tmp 与 Python 的 /private/tmp 当成不同目录，改为比较规范化 URL。切换驱动期间一次旧 Python 进程导入失败的结果作废。
+- `--locale zh-CN` 通过。用公共文件错误 notice 行与中文确认按钮重测。[读拒绝](tomcat/tomcat-zh-CN-denied.png)时一个顶部错误，无第二消息，禁用清空。关闭后两次轮询未重弹。恢复为只读时自动重读，确认清空报错、原文不变。恢复可写后追加中文，截断为[空文件](tomcat/tomcat-zh-CN-empty.png)仍可操作。原版 Log/setup.ts 的 readFileByRoot 在 Fn.ts:310 对 macOS 非 hosts 文件只做普通读取，未提权。Rust 继承明确显示错误和恢复重读，原版重试失败显示空值。保留清空确认与身份检查。[原有搜索刷新授权](../../reviews/file-tools-post.md)适用于共享日志工具组。
+- `--frames` 及 `python3 tests/parity/verify-original-renderer.py --views tomcat --screenshots-dir OUTPUT` 退出 0。修复原版夹具误将 bin 目录当安装根，按 Version.ts 和 Fn.fetchPathByBin 去掉末尾 bin，环境匹配仍用 bin。修前 Rust 窄窗丢失备注、环境与别名，路径有裁切。仅 Tomcat 开启 keepColumns。新 [800](tomcat/tomcat-en-folded-800.png)、[1200](tomcat/tomcat-en-expanded-1200.png)、[1440](tomcat/tomcat-en-expanded-1440.png) 与原版同尺寸停止态五标签七列，两行顺序一致。英文及[中文深色](tomcat/tomcat-zh-CN-service-800.png)核对[滚动](tomcat/tomcat-en-scroll.png)时 Alias 移动超过 20 点，Service 和 Action 偏移小于 2 点。原版仅夹具侧栏，路径、阴影和目录编辑图标仍不同。
+- `python3 scripts/check-wire.py --write --self-test` 匹配 82 个 DTO 或枚举、613 个模块方法。架构 self-test 与 runtime 通过，Tomcat Clippy 通过。nsh check 新增 TomcatPanel 声明，补方法注释后无该警告。宿主共享层仅新增声明和注册，[七项 L2 复核](tomcat-native-impact.md)保留既有实测，不作独立模块迁移。
+- `python3 -B tests/ui/verify-tomcat-consumers.py --distributions TOMCAT9 TOMCAT10 --screenshots-dir OUTPUT --config` 退出 0。运行中不改内容点击保存，文件 mtime 未变，等待 1.6 秒后 PID 12899 端口 61264 仍返回 Group 10，默认文件不存在时恢复按钮禁用。首次保存后直接点 web.xml 未切页。增加布局观测，成功通知范围 x180–1020、y16–80 覆盖 web.xml 标签，关闭通知再切页成功。新 server.xml 已落盘，web.xml 未变，原端口关闭，PID 13008 端口 61272 返回相同 JSP，显式停止释放端口。未证明精确到毫秒的调度、连续编辑或重启失败次数。
