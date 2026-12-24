@@ -19,6 +19,25 @@ def press(key):
             f'await app.press("id:{key}")\n')
 
 
+def check_running_icon(path):
+    # Same 1200x800 light fixture as the Vue reference. Only Tomcat runs.
+    # Ignore the row's vertical position, the switch and all text.
+    raw = subprocess.check_output(["magick", str(path), "-resize", "2400x1600",
+                                   "-crop", "78x1440+50+160", "+repage", "-depth", "8", "rgb:-"])
+    if len(raw) != 78 * 1440 * 3:
+        raise AssertionError("Expected the full 1200x800 window")
+    points = [(i % 78, i // 78) for i, (r, g, b) in enumerate(zip(raw[::3], raw[1::3], raw[2::3]))
+              if g > 115 and g > r + 35 and g > b + 22]
+    if not points:
+        raise AssertionError("Missing running Tomcat icon")
+    xs, ys = zip(*points)
+    width, height = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+    print(f"Tomcat running icon at 2x: {width}x{height}")
+    # aside.vue uses 30pt with 5pt padding. Vue paints 40x29 at 2x.
+    if abs(width - 40) > 2 or abs(height - 29) > 2:
+        raise AssertionError(f"Expected 40x29 ±2px, got {width}x{height}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--distributions", nargs=2, type=Path, required=True)
@@ -115,6 +134,7 @@ def main():
                     step('await app.waitUntil(()=>String(app.accessibility("id:switch-tomcat")?.checked)==="true")\n'
                          + capture("running"))
                     pid = check(1)
+                    check_running_icon(out / "tomcat-nav-running.png")
                     key = keys[1]
                     step(press("details-" + key)
                          + f'await app.waitFor("id:command-path-{key}")\n'

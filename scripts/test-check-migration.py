@@ -230,6 +230,7 @@ class AcceptanceTests(unittest.TestCase):
         for name, groups in [
             ("apache", {"config", "files", "panels", "terminal", "cache", "wire", "interaction"}),
             ("mailpit", {"files", "panels", "terminal", "interaction", "cache", "wire"}),
+            ("tomcat", {"interaction", "files", "panels", "terminal", "cache", "wire", "drawer", "dependency"}),
             ("zig", {"static", "project"}),
             ("golang", {"static", "project"}),
             ("nginx", {"static", "terminal", "packages"}),
@@ -246,7 +247,12 @@ class AcceptanceTests(unittest.TestCase):
             plan = gate.acceptance.plan(gate.ROOT, entry)
             with self.subTest(name=name):
                 self.assertTrue(groups <= set(plan["required"]))
+                if name == "tomcat":
+                    self.assertIn("TerminalProviders", plan["probes"])
+                    self.assertIn("files.collision", plan["checks"])
+                    self.assertTrue({"database", "sql", "project"}.isdisjoint(plan["required"]))
                 if name == "apache":
+                    self.assertTrue({"drawer", "dependency"}.isdisjoint(plan["required"]))
                     self.assertIn("TerminalProviders", plan["probes"])
                     self.assertNotIn("static", plan["required"])
                 if name == "mailpit":
@@ -259,6 +265,17 @@ class AcceptanceTests(unittest.TestCase):
                     self.assertNotIn("ServiceTable", plan["probes"])
         with self.assertRaisesRegex(ValueError, "duplicate"):
             json.loads('{"failure":1,"failure":2}', object_pairs_hook=gate.acceptance.read_unique)
+
+    def test_tomcat_cannot_exclude_indirect_consumers(self):
+        catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
+        entry = gate.acceptance.target_entry(catalog, "module.tomcat")
+        # Reject false N/A before consulting probe receipts or signed evidence.
+        for group in ("interaction", "files", "panels", "terminal", "cache", "wire", "drawer", "dependency"):
+            self.write(gate.acceptance.DIRECTORY / "module.tomcat.json", json.dumps({
+                "target": entry["id"], "excluded": {group: "absent from the module manifest"}
+            }))
+            with self.subTest(group=group), self.assertRaisesRegex(ValueError, "mandatory group excluded"):
+                gate.acceptance.check_target(self.root, entry, [], gate.artifact)
 
     def test_omitted_unreviewed_or_unrelated(self):
         self.audit(self.report)

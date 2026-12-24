@@ -108,10 +108,14 @@ def required_groups(root, entry):
         }.get(key, set()))
     if kind != "module":
         return groups
-    # Both use file panels, terminal sessions and a version cache through
+    # These services use file panels, terminal sessions and a version cache through
     # shared controllers that are not separate manifest capabilities.
-    if key in {"mailpit", "apache"}:
+    if key in {"mailpit", "apache", "tomcat"}:
         groups.update({"interaction", "files", "panels", "terminal", "cache", "wire"})
+    # Tomcat projects live under Hosts. A cold group start needs a JDK
+    # even when the user never visits the Java module.
+    if key == "tomcat":
+        groups.update({"drawer", "dependency"})
     if key in {"mysql", "mariadb", "mongodb", "postgresql"}:
         groups.add("dependency")
     if key in {"mysql", "mariadb"}:

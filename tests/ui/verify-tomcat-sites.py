@@ -81,9 +81,15 @@ def main():
                      + click("tc-tree-1") + 'await app.waitUntil(()=>!app.count("id:tc-menu-2"))\n'
                      'expect(app.count("id:tc-menu-3")).toBe(1)\n' + shot("fold")
                      + click("tc-tree-1") + 'await app.waitFor("id:tc-menu-2")\n'
+                     'expect(app.layout("id:tc-mark-1").x).toBe(app.layout("id:tc-mark-2").x)\n'
+                     'const copies=()=>app.texts().filter(t=>t==="Comment-base.test").length\n'
+                     'expect(copies()).toBe(1)\n'
                      'await app.hover("id:tc-mark-1")\nawait app.wait(1200)\n' + shot("remark")
+                     + 'expect(copies()).toBe(2)\n'
                      + click("tc-menu-3") + click("tc-sort-3") + click("tc-sticky")
                      + 'await app.wait(450)\n' + shot("sort")
+                     + 'expect(app.texts().includes("Sticky")).toBe(true)\n'
+                     + 'expect(app.layout("id:tc-menu-3").y<app.layout("id:tc-menu-1").y).toBe(true)\n'
                      + click("tc-popup-close") + 'await app.wait(800)\n'
                      'expect(app.layout("id:tc-menu-3").y<app.layout("id:tc-menu-1").y).toBe(true)\n'
                      + shot("sticky"))
@@ -123,10 +129,13 @@ def main():
                 assert secure != port
                 step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
                      + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
-                     + fill("http", port) + click("tc-ssl") + fill("https", secure)
+                     + fill("http", port)
+                     + 'expect(app.texts().includes("Automatic SSL")).toBe(false)\n'
+                     + click("tc-ssl") + fill("https", secure)
                      + click("tc-save")
                      + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("Missing Tomcat certificate or key")))\n'
                      + shot("missing-key")
+                     + 'for(const label of ["Rewrite","SSL","Automatic SSL"]) expect(app.texts().includes(label)).toBe(true)\n'
                      + 'expect(app.count("id:hosts-mergedFile")).toBe(0)\n'
                      + click("tc-auto") + 'await app.waitUntil(()=>!app.count("id:tc-cert"))\n'
                      + 'await app.setViewport(800,600)\nawait app.wait(500)\n'
