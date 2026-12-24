@@ -84,6 +84,10 @@ export interface GroupProject {
   path: string
   label: string
   port: number
+  terminalRevision?: string
+}
+export interface GroupProjectsQuery {
+  includeTerminalRevision?: boolean
 }
 export type ProjectPhase = "stopped" | "starting" | "running" | "stopping" | "error"
 export interface ProjectRunState {
@@ -105,7 +109,7 @@ export interface ProjectFiles {
 }
 export interface Operations {
   projectFiles: { args: ProjectId; result: ProjectFiles }
-  groupProjects: { args: NoArgs; result: GroupProject[] }
+  groupProjects: { args: GroupProjectsQuery; result: GroupProject[] }
   projectStatuses: { args: NoArgs; result: ProjectRunState[] }
   projectTerminal: { args: ProjectTerminal; result: boolean }
   projectStart: { args: ProjectAction; result: ProjectRunState }

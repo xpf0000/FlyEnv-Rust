@@ -64,11 +64,11 @@ export class ProjectRuns extends ProcessRuns {
     else this.report(this.rowError(id) || path)
   }
 
-  toggleGroup(items: LanguageProject[]) {
+  toggleGroup(items: LanguageProject[], terminalStart?: (item: LanguageProject) => Promise<void>) {
     const stopping = items.some(item => item.isService && this.owned(item.id))
-    return this.runGroup(items, stopping ? "stop" : "start")
+    return this.runGroup(items, stopping ? "stop" : "start", terminalStart)
   }
-  async runGroup(items: LanguageProject[], action: "start" | "stop") {
+  async runGroup(items: LanguageProject[], action: "start" | "stop", terminalStart?: (item: LanguageProject) => Promise<void>) {
     if (this.groupBusy() || this.anyDispatch() || !this.current()) return false
     const services = items.filter((item) => item.isService)
     const stopping = action === "stop"
@@ -79,14 +79,16 @@ export class ProjectRuns extends ProcessRuns {
       if (item.projectPort > 0) seen.add(item.projectPort)
       return true
     })
-    const results = await Promise.all(
-      targets.map((item) => this.run(item.id, action, item.path)),
-    )
-    if (this.current()) {
-      const failed = targets.find((_, i) => !results[i])
-      if (failed) this.report(this.rowError(failed.id) || failed.path)
-      return !failed
-    }
+    const results = await Promise.allSettled(targets.map(async (item) => {
+      if (!stopping && terminalStart && item.isSudo) return terminalStart(item)
+      if (!await this.run(item.id, action, item.path))
+        throw new Error(this.rowError(item.id) || item.path)
+    }))
+    if (!this.current()) return false
+    const failed = results.find(result => result.status === "rejected")
+    if (!failed) return true
+    if (terminalStart) throw failed.reason
+    this.report(failed.reason instanceof Error ? failed.reason.message : String(failed.reason))
     return false
   }
 }

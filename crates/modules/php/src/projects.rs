@@ -106,6 +106,9 @@ impl ProjectRuntime for PhpModule {
     fn interactive_sudo(&self) -> bool {
         true
     }
+    fn interactive_sudo_in_groups(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]
@@ -216,7 +219,15 @@ mod tests {
                 .invoke(body)
         };
         let list: Value = serde_json::from_str(&invoke("projects", "{}")?).unwrap();
-        let args = json!({"id": "site", "revision": list["revision"]});
+        let old_members: Value = serde_json::from_str(&invoke("groupProjects", "{}")?).unwrap();
+        assert!(old_members[0].get("terminalRevision").is_none());
+        let members: Value = serde_json::from_str(&invoke(
+            "groupProjects",
+            r#"{"includeTerminalRevision":true}"#,
+        )?)
+        .unwrap();
+        assert_eq!(members[0]["terminalRevision"], list["revision"]);
+        let args = json!({"id": members[0]["id"], "revision": members[0]["terminalRevision"]});
         assert_eq!(invoke("projectTerminal", &args.to_string())?, "true");
         assert!(dispatched.get());
         let statuses: Value = serde_json::from_str(&invoke("projectStatuses", "{}")?).unwrap();

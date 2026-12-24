@@ -1,5 +1,17 @@
 import { expect, open, test } from "nsh/test"
 
+test("PHP manual group dispatch preserves managed sibling and startup intent", async () => {
+  const app = await open("./PhpProjectsProbe.tsx", { platform: "macos", width: 1200, height: 800 })
+  await app.press("id:verify-groups")
+  await app.waitFor("text:PHP group dispatch verified")
+})
+
+test("PHP manual group uses the earlier ordinary project for a shared port", async () => {
+  const app = await open("./PhpProjectsProbe.tsx", { platform: "macos", width: 1200, height: 800 })
+  await app.press("id:verify-reverse-order")
+  await app.waitFor("text:PHP reverse order verified")
+})
+
 const screenshots = ""
 for (const mode of ["en", "zh"]) {
   test("PHP projects use the CLI in both editors in " + mode, async () => {

@@ -156,11 +156,20 @@ struct ProjectAction {
     expected_path: Option<PathBuf>,
 }
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct GroupProject {
     id: String,
     path: PathBuf,
     label: String,
     port: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    terminal_revision: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct GroupProjectsQuery {
+    #[serde(default)]
+    include_terminal_revision: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -315,6 +324,10 @@ pub trait ProjectRuntime {
     }
     #[cfg(unix)]
     fn interactive_sudo(&self) -> bool {
+        false
+    }
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo_in_groups(&self) -> bool {
         false
     }
     fn save_project_config(
@@ -694,13 +707,19 @@ impl LanguageProjects {
                 open(self.open_command(runtime, request)?)?;
                 Ok(true)
             }),
-            ModuleOperation::new("groupProjects", |_: NoArgs| {
+            ModuleOperation::new("groupProjects", |query: GroupProjectsQuery| {
                 let _guard = lock(&self.project_lock)?;
-                let rows = self
-                    .project_snapshot(&self.project_file()?)?
-                    .result()?
-                    .items;
-                Ok(rows
+                let snapshot = self.project_snapshot(&self.project_file()?)?.result()?;
+                #[cfg(target_os = "macos")]
+                let include_terminal_revision =
+                    query.include_terminal_revision && runtime.interactive_sudo_in_groups();
+                #[cfg(not(target_os = "macos"))]
+                let include_terminal_revision = {
+                    let _ = query.include_terminal_revision;
+                    false
+                };
+                Ok(snapshot
+                    .items
                     .into_iter()
                     .filter(|p| p.is_service && p.path.is_dir())
                     .map(|p| GroupProject {
@@ -708,6 +727,8 @@ impl LanguageProjects {
                         path: p.path,
                         label: p.comment,
                         port: p.project_port,
+                        terminal_revision: (include_terminal_revision && p.is_sudo)
+                            .then(|| snapshot.revision.clone()),
                     })
                     .collect::<Vec<_>>())
             }),

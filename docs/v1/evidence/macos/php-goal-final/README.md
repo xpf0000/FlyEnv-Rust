@@ -24,3 +24,16 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 | PHPJ.sudo.terminal | `python3 -B tests/ui/verify-php-terminal-sudo.py` 退出 0。经用户同意，从正式 PHP 项目行启用并启动 sudo，真实 Terminal 命令只在临时项目目录写入回执。内容为 `0`，文件属主 UID 为 0。后台拒绝由既有 Rust 回归覆盖。 |
 
 本轮托盘证据覆盖现代托盘的一条普通 PHP 项目停服。目录面板证据覆盖 PHP 项目编辑器选目录与取消。经典托盘、多项目组合、创建项目向导的目录面板和 Finder 仍待核。
+
+## 2026-12-25 PHP 分组派发
+
+增量起点 `c15a293f9f37b77100693e442d451616193db296`。环境为 macOS arm64、NSH 开发宿主和 Rust 1.100.1。生产代码使用 PHP 工作区保存的项目修订，命名组通过 `groupProjects` 取得同一修订。
+
+| 命令 | 结果 |
+| --- | --- |
+| `nsh test tests/ui/PhpProjects.test.tsx --target macos` | 4 项通过。AppKit 夹具核对全局开关经 `Power.toggle` 进入 PHP，两种同端口排列只启动前项，独立普通项目继续启动并可定向停止。命名组得到 `failed,not-run` 或 `failed,started`，分别对应继续策略的两种设置。后台 sudo 返回失败，Terminal 拒绝只显示一次有原因的反馈。中英文项目行继续通过。首次接入全局模型的测试遗漏了夹具服务声明，补齐后通过。 |
+| `cargo test --locked --offline -p flyenv-php --lib` | 36 项通过，4 项跳过。新断言验证 PHP 成员明确请求后才收到修订，派发一次，后台拒绝且无 PID。 |
+| `python3 -B scripts/check-wire.py --write --self-test` | 通过。保持现有 `groupProjects {}` 兼容，生成 PHP 新消费者的可选请求及回执字段。 |
+| `python3 -B tests/ui/verify-php-terminal-sudo.py --sidebar` | 首次实窗点击后等待 UID 超时。第二次加观测，正式窗口显示“已从终端执行，无法获取执行结果”，UID 文件仍未出现。两次退出 1。该证据确认侧栏派发回执，实际提权留待有交互时复测。 |
+
+两种托盘 PHP 项共用模块开关，实机的带 sudo 组合要分别记录。未完成项和后续入口见 [PHP 目标记录](../../../modules/module.php.md)。

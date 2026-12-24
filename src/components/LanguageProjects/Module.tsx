@@ -7,7 +7,7 @@ import { Projects, type HeaderAction, type RowAction } from "./Projects"
 import type { LaunchPresets } from "./ProjectEditor"
 import { ProjectRuns } from "./ProjectRuns"
 import { ProjectStore } from "./ProjectStore"
-import type { Operations, ProjectOpenTarget } from "./Wire"
+import type { LanguageProject, Operations, ProjectOpenTarget } from "./Wire"
 import { BackendError, type Installation, type InstallationIssue } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { ModuleDefinition } from "../../core/AppModules"
@@ -214,6 +214,16 @@ export function projectWorkspace(
     (id, revision) => client.specific("projectTerminal", {id, revision}),
   )
   const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
+  const dispatchGroupProject = async (id: string, revision: string) => {
+    if (await runs.terminal(id, revision))
+      throw new Error(t("languageProjects.dispatched"))
+    throw new Error(t("operationFailed"))
+  }
+  const terminalStart = (interactive: boolean) => {
+    const revision = projects.snapshot()?.revision
+    if (interactive && options.interactiveSudo && revision)
+      return (item: LanguageProject) => dispatchGroupProject(item.id, revision)
+  }
   // A startup group can start a service before the editor has read any rows.
   const hasRunning = () => runs.items().some(item => runs.owned(item.id))
   const dirty = signal(false)
@@ -241,9 +251,11 @@ export function projectWorkspace(
   )
   return {
     page,
-    groupControl: (action: "start" | "stop") => runs.runGroup(services(), action),
+    groupControl: (action: "start" | "stop", interactive: boolean) =>
+      runs.runGroup(services(), action, terminalStart(interactive)),
     startupTargets: async (): Promise<StartupTarget[]> => {
-      const [rows, ready] = await Promise.all([client.specific("groupProjects", {}), runs.refresh()])
+      const query = options.interactiveSudo ? { includeTerminalRevision: true } : {}
+      const [rows, ready] = await Promise.all([client.specific("groupProjects", query), runs.refresh()])
       if (!ready) throw new Error(runs.error())
       return rows.map(row => ({
         kind: "language-project", identity: row.id, path: row.path, label: row.label || row.path, port: row.port || undefined,
@@ -252,7 +264,9 @@ export function projectWorkspace(
           if (runs.busy(row.id) || phase === "starting" || phase === "stopping") return "executing"
           return phase === "running" ? "running" : "stopped"
         },
-        async run(action) {
+        async run(action, interactive) {
+          if (action === "start" && interactive && options.interactiveSudo && row.terminalRevision)
+            return dispatchGroupProject(row.id, row.terminalRevision)
           if (!await runs.run(row.id, action, row.path)) throw new Error(runs.rowError(row.id) || "Project operation failed")
         },
       }))
@@ -278,8 +292,10 @@ export function projectWorkspace(
               ? options.noServices ?? "languageProjects.noServices"
               : undefined,
       toggle: () => {
-        void runs.toggleGroup(services()).then(ok => {
+        void runs.toggleGroup(services(), terminalStart(true)).then(ok => {
           if (current() && ok) notify("success")
+        }).catch(error => {
+          if (current()) fail(error)
         })
       },
     },
