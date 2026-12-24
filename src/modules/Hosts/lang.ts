@@ -1,6 +1,8 @@
 import { registerMessages, t } from "../../lang"
 
 registerMessages("sites", {
+  phpProjects: ["PHP Projects", "PHP 项目"],
+  tomcatProjects: ["Tomcat Projects", "Tomcat 项目"],
   openHosts: ["Open Hosts", "打开 Hosts"],
   writerUnavailable: ["Hosts helper authorization is unavailable. You can still preview the file.", "Hosts 助手尚未获得授权，仍可预览系统文件。"],
   syncHosts: ["Apply site entries", "应用站点条目"],

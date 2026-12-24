@@ -35,6 +35,7 @@ export interface Draft {
   frankenphpHttpsTouched: boolean
 }
 interface PageProps {
+  selector?: () => import("nsh").JSX.Element
   snapshot?: SiteList
   draft?: Draft
   busy: boolean
@@ -144,7 +145,7 @@ export function Page(p: PageProps) {
   }
   return <View class={panel}>
     <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
-      <Text class="text-base font-semibold text-foreground">{text("title")}</Text>
+      {p.selector ? p.selector() : <Text class="text-base font-semibold text-foreground">{text("title")}</Text>}
       <View class="min-w-[140px] flex-1">
         <Field id="site-search" value={search()} placeholder={text("search")} onChange={search.set} />
       </View>

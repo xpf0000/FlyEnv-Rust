@@ -110,7 +110,11 @@ export function createTomcatModule(sessions: TerminalSessions) {
     const tabs = [
       {id: "service", title: () => t("service"), page: () =>
         <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} tools={() =>
-          <If when={!!list.current()} else={<Text class={font + " pl-4"}>CATALINA_BASE: {t("notSelected")}</Text>}>
+          <If when={!!list.current()} else={<View class="flex-row items-center gap-1 pl-4">
+            <Text class={font}>CATALINA_BASE: {t("notSelected")}</Text>
+            <IconButton name="edit" id="tomcat-choose" label={t("tomcat.choose")}
+              onPress={() => void FlyEnv.chooseConfigDirectory("").catch(fail)} />
+          </View>}>
             <Each of={list.current() ? [list.current()!] : []} key={row => row.bin}>
               {row => <BasePath bin={row().bin} load={load} />}
             </Each>

@@ -7,6 +7,7 @@ mod documents;
 mod packages;
 mod server_xml;
 mod service;
+pub mod site;
 pub use documents::Documents;
 
 use flyenv_core::{service::OwnedService, service_output, version_preferences};
@@ -44,6 +45,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 
 pub struct TomcatModule {
     packages: packages::Packages,
+    sites: Option<site::Source>,
     owner: ManagedDirectory,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
@@ -57,6 +59,11 @@ pub struct TomcatModule {
 }
 
 impl TomcatModule {
+    pub fn with_sites(mut self, sites: site::Source) -> Self {
+        self.sites = Some(sites);
+        self
+    }
+
     pub fn new(
         root: &Path,
         cache: Arc<VersionCache>,
@@ -66,6 +73,7 @@ impl TomcatModule {
         owner.mark_initialized()?;
         Ok(Self {
             packages: Default::default(),
+            sites: None,
             owner,
             environment,
             cache,
@@ -161,10 +169,12 @@ impl SoftwareModule for TomcatModule {
         struct Selected {
             bin: PathBuf,
         }
-        vec![ModuleOperation::new("documentTarget", |args: Selected| {
+        let mut operations = site::operations(self);
+        operations.push(ModuleOperation::new("documentTarget", |args: Selected| {
             let _files = lock(&self.files)?;
             self.documents(&args.bin)
-        })]
+        }));
+        operations
     }
 
     fn versions(&self) -> Option<&dyn VersionProvider> {

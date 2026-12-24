@@ -57,6 +57,7 @@ import { createSqlModules } from "../modules/MySQLFamily/Module"
 import { createFrankenPhpModule } from "../modules/FrankenPHP/Module"
 import { createCaddyModule, startFirstCaddySite } from "../modules/Caddy/Module"
 import { projectCreation } from "../modules/PHP/Create/Page"
+import { createTomcatSites } from "../modules/Tomcat/Sites"
 import { createHostsModule } from "../modules/Hosts/Module"
 import { createComposerTab } from "../modules/Composer/Module"
 import { createPhpModules } from "../modules/PHP/Module"
@@ -116,7 +117,11 @@ const hosts = createHostsModule(siteVersions, {
   refresh: () => {
     for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
   },
-}, platform.os === "macos" ? () => creator : undefined)
+}, platform.os === "macos" ? () => creator : undefined,
+  platform.os === "macos" ? () => createTomcatSites(
+    async () => { await modules.get("tomcat")?.initialize?.() },
+    () => modules.get("tomcat")?.tick?.(),
+  ) : undefined)
 const templates = platform.os === "macos" ? {
   node: createNodeTemplates(), python: createPythonTemplates(), golang: createGoTemplates(),
 } : undefined

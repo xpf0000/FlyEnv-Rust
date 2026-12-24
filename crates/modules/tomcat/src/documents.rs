@@ -25,7 +25,7 @@ const CONFIG_FILES: [&str; 10] = [
 const CATALINA_OUT: &str = "catalina.out";
 const MAX_FILE: u64 = 1024 * 1024;
 
-fn read_source(path: &Path, root: &Path) -> Result<String> {
+pub(super) fn read_source(path: &Path, root: &Path) -> Result<String> {
     let file = files::checked_private_file(path, root)?;
     if file.metadata()?.len() > MAX_FILE {
         return Err(Error::new(
@@ -36,7 +36,7 @@ fn read_source(path: &Path, root: &Path) -> Result<String> {
     Ok(fs::read_to_string(file)?)
 }
 
-fn write(path: &Path, text: &str) -> Result<()> {
+pub(super) fn write(path: &Path, text: &str) -> Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
     fs::File::options()
         .write(true)

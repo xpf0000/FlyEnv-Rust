@@ -20,3 +20,40 @@ cargo +1.100.1 test --locked -p flyenv-tomcat --test foreground -- --ignored --n
 ```
 
 初审未决项仍包括固定下载域名和三段版本过滤、旧缓存兼容、无选择时编辑入口、目录变更与延迟重启、旧日志清空、相对证书、多域 SNI、站点同步及同状态整窗对照。上述复测不覆盖这些分支，未作完整签结。
+
+## 增量后审 · 站点、Hosts 和 Homebrew
+
+2026-12-24，0962e780b1e519e984be14c73f32d5c0c7c69018 加工作区。核对前审固定原版、实际 Rust 和 TSX 调用、测试源码及主审保留在 `/tmp/tomcat-goal.ArlO5c/` 的运行证据。本段只读核查，未重跑系统写入。仍为 IN_PROGRESS。
+
+### tomcat.site 与 tomcat.consumers
+
+macOS 组合根注入 Hosts 项目选择器和 Tomcat 注册表。Sites.tsx 经 tomcat.ext.sites 和 saveSite 调用站点存储。store/tomcat.rs 在共享编辑锁内按整表 revision 复核，仅返回 type=tomcat 且无待复核标记的行。保存前用临时目录生成配置，启动时再写到该次运行快照。原版 ServerXML.ts、Site.ts 的持久化结果和陈旧标记清理未在选定 base 重现。查看或复制 base 下的 server.xml 无法得到实际运行的完整站点配置。
+
+siteTest 中 registered_hosts_share_http_and_sni_without_changing_manual_files 通过 1/1。核对 crates/application/tests/tomcat_sites.rs，第四站许可失败时原表字节不变，旧 revision 删除失败，新 revision 删除后重新加入。运行中编辑后能访问外部 WAR。alpha.test 和 beta.test 共用 HTTP、HTTPS 端口，以各自证书验证对应 JSP，外部 /mapped 和 /pretty 改写均返回 External。新增未标记 mapped.xml 后重启失败，旧站仍响应，手写文件和 host.json 保持不变。该测试使用 curl --resolve，未验证系统 hosts、默认无 SNI 证书、自动证书、保存时发生描述符冲突或真实站点抽屉操作。
+
+**未决风险**
+
+- site/xml.rs 的 host 和 secure 重建受管 Host、TLS Connector、SSLHostConfig，可能令原有额外属性及子节点在运行时失效。原版 Object.assign 会保留未涉及的项。应给已有受管节点加入 protocols、ciphers 和自定义 Host 属性，复核运行快照与实际协商结果。手写描述符冲突测试未覆盖这一分支。
+- 原版 TomcatSiteSaveOperation 先应用列表，再调用 handleWriteHosts，写入失败保留站点、警告并跳过重启。site/controller.rs 提交后直接对原运行代次 RestartSaved，返回后 UI 才更新。缺少按偏好走已有授权写入流程的结果，不能推断系统解析已生效。
+- store/tomcat.rs 每次自动签发传给 leaf 的 previous 均为 None，编辑不复用匹配证书。删除只移除行，未见原版按归属清理自动证书。需检查连续编辑、删除和提交失败后保留的证书及私钥，区分用户文件和应用生成文件。
+- 新站点沿用原版 80/443，现有监听保护要求生效端口至少 1024。无偏移时默认值无法保存，保留保护并登记冲突。原版列表的链接、日志和快捷编辑等操作、同状态视觉与 PHP 切回仍未验收。
+
+### tomcat.brew
+
+核对 tests/ui/verify-tomcat-brew.py、brewtest 及 tomcat-brew-{before,install,cancel,remove,after}.png。英文浅色实窗列出 tomcat、tomcat@10、tomcat@9。安装期间切回服务再返回版本页，任务终端仍在。安装成功，执行 libexec/bin/catalina.sh version 得 10.1.63。取消卸载后可执行文件仍在，表格显示已安装。确认卸载后终端成功，文件消失，原行恢复 Install。
+
+只比较 before、after 涉及的配方。tomcat@10 前后均未安装，harfbuzz 从 14.5.1 变为 14.5.1 和 15.2.0 并存。安装终端出现 openjdk 27.0.1.1，前后清单均无此行，已有 openjdk@25 25.0.4.1 不变。卸载终端警告保留配置，复核时 /opt/homebrew/etc/tomcat@10 与 harfbuzz/15.2.0 仍存在。未对这些文件进行清理，未断言全部系统状态复原。真实升级、授权失败、运行中卸载、服务行重扫和其他架构未由此测试证明。
+
+## 证书、XML 和站点抽屉复核 · 2026-12-24
+
+0962e780 加工作区，tomcat-independent-post。核对更新后的代码、测试源码和本机保留的 siteTest、unit4、uisite。本次只复核下列增量。
+
+- siteTest 1/1。自动 SSL 编辑现在传入此前自动签发的站点，测试中签发后同名编辑返回相同记录。删除按旧 revision 读取原行，提交后无重启警告才尝试回收。release_tomcat_leaf 检查新 revision、其他行引用、站点 ID、目录、标记和 CA，逐个删除已核对文件。未运行时删除后证书与私钥消失，同目录 user.txt 仍为 user。未覆盖删除中途 I/O 错误、引用别名或重启失败后的保留。
+- unit4 7/7。sync_preserves_host_connector_and_tls_options 对照 ServerXML.ts 的 Object.assign，保留 workDir 的转义、Alias、compression、protocols、ciphers 和 OpenSSLConf，替换旧 Certificate，二次生成相同。修正前述属性丢失反例。未测带局部命名空间的扩展属性和指定协议的实际协商。
+- uisite 在端口 56927 的五段 App.tsx 操作均通过，末行 Tomcat add, edit, JSP, cancel and delete verified。核对 verify-tomcat-sites.py，从 Hosts 选 Tomcat Projects，保存 drawer.test，切回 PHP 后打开并取消新增，列表不显示该域名，站点表内容未变。返回 Tomcat 编辑备注，经服务行启动后用 Host 请求得到 Site 5。取消删除保留备注，确认后表为空。请求指定回环地址，系统 hosts 写入流程仍未验。未据此关闭其他开放项。
+
+## 共享文件 L1 影响复核
+
+本次独立复核人 /root/post（tomcat-independent-post）。对照 75bc79e8 至 0962e780 加工作区。仅检查 crates/application/src/composition.rs、src/app/Composition.ts、src/modules/Hosts/Module.tsx、crates/modules/hosts/src/store.rs 引发的摘要失效。两端组合根保留原实例注册与顺序。Rust 新增共享存储和许可引用，store.rs 引入独立子模块。TS 在 macOS 的 Hosts 中提供附加页面工厂，原 PHP 为初始项，切回刷新，草稿和忙碌状态参与切换保护。
+
+逐项核对七个既有行为的原后审、正反向引用及实际调用。14 条摘录和提交均可定位，证据与起点逐字相同。用起点的四个文件内容代入计算，七个原摘要逐一复现，当前摘要按默认脚本提示核对。原 reviewer 字段标识历史审查来源，本次影响判断由本段复核人承担。逐项说明在 [Caddy、RustFS、pgAdmin 与图片压缩](ohmyrust-post.md)、[ClickHouse](clickhouse-post.md)、[MariaDB](frankenphp-composition-post.md)、[MySQL](mysql-post.md)。没有重新验收这些目标，也未据此签结 Tomcat。

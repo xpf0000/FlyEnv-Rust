@@ -123,7 +123,7 @@ Reviewer /root/review。对照固定原版 c39c72df、前审、5259fc88 后工�
 - E7。抽屉恢复启动按钮，过渡控件消失，两次失败都未留下服务 PID。没有更改 MySQL 的服务代码。
 - 动画时间过程以共享 ToastMotion 的 mm2 探针为据。每 32 ms 读取原生值，在同一错误和成功通道分别验证进场和退场的中间值、时长、目标与完成状态。MySQL 实窗验证承载位置、关闭及失败恢复。pg2 另验处理中消息与错误并存。堆叠移动和减少动态效果仅代码复核。未重打发行包。
 
-PARITY module.mysql mysql.entry /root/post APPROVED 53e579ef65f7c29fe721222b5cd86f6bb323c4ef9408d32f5c30e4b042540c87
+PARITY module.mysql mysql.entry /root/post APPROVED 0fef3b6829cb5f9f8e70ab933c67589ddf64756569989a2ed3df6290672fbdce
 
 ## MacPorts 成功查询的提醒增量
 
@@ -146,3 +146,9 @@ PARITY module.mysql mysql.packages /root/post APPROVED 711031959642d4d95d7e57be7
 ## FrankenPHP 共享实现增量复核
 
 7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。
+
+## Tomcat 共享文件 L1 影响复核 · 2026-12-24
+
+本次复核由 /root/post（tomcat-independent-post）独立完成。PARITY 行中的原 reviewer 标识保留历史归属，本次增量结论由本段复核人负责。按[复核范围](tomcat-post.md)仅更新下列既有行为的摘要，未扩大原验收。
+
+- mysql.entry。c69c75e1。Composition.ts 仅向站点模块注入 Tomcat 页面工厂。MySQL 工厂、服务和抽屉错误提示、按钮状态与 PID 回收路径未改。沿用一次顶部提示的原有结论。

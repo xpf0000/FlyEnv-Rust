@@ -9,6 +9,58 @@ export interface Documents {
   accessLog: string
   consoleLog: string
 }
+export interface AppBase {
+  root: string
+}
+export type NoArgs = Record<string, never>
+export type Action = "add" | "edit" | "del"
+export interface Ports {
+  tomcat: number
+  tomcat_ssl: number
+}
+export interface Certificate {
+  cert: string
+  key: string
+}
+export interface Context {
+  id: string
+  path: string
+  docBase: string
+}
+export interface Rewrite {
+  enabled: boolean
+  content: string
+}
+export interface Deployments {
+  contexts: Context[]
+  rewrite: Rewrite
+}
+export interface Site {
+  id: number
+  name: string
+  root: string
+  port: Ports
+  useSSL: boolean
+  autoSSL: boolean
+  ssl: Certificate
+  tomcat: Deployments
+  mark: string
+  url: string
+  envFile: string
+}
+export interface Catalog {
+  revision: string
+  items: Site[]
+  warning: string | null
+}
+export interface Change {
+  revision: string
+  action: Action
+  site: Site
+}
 export interface Operations {
   documentTarget: { args: Selected; result: Documents }
+  appBaseContexts: { args: AppBase; result: Context[] }
+  sites: { args: NoArgs; result: Catalog }
+  saveSite: { args: Change; result: Catalog }
 }

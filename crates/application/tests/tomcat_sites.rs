@@ -1,0 +1,211 @@
+//! Only isolated application data, loopback ports and locally generated test keys.
+#![cfg(target_os = "macos")]
+use flyenv_application::AppContext;
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    net::TcpListener,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+fn call(app: &AppContext, route: &str, args: Value) -> Value {
+    let text = app
+        .request(route, &args.to_string())
+        .unwrap_or_else(|e| panic!("{route}: {e}"));
+    serde_json::from_str(&text).unwrap()
+}
+
+fn request(host: &str, port: u16, path: &str, tls: Option<&Path>) -> String {
+    let mut cmd = Command::new("/usr/bin/curl");
+    cmd.args([
+        "--disable",
+        "--noproxy",
+        "*",
+        "--silent",
+        "--show-error",
+        "--fail",
+        "--max-time",
+        "20",
+        "--resolve",
+    ])
+    .arg(format!("{host}:{port}:127.0.0.1"));
+    let scheme = if let Some(ca) = tls {
+        cmd.arg("--cacert").arg(ca);
+        "https"
+    } else {
+        "http"
+    };
+    let res = cmd
+        .arg(format!("{scheme}://{host}:{port}/{path}"))
+        .output()
+        .unwrap();
+    assert!(
+        res.status.success(),
+        "{}",
+        String::from_utf8_lossy(&res.stderr)
+    );
+    String::from_utf8(res.stdout).unwrap()
+}
+
+#[test]
+#[ignore = "requires FLYENV_TEST_TOMCAT pointing at a disposable distribution and JAVA_HOME"]
+fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
+    let home = PathBuf::from(env::var_os("FLYENV_TEST_TOMCAT").unwrap())
+        .canonicalize()
+        .unwrap();
+    let bin = home.join("bin/catalina.sh");
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let data = root.join("data");
+    let app = AppContext::open(data.clone()).unwrap();
+    call(&app, "tomcat.scan", json!({"dirs":[home]}));
+    call(
+        &app,
+        "tomcatPreferences.save",
+        json!({"selected":bin,"dirs":[home],"notes":{}}),
+    );
+    let config = call(&app, "tomcat.configRead", json!({}));
+    let sockets = [0, 1].map(|_| TcpListener::bind("127.0.0.1:0").unwrap());
+    let [http, tls] = sockets.each_ref().map(|s| s.local_addr().unwrap().port());
+    let text = config["text"]
+        .as_str()
+        .unwrap()
+        .replace("port=\"8080\"", &format!("port=\"{http}\""));
+    call(
+        &app,
+        "tomcat.configSave",
+        json!({"text":text,"revision":config["revision"]}),
+    );
+    let mut rows = vec![
+        json!({"type":"tomcat","id":4,"legacyReview":true,"name":"bad.host"}),
+        json!({"type":"php","id":3,"name":"other.test"}),
+    ];
+    let outside = root.join("external & mapped");
+    fs::create_dir(&outside).unwrap();
+    fs::write(outside.join("index.jsp"), "External").unwrap();
+    for (id, name) in [(1, "beta.test"), (2, "alpha.test")] {
+        let folder = root.join(name);
+        fs::create_dir_all(folder.join("ROOT")).unwrap();
+        fs::write(folder.join("ROOT/index.jsp"), name).unwrap();
+        let cert = root.join(format!("{name}.pem"));
+        let key = root.join(format!("{name}.key"));
+        assert!(
+            Command::new("/usr/bin/openssl")
+                .args([
+                    "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj"
+                ])
+                .arg(format!("/CN={name}"))
+                .arg("-keyout")
+                .arg(&key)
+                .arg("-out")
+                .arg(&cert)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+        rows.push(json!({"type":"tomcat","id":id,"name":name,"root":folder,"port":{"tomcat":http,"tomcat_ssl":tls},
+            "useSSL":true,"ssl":{"cert":cert,"key":key},"tomcat":{"contexts":[{"id":"A","path":"/","docBase":folder.join("ROOT")},{"id":"B","path":"/mapped","docBase":outside}],
+            "rewrite":{"enabled":true,"content":"RewriteRule ^/pretty$ /mapped/index.jsp [L]"}}}));
+    }
+    let hosts = flyenv_hosts::Sites::open(&data).unwrap();
+    drop(hosts);
+    let registry = data.join("hosts/host.json");
+    let mut site = rows.pop().unwrap();
+    fs::write(&registry, serde_json::to_vec(&rows).unwrap()).unwrap();
+    let initial = call(&app, "tomcat.ext.sites", json!({}));
+    let change = |action: &str, catalog: &Value, item: &Value| json!({"revision":catalog["revision"],"site":item,"action":action});
+    let save = "tomcat.ext.saveSite";
+    assert_eq!(initial["items"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        app.request(save, &change("add", &initial, &site).to_string())
+            .unwrap_err()
+            .code,
+        "license"
+    );
+    assert_eq!(
+        fs::read(&registry).unwrap(),
+        serde_json::to_vec(&rows).unwrap()
+    );
+    rows.remove(0);
+    fs::write(&registry, serde_json::to_vec(&rows).unwrap()).unwrap();
+    let initial = call(&app, "tomcat.ext.sites", json!({}));
+    let added = call(&app, save, change("add", &initial, &site));
+    assert_eq!(added["items"].as_array().unwrap().len(), 2);
+    assert!(
+        app.request(save, &change("del", &initial, &site).to_string())
+            .is_err()
+    );
+    let removed = call(&app, save, change("del", &added, &site));
+    assert_eq!(removed["items"], initial["items"]);
+    let mut auto = site.clone();
+    auto["autoSSL"] = json!(true);
+    let issued = call(&app, save, change("add", &removed, &auto));
+    let cert = PathBuf::from(issued["items"][0]["ssl"]["cert"].as_str().unwrap());
+    assert!(cert.is_file());
+    let reused = call(&app, save, change("edit", &issued, &auto));
+    assert_eq!(issued["items"], reused["items"]);
+    let sentinel = cert.with_file_name("user.txt");
+    fs::write(&sentinel, b"user").unwrap();
+    let retired = call(&app, save, change("del", &reused, &auto));
+    assert!(!cert.exists() && !cert.with_file_name("site.key").exists());
+    assert_eq!(fs::read(sentinel).unwrap(), b"user");
+    let saved = call(&app, save, change("add", &retired, &site));
+    let war = outside.join("sample.war");
+    assert!(
+        Command::new("/usr/bin/jar")
+            .arg("cf")
+            .arg(&war)
+            .arg("-C")
+            .arg(&outside)
+            .arg("index.jsp")
+            .status()
+            .unwrap()
+            .success()
+    );
+    drop(sockets);
+    call(&app, "tomcat.start", json!({"bin":bin}));
+    site["tomcat"]["contexts"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"C","path":"/war","docBase":war}));
+    let edited = call(&app, save, change("edit", &saved, &site));
+    assert!(edited["warning"].is_null(), "{edited}");
+    assert_eq!(
+        request("alpha.test", http, "war/index.jsp", None),
+        "External"
+    );
+    let before = fs::read(&registry).unwrap();
+    let after: Vec<Value> = serde_json::from_slice(&before).unwrap();
+    assert_eq!(after[1..], rows);
+    for host in ["alpha.test", "beta.test"] {
+        assert_eq!(request(host, http, "index.jsp", None), host);
+        assert_eq!(
+            request(
+                host,
+                tls,
+                "index.jsp",
+                Some(&root.join(format!("{host}.pem")))
+            ),
+            host
+        );
+        assert_eq!(request(host, http, "mapped/index.jsp", None), "External");
+        assert_eq!(request(host, http, "pretty", None), "External");
+    }
+    let conf = PathBuf::from(config["path"].as_str().unwrap());
+    let manual = conf
+        .parent()
+        .unwrap()
+        .join("Catalina/alpha.test/mapped.xml");
+    fs::create_dir_all(manual.parent().unwrap()).unwrap();
+    fs::write(&manual, "<!-- user -->").unwrap();
+    assert!(
+        app.request("tomcat.restart", &json!({"bin":bin}).to_string())
+            .is_err()
+    );
+    assert_eq!(request("alpha.test", http, "index.jsp", None), "alpha.test");
+    assert_eq!(fs::read_to_string(manual).unwrap(), "<!-- user -->");
+    assert_eq!(fs::read(registry).unwrap(), before);
+    app.shutdown().unwrap();
+}

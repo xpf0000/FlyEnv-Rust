@@ -175,17 +175,17 @@ PARITY tool.EncryptDecryptText ENC-02 post-ohmyrust-independent APPROVED 95481e1
 
 PARITY module.neo4j NEO5 post-ohmyrust-independent APPROVED 249e315bb6212cac29cc004662017f53590a4272dfebe836b02ae4acc876fe4f
 
-PARITY module.rustfs RFS6 post-ohmyrust-independent APPROVED 385e984e65da9e10f2844de0c49b7305992582b56c64e7ebed5bf3cc00403491
+PARITY module.rustfs RFS6 post-ohmyrust-independent APPROVED d3a69b489bd2656cd4b74fbcebdeebdab5f9776d70980b521cade364c879f7cb
 
 PARITY module.apache apache.foreground-service post-ohmyrust-independent APPROVED df350d7d5fda416093f45a84f6233e804c67ff1481eaef792080aa69ec9e8b4a
 
-PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED 30f5780601b878a80b8e513db09d903d5cd143cc6e989b1118463f010942b84f
+PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED 731946701f254eb210100fff2aa9f25e3870b7bac706bd5573183bdbfbecfba7
 
-PARITY tool.ImageCompress image-compress.batch post-ohmyrust-independent APPROVED ba1a73eeea8976f343a71f58a3808cf9960f802047441b4f57c17528bbe55398
+PARITY tool.ImageCompress image-compress.batch post-ohmyrust-independent APPROVED 8a0c1cd24e054941e9201051bd5dbbdf77decba056a7bb68b10c5ce177369a8a
 
 PARITY module.mongodb mongodb.dbgate post-ohmyrust-independent APPROVED b5b08d8b63c86609c44ac1c4ee81526c5b1656ac982117bcc82a435f1e4d4f14
 
-PARITY module.postgresql postgresql.pgadmin-companion post-ohmyrust-independent APPROVED 9cfc5a8813c69c820d4439f6dc28c0064c9e66343938cc101be628677b1bee21
+PARITY module.postgresql postgresql.pgadmin-companion post-ohmyrust-independent APPROVED a5dc0c0dd55249fb54f9c45e7d6f507e6ad62c165e7f7140d0f551c52142dc5d
 
 PARITY tool.FileInfo tool.FileInfo.FI01 post-ohmyrust-independent APPROVED 492defaa631cdf38527b5175b364e46407c34772effd66aae65d5273fab74dc4
 
@@ -256,3 +256,15 @@ post-ohmyrust-independent 复核 Caddy、ClickHouse、Mailpit、MinIO、Neo4j、
 7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。
 
 公共工具条变更与摘要复核见 [独立增量后审](file-tools-post.md)（/root/post）。
+
+## Tomcat 共享文件 L1 影响复核 · 2026-12-24
+
+本次复核由 /root/post（tomcat-independent-post）独立完成。PARITY 行中的原 reviewer 标识保留历史归属，本次增量结论由本段复核人负责。按[复核范围](tomcat-post.md)仅更新下列既有行为的摘要，未扩大原验收。
+
+- caddy.consumers。adb6b1d7、e857368d。Hosts 初始仍为 PHP。核对 save、firstCaddySite 的原有条件、Sites 整表唯一 ID 及日志清理分支。新站点通过独立操作和 type 过滤，未替换 Caddy 实例或改名与清理逻辑。uisite 的 PHP 切回、添加后取消和原表不变已通过，未重跑旧首站及组控。
+
+- postgresql.pgadmin-companion。7aff9358。新增共享站点存储与许可引用只交给 Tomcat。pgAdmin 的 Python 选择、凭据保留、任务复用及监听归属检查未动。
+
+- RFS6。fcbf11b2。RustFS 注册、指定版本组控、托盘、MCP 及拒绝伪造写入的专属参数解码均未调整。旧协议方法数仅对应原实测版本。
+
+- image-compress.batch。7aff9358。Rust 组合根对 Tomcat 的注入不进入压缩工具的授权与目录处理。缩图、坏项隔离和覆盖备份的原断言有效。

@@ -305,7 +305,7 @@ pub(super) fn leaf(
     })
 }
 
-fn unchanged_leaf(directory: &Path, label: &[u8], authority: &str) -> bool {
+pub(super) fn unchanged_leaf(directory: &Path, label: &[u8], authority: &str) -> bool {
     let files_match = || -> Result<bool> {
         let marker = files::checked_private_file(&directory.join("certificate.json"), directory)?;
         let certificate = directory.join("site.crt");

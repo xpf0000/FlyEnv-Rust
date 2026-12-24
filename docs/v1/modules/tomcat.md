@@ -15,3 +15,7 @@
 日志入口正反断言已在实窗通过。下一包 tomcat.static 与表格。原版 Base._fetchOnlineVersion 和 Tomcat/index.ts 指定 POST 和下载。实查 mac/arm 返回 dlcdn.apache.org 11.0.30、10.1.63、9.0.125。复用 catalog_for（按版本校验 URL，沿用一小时缓存，其他源形状待核），仅 macOS 启用。Packages 持有独立根、运行中传输、收据及目录快照，StaticController 跨页跟踪，卸载前按身份复核，同安装运行时先停，失败不删，其他安装与 profiles 独立。取消与退出由 Transfer 收尾，重扫从已发布目录读取；公共下载与原版取消入口差异待验。行与配置按前审复用公共选项。
 
 tomcat.base / config / installed-foreground-jvm 增量。用户授权对明确选定目录建立归属，并支持回环 HTTPS。原生面板 → picked_service_data_directory，Rust operation 与 files 串行，取消不调用，按 bin 写私有映射，运行快照继续持有原身份，文档按目录身份失效。真实测试初次调用返回 unsupported_capability。原版保护冲突仍保留回环高端口与 HTTP 就绪检查。
+
+tomcat.site 首段 · Sites.edit 提供只读 type=tomcat 且未经 legacyReview 隔离的站点，组合根注入，不放宽 PHP 过滤。Tomcat 操作锁及文件锁持有启动计划，写入前检查每个名称、Context、标记和重复端口。运行目录只消费该计划的 XML、Context、Rewrite 快照，生成失败不停止旧 JVM。原版 ServerXML.ts:226 / Site.ts:221。站点表单保存、证书和系统 hosts 的独立结果仍需验收。
+
+站点写入前审交换。Host/Tomcat/TomcatSiteController.ts 优先运行行，原版 Host/index.ts 对全部行计数，第四站点起验证许可。Sites.edit 私有 revision 事务合并明确的 Tomcat 字段，保留其他类型和未知字段。先准备配置，冲突不提交。提交后仅原运行实例重启，失败保留记录并独立报告；系统 hosts 不绕过已有受控 writer，不直接改系统。原版默认 80/443 与本轮明确保留的高端口约束冲突。

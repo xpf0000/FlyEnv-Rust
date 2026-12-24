@@ -237,3 +237,7 @@ Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgra
 [Zig 项目与两种官方包](v1/evidence/macos/zig.md)使用 verify-zig-projects.py 的 --zig 传入稳定版和开发版可执行文件。verify-zig-static.py 从官方源下载到独立目录，重开时用无监听的临时 HTTPS 代理端口验证缓存目录和卸载。测试不会编译用户代码。
 
 [Erlang 项目和软件目录](v1/evidence/macos/erlang.md)需要两套可执行的 erl，可通过 --erl 传入两个路径。项目脚本只在临时 HOME 启用生产配置与 shell 授权，目录脚本以私有命令测试 PTY。新增模块时同时移除 src/navigation.ts 中的旧占位，check-architecture.py 已检查冲突。
+
+### Tomcat 的站点与发行包
+
+macOS 站点入口在 Site 的 Tomcat Projects。站点清单沿用 hosts/host.json 的修订校验和许可证，自动证书使用私有 CA。测试使用隔离应用根、可丢弃的 Apache 发行目录与 JDK。运行 `JAVA_HOME=$(/usr/libexec/java_home) FLYENV_TEST_TOMCAT="$TOMCAT10" cargo test --locked -p flyenv-application --test tomcat_sites -- --ignored`，再按[实窗记录](v1/evidence/macos/tomcat.md)验收 JSP、回环高端口、SNI、WAR 和 Rewrite。Homebrew 测试默认仅读目录。真实安装前单独核实依赖、交互确认和持久升级授权，测试后逐项核对新增项。勿对已有安装运行卸载测试。

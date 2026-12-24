@@ -1,3 +1,5 @@
+#[cfg(unix)]
+mod tomcat;
 use flyenv_core::files;
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use serde::{Deserialize, Serialize};

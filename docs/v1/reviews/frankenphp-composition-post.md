@@ -7,4 +7,10 @@
 
 **同意仅继承 mariadb.entry 的既有结论。** 本次共享参数注入没有改变上述注册、排序或事件绑定。原服务、SQL、端口、数据和失败场景的实测范围仍以原有后审为准。
 
-PARITY module.mariadb mariadb.entry /root/post APPROVED 407b4ca7052b5f1b1b93dece7bf0252cb5c629d32c9616f4ba5940b63aac9a23
+PARITY module.mariadb mariadb.entry /root/post APPROVED a787b4cb08cfe563c89134d3fee23ba049ec2d2a13d8b8f36c08bb4c441dc401
+
+## Tomcat 共享文件 L1 影响复核 · 2026-12-24
+
+本次复核由 /root/post（tomcat-independent-post）独立完成。PARITY 行中的原 reviewer 标识保留历史归属，本次增量结论由本段复核人负责。按[复核范围](tomcat-post.md)仅更新下列既有行为的摘要，未扩大原验收。
+
+- mariadb.entry。a826c4f0。Composition.ts 的 Tomcat 注入位置限 Hosts。MariaDB 工厂、排序值 7、侧栏开关、托盘和慢日志页仍由原模块绑定，跨模块切回结论有效。

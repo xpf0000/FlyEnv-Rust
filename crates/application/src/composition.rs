@@ -1,3 +1,5 @@
+#[cfg(unix)]
+mod tomcat;
 #[cfg(target_os = "macos")]
 mod mcp;
 
@@ -39,6 +41,8 @@ pub(crate) fn register(
     let node_registry = shared.clone();
     let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
+    #[cfg(unix)]
+    let tomcat_license = Arc::clone(&license);
     let project_license = Arc::clone(&license);
     let project_entitlement: flyenv_core::language_projects::ProjectEntitlement =
         Arc::new(move || project_license.active());
@@ -173,6 +177,8 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     let dns_sites = site_store.clone();
+    #[cfg(unix)]
+    let tomcat_store = site_store.clone();
     registry.register(flyenv_hosts::MANIFEST, move || {
         let sites = open_sites(&site_store, &hosts_root)?;
         let nginx = nginx_instance.clone();
@@ -637,11 +643,18 @@ pub(crate) fn register(
         let cache = cache.clone();
         let environment = environment.clone();
         registry.register(flyenv_tomcat::MANIFEST, move || {
-            Ok(Arc::new(flyenv_tomcat::TomcatModule::new(
+            let sites = tomcat_store.clone();
+            let root = directory.clone();
+            let module = flyenv_tomcat::TomcatModule::new(
                 &directory,
                 Arc::clone(&cache),
                 Arc::clone(&environment),
-            )?))
+            )?;
+            Ok(Arc::new(module.with_sites(Arc::new(tomcat::TomcatSites {
+                root,
+                sites,
+                license: tomcat_license.clone(),
+            }))))
         })?;
     }
     #[cfg(unix)]

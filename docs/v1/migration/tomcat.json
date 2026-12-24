@@ -197,7 +197,7 @@
       "Homebrew 列表、授权、安装升级卸载及重扫"
     ],
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -208,13 +208,20 @@
       "docs/v1/evidence/macos/tomcat.md"
     ],
     "parity": {
-      "actual": "Brew，无 MacPorts",
+      "actual": "Brew 列表、实机安装、跨页回连、取消及确认卸载，无 MacPorts",
       "open": [
-        "授权、升级、终端与混合失败"
+        "升级、授权失败、运行中卸载和混合失败"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tomcat-brew.py --screenshots-dir OUTPUT --approved-install --version 10.1.63",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
     }
   },
   {
@@ -353,20 +360,33 @@
   {
     "id": "tomcat.site",
     "source": [
-      "src/fork/module/Tomcat/ServerXML.ts"
+      "src/fork/module/Tomcat/ServerXML.ts",
+      "src/fork/module/Tomcat/Site.ts",
+      "src/render/components/Host/Tomcat/Edit.vue",
+      "src/render/components/Host/Tomcat/ListTable.vue",
+      "src/render/components/Host/Tomcat/TomcatSiteController.ts"
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
     "status": "IN_PROGRESS",
     "owner": "Host / Tomcat",
     "implementation": [
-      "crates/modules/tomcat/src/server_xml.rs"
+      "crates/modules/tomcat/src/server_xml.rs",
+      "crates/modules/tomcat/src/site/mod.rs",
+      "crates/modules/tomcat/src/site/candidates.rs",
+      "crates/modules/tomcat/src/site/controller.rs",
+      "crates/modules/tomcat/src/site/xml.rs",
+      "crates/modules/tomcat/src/site/files.rs",
+      "crates/application/src/composition/tomcat.rs",
+      "crates/modules/hosts/src/store/tomcat.rs",
+      "src/modules/Tomcat/Sites.tsx",
+      "src/modules/Hosts/Module.tsx"
     ],
     "depends": [
       "Host/Tomcat 表单与列表、日志链接、证书、启动时同步及重启"
     ],
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
@@ -377,13 +397,20 @@
       "docs/v1/evidence/macos/tomcat.md"
     ],
     "parity": {
-      "actual": "手写 SSLHostConfig 支持回环 HTTPS，未接入站点表",
+      "actual": "站点表单和 revision 事务、回环双域名 SNI、WAR、Context、Rewrite、自动证书及运行中重启",
       "open": [
-        "站点表单、WAR、Context、Rewrite、自动证书、SNI、事务回滚"
+        "原版文件持久化与回滚、系统 hosts 边界、日志与链接、排序及快速编辑"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "JAVA_HOME=JDK21 FLYENV_TEST_TOMCAT=TOMCAT10 cargo test --locked -p flyenv-application --test tomcat_sites -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
     }
   },
   {

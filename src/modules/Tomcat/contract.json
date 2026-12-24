@@ -2,7 +2,21 @@
   "module": "tomcat",
   "Selected": {"bin":"string"},
   "Documents": {"directory":"string","server":"string","web":"string","accessLog":"string","consoleLog":"string"},
+  "AppBase": {"root":"string"},
+  "NoArgs": {},
+  "Action": ["add","edit","del"],
+  "Ports": {"tomcat":"u32","tomcat_ssl":"u32"},
+  "Certificate": {"cert":"string","key":"string"},
+  "Context": {"id":"string","path":"string","docBase":"string"},
+  "Rewrite": {"enabled":"boolean","content":"string"},
+  "Deployments": {"contexts":"Context[]","rewrite":"Rewrite"},
+  "Site": {"id":"uint53","name":"string","root":"string","port":"Ports","useSSL":"boolean","autoSSL":"boolean","ssl":"Certificate","tomcat":"Deployments","mark":"string","url":"string","envFile":"string"},
+  "Catalog": {"revision":"string","items":"Site[]","warning":"string?"},
+  "Change": {"revision":"string","action":"Action","site":"Site"},
   "operations": {
-    "documentTarget": {"args":"Selected","result":"Documents"}
+    "documentTarget": {"args":"Selected","result":"Documents"},
+    "appBaseContexts": {"args":"AppBase","result":"Context[]"},
+    "sites": {"args":"NoArgs","result":"Catalog"},
+    "saveSite": {"args":"Change","result":"Catalog"}
   }
 }

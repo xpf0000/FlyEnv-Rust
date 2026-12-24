@@ -130,7 +130,7 @@ CH1 核首次进入、版本排序和未预建数据目录。CH2 核坏缓存恢
 
 本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
 
-PARITY module.clickhouse CH1 post-static-consumer-independent APPROVED b34d42c10154b5defa098764e38f5cf0e1fa5736bc260534a51d9796a2d55616
+PARITY module.clickhouse CH1 post-static-consumer-independent APPROVED 62e6599966906e87c2291b8c9c76b3f01df661dd0735cbfcb3078f955b42ae1d
 
 PARITY module.clickhouse CH2 post-static-consumer-independent APPROVED fe784d0cd7a7bfd7b8181de93f8a268ced71cc02eb6bd5b251469f5a2e673fbd
 
@@ -149,3 +149,9 @@ PARITY module.clickhouse CH6 post-static-consumer-independent APPROVED aa9d555d7
 7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。
 
 公共工具条变更与摘要复核见 [独立增量后审](file-tools-post.md)（/root/post）。
+
+## Tomcat 共享文件 L1 影响复核 · 2026-12-24
+
+本次复核由 /root/post（tomcat-independent-post）独立完成。PARITY 行中的原 reviewer 标识保留历史归属，本次增量结论由本段复核人负责。按[复核范围](tomcat-post.md)仅更新下列既有行为的摘要，未扩大原验收。
+
+- CH1。a11ac8c9、873289da。Composition.ts 新增的站点页面工厂只供 Hosts 调用。ClickHouse 首次扫描、排序、入口和建目录条件未改。首行版本与未预建目录的原证据仍有效。

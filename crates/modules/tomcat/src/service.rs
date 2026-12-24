@@ -96,6 +96,14 @@ impl TomcatModule {
         let runtime = Runtime::create(&profile.join("temp"))?;
         let run = runtime.verified()?;
         self.snapshot_config(&profile, run)?;
+        if let Some(source) = &self.sites {
+            let sites = source.read()?.items;
+            let logs = self.owner.path.join("site-logs");
+            if !sites.is_empty() {
+                self.owner.create_subdirectory(Path::new("site-logs"))?;
+            }
+            site::prepare(&profile, run, &logs, &sites)?;
+        }
         for name in ["bin", "temp", "work"] {
             fs::create_dir(run.join(name))?;
         }

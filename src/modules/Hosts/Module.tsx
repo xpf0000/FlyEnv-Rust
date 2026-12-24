@@ -2,7 +2,7 @@ import { Clipboard, platform, signal, type JSX } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { lazyModule } from "../../core/Module/LazyService"
-import { confirm } from "../../components/UI"
+import { ChoiceField, confirm } from "../../components/UI"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Operations, Site, SiteDraft, SiteList } from "./Wire"
@@ -18,7 +18,12 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
   running(engine: "apache" | "nginx" | "caddy" | "frankenphp"): boolean
   refresh(): void
   firstCaddySite?(revision: string): Promise<void>
-}, projects?: () => Projects) {
+}, projects?: () => Projects, alternate?: () => {
+  Page(p: { selector: () => JSX.Element }): JSX.Element
+  load(): Promise<void>
+  dirty(): boolean
+  busy(): boolean
+}) {
   let start: ((seed: Seed) => boolean) | undefined
   const seeded = signal(false)
   const error = signal("")
@@ -177,6 +182,18 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     }
     const picker = projects?.()
     const Picker = picker?.sitePicker
+    const sites = alternate?.()
+    const Alternate = sites?.Page
+    const project = signal("php")
+    const selector = () => <ChoiceField id="site-project" label={siteText("title")} value={project()}
+      items={[{ value: "php", title: siteText("phpProjects") }, { value: "tomcat", title: siteText("tomcatProjects") }]}
+      disabled={!!draft() || busy() || hostsBusy() || hostsDirty() || !!sites?.dirty() || !!sites?.busy()}
+      onChange={value => {
+        if (project() === value) return
+        project.set(value)
+        if (value === "php") refreshSnapshot()
+        else void sites?.load()
+      }} />
     start = seed => {
       if (!current() || busy() || !snapshot() || draft()) return false
       edit(undefined, seed)
@@ -189,7 +206,9 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         siteCertificateTrust={() => client.specific("siteCertificateTrust", {})} />
     </If>
     return {
-      page: () => <><Page createProject={picker?.fromSite} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
+      page: () => <>
+        <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} /> : null}</If>
+        <If when={project() === "php"}><Page selector={sites ? selector : undefined} createProject={picker?.fromSite} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         legacyImport={platform.os === "macos" ? {
           preview: path => client.specific("previewLegacySites", { path }),
           cancel: token => client.specific("cancelLegacySites", { token }),
@@ -214,11 +233,11 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         }}
         versions={versions()} versionError={versionError()} lookup={lookup}
         edit={edit} close={close} save={save} remove={remove} apply={apply}
-        change={change} refresh={() => void load()} />
+        change={change} refresh={() => void load()} /></If>
         {Picker ? <Picker /> : null}</>,
       initialize: load, tick: refreshSnapshot,
-      dirty: () => dirty() || hostsDirty(),
-      inUse: () => busy() || hostsBusy() || !!picker?.siteBusy(),
+      dirty: () => dirty() || hostsDirty() || !!sites?.dirty(),
+      inUse: () => busy() || hostsBusy() || !!sites?.busy() || !!picker?.siteBusy(),
       dispose: () => { seeded.set(false); start = undefined; external = undefined },
     }
   })
