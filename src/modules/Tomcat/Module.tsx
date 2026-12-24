@@ -74,6 +74,7 @@ export function createTomcatModule(sessions: TerminalSessions) {
       switchVersion: bin => client.control("start", bin),
     })
     const { list, provider } = table
+    provider.keepColumns = true
     const { source, removal } = managedArchiveSource("tomcat", "Tomcat", client, table, {
       current, executable: "bin/catalina.sh",
     })
@@ -94,7 +95,11 @@ export function createTomcatModule(sessions: TerminalSessions) {
       },
       read: client.readConfig,
       save: list.saveWithRestart(client.saveConfig),
-      tools: key => client.configToolsFor(key),
+      tools: key => ({
+        ...client.configToolsFor(key),
+        // Conf/setup.ts suggests apache-custom.conf for both XML tabs.
+        exportFile: (_name, text) => client.configTools.exportFile("apache.conf", text),
+      }),
       log: client.readLog,
       clear: client.clearLog,
       clearConfirmed: (key, cursor) => {

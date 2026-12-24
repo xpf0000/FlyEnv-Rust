@@ -249,8 +249,9 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
                 rows = []
                 for version in ["10.1.63", "9.0.120"]:
                     path = f"/private/tmp/tomcat-proof/apache-tomcat-{version}/bin"
-                    rows.append(dict(path=path, bin=path + "/startup.sh", enable=True, version=version))
-                fixture = dict(module=views, rows=rows, path=[row["path"] for row in rows])
+                    # Fn.fetchPathByBin strips bin for the row, while the PATH lookup uses bin.
+                    rows.append(dict(path=str(Path(path).parent), bin=path + "/startup.sh", enable=True, version=version))
+                fixture = dict(module=views, rows=rows, path=[str(Path(row["bin"]).parent) for row in rows])
                 (tmp / "tomcat-profiles.json").write_text(json.dumps(fixture))
             else:
                 component = "FrankenPHP"
