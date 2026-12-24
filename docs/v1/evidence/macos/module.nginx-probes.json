@@ -53,7 +53,7 @@
         "--target",
         "macos"
       ],
-      "sha256": "d3b8731c57102824ffdd73e4156dabd1f63b7e036da49d88dc88eb88d77ec890",
+      "sha256": "4fb0e8d07732635dae065eb5b7d4bec430af724ce1fcc075af662ccbc3bc0ead",
       "exitCode": 0
     },
     "PackageCatalog": {
@@ -118,7 +118,7 @@
         "tests/ui/verify-nginx-legacy.py",
         "--upgrade"
       ],
-      "sha256": "18afa0d805cc50d36ca92349c3e2f3527cc65ba173e0b0b21dae53a1a58fc359",
+      "sha256": "dc9d7f5b665f88ad25722d8561a53aa818f22c11c36da4e963d2468f35ff322e",
       "exitCode": 0
     }
   }

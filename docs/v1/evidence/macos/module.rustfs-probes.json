@@ -53,7 +53,7 @@
         "--target",
         "macos"
       ],
-      "sha256": "d3b8731c57102824ffdd73e4156dabd1f63b7e036da49d88dc88eb88d77ec890",
+      "sha256": "4fb0e8d07732635dae065eb5b7d4bec430af724ce1fcc075af662ccbc3bc0ead",
       "exitCode": 0
     },
     "SegmentCorners": {

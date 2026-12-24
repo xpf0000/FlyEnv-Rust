@@ -30,3 +30,11 @@ macOS arm64，隔离 App.tsx 英文浅色。对照 [FrankenPHP 配置](log-find/
 - nsh test tests/ui/FileSearchRefresh.test.tsx --target macos 旧实现高度从 481 降到 432，修复后两项通过。查找页位置与编辑器几何、无替换按钮、刷新至空文件后 0 次和追加后 1 次均通过。
 - 更新 Elasticsearch、Meilisearch、Memcached 和 MySQL 家族的窗口脚本选择器，Python 语法检查通过。本次未运行这四套服务工作流。
 - nsh check、EditorCommands、ConfigActionsReview、ConfigScrollbar、LogReader、NginxUpgrade、ApacheDefaults 和架构检查通过。沿用上述共享回执规则。
+
+## 单行日志查找与默认跟随 · 30699dee
+
+起点 23656c8c。用户要求去掉搜索内的自动滚动和复制路径，默认自动滚动。去掉整行路径、复制全文、跟随开关，清空确认仍核对路径与游标。独立前审 /root/pre 与主审对照 c39c72df，普通 Log/setup.ts 调用 setValue，明确的底部跟随逻辑位于 AppLog/log.vue。依据本轮要求共享该逻辑，首次显示最新内容，向上翻阅时暂停，回底恢复。配置替换仍可用。
+
+macOS arm64 隔离 App.tsx，临时 FrankenPHP 1.12.2 标准输出文件。[搜索浮层](log-follow/log.png) 打开时可见第 160 条，追加后显示第 200 条。上翻至首行，追加 40 条后停留首行，回到底部看到第 240 条，再追加 40 条并按 Cmd+F，[仍可见第 280 条](log-follow/resumed.png)。独立应用日志运行 python3 -Bu tests/ui/verify-app-log-follow.py，OCR 首行依次为 142、4、4、182、222。
+
+nsh check、FileSearchRefresh 两例、EditorCommands、LogReader 五例、NginxUpgrade、架构检查通过。旧搜索面板高 86 pt，当前单行 50 pt。软换行测试先确认尾部再回顶拖动，单长行首次断言使用窗口绝对坐标而失败，按轨道相对位置修正后通过。九份同命令同输入的 LogReader 共用此次运行结果。此前的双行日志截图仅供历史对照。

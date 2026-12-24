@@ -60,3 +60,14 @@
 - `/tmp/ft-shared` 通过 ConfigActionsReview、ConfigScrollbar 和 LogReader 五项日志及编辑器测试，滑块三次距窗底均为 100 pt。`/tmp/ft-ng` 的 NginxUpgrade 验证草稿与保存、分离日志及成功提示，`/tmp/ft-apache` 的 ApacheDefaults 单独通过。逐份对照起点，七份验收索引所指回执仅更换 ConfigScrollbar（`426158bb301c9992c98cb64fc6e54dd252b6fae42b17a88c067ecb768aedc92b`）和 Nginx 专有 NginxUpgrade（`18afa0d805cc50d36ca92349c3e2f3527cc65ba173e0b0b21dae53a1a58fc359`）。复算命令及摘要与实际退出 0 的回执相符，公共滚动条仍按一次运行计。
 
 **同意本轮续签开头列明的全部 68 项。** `/tmp/log-after` 的 ID 集合与首轮 `/tmp/ft-after` 完全相同。重新核对七个索引 234 条引文及 68 项双向观察。直接引用配置组件的 `nginx.goal.custom`、`nginx.goal.restore` 仍保留导入、另存、草稿和显式保存行为。直接引用日志组件的 `nginx.goal.read-log`、`nginx.goal.clear-log`、`postgresql.service-profiles` 保留分流、按版本读取、取消、清空与失败提示语义，故 PostgreSQL 本轮重新纳入。其余 63 项仅受共享回执文件摘要影响，不扩展旧验收的平台或业务范围。
+
+## 单行日志查找与默认跟随 · 30699dee
+
+独立 reviewer `/root/post`，macOS arm64。核对 `23656c8c..30699dee`、运行记录、截图与共享回执。本节取代上节关于日志查找第二行和手动跟随开关的观察。固定原版 `c39c72df` 的 Log/setup.ts 以只读、自动换行模式创建编辑器，更新使用 setValue，未见模块日志显式追尾。AppLog/log.vue 则首次置底并在用户停留底部时跟随。把默认跟随扩至模块日志的依据是本轮用户要求。
+
+- 日志浮层移除路径文本、全篇复制操作和自动滚动开关，仅配置分支保留替换行。旧复制按钮写入当前日志正文，并非复制文件路径。文件路径仍用于确认清空，底栏定位文件、刷新及清空入口的原有分支未改。日志仍只读。初始跟随开启，滚动离底后暂停，回到底部恢复。内容增长本身不视为用户上滚，延迟定位前再次检查组件和跟随状态。
+- `/tmp/follow-before` 的旧面板高 86 pt，能读到路径、Copy 和 Auto-scroll。`/tmp/fl-test` 两项通过，800×600 探针中日志浮层高 50 pt，三项均消失，匹配计数与查找可用。[配置截图](../evidence/macos/log-follow/config.png)仍有替换行，`/tmp/fl-editor` 的 Nginx 查找及全部替换通过。LogReader 首轮单长行用绝对坐标判定顶部失败。按轨道起点计算相对位置后，`/tmp/fl-reader` 五项通过，包含 340 行和单行软换行的初始末尾、回顶与拖动。
+- `/tmp/fl-ui` 的 FrankenPHP 隔离实窗使用脚本写入的版本日志。[打开时](../evidence/macos/log-follow/log.png)可见第 160 条，搜索期间追加到 200，末行和匹配数同步。点击概览回顶，再追加至 240，等待 2.1 秒仍见第 1 条且看不到第 240 条。回底后可见 240，继续追加至 280，[⌘F 重开](../evidence/macos/log-follow/resumed.png)显示第 280 条和 280 个匹配。独立应用日志 `/tmp/fl-app` 通过，截图文字识别得到打开、上滚、追加、回底、再追加后的首条可见记录依次为 142、4、4、182、222。
+- 与起点逐份比对，七个索引以及 Apache 和 FrankenPHP 的九份回执共用同一次 LogReader 结果，摘要 `4fb0e8d07732635dae065eb5b7d4bec430af724ce1fcc075af662ccbc3bc0ead`。仅 Nginx 另更新 NginxUpgrade，摘要 `dc9d7f5b665f88ad25722d8561a53aa818f22c11c36da4e963d2468f35ff322e`。复算命令与摘要相符，均退出 0。`nginx.goal.read-log` 旧引文中的首行可见对应单行 legacy-error-visible 样本，本次实窗仍通过。该观察不表示长日志首次定位首行。
+
+**同意续签首节列明的 68 个 ID。** `/tmp/fl-after` 与 `/tmp/log-after` 按 ID 比较完全一致。核实 234 条验收引文及本轮 68 项双向观察。直接引用日志组件的 `nginx.goal.read-log`、`nginx.goal.clear-log` 和 `postgresql.service-profiles` 保留日志来源、版本选择、读写隔离、清空确认与失败处理。其余 65 项仅受回执文件摘要牵连。九份回执不代表九次模块业务实跑，未扩大其他平台的验收范围。

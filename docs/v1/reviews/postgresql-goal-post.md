@@ -64,7 +64,7 @@ pgrows 复核公共层与 PostgreSQL 接线、真实安装截图、中文生命�
 - S03。PostgreSQL 和 VersionDocuments 的实现均未改。选中版本后经 document.log() 进入 FilePage，后端按该资料目录及游标身份清空。verify-log-default.py 用 PostgreSQL 17 的 initdb 创建临时簇，未启动服务。AppKit 显示专属测试行，确认后文件为零字节，只有一个 Log cleared 关闭按钮，无 Success。
 - S01。取消后原文仍在，无通知关闭按钮。无选择时仍传 missingFile，沿用旧实窗的禁用断言。两条入口都未传 onCleared。按代码复核拒绝、失败及卸载无法到达成功回调，本次未对 PostgreSQL 注入写入错误。三段实窗通过，脚本退出 0。
 
-PARITY module.postgresql postgresql.service-profiles /root/post APPROVED 11588130164aaea8bfad1c19100b9dbb3dcd50239b7707d6d879c61790b9a563
+PARITY module.postgresql postgresql.service-profiles /root/post APPROVED a448e17eb3b831598334eafefc369a7cef508e68589a72b9ab9c197995b51fb8
 
 ## FrankenPHP 共享实现增量复核
 
