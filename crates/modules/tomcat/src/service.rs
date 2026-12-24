@@ -59,6 +59,10 @@ impl Drop for Runtime {
 }
 
 impl Launch {
+    pub(super) fn matches_install(&self, bin: &Path) -> bool {
+        self.bin == bin && self.install.matches()
+    }
+
     fn ports(&self) -> impl Iterator<Item = u16> + '_ {
         self.ports
             .http

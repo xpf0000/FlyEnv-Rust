@@ -28,21 +28,23 @@ def window_driver(base):
     return [helper, pid, host]
 
 
-def config_panels(step, base, conf, shot):
+def config_panels(step, base, conf, shot, kind="server", resume=False):
     driver = window_driver(base)
-    target = conf / "server.xml"
+    peer = "web" if kind == "server" else "server"
+    target = conf / (kind + ".xml")
     if not target.exists():
-        step('await app.press("id:tab-web")\nawait app.waitFor("id:tomcat-web-xml")')
-    default = conf / "server.xml.default"
+        step(f'await app.press("id:tab-{peer}")\nawait app.waitFor("id:tomcat-{peer}-xml")')
+    default = conf / (kind + ".xml.default")
     assert not default.exists()
     default.write_bytes(target.read_bytes())
-    step('await app.press("id:tab-server")\nawait app.waitFor("id:tomcat-server-xml")\n'
+    step(f'await app.press("id:tab-{kind}")\nawait app.waitFor("id:tomcat-{kind}-xml")\n'
          'await app.waitUntil(()=>app.enabled("id:config-default"))')
-    target, web = conf / "server.xml", conf / "web.xml"
-    saved, other = target.read_bytes(), web.read_bytes()
+    sibling = conf / (peer + ".xml")
+    saved, other = target.read_bytes(), sibling.read_bytes()
     stamp = target.stat().st_mtime_ns
     source = base / "Legacy.xml"
-    draft = saved.replace(b"</Server>", b"<!-- TomcatImported -->\n</Server>")
+    end = b"</Server>" if kind == "server" else b"</web-app>"
+    draft = saved.replace(end, b"<!-- TomcatImported -->\n" + end)
     assert draft != saved
     source.write_bytes(draft)
     dest = base / "Tomcat-Export"
@@ -53,9 +55,9 @@ def config_panels(step, base, conf, shot):
         subprocess.run(driver + [command, path], timeout=90, check=True)
         step('await app.waitUntil(()=>app.enabled("id:config-import"))\nawait app.wait(350)')
         assert target.read_bytes() == saved and target.stat().st_mtime_ns == stamp
-        assert web.read_bytes() == other and source.read_bytes() == draft
+        assert sibling.read_bytes() == other and source.read_bytes() == draft
 
-    for action, dialog in [("import", "open"), ("export", "save")]:
+    for action, dialog in ([] if resume else [("import", "open"), ("export", "save")]):
         for _ in range(2):
             panel(action, "cancel-" + dialog + "-panel", base)
             assert not list(dest.iterdir())
@@ -63,10 +65,10 @@ def config_panels(step, base, conf, shot):
     panel("import", "import-private-config", source)
     panel("export", "export-private-config", dest)
     assert (dest / "apache-custom.conf").read_bytes() == draft, list(dest.iterdir())
-    step('await app.press("id:config-default")\nawait app.wait(500)' + "\n" + shot("default"))
+    step('await app.press("id:config-default")\nawait app.wait(500)' + "\n" + shot("default" if kind == "server" else "web-default"))
     (dest / "apache-custom.conf").rename(dest / "draft.xml")
     panel("export", "export-private-config", dest)
-    assert (dest / "apache-custom.conf").read_bytes() == (conf / "server.xml.default").read_bytes()
+    assert (dest / "apache-custom.conf").read_bytes() == default.read_bytes()
     print("PASS native import, draft export, default export and source isolation")
 
 
@@ -76,6 +78,8 @@ def main():
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--locale", choices=["en", "zh-CN"], default="en")
     parser.add_argument("--panels", action="store_true")
+    parser.add_argument("--resume-import", action="store_true", help="Skip previously verified web.xml panel cancellations")
+    parser.add_argument("--web-panels", action="store_true")
     parser.add_argument("--frames", action="store_true")
     args = parser.parse_args()
     out = args.screenshots_dir.resolve()
@@ -105,17 +109,20 @@ def main():
         logs = home / "tomcat/profiles/tomcat10/logs"
         console = logs / "catalina.out"
         access = logs / "localhost_access_log.2026-12-24.txt"
-        if args.panels:
+        if args.panels or args.web_panels:
             user = base / "user"
             user.mkdir()
             env.update(HOME=str(user), CFFIXED_USER_HOME=str(user), ZDOTDIR=str(user))
-        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not (english or args.panels),
+        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not (english or args.panels or args.web_panels),
                          reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step('await app.waitFor("id:nav-tomcat")\nawait app.press("id:nav-tomcat")\n'
                  'await app.waitFor("id:tomcat-base-directory",{timeout:35000})\n'
                  + f'await app.waitUntil(()=>app.accessibility("id:select-{keys[1]}")?.selected===true)\n'
                  + ''.join(f'await app.waitFor("id:select-{key}")\n' for key in keys)
                  )
+            if args.web_panels:
+                config_panels(step, base, logs.parent / "conf", shot, "web", args.resume_import)
+                return
             if args.frames:
                 step('if(app.layout("id:sidebar")?.width===45) await app.press("id:sidebar-fold")\n'
                      'await app.waitUntil(()=>app.layout("id:sidebar")?.width===280)\n'

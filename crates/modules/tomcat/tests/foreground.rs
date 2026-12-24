@@ -567,3 +567,103 @@ fn interrupted_base_keeps_previous_choice_until_retry() {
     assert!(!blocked.exists());
     assert_eq!(reopened.read().unwrap().path, server);
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "Checked 10.1.63 FLYENV_TOMCAT_ARCHIVE and JAVA_HOME"]
+fn removal_only_stops_the_original_running_distribution() {
+    use flyenv_core::download::{TransferState, github_release::CACHE};
+    use flyenv_module_api::module::VersionProvider;
+    use std::time::{Duration, Instant};
+
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let version = "10.1.63";
+    let install = |app: &Path| {
+        fs::create_dir(app).unwrap();
+        let module = open(app);
+        let cache = app.join("tomcat/cache");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join(CACHE), r#"["10.1.63"]"#).unwrap();
+        fs::copy(
+            env::var_os("FLYENV_TOMCAT_ARCHIVE").unwrap(),
+            cache.join("tomcat-10.1.63.tar.gz"),
+        )
+        .unwrap();
+        assert!(!module.catalog().unwrap()[0].installed);
+        module.install(version).unwrap();
+        let limit = Instant::now() + Duration::from_secs(30);
+        loop {
+            let state = module.progress().unwrap();
+            assert_eq!(state.bytes, 0);
+            match state.state {
+                TransferState::Installed => break,
+                TransferState::Installing
+                | TransferState::Downloading
+                | TransferState::Verifying
+                    if Instant::now() < limit =>
+                {
+                    std::thread::sleep(Duration::from_millis(20))
+                }
+                _ => panic!("{state:?}"),
+            }
+        }
+        (module, app.join("tomcat/packages/tomcat-10.1.63"))
+    };
+    let (module, a) = install(&root.join("a"));
+    let (peer, b) = install(&root.join("b"));
+    drop(peer);
+    let token = || {
+        module
+            .catalog()
+            .unwrap()
+            .remove(0)
+            .removal_identity
+            .unwrap()
+    };
+    let original = token();
+    let bin = a.join("bin/catalina.sh");
+    module.scan(&[]).unwrap();
+    select(&module, &bin);
+    let initial = module.read().unwrap();
+    let port = private_port().local_addr().unwrap().port();
+    let xml = initial
+        .text
+        .replace("port=\"8080\"", &format!("port=\"{port}\""));
+    module.save(&xml, &initial.revision).unwrap();
+    let base = module.service_data_directory(&bin).unwrap();
+    let jsp = base.join("webapps/ROOT/index.jsp");
+    fs::create_dir_all(jsp.parent().unwrap()).unwrap();
+    fs::write(&jsp, "Owned JSP").unwrap();
+    let pid = module
+        .control(ServiceAction::Start, Some(&bin))
+        .unwrap()
+        .pid
+        .unwrap();
+    assert_eq!(request(port), "Owned JSP");
+    let moved = root.join("moved");
+    fs::rename(&a, &moved).unwrap();
+    fs::rename(&b, &a).unwrap();
+    let replacement = token();
+    assert_ne!(original, replacement);
+    module.scan(&[]).unwrap();
+    assert!(
+        module
+            .uninstall_confirmed(version, Some(&replacement))
+            .is_err()
+    );
+    assert_eq!(module.status().unwrap().pid, Some(pid));
+    assert!(bin.is_file());
+    fs::rename(&a, &b).unwrap();
+    fs::rename(&moved, &a).unwrap();
+    assert_eq!(request(port), "Owned JSP");
+    module.uninstall_confirmed(version, Some(&token())).unwrap();
+    assert!(module.status().unwrap().pid.is_none());
+    assert!(!a.exists() && b.join("bin/catalina.sh").is_file());
+    assert_eq!(
+        fs::read_to_string(base.join("conf/server.xml")).unwrap(),
+        xml
+    );
+    assert!(TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok());
+    println!("Preserved PID {pid} on replacement and released {port} after original removal");
+}

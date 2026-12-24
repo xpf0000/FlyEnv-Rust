@@ -12,14 +12,16 @@
       "crates/modules/tomcat/src/service.rs",
       "crates/modules/tomcat/src/server_xml.rs",
       "crates/modules/tomcat/src/discovery.rs",
-      "src/modules/Tomcat/Module.tsx"
+      "src/modules/Tomcat/Module.tsx",
+      "src/core/Module/OwnedServiceControls.ts",
+      "crates/core/src/service.rs"
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "depends": [
       "服务行、切换、重启、停止、退出及 PID 维护"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -27,7 +29,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-service-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
@@ -42,10 +44,8 @@
     },
     "parity": {
       "actual": "前台 JVM、私有快照和回环 HTTP/HTTPS，失败恢复旧实例。启动校验进程组和回环监听，不发 HEAD。停机超时继续监测",
-      "open": [
-        "重复点击、停机超时重试、意外退出提示语义和单项后审"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "proof": {
         "tomcat.installed-foreground-jvm.forward": {
@@ -58,12 +58,39 @@
           "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
           "quote": "错误 Server 类导致晚失败后旧 JSP 恢复，候选端口被占用时旧 PID 保持"
         }
+      },
+      "authority": {
+        "path": "docs/v1/approvals/module.tomcat-ready.json",
+        "quote": "只保留归属和端口检查，去掉 HEAD 探测"
       }
     },
     "assertions": {
       "tomcat.installed-foreground-jvm.forward": "PASSED",
       "tomcat.installed-foreground-jvm.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "原版启动成功条件、早退与停止失败，Rust 起点有额外 HEAD，监测在停机超时后失效",
+        "resolution": "按两项用户决定取消 HEAD、意外退出只更新状态。保留进程组归属、回环监听、早退错误和上次成功运行的恢复保护。慢停超时后继续监测，显式重试通过。"
+      },
+      {
+        "stage": "post",
+        "issue": "停止超时后行操作禁用，侧栏和组控可能误判已停",
+        "status": "RESOLVED",
+        "resolution": "继续监测过渡态，侧栏保留明确停止重试，transition3 与 retryTerm 分别验证真实 JVM 和重发信号。"
+      }
+    ]
   },
   {
     "id": "tomcat.navigation",
@@ -131,7 +158,7 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "TomcatModule / VersionCache",
     "implementation": [
       "crates/modules/tomcat/src/discovery.rs",
@@ -147,7 +174,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-discovery-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
@@ -155,10 +182,8 @@
     ],
     "parity": {
       "actual": "PATH 两版本与受管目录首选，真实 Java 类探测。旧 startup.sh 不转首选及备注，真实子进程验证缓存失效",
-      "open": [
-        "登录 PATH、失效选择回退、无有效行及单项后审"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "proof": {
         "tomcat.discovery.forward": {
@@ -171,6 +196,10 @@
           "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
           "quote": "两行以各自 catalina.sh 为键，重开后两份 JSP 分别返回所选精确版本"
         }
+      },
+      "authority": {
+        "path": "docs/v1/approvals/module.tomcat-discovery.json",
+        "quote": "不转换旧记录，需要重新选择版本"
       }
     },
     "platformRuns": {
@@ -183,7 +212,24 @@
     "assertions": {
       "tomcat.discovery.forward": "PASSED",
       "tomcat.discovery.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "原版按 startup.sh 记录选择且查登录环境，直接转换会混淆安装和备注",
+        "resolution": "按用户决定不转换旧键，保留文件身份保护。补充登录环境首个可执行候选，核实旧选择失效、无有效行、JDK 异常、缓存重开。"
+      }
+    ]
   },
   {
     "id": "tomcat.static",
@@ -192,14 +238,15 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "TomcatModule / Packages / StaticController",
     "implementation": [
       "crates/modules/tomcat/src/packages.rs",
       "crates/modules/tomcat/src/discovery.rs",
       "src/modules/Tomcat/Module.tsx",
       "crates/modules/tomcat/src/packages/catalog.rs",
-      "crates/core/src/download/managed_zip.rs"
+      "crates/core/src/download/managed_zip.rs",
+      "crates/modules/tomcat/src/service.rs"
     ],
     "depends": [
       "静态列表、安装、取消、卸载与刷新"
@@ -211,7 +258,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-static-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
@@ -219,10 +266,8 @@
     ],
     "parity": {
       "actual": "实际目录、下载、跨页和确认卸载。仅保留可信行，缺启动文件拒绝自动重下，手动重试通过",
-      "open": [
-        "正式窗口下载进度、跨页回连、取消和单项后审"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "proof": {
         "tomcat.static.forward": {
@@ -235,6 +280,10 @@
           "revision": "7cc514a34e2eeae84f9afb1a098852a528800730",
           "quote": "取消删除仍在，错误短语不能提交，确认卸载后 server.xml 原文保留"
         }
+      },
+      "authority": {
+        "path": "docs/v1/approvals/module.tomcat-static-cache.json",
+        "quote": "直接报错，等用户手动重试"
       }
     },
     "platformRuns": {
@@ -247,7 +296,30 @@
     "assertions": {
       "tomcat.static.forward": "PASSED",
       "tomcat.static.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "原缓存可解包缺启动文件误报成功，源地址异常整表失败，进度与取消边界",
+        "resolution": "按三份静态授权保留来源限制、逐行过滤、缺文件手动重试、字节详情和取消。缓存与真实传输各自覆盖取消，旧安装删除复验身份。"
+      },
+      {
+        "stage": "post",
+        "issue": "安装目录被替换后，新凭据可能误停旧路径的运行实例",
+        "status": "RESOLVED",
+        "resolution": "停止前核对活动安装的 bin 与发行指纹，replacedT 验证拒绝误停及复位后正常卸载。"
+      }
+    ]
   },
   {
     "id": "tomcat.brew",
@@ -275,12 +347,13 @@
       "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-brew.md"
     ],
     "parity": {
       "actual": "Brew 列表、实机安装、跨页回连、取消及确认卸载，无 MacPorts",
       "open": [
-        "升级、授权失败、运行中卸载和混合失败"
+        "搜索失败时基础配方回退策略及独立后审"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -397,7 +470,7 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "TomcatModule / VersionDocuments",
     "implementation": [
       "crates/modules/tomcat/src/documents.rs",
@@ -413,17 +486,16 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-config-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-config.md"
     ],
     "parity": {
       "actual": "两个 XML、按目标读取 .default、拒绝旧 revision",
-      "open": [
-        "web.xml 导入另存、保存覆盖冲突、连续编辑和自动重启失败重试"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
       "change": "MODIFY",
       "proof": {
         "tomcat.config.forward": {
@@ -436,6 +508,10 @@
           "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
           "quote": "切换外部目录后旧 revision 不能写入新目录"
         }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
       }
     },
     "platformRuns": {
@@ -448,7 +524,24 @@
     "assertions": {
       "tomcat.config.forward": "PASSED",
       "tomcat.config.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "切换 CATALINA_BASE 后旧修订不可跨目录保存，两 XML 的默认和另存互不影响",
+        "resolution": "增加目录身份，保留修订冲突保护，真实双面板、连续保存、重启失败和恢复通过。"
+      }
+    ]
   },
   {
     "id": "tomcat.catalina-log",

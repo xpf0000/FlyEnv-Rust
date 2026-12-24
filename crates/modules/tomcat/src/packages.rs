@@ -228,6 +228,17 @@ impl VersionProvider for TomcatModule {
                         return Err(Error::new("running", "Stop Tomcat before uninstalling"));
                     }
                     verify()?;
+                    // A refreshed removal token authenticates the directory now
+                    // on disk, not the installation from which the live JVM ran.
+                    if !lock(&self.active)?
+                        .as_ref()
+                        .is_some_and(|launch| launch.matches_install(&dir.join("bin/catalina.sh")))
+                    {
+                        return Err(Error::new(
+                            "ownership",
+                            "The running Tomcat installation changed",
+                        ));
+                    }
                     self.stop(ServiceAction::Stop)?;
                     if lock(&self.service)?.has_child() {
                         return Err(Error::new("running", "Tomcat is still running"));

@@ -50,8 +50,8 @@ def main():
             steps(click("nav-tomcat") + click("tab-versions") + 'await app.waitFor("id:tab-static")\n'
                   + 'expect(app.count("id:tab-port")).toBe(0)\n' + action("Install") + shot("catalog"))
             if args.progress:
-                positive = ('await app.waitUntil(()=>app.texts().some(t=>/[1-9][0-9]*(?:[.][0-9]+)? (KiB|MiB)/.test(t)),{timeout:35000})\n'
-                            'console.log("progress",app.texts().filter(t=>/KiB|MiB/.test(t)))\n')
+                positive = ('await app.waitUntil(()=>app.texts().some(t=>/Downloading [1-9][0-9]*(?:[.][0-9]+)?(?:%| KiB| MiB)/.test(t)),{timeout:22000})\n'
+                            'console.log("progress",app.texts().filter(t=>/Downloading/.test(t)))\n')
                 steps(click(package) + action("Cancel") + positive + shot("downloading") + click("tab-service")
                       + click("tab-versions") + action("Cancel") + positive + shot("reattached")
                       + click(package) + action("Retry") + shot("cancelled"))

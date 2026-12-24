@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.installed-foreground-jvm",
+  "scope": "服务行、切换、重启、停止、退出及 PID 维护",
+  "approvedBy": "user",
+  "source": "2026-12-24 说明原版启动后移除早退监听，Rust 实机在服务表下显示退出码 143，无弹窗。用户对意外退出显示方式的答复。",
+  "decision": "MODIFY",
+  "statement": "仅更新运行状态，不显示退出码"
+}

@@ -26,6 +26,7 @@ def main():
     parser.add_argument("--tray", action="store_true", help="Hide the main window and stop the selected JVM through its tray switch")
     parser.add_argument("--failure", action="store_true")
     parser.add_argument("--transition", action="store_true")
+    parser.add_argument("--retry-config", action="store_true")
     parser.add_argument("--config", action="store_true")
     args = parser.parse_args()
     out = args.screenshots_dir.resolve()
@@ -99,15 +100,23 @@ def main():
                         f'expect(app.enabled("id:{other}")).toBe(false)\n')
                 def shot(name):
                     return f'await app.screenshot({json.dumps(str(out / ("tomcat-" + name + ".png")))})\n'
+                def blocked(key):
+                    return (f'try {{ await app.press("id:{key}") }} '
+                            'catch(e) { if(!String(e).includes("is disabled")) throw e }\n')
+
                 step(press(start) + busy + f'expect(app.enabled("id:{start}")).toBe(false)\n'
-                     + f'await app.press("id:{start}")\n' + shot("starting")
+                     + blocked(start) + shot("starting")
                      + f'await app.waitFor("id:{stop}",{{timeout:30000}})')
                 pid = check(1)
                 # Only pause the verified private JVM. Always resume it, even on assertion failure.
                 os.kill(pid, signal.SIGSTOP)
                 try:
-                    step(press(stop) + busy + f'expect(app.enabled("id:{stop}")).toBe(false)\n'
-                         + f'await app.press("id:{stop}")\n' + shot("stopping")
+                    # While stopping, the row swaps its stop ID for the disabled start spinner.
+                    step(press(stop) + busy
+                         + f'if(app.count("id:{stop}")) {{ expect(app.enabled("id:{stop}")).toBe(false)\n'
+                         + blocked(stop) + '} else {\n'
+                         + f'expect(app.enabled("id:{start}")).toBe(false)\n' + blocked(start) + '}\n'
+                         + shot("stopping")
                          + 'await app.waitUntil(()=>app.enabled("id:switch-tomcat"),{timeout:23000})\n'
                          + 'await app.wait(1200)\n'
                          + 'expect(String(app.accessibility("id:switch-tomcat")?.checked)).toBe("true")\n'
@@ -124,6 +133,56 @@ def main():
                 step(press(stop) + f'await app.waitFor("id:{start}",{{timeout:30000}})')
                 stopped(1)
                 print("PASS busy controls, slow stop, timeout ownership and explicit retry")
+                return
+            if args.retry_config:
+                start = "service-start-" + keys[1]
+                stop = "service-stop-" + keys[1]
+                step(press(start) + f'await app.waitFor("id:{stop}",{{timeout:30000}})')
+                pid = check(1)
+                conf = root / "profiles/tomcat10/conf"
+                xml = conf / "server.xml"
+                web = (conf / "web.xml").read_bytes()
+                original = xml.read_text()
+                step(press("tab-server") + 'await app.waitFor("id:tomcat-server-xml")\n'
+                     'await app.waitUntil(()=>app.enabled("id:config-save"))')
+
+                def save(text):
+                    return ('await app.paste("id:tomcat-server-xml",{text:" "})\n'
+                            'await app.keyboard.press("mod+a")\n'
+                            f'await app.paste("id:tomcat-server-xml",{{text:{json.dumps(text)}}})\n'
+                            + press("config-save") + 'await app.waitFor("id:notice-success")\n'
+                            + press("notice-close") + 'await app.wait(120)\n')
+
+                with socket.socket() as held:
+                    held.bind(("127.0.0.1", 0))
+                    held.listen()
+                    conflict = held.getsockname()[1]
+                    changed = original.replace(f'port="{ports[1]}"', f'port="{conflict}"')
+                    assert original != changed
+                    final = changed.replace("</Server>", "<!-- second change -->\n</Server>")
+                    assert changed != final
+                    step(save(changed) + save(final)
+                         + 'await app.waitUntil(()=>app.count("id:notice-error")+app.count("id:message-error")===1,{timeout:16000})\n'
+                         + 'const row=app.count("id:notice-error")?"notice":"message"\n'
+                         + 'console.log("restart refusal",app.accessibility("id:"+row+"-error").label)\n'
+                         + f'await app.screenshot({json.dumps(str(out / "tomcat-save-restart-refused.png"))})\n'
+                         + 'await app.press("id:"+row+"-close")\nawait app.wait(1400)')
+                    assert xml.read_text() == final and check(1) == pid
+                    assert (conf / "web.xml").read_bytes() == web
+                recovered = final.replace("second change", "retry after port freed")
+                step(save(recovered))
+                until = time.monotonic() + 35
+                while time.monotonic() < until:
+                    with socket.socket() as client:
+                        if not client.connect_ex(("127.0.0.1", conflict)):
+                            break
+                    time.sleep(.1)
+                stopped(1)
+                ports[1] = conflict
+                assert check(1) != pid and xml.read_text() == recovered
+                step(press("tab-service") + press(stop) + f'await app.waitFor("id:{start}",{{timeout:30000}})')
+                stopped(1)
+                print("PASS consecutive edits, failed restart kept saved configuration and old JVM, retry")
                 return
             if args.config:
                 start = "service-start-" + keys[1]
@@ -186,8 +245,9 @@ def main():
                 # check() matched both our distribution and the private profile on this listener.
                 os.kill(pid, signal.SIGTERM)
                 step(f'await app.waitFor("id:{start}",{{timeout:20000}})\n'
+                     + 'expect(app.texts().some(t=>t.includes("Tomcat exited ("))).toBe(false)\n'
                      + 'console.log("exit",app.texts().slice(-8),app.count("id:message-error"),app.count("id:notice-error"))\n'
-                     + f'await app.screenshot({json.dumps(str(out / "tomcat-exit.png"))})\n'
+                     + f'await app.screenshot({json.dumps(str(out / "tomcat-exit-status.png"))})\n'
                      + 'await app.wait(4500)\nexpect(app.count("id:message-error")+app.count("id:notice-error")).toBe(0)')
                 stopped(1)
                 step(press(start) + f'await app.waitFor("id:{stop}",{{timeout:30000}})')

@@ -251,6 +251,8 @@ impl InstallationProvider for TomcatModule {
             &self.environment,
             batch,
         )?;
+        #[cfg(target_os = "macos")]
+        include_login_command(&mut candidates, &permit)?;
         candidates.retain(|item| {
             item.source != "PoC" || packages::Packages::owned_bin(&packages, &item.bin)
         });
@@ -296,4 +298,49 @@ impl InstallationProvider for TomcatModule {
         *slot = verified;
         Ok(report)
     }
+}
+
+// The original macOS lookup used "which catalina.sh" with the login
+// environment. Reuse its first executable without walking shell directories.
+#[cfg(target_os = "macos")]
+fn include_login_command(
+    candidates: &mut Vec<flyenv_platform::discovery::Candidate>,
+    permit: &ScanPermit<'_>,
+) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    for dir in flyenv_platform::macos_login::homebrew_path().iter() {
+        permit.check()?;
+        if !dir.is_absolute() {
+            continue;
+        }
+        let path = dir.join("catalina.sh");
+        let Ok(meta) = path.metadata() else { continue };
+        if !meta.is_file() || meta.permissions().mode() & 0o111 == 0 {
+            continue;
+        }
+        let Ok(bin) = path.canonicalize() else {
+            continue;
+        };
+        let Some(home) = bin.parent().and_then(Path::parent) else {
+            break;
+        };
+        let existing = candidates.iter().position(|row| row.bin == bin);
+        for row in candidates.iter_mut() {
+            row.in_path = row.bin == bin;
+        }
+        if let Some(index) = existing {
+            candidates[index].in_environment = true;
+        } else {
+            candidates.push(flyenv_platform::discovery::Candidate {
+                install_dir: home.to_owned(),
+                bin,
+                source: "PATH",
+                in_path: true,
+                in_environment: true,
+                aliases: Default::default(),
+            });
+        }
+        break;
+    }
+    Ok(())
 }

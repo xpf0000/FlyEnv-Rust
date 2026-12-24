@@ -15,3 +15,13 @@ macOS arm64，原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 75bc
 - 共享影响限原有下载入口分派、缓存失败回调，详见[受影响的旧签名](../../reviews/tomcat-download-impact.md)。默认 `cargo test --locked -p flyenv-core --lib invalid_cache_is_replaced_after_install_check_fails` 通过 1/1，验证原路径仍会替换坏缓存。未触碰其他模块注册、源地址、桥接或依赖。
 
 - 共享分派改动触发原 `cache_copy_and_retry` 分支复测。首次截断包自动重取遇到 Apache 请求发送错误，重试同一用例通过 1/1。完好旧缓存零字节，截断缓存重下 14,815,539 字节，网络下载收到 212,992 字节时取消，重试使用测试写入的有效缓存，下载零字节。未将此结果当作复制中取消。
+
+## 正式窗口传输
+
+`JAVA_HOME=$(/usr/libexec/java_home) python3 -B tests/ui/verify-tomcat-static.py --version 10.1.63 --progress --screenshots-dir OUTPUT`。ddadf01a，退出提示仅另改服务表，宿主 89e8f0cd0cba31e70afff19a281c72153d1712919fd06ca131209f2ddabc1645。首次探针误以为有总量时正文也显示字节，实际在详情显示，正文为百分比，等待期间已安装。改为按共享控件规则检查非零百分比或无总量的字节后，通过真实目录及下载。控制台首次读到 2%，随后[下载截图](tomcat/tomcat-downloading.png)为 4%，切至服务再回来[进度](tomcat/tomcat-reattached.png) 11%，其他行禁用，目标可取消。[取消](tomcat/tomcat-cancelled.png) 后目标可重试，发行与暂存不存在。此结果独立于 0、1 KiB、25%、100% 共享进度像素夹具。
+
+## 运行中卸载的归属
+
+独立复核发现手里拿着同路径新安装的有效确认凭据时，按路径停机仍可能影响旧进程。更正后先检查本次目录凭据，再核对启动时记录的实际安装文件身份。已替换的安装需要先处理原服务，不能通过卸载新目录误停旧 JVM。
+
+`JAVA_HOME=$(/usr/libexec/java_home) FLYENV_TOMCAT_ARCHIVE="$ARCHIVE" cargo test --locked -p flyenv-tomcat --test foreground -- --ignored removal_only_stops --nocapture`，1/1。两个独立临时根分别从相同 10.1.63 缓存安装。A 实际提供 JSP 时将其目录移开，B 原位替入，重扫且取 B 新凭据后拒绝卸载，A 的 PID 73460 未变，B 仍在。复位后原 JSP 正常，再以 A 当前凭据确认，原 JVM 退出，63444 可重新绑定，仅 A 安装删除，B 和 server.xml 原文保留。

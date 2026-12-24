@@ -76,6 +76,16 @@ export function createTomcatModule(sessions: TerminalSessions) {
     })
     const { list, provider } = table
     provider.keepColumns = true
+    // ServiceStart removes the early-exit handler after startup. Keep the
+    // supervisor diagnostic available to callers, but omit it from the table.
+    if (provider.service) {
+      const status = provider.service.status
+      provider.service.status = () => {
+        const state = status()
+        return state?.state === "error" && state.error?.startsWith("Tomcat exited (")
+          ? { ...state, error: null } : state
+      }
+    }
     const { source, removal } = managedArchiveSource("tomcat", "Tomcat", client, table, {
       current, executable: "bin/catalina.sh",
     })
