@@ -107,15 +107,15 @@ mailpit.entry-rows 核默认版本与未改程序缓存。mailpit.dual-listener-
 
 本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
 
-PARITY module.mailpit mailpit.brew post-static-consumer-independent APPROVED d67a7f1c84a52fde681f388fad01cd6a4224257c14e31c424e742bcfe09d2944
+PARITY module.mailpit mailpit.brew post-static-consumer-independent APPROVED ae6b9927afd9dc0eeb5479f548c46c45c6c3308ed9aa5d6b43577e7a30fba078
 
-PARITY module.mailpit mailpit.config-log post-static-consumer-independent APPROVED 42903e143b9a2e55385d4e5e5fa443ea37f1ddd852a4cbe1d341527f30bbb6e9
+PARITY module.mailpit mailpit.config-log post-static-consumer-independent APPROVED 8e8b929bbd3a0d7952c9996e784c2790b7cd6dcaa270bcd4f04f34735e062bce
 
-PARITY module.mailpit mailpit.dual-listener-inbox post-static-consumer-independent APPROVED 75012d99738274294a80144e5e066cfa1933c4f0696dc43018171fb25c70090a
+PARITY module.mailpit mailpit.dual-listener-inbox post-static-consumer-independent APPROVED 02eb6f0409deb6f58b30ee9f5d761c8b3f5909380856001d10b86ff5257ec2e6
 
-PARITY module.mailpit mailpit.entry-rows post-static-consumer-independent APPROVED 5f4b85f0f12e6f995813c78b8c7d88b14d8ed5df602c3512dd798806e241fa75
+PARITY module.mailpit mailpit.entry-rows post-static-consumer-independent APPROVED cff4aa6111bee9b8732055aab531cdf20673257aa782769ad92f17081251d667
 
-PARITY module.mailpit mailpit.releases post-static-consumer-independent APPROVED 29e41f5108ee343242a45f04fcac5fdacd9a9bfb537b473f2f93fb18b27dc173
+PARITY module.mailpit mailpit.releases post-static-consumer-independent APPROVED ac75e501a16cc167bdd189c6998cb036f2b666d49c17945df9caf0f8ddeca2b9
 
 补核 ConfigScrollbar 回执与当前探针摘要一致。共享探针使用 ClickHouse 实窗，短文、滚动和返回三帧滑块底缘距窗口底部均为 100.0 pt。此结果仅用于公共编辑器滚动条。
 

@@ -19,15 +19,15 @@ temp-other 的实际 nginx 运行覆盖 MIME、PHP 版本去重、现存文件�
 
 核对 factory.md 与 config.json、files.json 的十条双向断言，认可上述五项在 macOS arm64 的限定行为与已列保护差异。另用 git show 取出 c39c72df 原包，SHA-256 为 9df62b03d18680ebf3f7a77c100f0a54b0225998157724d0be4d83bdc41b9ecd。解压后比较十四项辅助文件及经过上文路径、用户、挂载与 keepalive 空格适配的主模板，均匹配。独立计算 cb105b69 的十一份 macOS 输入文件摘要，均与 factory.md 和工作区一致。机器门禁仅跟踪源码，模板和辅助文件后续变化需重新逐字节核查。
 
-PARITY module.nginx nginx.goal.assets post-nginx-independent APPROVED 191490b3ab5f2178bcecad231f68100f224ea0c9a05043304545a73272e5d0ba
+PARITY module.nginx nginx.goal.assets post-nginx-independent APPROVED 055aafd45409fbcffc17e3a529bf3a579873c817e3811a04e6378887d1a3c26e
 
-PARITY module.nginx nginx.goal.default-file post-nginx-independent APPROVED f9e816673f65e1a90b0ba70cfc68ed43385e30989fcf8cca32e33df2d15baa95
+PARITY module.nginx nginx.goal.default-file post-nginx-independent APPROVED 532618fde927671c713b05d065620a9a8e3d5733521574fa8071dd2606228eb7
 
-PARITY module.nginx nginx.goal.sites post-nginx-independent APPROVED f5ed241d6729075ad4e78ea2b8fe1fc1fd058dc1fc4d882622fb9794567f1584
+PARITY module.nginx nginx.goal.sites post-nginx-independent APPROVED 9902554c580105b17d5cc4004578c84082dd28aed96637895a2fd811ce9881d1
 
-PARITY module.nginx nginx.goal.temp post-nginx-independent APPROVED 97b9a66f89483104aec7bd3a6e8d4210262e4f056d16dc2641f1a5db293167a5
+PARITY module.nginx nginx.goal.temp post-nginx-independent APPROVED 908cc4bc341e45279c57586073e0cb7c4433af915a00cbb7e727304202c702bc
 
-PARITY module.nginx nginx.goal.template post-nginx-independent APPROVED 086981cc31007d4745bf5d46e49c9c20fb12e198df3a52a70dd033d8fc0fb1e6
+PARITY module.nginx nginx.goal.template post-nginx-independent APPROVED 17a9de92c98713bc6b96332a739c58266146c33aa1fac4c27bcd2283d40b8255
 
 ## 32d035eb 工厂配置增量
 

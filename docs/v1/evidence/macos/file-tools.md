@@ -20,3 +20,13 @@ Rust 起点 8d23452e，代码 47e2f7cb。原版 c39c72df 的 src/render/componen
 - macOS arm64 隔离 App.tsx 英文浅色。[Nginx](find-overlay/nginx.png) 点击搜索并键入 worker，两次命中，正文和行号可见。[缩至 800×600](find-overlay/compact.png) 后关闭。进入 [FrankenPHP](find-overlay/frankenphp.png) 按 Cmd+F 也能打开浮层。
 - nsh test tests/ui/FileSearchRefresh.test.tsx --target macos 先在旧代码复现，查找期间拿不到编辑器布局。修复后两例通过。检查编辑器开关前后横坐标、宽度，打开时纵坐标、高度、缩略图位置和查找浮层右边缘。nsh test tests/ui/EditorCommands.test.tsx --target macos 通过，含 Nginx 查找、全部替换与计数。nsh check 和 python3 scripts/check-architecture.py 通过。
 - 复跑 ConfigActionsReview、ConfigScrollbar、NginxUpgrade 与 ApacheDefaults 通过。按上述同命令同输入原则复用公共滚动条结果。
+
+## 日志查找对齐配置 · f7a9f7e3
+
+起点 cebf57e2。独立前审 /root/pre 确认原版 c39c72df 的 Log/setup.ts 与 Conf/setup.ts 都用 Monaco，日志只读折行。用户要求日志搜索与配置一致。两者现在共用 EditorFindPanel，右上角显示查找框、上一个、下一个、计数与关闭。配置保留替换，日志第二行保留可选路径、复制全文与自动滚动，长路径悬停可看全文。独立应用日志的快捷键也打开此浮层，仍由滚动位置控制跟随，底栏入口不变。
+
+macOS arm64，隔离 App.tsx 英文浅色。对照 [FrankenPHP 配置](log-find/config.png) 和 [日志](log-find/log.png)。使用临时 1.12.2 标准输出文件写入 20 条包含 session 的测试行。首次追加后正文更新，计数仍是 20。NSH 外部更新 value 不触发搜索结果事件，更新日志时重新向原生编辑器提交当前查询。复跑 [800×600](log-find/compact.png) 显示 21 次匹配，上下跳转、关闭、Cmd+F 重开均通过。这组测试未启动服务。
+
+- nsh test tests/ui/FileSearchRefresh.test.tsx --target macos 旧实现高度从 481 降到 432，修复后两项通过。查找页位置与编辑器几何、无替换按钮、刷新至空文件后 0 次和追加后 1 次均通过。
+- 更新 Elasticsearch、Meilisearch、Memcached 和 MySQL 家族的窗口脚本选择器，Python 语法检查通过。本次未运行这四套服务工作流。
+- nsh check、EditorCommands、ConfigActionsReview、ConfigScrollbar、LogReader、NginxUpgrade、ApacheDefaults 和架构检查通过。沿用上述共享回执规则。

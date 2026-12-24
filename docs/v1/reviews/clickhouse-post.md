@@ -130,17 +130,17 @@ CH1 核首次进入、版本排序和未预建数据目录。CH2 核坏缓存恢
 
 本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
 
-PARITY module.clickhouse CH1 post-static-consumer-independent APPROVED c0e5458adcedd1f27c67a52e9456c4c1cef5777d149d233c2b5fda7fe41e5fd0
+PARITY module.clickhouse CH1 post-static-consumer-independent APPROVED b7c118f28ab6e57b203e9e47157832bce4e0743f006896696931f5d346a4c6f2
 
-PARITY module.clickhouse CH2 post-static-consumer-independent APPROVED b018ad1d31a80ad1fe1773569f37adaf976092236edfd75bec2a05b294af7a04
+PARITY module.clickhouse CH2 post-static-consumer-independent APPROVED 879f0ca24d9f340bf2a3ab923f64dd825d75b089389b4ad868c64b84f224a444
 
-PARITY module.clickhouse CH3 post-static-consumer-independent APPROVED 54fc9473d8d9e403b76ccee04ef6328d111823d2e8bc73cf9b608ddb712bd697
+PARITY module.clickhouse CH3 post-static-consumer-independent APPROVED a15b054b2c6e4741095107e7df3aa0346c718429ffd61142dc7297a8aca66fb2
 
-PARITY module.clickhouse CH4 post-static-consumer-independent APPROVED e80bb0a7f089df6e20c5b88e5b57e10a8a3c43a2ec86ba36902743c9b373eda2
+PARITY module.clickhouse CH4 post-static-consumer-independent APPROVED 88b0a1c7ca2eb57f5bcb475a0cc387417547f8de87efe46718e144956070d573
 
-PARITY module.clickhouse CH5 post-static-consumer-independent APPROVED 850886484ed55e10577c75df27b37eb200741d26d50cab79868e4165ff7689dc
+PARITY module.clickhouse CH5 post-static-consumer-independent APPROVED 1888218e0e5ff27e5c400b26d7ef303fffb78925a253699fc77ab56bbf474f08
 
-PARITY module.clickhouse CH6 post-static-consumer-independent APPROVED 593659eda1cfa2e0e1e67f10bbe79233dabb59d17f26692870f80de9066d0cef
+PARITY module.clickhouse CH6 post-static-consumer-independent APPROVED 15b85d76699feda62e86aec162fd8019bc071c9e4eb3045fff637f4aa3ce1a7f
 
 补核 ConfigScrollbar 回执与当前探针摘要一致。共享探针使用 ClickHouse 实窗，短文、滚动和返回三帧滑块底缘距窗口底部均为 100.0 pt。此结果仅用于公共编辑器滚动条。
 

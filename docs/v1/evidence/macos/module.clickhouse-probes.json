@@ -75,7 +75,7 @@
         "-B",
         "tests/ui/verify-clickhouse-scrollbar.py"
       ],
-      "sha256": "08e713c753eddbfe19dd7a12aa9b203ddf51b23f10467a766adc7a8eefe372aa",
+      "sha256": "426158bb301c9992c98cb64fc6e54dd252b6fae42b17a88c067ecb768aedc92b",
       "exitCode": 0
     },
     "SegmentCorners": {

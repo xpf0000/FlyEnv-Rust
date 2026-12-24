@@ -49,3 +49,14 @@
 - 复核 `/tmp/ft-shared` 的 ConfigActionsReview、ConfigScrollbar，三次滑块底部距窗底均为 100 pt。复核 `/tmp/ft-ng` 的 NginxUpgrade，主副本、跨页草稿、明确保存、日志分离与成功提示通过。ApacheDefaults 另跑通过，不属于七份索引。逐份比较起点与最新回执，并从当前源文件复算命令及摘要。七份只更新 ConfigScrollbar（`08e713c753eddbfe19dd7a12aa9b203ddf51b23f10467a766adc7a8eefe372aa`），Nginx 另更新 NginxUpgrade（`0175a0099b5a2294029a89aac1b6db28e07ccb417bf8227f686788444e8c8d5b`），均退出 0。沿用上文一次公共实窗观测的适用范围。
 
 **同意本轮仅续签上述七个目标的 67 个 ID。** 将 `/tmp/find-after` 与上轮 68 项按 ID 求差，唯一剔除项为 `postgresql.service-profiles`，无新增。Caddy 3、ClickHouse 6、Mailpit 5、MinIO 3、Neo4j 6、RustFS 6、Nginx 38。仅 `nginx.goal.custom`、`nginx.goal.restore` 直接绑定 Conf/index.tsx，两项原观察中的导入、另存、取消、跨页草稿和显式保存未受布局影响。其余 65 项仅受回执文件摘要影响，含上轮直接引用日志文件的 `nginx.goal.read-log` 与 `nginx.goal.clear-log`。逐条复核七份索引和 67 项双向引文，未将旧图作为当前浮层的实测依据。
+
+## 日志与配置共用查找浮层 · f7a9f7e3
+
+独立 reviewer `/root/post`，macOS arm64。对照 `cebf57e2..f7a9f7e3` 和本轮用户要求，核实查找浮层、读写边界与影响范围。以下结果来自代码、主执行者给出的运行记录和实窗截图。
+
+- `EditorFindPanel` 共用右上定位、420 pt 宽度上限、查找框、方向按钮、计数和关闭。对照 [配置](../evidence/macos/log-find/config.png) 与 [日志](../evidence/macos/log-find/log.png)，配置下行保留替换，日志下行显示路径、复制和跟随。长路径单行截断，有完整路径提示。日志编辑器仍为只读，未传入替换操作。复制仍取当前日志文本，清空另走原有身份校验与确认路径。独立应用日志的 ⌘F 也使用浮层，底栏仍无模块按钮组，不显示手动跟随框。此分支做了代码核对，未计独立应用日志实窗。
+- `/tmp/log-before` 中旧日志搜索栏使编辑器高度由 481 降至 432 pt。`/tmp/log-test` 初步通过。首轮实窗 `/tmp/log-first` 已能看到新追加的 session，计数仍停在 20，未通过。最终 `setContent` 仅在查找开启、查询非空且文本改变时暂时撤下查询，下一轮在组件仍存活时恢复，以原生编辑器计算匹配及导航。未更换读日志策略或另写日志。最终 `/tmp/ft-test` 两项通过，打开时编辑器位置和宽高不变，浮层右边缘与概览对齐，刷新为空后计数由 1 到 0，追加后回到 1，关闭后面板消失。
+- `/tmp/log-ui` 的三段 App.tsx 实窗通过。隔离 FrankenPHP 版本日志由测试脚本写入，查询 session 命中 20 次，外部追加后[800×600 窗口](../evidence/macos/log-find/compact.png)显示 21。上下查找、关闭和 ⌘F 重开均已操作，未单独断言每次选区位置。这组样本用于测试动态查找，不证明 PHP 实际启动输出。`/tmp/log-commands` 的 Nginx 配置缩进、撤销、重做、查找与全部替换通过。Elasticsearch、Meilisearch、Memcached 和 MySQL 家族驱动已改用现有控件 ID，本次未据此声称各模块业务重跑。
+- `/tmp/ft-shared` 通过 ConfigActionsReview、ConfigScrollbar 和 LogReader 五项日志及编辑器测试，滑块三次距窗底均为 100 pt。`/tmp/ft-ng` 的 NginxUpgrade 验证草稿与保存、分离日志及成功提示，`/tmp/ft-apache` 的 ApacheDefaults 单独通过。逐份对照起点，七份验收索引所指回执仅更换 ConfigScrollbar（`426158bb301c9992c98cb64fc6e54dd252b6fae42b17a88c067ecb768aedc92b`）和 Nginx 专有 NginxUpgrade（`18afa0d805cc50d36ca92349c3e2f3527cc65ba173e0b0b21dae53a1a58fc359`）。复算命令及摘要与实际退出 0 的回执相符，公共滚动条仍按一次运行计。
+
+**同意本轮续签开头列明的全部 68 项。** `/tmp/log-after` 的 ID 集合与首轮 `/tmp/ft-after` 完全相同。重新核对七个索引 234 条引文及 68 项双向观察。直接引用配置组件的 `nginx.goal.custom`、`nginx.goal.restore` 仍保留导入、另存、草稿和显式保存行为。直接引用日志组件的 `nginx.goal.read-log`、`nginx.goal.clear-log`、`postgresql.service-profiles` 保留分流、按版本读取、取消、清空与失败提示语义，故 PostgreSQL 本轮重新纳入。其余 63 项仅受共享回执文件摘要影响，不扩展旧验收的平台或业务范围。
