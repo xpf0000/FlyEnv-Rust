@@ -157,18 +157,26 @@ impl HttpServe {
     }
 
     fn qr(&self, target: LinkTarget) -> Result<String> {
-        let state = lock(&self.state)?;
+        let mut state = lock(&self.state)?;
         state.require(&target.path)?;
-        if !state
+        let server = state
             .servers
-            .get(&target.path)
-            .is_some_and(|server| server.urls.contains(&target.url))
+            .get_mut(&target.path)
+            .filter(|server| server.urls.contains(&target.url))
+            .ok_or_else(|| Error::new("selection", "Choose a running Http Serve link"))?;
+        // Only the live listener holds prepared exports, bounded by its published URLs.
+        if target.export
+            && let Some(image) = server.exports.get(&target.url)
         {
-            return Err(Error::new("selection", "Choose a running Http Serve link"));
+            return Ok(image.clone());
         }
         let size = if target.export { 300 } else { 240 };
         let png = qr::png(&target.url, size)?;
-        Ok(format!("data:image/png;base64,{}", STANDARD.encode(png)))
+        let image = format!("data:image/png;base64,{}", STANDARD.encode(png));
+        if target.export {
+            server.exports.insert(target.url, image.clone());
+        }
+        Ok(image)
     }
 
     fn stop_all(&self) -> Result<()> {

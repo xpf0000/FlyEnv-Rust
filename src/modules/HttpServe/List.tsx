@@ -55,7 +55,7 @@ function Directory(p: { row: ServedDirectory; working: boolean; commands: RowCom
         <If when={p.row.host === null}>
           <Text class={cardText + " text-foreground"} style={ellipsis}>{httpText("none")}</Text>
         </If>
-        <Each of={p.row.host ?? []} key={url => url}>{url =>
+        <Each of={p.row.host ?? []} key={(url, index) => index + ":" + url}>{url =>
           <View class="mr-5 min-w-0 shrink">
             <UrlQr url={url()} openUrl={() => {
               if (p.row.host?.includes(url())) void openUrl(url()).catch(fail)
@@ -149,7 +149,7 @@ export function List(p: ListProps) {
         </View>
       }>
         <If when={p.rows?.length === 0} else={
-          <Scroll class="min-h-0 flex-1">
+          <Scroll testID="http-serve-scroll" class="min-h-0 flex-1">
             <View class="gap-[30px] pb-[30px]">
               <Each of={p.rows ?? []} key={row => row.path}>{row =>
                 <Directory row={row()} working={p.working.has(row().path)} commands={commands} />

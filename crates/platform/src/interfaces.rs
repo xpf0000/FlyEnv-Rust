@@ -5,19 +5,29 @@ pub fn addresses() -> Vec<Ipv4Addr> {
     sorted().into_iter().map(|(_, ip)| ip).collect()
 }
 pub fn sorted() -> Vec<(bool, Ipv4Addr)> {
-    let interfaces = getifaddrs().into_iter().flatten().filter_map(|interface| {
+    order(named_ipv4())
+}
+
+pub fn named_ipv4() -> impl Iterator<Item = (String, Ipv4Addr)> {
+    getifaddrs().into_iter().flatten().filter_map(|interface| {
         if interface.flags.contains(InterfaceFlags::IFF_LOOPBACK) {
             return None;
         }
         let address = interface.address?.as_sockaddr_in()?.ip();
         Some((interface.interface_name, address))
-    });
-    order(interfaces)
+    })
 }
 pub fn order(interfaces: impl IntoIterator<Item = (String, Ipv4Addr)>) -> Vec<(bool, Ipv4Addr)> {
+    order_with(interfaces, |_| false)
+}
+
+pub fn order_with(
+    interfaces: impl IntoIterator<Item = (String, Ipv4Addr)>,
+    additional_virtual: impl Fn(&str) -> bool,
+) -> Vec<(bool, Ipv4Addr)> {
     let mut addresses = interfaces
         .into_iter()
-        .map(|(name, ip)| (is_virtual(&name), ip))
+        .map(|(name, ip)| (is_virtual(&name) || additional_virtual(&name), ip))
         .collect::<Vec<_>>();
     addresses.sort_by_cached_key(|&(virtual_device, ip)| {
         (virtual_device, std::cmp::Reverse(priority(ip)))

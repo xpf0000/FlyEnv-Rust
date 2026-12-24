@@ -114,3 +114,46 @@ fn roots_are_independent_and_persist_as_stopped_in_the_original_order() {
         "first fixture"
     );
 }
+
+#[test]
+fn duplicate_registration_and_stale_exports_follow_the_listener() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let site = root.join("site");
+    let alias = root.join("alias");
+    fs::create_dir(&site).unwrap();
+    fs::write(site.join("index.html"), "owned").unwrap();
+    std::os::unix::fs::symlink(&site, &alias).unwrap();
+    let module = HttpServe::new(&root).unwrap();
+    module
+        .add_selected_directories(std::slice::from_ref(&site))
+        .unwrap();
+    let rows = call(&module, "list", json!({})).unwrap();
+    let target = json!({"path":site});
+    let link = json!({"path":site,"url":rows[0]["host"][0],"export":true});
+    let prepared = call(&module, "qr", link.clone()).unwrap();
+    module
+        .add_selected_directories(&[alias, site.clone()])
+        .unwrap();
+    assert_eq!(call(&module, "list", json!({})).unwrap(), rows);
+    assert_eq!(call(&module, "qr", link.clone()).unwrap(), prepared);
+    let mut held = TcpStream::connect(address(&rows[0])).unwrap();
+    held.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    held.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        .unwrap();
+    let mut body = Vec::new();
+    while !body.ends_with(b"owned") {
+        let mut buf = [0; 256];
+        let n = held.read(&mut buf).unwrap();
+        assert_ne!(n, 0);
+        body.extend_from_slice(&buf[..n]);
+    }
+    call(&module, "stop", target.clone()).unwrap();
+    assert_eq!(held.read(&mut [0]).unwrap(), 0);
+    assert!(call(&module, "qr", link).is_err());
+    call(&module, "stop", target.clone()).unwrap();
+    let restarted = call(&module, "start", target).unwrap();
+    assert_eq!(get(&restarted[0]).unwrap(), "owned");
+    module.shutdown().unwrap();
+    assert!(TcpStream::connect(address(&restarted[0])).is_err());
+}

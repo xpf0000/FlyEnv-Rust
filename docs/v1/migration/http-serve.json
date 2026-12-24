@@ -28,7 +28,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "http_serve_pre",
+        "reviewer": "pre",
         "result": "APPROVED"
       },
       "post": {
@@ -62,7 +62,8 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/http-serve/README.md"
       }
-    }
+    },
+    "acceptanceTarget": "module.httpserver"
   },
   {
     "id": "HTP2",
@@ -92,7 +93,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "http_serve_pre",
+        "reviewer": "pre",
         "result": "APPROVED"
       },
       "post": {
@@ -126,7 +127,8 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/http-serve/README.md"
       }
-    }
+    },
+    "acceptanceTarget": "module.httpserver"
   },
   {
     "id": "HTP3",
@@ -138,7 +140,8 @@
     "implementation": [
       "crates/modules/http-serve/src/http.rs",
       "crates/modules/http-serve/src/root.rs",
-      "crates/modules/http-serve/src/interfaces.rs"
+      "crates/modules/http-serve/src/interfaces.rs",
+      "crates/platform/src/interfaces.rs"
     ],
     "acceptance": "docs/v1/modules/http-serve.md",
     "depends": [],
@@ -155,7 +158,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "http_serve_pre",
+        "reviewer": "pre",
         "result": "APPROVED"
       },
       "post": {
@@ -184,7 +187,8 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/http-serve/README.md"
       }
-    }
+    },
+    "acceptanceTarget": "module.httpserver"
   },
   {
     "id": "HTP4",
@@ -215,7 +219,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "http_serve_pre",
+        "reviewer": "pre",
         "result": "APPROVED"
       },
       "post": {
@@ -244,7 +248,8 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/http-serve/README.md"
       }
-    }
+    },
+    "acceptanceTarget": "module.httpserver"
   },
   {
     "id": "HTP5",
@@ -258,7 +263,9 @@
     "implementation": [
       "src/components/UI/UrlQr.tsx",
       "crates/modules/http-serve/src/qr.rs",
-      "ext/flyenv-native/src/lib.rs"
+      "ext/flyenv-native/src/lib.rs",
+      "src/modules/HttpServe/Module.tsx",
+      "crates/modules/http-serve/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/http-serve.md",
     "depends": [],
@@ -275,7 +282,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "http_serve_pre",
+        "reviewer": "pre",
         "result": "APPROVED"
       },
       "post": {
@@ -309,6 +316,7 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/http-serve/README.md"
       }
-    }
+    },
+    "acceptanceTarget": "module.httpserver"
   }
 ]

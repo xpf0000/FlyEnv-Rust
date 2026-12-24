@@ -1,6 +1,7 @@
 use super::{http, interfaces::published_urls, root::Root};
 use socket2::{Domain, Protocol, Socket, Type};
 use std::{
+    collections::BTreeMap,
     io,
     net::{Ipv4Addr, Ipv6Addr, SocketAddr},
     path::Path,
@@ -17,6 +18,7 @@ use tokio::{
 pub struct Server {
     pub port: u16,
     pub urls: Vec<String>,
+    pub exports: BTreeMap<String, String>,
     close: oneshot::Sender<()>,
     task: JoinHandle<()>,
 }
@@ -35,6 +37,7 @@ impl Server {
         Ok(Self {
             port,
             urls: published_urls(port),
+            exports: BTreeMap::new(),
             close,
             task,
         })

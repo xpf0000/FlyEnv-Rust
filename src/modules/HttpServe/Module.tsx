@@ -87,7 +87,11 @@ export function createHttpServeModule(native: HttpServeNative) {
         start={path => void change(path, "start")} stop={path => void change(path, "stop")}
         remove={path => void change(path, "remove")}
         openDirectory={path => void native.openDirectory(path).catch(fail)}
-        loadQr={target => client.specific("qr", target)} saveQr={native.saveQr} />,
+        loadQr={target => client.specific("qr", target)} saveQr={async target => {
+          // Prepare before showing the panel. Native save rechecks ownership after selection.
+          await client.specific("qr", { ...target, export: true })
+          await native.saveQr(target)
+        }} />,
     }
   })
 }
