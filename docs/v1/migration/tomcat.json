@@ -1,7 +1,7 @@
 [
   {
     "id": "tomcat.installed-foreground-jvm",
-    "owner": "Tomcat / verified JDK, private CATALINA_BASE and local HTTP",
+    "owner": "TomcatModule / OwnedService",
     "source": [
       "src/fork/module/Tomcat/index.ts",
       "src/fork/module/Tomcat/Ports.ts",
@@ -10,14 +10,13 @@
     ],
     "implementation": [
       "crates/modules/tomcat/src/service.rs",
+      "crates/modules/tomcat/src/server_xml.rs",
       "crates/modules/tomcat/src/discovery.rs",
       "src/modules/Tomcat/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "depends": [
-      "verified Java and Catalina identity",
-      "XML socket preflight",
-      "immutable runtime documents"
+      "服务行、切换、重启、停止、退出及 PID 维护"
     ],
     "strategy": "ADAPT",
     "status": "IN_PROGRESS",
@@ -27,14 +26,405 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-service-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
     ],
     "platformRuns": {
       "macos": {
+        "command": "JAVA_HOME=JDK21 FLYENV_TEST_TOMCAT=TOMCAT9:TOMCAT10 cargo test --locked -p flyenv-tomcat --test foreground -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    },
+    "parity": {
+      "actual": "前台 JVM、私有快照和回环 HTTP/HTTPS，失败恢复旧实例",
+      "open": [
+        "原版成功条件与现有监听、HEAD、收据和配置保护差异，启动组、退出"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    }
+  },
+  {
+    "id": "tomcat.navigation",
+    "source": [
+      "src/render/components/Tomcat/Index.vue"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "ModulePage / ServiceManager",
+    "implementation": [
+      "src/modules/Tomcat/Module.tsx"
+    ],
+    "depends": [
+      "主窗、侧栏、空选择及切页"
+    ],
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "服务表首开和五页签，额外底栏已隐藏",
+      "open": [
+        "同状态原版窗口、托盘开关、语言主题、窄宽与键鼠"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
         "command": "python3 tests/ui/verify-tomcat.py --archive TOMCAT9 TOMCAT10 --sha512 HASH9 HASH10 --java-home JDK21 JDK25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    }
+  },
+  {
+    "id": "tomcat.discovery",
+    "source": [
+      "src/fork/module/Tomcat/index.ts"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "TomcatModule / VersionCache",
+    "implementation": [
+      "crates/modules/tomcat/src/discovery.rs",
+      "src/modules/Tomcat/Module.tsx"
+    ],
+    "depends": [
+      "冷扫、刷新、共存版本、路径与缓存失效"
+    ],
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "PATH 两版本与受管目录首选，真实 Java 类探测",
+      "open": [
+        "startup.sh 与 catalina.sh 身份、冷暖探测、PATH/alias、禁用行"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tomcat.py --archive TOMCAT9 TOMCAT10 --sha512 HASH9 HASH10 --java-home JDK21 JDK25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    }
+  },
+  {
+    "id": "tomcat.static",
+    "source": [
+      "src/fork/module/Tomcat/index.ts"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "TomcatModule / Packages / StaticController",
+    "implementation": [
+      "crates/modules/tomcat/src/packages.rs",
+      "crates/modules/tomcat/src/discovery.rs",
+      "src/modules/Tomcat/Module.tsx"
+    ],
+    "depends": [
+      "静态列表、安装、取消、卸载与刷新"
+    ],
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "实际目录、下载、跨页和确认卸载",
+      "open": [
+        "原版缓存名、来源形状、取消与进度、损坏缓存、旧目录删除"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "JAVA_HOME=JDK21 python3 tests/ui/verify-tomcat-static.py --version 10.1.63 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    }
+  },
+  {
+    "id": "tomcat.brew",
+    "source": [
+      "src/fork/module/Tomcat/index.ts"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "PackageSources / CatalogOperations",
+    "implementation": [
+      "src/modules/Tomcat/Module.tsx",
+      "crates/modules/tomcat/src/lib.rs"
+    ],
+    "depends": [
+      "Homebrew 列表、授权、安装升级卸载及重扫"
+    ],
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "Brew，无 MacPorts",
+      "open": [
+        "授权、升级、终端与混合失败"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    }
+  },
+  {
+    "id": "tomcat.base",
+    "source": [
+      "src/render/components/Tomcat/setup.ts"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "TomcatModule / native picker",
+    "implementation": [
+      "crates/modules/tomcat/src/base.rs",
+      "crates/modules/tomcat/src/documents.rs",
+      "src/modules/Tomcat/Module.tsx"
+    ],
+    "depends": [
+      "服务工具栏、启动行、配置、日志与站点"
+    ],
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "按 bin 持久化目录身份、切换和替换拒绝",
+      "open": [
+        "原版 localForage 选择导入、初始化中断与恢复"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "JAVA_HOME=JDK21 FLYENV_TEST_TOMCAT=TOMCAT9:TOMCAT10 cargo test --locked -p flyenv-tomcat --test foreground -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    }
+  },
+  {
+    "id": "tomcat.config",
+    "source": [
+      "src/render/components/Tomcat/Config.vue"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "TomcatModule / VersionDocuments",
+    "implementation": [
+      "crates/modules/tomcat/src/documents.rs",
+      "src/modules/Tomcat/Module.tsx"
+    ],
+    "depends": [
+      "两配置页、初始复制、默认、另存、保存与生效"
+    ],
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "两个 XML、按目标读取 .default、拒绝旧 revision",
+      "open": [
+        "保存冲突与恢复、原生导入导出、重启时序"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "JAVA_HOME=JDK21 FLYENV_TEST_TOMCAT=TOMCAT9:TOMCAT10 cargo test --locked -p flyenv-tomcat --test foreground -- --ignored --nocapture",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    }
+  },
+  {
+    "id": "tomcat.catalina-log",
+    "source": [
+      "src/render/components/Tomcat/Logs.vue"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "LogView / LogProvider",
+    "implementation": [
+      "crates/modules/tomcat/src/documents.rs",
+      "src/modules/Tomcat/Module.tsx"
+    ],
+    "depends": [
+      "Tomcat 日志页、切换版本、缺失、轮转与清空保护"
+    ],
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "单页打开 logs/catalina.out，保留后端访问日志",
+      "open": [
+        "轮转、清空与定位、缺失/权限失败、共享工具顺序"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 tests/ui/verify-tomcat.py --archive TOMCAT9 TOMCAT10 --sha512 HASH9 HASH10 --java-home JDK21 JDK25 --screenshots-dir OUTPUT",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/tomcat.md"
+      }
+    }
+  },
+  {
+    "id": "tomcat.site",
+    "source": [
+      "src/fork/module/Tomcat/ServerXML.ts"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "Host / Tomcat",
+    "implementation": [
+      "crates/modules/tomcat/src/server_xml.rs"
+    ],
+    "depends": [
+      "Host/Tomcat 表单与列表、日志链接、证书、启动时同步及重启"
+    ],
+    "platforms": {
+      "macos": "NOT_RUN",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "手写 SSLHostConfig 支持回环 HTTPS，未接入站点表",
+      "open": [
+        "站点表单、WAR、Context、Rewrite、自动证书、SNI、事务回滚"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    }
+  },
+  {
+    "id": "tomcat.consumers",
+    "source": [
+      "src/render/components/Tomcat/aside.vue"
+    ],
+    "acceptance": "docs/v1/modules/tomcat.md",
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "owner": "AppShell / MCP / startupTargets",
+    "implementation": [
+      "src/modules/Tomcat/Module.tsx",
+      "crates/modules/tomcat/src/documents.rs"
+    ],
+    "depends": [
+      "Aside、组、托盘、启动、MCP、Host、Onboarding"
+    ],
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/tomcat-pre.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/tomcat.md"
+    ],
+    "parity": {
+      "actual": "MCP 文件按 bin 定位，运行验证覆盖 provider",
+      "open": [
+        "MCP 真实请求、侧栏、托盘、组控指定版本及异常回收"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "proof": {}
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "JAVA_HOME=JDK21 FLYENV_TEST_TOMCAT=TOMCAT9:TOMCAT10 cargo test --locked -p flyenv-tomcat --test foreground -- --ignored --nocapture",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }

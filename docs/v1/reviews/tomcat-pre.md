@@ -42,3 +42,12 @@ tomcat-independent-pre 核实以下方案可进入实现。这里审的是各项
 - `tomcat.config`。Tomcat/Config.vue 和 Conf/index.vue 的打开、保存、默认、载入自定义、另存路径可用 fileCard，隐藏额外 check，保留后端已有保护。Conf/setup.ts 的 saveConfig 未改跳写，写成后仅当前已运行且无任务才安排 800ms 后重启。拒绝时再试一次，resolve 字符串本身不触发 catch。ConfigRestarts.ts 的 retryRestart 及过时代次保护需反验失败次数、保存更新、切换或显式停止不会重启旧目标。
 - `tomcat.static`、`tomcat.brew`。只用 Static 与 Brew。Base/index.ts 的 _fetchOnlineVersion POST 后按返回的 row.url 下载，缓存命中不再取包，无校验文件或额外探测请求。原版未把 dlcdn.apache.org 和三段数字定为唯一业务过滤条件，当前响应形状只能作为测试输入。共用 managed_zip 的收据、归档边界、身份校验和任务回收沿用现有保护，须核实合法旧包、缺收据、异源链接、缓存缺 bin 和晚到结果。VersionManager/static/index.vue 及 ModuleStaticItem.ts 有复制 URL、进度和下载中禁用，未见独立的取消下载按钮，内部取消不引入额外用户步骤。
 - `tomcat.static` 删除从 staticVersionDel 到 ServiceManager/delDialog.vue、VersionDeleteOperation.ts 与 VersionDeleteController.ts。检查受管目录后核对强制短语，停止前复验，目标停止成功后删除前再验。取消、身份变化或停止失败不得删除，已删后各刷新独立。原版安装行用 startup.sh、静态行用 catalina.sh，Controller 精确匹配 bin 可能漏停，ModuleInstalledItem.stopInternal 仅 run 为真时实际停。沿用数据保护时须证明两个入口指向同一真实安装和同一运行代次，确认后才停，严禁仅按版本号停另一目录的 JVM。该差异不得伪记为原版精确 bin 命中。
+
+## 增量前审 · 选定目录和回环 HTTPS
+
+tomcat-independent-pre 在原起点追加核对。主审转述本轮用户明确授权“授权对明确选定目录建立归属，并支持回环 HTTPS”。方案在以下范围可实施，双向证据仍须逐分支取得，审批索引与后审单独核对。该授权不包含隐式接管其他路径、开放公网监听或安装信任证书。
+
+- `tomcat.base` 与 `tomcat.consumers`。对照原版 Index.vue 选目录事件、setup.ts 的 bin 映射、fork/module/Tomcat/index.ts 的 _initDefaultDir 和 getConfigFiles/getLogFiles。使用 ext/flyenv-native 选定目录交给 picked_service_data_directory。取消、失效安装或失败不能替换旧映射。空目录使用发行配置和已有回环模板，已含 conf/server.xml 时不覆盖用户配置；未明确归属的现有文件不可借初始化覆盖。将规范根路径及根、conf、logs、webapps、temp、work 的设备和 inode 记录在应用私有根。核对软链、同路径替换、跨 bin 同版本、进程重开、切换与晚回执。MCP 指定 bin 时查对应映射，无覆盖按主版本，保留 managed_files_tomcat_never_initializes_catalina_base 的只读语义。目录授权不能传播为其他未选目录的写权限。
+- `tomcat.config`、`tomcat.catalina-log`。documents.rs 起点只对 bin 与版本求文档键，需加入目录身份，旧页签的保存、日志读取和清空不可命中新目录。Conf/setup.ts 的 defaultDisabled 与 getDefault 仅在对应 .default 存在时读取，缺失不生成，载入后仍经用户保存才改文件。分别检查 server.xml、web.xml，保留原文件归属、冲突与光标校验。
+- `tomcat.installed-foreground-jvm` 与 `tomcat.site`。原版 ServerXML.ts 生成 SSLEnabled=true 与 SSLHostConfig。扩展 server_xml.rs 时区分 HTTP 和 HTTPS，直接子节点核实 SSLHostConfig，保留已有至少一个 HTTP 的约束、127.0.0.1、高端口、portOffset、跨 Service 和 shutdown 去重。service.rs 的 reserve 和归属确认覆盖全部实际监听，HEAD / 沿用 HTTP 端口。反例包含 HTTPS 在前、偏移冲突、缺失 SSL 配置、错误证书和端口已占。隔离自签证书实际验证握手及 HTTP 并存，不更改系统信任。snapshot_config 仅复制固定配置，绝对证书路径的通过不能替代相对证书路径或多域 SNI 验收。
+- 运行期间切换同一 bin 目录后，起点 launch 重查当前映射可能阻止旧计划恢复。必须区分旧目录身份失效和仅活动映射变化，实际核验新计划晚失败时旧 JVM、日志及数据归属，未实测不宣称恢复。不得据此额外改变目录选择时机。

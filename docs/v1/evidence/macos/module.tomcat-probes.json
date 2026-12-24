@@ -1,0 +1,103 @@
+{
+  "target": "module.tomcat",
+  "platform": "macos-arm64",
+  "runs": {
+    "ConfigActionsReview": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/ConfigActionsReview.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "4c8f9b8edbb2d57e0637c47a541f0279c1c4500a911dda320367e2376535674c",
+      "exitCode": 0
+    },
+    "ConfigScrollbar": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-clickhouse-scrollbar.py"
+      ],
+      "sha256": "426158bb301c9992c98cb64fc6e54dd252b6fae42b17a88c067ecb768aedc92b",
+      "exitCode": 0
+    },
+    "InstalledAlias": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/InstalledAlias.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "38df6d573c3e6f84c8cf2ee57ce63e49a99b9e679221eae3a86a37ddb89a5573",
+      "exitCode": 0
+    },
+    "InstalledRows": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/InstalledRows.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "212a40091fa342b17f21393777b6c493f33b3f38c1205876df7b4ad22f03b5b1",
+      "exitCode": 0
+    },
+    "LogReader": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/LogReader.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "d574ee527f363f4cce9d221a472c9f45a603919902291fdcd9e5ad57eb294416",
+      "exitCode": 0
+    },
+    "PackageCatalog": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/PackageCatalog.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "16514ba3333305bcef70abce3b875edda6df312775f5e59df359e7ecd8e84767",
+      "exitCode": 0
+    },
+    "SegmentCorners": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-segment-corners.py"
+      ],
+      "sha256": "59c14a965ecc0a83e2e3359a3e42231915fd3ed5f0853247e8551a40817f14a8",
+      "exitCode": 0
+    },
+    "ServiceTable": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/ServiceTable.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "2a13203a4503416dc88239b7cd93752e84de931a033b63ccc64efa4cba1c343d",
+      "exitCode": 0
+    },
+    "StaticVersions": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/StaticVersions.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "c059f014dc008890b1a6b69ad9116c7196a6b81f07d245e73b3984e95d7d5f1a",
+      "exitCode": 0
+    }
+  }
+}

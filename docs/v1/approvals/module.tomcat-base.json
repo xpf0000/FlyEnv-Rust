@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.base",
+  "scope": "macOS 原生选定目录归属与回环高端口 HTTPS",
+  "approvedBy": "user",
+  "source": "2026-12-24 Tomcat 单模块任务中对 CATALINA_BASE 与 HTTPS 保护冲突问题的直接答复",
+  "decision": "MODIFY",
+  "statement": "授权对明确选定目录建立归属，并支持回环 HTTPS"
+}

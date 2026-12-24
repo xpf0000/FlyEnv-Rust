@@ -68,12 +68,19 @@ def main():
         enter = ('await app.waitFor("id:nav-tomcat")\nawait app.press("id:nav-tomcat")\n'
                  'await app.waitFor("id:tomcat-tabs")\nawait app.press("id:tab-service")\n')
 
+        first = max(rows, key=lambda r: tuple(map(int, r[1].split("."))))[0]
+        first_row = quote(str(first / "bin/catalina.sh"), safe="")
         for i, (root, version) in enumerate(rows):
             row = quote(str(root / 'bin/catalina.sh'), safe='')
             data = home / 'tomcat/profiles' / ('tomcat' + version.split('.')[0])
             window_env = {**env, 'JAVA_HOME': str(args.java_home[i].resolve(strict=True))}
             with live_window('App.tsx', home, env=window_env, startup_timeout=900) as steps:
-                steps(enter + f'await app.waitFor("id:select-{row}",{{timeout:35000}})\n'
+                steps(enter)
+                if i == 0:
+                    steps(f'await app.waitUntil(()=>app.accessibility("id:select-{first_row}")?.selected===true,{{timeout:35000}})\n'
+                          'await app.waitFor("id:tomcat-choose")\n'
+                          'expect(app.enabled("id:tomcat-choose")).toBe(true)\n' + shot("tomcat-first"))
+                steps(f'await app.waitFor("id:select-{row}",{{timeout:35000}})\n'
                       f'await app.press("id:select-{row}")\n'
                       f'await app.waitUntil(()=>app.accessibility("id:select-{row}")?.selected===true)\n'
                       'await app.waitFor("id:tomcat-base-directory")\nawait app.press("id:tab-server")\n'

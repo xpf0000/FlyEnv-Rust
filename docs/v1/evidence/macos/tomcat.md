@@ -26,3 +26,11 @@ python3 tests/ui/verify-tomcat.py --archive TOMCAT9_ARCHIVE TOMCAT10_ARCHIVE \
 起点缺 tab-static，普通窗口等待 5 秒失败。接入 versions 后运行
 `JAVA_HOME=$(/usr/libexec/java_home) python3 tests/ui/verify-tomcat-static.py --version 10.1.63 --screenshots-dir OUTPUT`。
 独立空根真实 POST、[目录](tomcat-catalog.png)、真实下载并跨页返回、[发布](tomcat-installed.png)、执行 catalina.sh version、自动选中、取消删除、错误短语禁用、确认删除及保留 server.xml 字节通过。未写系统包。后续补原版 AppDir 识别与目录绑定，另验。架构 self-test 与 runtime、nsh check、Tomcat 3 单测通过。ohmyrust doctor 退出 0、audit 0 errors，deps 报 32 组重复依赖，未改依赖。
+
+## 目录、配置与监听 · 2026-12-24
+
+- 新增目录前，foreground 的 selected_external 测试实际得到 unsupported_capability。接入后按首段 foreground 命令实跑，Java 21 读取新目录，server.xml.default 不存在返回 None，手工创建后返回原文。旧修订不能写新目录，MCP provider 返回新路径。临时 OpenSSL 自签证书放在临时根，curl --cacert 访问 HTTPS，HTTP 与 HTTPS 都读到 Selected base。重开读回，替换目录未被写入。证书使用绝对路径，未验相对路径。
+- 后审发现运行目录替换风险。增加同一安装选第二目录、错误 Server 类重启，旧 JSP 恢复。移走运行目录再在同名目录写哨兵，停机后读报 NotFound，确认误删。按目录身份清理后上述两项与两版本晚失败恢复 2/2 通过，原 JVM 9488、9886，端口 55249、55250。另以单元反例核实第二安装的数据目录阻止卸载重叠树。cargo test --locked -p flyenv-tomcat --lib 5/5，cargo clippy --locked -p flyenv-tomcat --all-targets -- -D warnings 通过。见[复核](../../reviews/tomcat-post.md)。
+- 因首选、目录工具、编辑器和运行配置变化，verify-tomcat.py 增加不点行断言后复跑。首个可用 10.1.63 自动选中，普通四窗 JVM 6249、6947 端口 54913、54914，两版 JSP 与日志、停止重开通过。目录面板使用 JAVA_HOME=JDK21 python3 tests/ui/verify-tomcat-picker.py --distribution TOMCAT10。后台窗口取消两次无写入，无法激活选择器（驱动退出 18）。按驱动前提改前台限定子 PID 与临时根，取消两次、选择、读取 bin 映射及 server.xml 均通过。
+- python3 tests/parity/verify-original-renderer.py --views tomcat --screenshots-dir OUTPUT 使用固定原版组件与隔离 store。对照[原版 1200](tomcat/original-service-1200.png)与[原生 1200](tomcat/tomcat-first.png)的英文浅色停止态，版本、顺序、五标签、目录编辑与七表头一致。绝对路径和侧栏其余项不同。原版[800](tomcat/original-service-800.png)、[1440](tomcat/original-service-1440.png)和[测量](tomcat/tomcat-renderer.log)仅作参考。
+- python3 scripts/check-migration.py --probe module.tomcat --output docs/v1/evidence/macos/module.tomcat-probes.json 首次 InstalledRows 打开前宿主 SIGSEGV，另两例通过。构建完成后仅加 --only InstalledRows 单独复跑，3/3 通过，未确认崩溃根因。[九组回执](module.tomcat-probes.json)不能代替 Tomcat 入口覆盖。

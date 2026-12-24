@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("bun-deno", "qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "nginx-window", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "caddy", "apache", "apache-hosts", "frankenphp", "tools", "about", "settings-ui"), default="nginx")
+parser.add_argument("--views", choices=("bun-deno", "qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "nginx-window", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "caddy", "apache", "apache-hosts", "frankenphp", "tomcat", "tools", "about", "settings-ui"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
@@ -243,17 +243,27 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
         elif views in ("tools", "about", "settings-ui"):
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", f"/{views}-renderer.mjs"))
-        elif views == "frankenphp":
-            if frankenphp_fixtures is None:
-                parser.error("--views frankenphp requires --frankenphp-fixtures")
-            shutil.copyfile(frankenphp_fixtures / "profiles.json", tmp / "frankenphp-profiles.json")
+        elif views in ("frankenphp", "tomcat"):
+            if views == "tomcat":
+                component = "Tomcat"
+                rows = []
+                for version in ["10.1.63", "9.0.120"]:
+                    path = f"/private/tmp/tomcat-proof/apache-tomcat-{version}/bin"
+                    rows.append(dict(path=path, bin=path + "/startup.sh", enable=True, version=version))
+                fixture = dict(module=views, rows=rows, path=[row["path"] for row in rows])
+                (tmp / "tomcat-profiles.json").write_text(json.dumps(fixture))
+            else:
+                component = "FrankenPHP"
+                if frankenphp_fixtures is None:
+                    parser.error("--views frankenphp requires --frankenphp-fixtures")
+                shutil.copyfile(frankenphp_fixtures / "profiles.json", tmp / "frankenphp-profiles.json")
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/service-renderer.mjs"))
             renderer = tmp / "service-renderer.mjs"
-            source = 'import FrankenPHPAside from "./src/render/components/FrankenPHP/aside.vue"\n' + renderer.read_text()
+            source = f'import ServiceAside from "./src/render/components/{component}/aside.vue"\n' + renderer.read_text()
             renderer.write_text(source.replace('class: compact ? "aside fold" : "aside expanded" })',
                 'class: compact ? "aside fold" : "aside expanded" }, () => h("div", {class:"aside-inner"}, '
-                '[h("ul", {class:"menu top-menu"}, [h(FrankenPHPAside)])]))'))
+                '[h("ul", {class:"menu top-menu"}, [h(ServiceAside)])]))'))
         elif views == "nginx-window":
             binary = Path(shutil.which("nginx")).resolve()
             version = subprocess.check_output([binary, "-v"], stderr=subprocess.STDOUT, text=True).strip().split("/")[-1]

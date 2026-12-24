@@ -79,6 +79,7 @@ impl TomcatModule {
     pub(super) fn profile_files(
         &self,
         version: Option<&str>,
+        bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
         let major = version
@@ -89,11 +90,16 @@ impl TomcatModule {
         if !major.bytes().all(|b| b.is_ascii_digit()) {
             return Err(Error::new("argument", "Invalid Tomcat major version"));
         }
-        let base = self
-            .owner
-            .path
-            .join("profiles")
-            .join(format!("tomcat{major}"));
+        let base = bin
+            .map(|bin| self.chosen(bin))
+            .transpose()?
+            .flatten()
+            .unwrap_or_else(|| {
+                self.owner
+                    .path
+                    .join("profiles")
+                    .join(format!("tomcat{major}"))
+            });
         if logs {
             return Ok(vec![(
                 CATALINA_OUT.into(),
@@ -116,6 +122,47 @@ impl TomcatModule {
     }
 
     pub(super) fn base(&self, install: &discovery::Distribution) -> Result<PathBuf> {
+        if let Some(path) = self.chosen(&install.home.join("bin/catalina.sh"))? {
+            return Ok(path);
+        }
+        self.private_base(install)
+    }
+
+    pub(super) fn initialize_conf(
+        &self,
+        install: &discovery::Distribution,
+        root: &Path,
+    ) -> Result<()> {
+        let conf = root.join("conf");
+        if !conf.try_exists()? {
+            fs::create_dir(&conf)?;
+        }
+        if conf.canonicalize()? != conf {
+            return Err(Error::new("ownership", "Tomcat conf changed"));
+        }
+        for name in CONFIG_FILES {
+            let source = install.home.join("conf").join(name);
+            if !source.try_exists()? && !matches!(name, "server.xml" | "web.xml") {
+                continue;
+            }
+            let raw = read_source(&source, &install.home)?;
+            let text = if name == "server.xml" {
+                server_xml::private_template(&raw)?
+            } else {
+                raw
+            };
+            let dest = conf.join(name);
+            if !dest.try_exists()? {
+                write(&dest, &text)?;
+            } else {
+                files::checked_private_file(&dest, root)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    pub(super) fn private_base(&self, install: &discovery::Distribution) -> Result<PathBuf> {
         let major = install.version.split('.').next().unwrap_or_default();
         let parent = self.owner.create_subdirectory(Path::new("profiles"))?;
         let target = parent.join(format!("tomcat{major}"));
@@ -127,19 +174,7 @@ impl TomcatModule {
             for name in ["conf", "logs", "temp", "work", "webapps"] {
                 fs::create_dir(root.join(name))?;
             }
-            for name in CONFIG_FILES {
-                let source = install.home.join("conf").join(name);
-                if !source.try_exists()? && !matches!(name, "server.xml" | "web.xml") {
-                    continue;
-                }
-                let raw = read_source(&source, &install.home)?;
-                let text = if name == "server.xml" {
-                    server_xml::private_template(&raw)?
-                } else {
-                    raw
-                };
-                write(&root.join("conf").join(name), &text)?;
-            }
+            self.initialize_conf(install, root)?;
             write(
                 &root.join("base-owner"),
                 &receipt(&root.join("webapps"), major)?,
@@ -184,7 +219,7 @@ impl TomcatModule {
         let install = self.distribution(bin)?;
         let directory = self.base(&install)?;
         let mut key = DefaultHasher::new();
-        (bin, &install.version).hash(&mut key);
+        (bin, &install.version, base::Identity::capture(&directory)?).hash(&mut key);
         let id = key.finish();
         Ok(Documents {
             directory,
@@ -252,6 +287,17 @@ impl TomcatModule {
 }
 
 impl ConfigProvider for TomcatModule {
+    fn default_for_target(&self, target: &str) -> Result<Option<String>> {
+        let _guard = lock(&self.files)?;
+        let doc = self.selected_documents()?;
+        let (_, file) = Self::document_path(&doc, Some(target))?;
+        let path = file.with_extension("xml.default");
+        if !path.is_symlink() && !path.try_exists()? {
+            return Ok(None);
+        }
+        read_source(&path, &doc.directory).map(Some)
+    }
+
     fn read(&self) -> Result<ConfigFile> {
         self.configuration(None)
     }

@@ -8,7 +8,7 @@ import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { button, confirm, Tip } from "../../components/UI"
+import { confirm, font, IconButton, Tip } from "../../components/UI"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager from "../../components/VersionManager/Index"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
@@ -23,6 +23,7 @@ import type { Documents, Operations } from "./Wire"
 registerMessages("tomcat", {
   log: ["Log", "日志"],
   console: ["Catalina Output", "Catalina 输出"],
+  choose: ["Choose CATALINA_BASE", "选择 CATALINA_BASE"],
   base: ["Open CATALINA_BASE", "打开 CATALINA_BASE"],
   logChanged: ["Reload the Tomcat log before clearing it.", "请重新加载 Tomcat 日志后再清空。"],
 })
@@ -31,19 +32,34 @@ function BasePath(p: { bin: string; load(bin: string): Promise<Documents> }) {
   const path = signal("")
   let mounted = true
   cleanup(() => { mounted = false })
+  const choosing = signal(false)
+  const choose = async () => {
+    if (choosing()) return
+    choosing.set(true)
+    try {
+      const selected = await FlyEnv.chooseServiceDataDirectory("tomcat", p.bin)
+      if (mounted && selected) path.set(selected)
+    } catch (error) {
+      if (mounted) fail(error)
+    } finally {
+      if (mounted) choosing.set(false)
+    }
+  }
   void p.load(p.bin).then(result => {
-    if (mounted) path.set(result.directory)
-  }).catch(error => { if (mounted) fail(error) })
-  return <If when={!!path()}>
-    <View class="flex-row items-center min-w-0 gap-2 px-3 py-2">
-      <Text class="text-xs text-muted-foreground shrink-0">CATALINA_BASE</Text>
+    if (mounted && !path()) path.set(result.directory)
+  }).catch(error => { if (mounted && !path()) fail(error) })
+  return <View class="flex-row items-center min-w-0 shrink gap-1 pl-4">
+    <Text class={font + " shrink-0"}>CATALINA_BASE: </Text>
+    <If when={!!path()}>
       <Button testID="tomcat-base-directory" accessibilityLabel={t("tomcat.base") + " · " + path()}
-        tooltip={<Tip text={path()} />} class={button + " min-w-0 shrink h-8 px-3 border border-border bg-card"}
+        tooltip={<Tip text={path()} />} class="min-w-0 shrink rounded focus-visible:outline"
         onPress={() => void FlyEnv.openServiceDataDirectory("tomcat", p.bin).catch(fail)}>
-        <Text class="text-xs text-foreground" style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}>{path()}</Text>
+        <Text class={font + " hover:text-warning"} style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}>{path()}</Text>
       </Button>
-    </View>
-  </If>
+    </If>
+    <IconButton name="edit" id="tomcat-choose" label={t("tomcat.choose")}
+      disabled={choosing()} onPress={() => void choose()} />
+  </View>
 }
 
 export function createTomcatModule(sessions: TerminalSessions) {
@@ -92,12 +108,13 @@ export function createTomcatModule(sessions: TerminalSessions) {
       logId: "tomcat-console-log", logName: "console", logLabel: () => t("tomcat.console"), language: "xml"})
     const server = makeDocuments("server"), web = makeDocuments("web")
     const tabs = [
-      {id: "service", title: () => t("service"), page: () => <View class="flex-1 min-w-0">
-        <Each of={list.current() ? [list.current()!] : []} key={row => row.bin}>
-          {row => <BasePath bin={row().bin} load={load} />}
-        </Each>
-        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} />
-      </View>},
+      {id: "service", title: () => t("service"), page: () =>
+        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} tools={() =>
+          <If when={!!list.current()} else={<Text class={font + " pl-4"}>CATALINA_BASE: {t("notSelected")}</Text>}>
+            <Each of={list.current() ? [list.current()!] : []} key={row => row.bin}>
+              {row => <BasePath bin={row().bin} load={load} />}
+            </Each>
+          </If>} />},
       {id: "versions", title: () => t("versions"), page: () => <><VersionManager provider={versions} /><Removal /></>},
       {id: "server", title: () => "server.xml", page: server.config},
       {id: "web", title: () => "web.xml", page: web.config},

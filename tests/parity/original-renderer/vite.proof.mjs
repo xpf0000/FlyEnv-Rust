@@ -11,6 +11,7 @@ const installedAdapters = resolve(process.env.FLYENV_CAPTURE_VIEWS + "-adapters.
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
+const tomcat = process.env.FLYENV_CAPTURE_VIEWS === "tomcat"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
 const nginxWindow = process.env.FLYENV_CAPTURE_VIEWS === "nginx-window"
 const caddy = process.env.FLYENV_CAPTURE_VIEWS === "caddy"
@@ -22,7 +23,7 @@ const consul = process.env.FLYENV_CAPTURE_VIEWS === "consul"
 const rnacos = process.env.FLYENV_CAPTURE_VIEWS === "rnacos"
 const qdrant = process.env.FLYENV_CAPTURE_VIEWS === "qdrant"
 const languagePair = process.env.FLYENV_CAPTURE_VIEWS === "bun-deno"
-const serviceFixture = languagePair || franken || nginxWindow || caddy || apache || etcd || consul || rnacos || qdrant
+const serviceFixture = languagePair || tomcat || franken || nginxWindow || caddy || apache || etcd || consul || rnacos || qdrant
 const versionPage = nginxWindow ? "Nginx" : caddy ? "Caddy" : apache ? "Apache" : qdrant ? "Qdrant" : rnacos ? "Rnacos" : consulSources ? "Consul" : null
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
@@ -144,6 +145,9 @@ await build({
       if ((from.includes("/ServiceManager/index.vue") && id === "./setup") ||
           (from.includes("/ServiceManager/EXT/index.vue") && id === "./store"))
         return resolve("service-adapters.mjs")
+      if (tomcat && from.includes("/Tomcat/Index.vue") &&
+          ["./Config.vue", "./Logs.vue", "../VersionManager/index.vue"].includes(id))
+        return "\0service-closed-versions"
       if ((from.includes("/FrankenPHP/Index.vue") || from.includes("/Etcd/Index.vue") || from.includes("/Consul/Index.vue")) && id === "../VersionManager/index.vue")
         return "\0service-closed-versions"
     },
@@ -208,7 +212,7 @@ await build({
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/(?:ServiceManager\/EXT\/store|Mysql\/Manage\/manage)|util\/AsyncComponent))$/,
         replacement: resolve("mysql-family-adapters.mjs"),
       }] : []),
-      ...(apache || nginxWindow || caddy || franken ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
+      ...(apache || nginxWindow || caddy || tomcat || franken ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
       ...(apacheHosts ? [{
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element)|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
         replacement: resolve("apache-hosts-adapters.mjs"),
@@ -218,7 +222,7 @@ await build({
         replacement: resolve("service-adapters.mjs"),
       }] : []),
       ...(consul ? [{find: "@/util/NodeFn", replacement: resolve("consul-node.mjs")}] : []),
-      ...(serviceFixture ? [{find: "@proof/service-page", replacement: resolve("src/render/components/" + (consul ? "Consul" : etcd ? "Etcd" : franken ? "FrankenPHP" : "Apache") + "/Index.vue")},
+      ...(serviceFixture ? [{find: "@proof/service-page", replacement: resolve("src/render/components/" + (consul ? "Consul" : etcd ? "Etcd" : tomcat ? "Tomcat" : franken ? "FrankenPHP" : "Apache") + "/Index.vue")},
       {find: "@proof/service-profiles", replacement: resolve(process.env.FLYENV_CAPTURE_VIEWS + "-profiles.json")}, {
         find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/Module|components\/ServiceManager\/(?:EXT\/store|Pgsql\/extension.vue)))$/,
         replacement: resolve("service-adapters.mjs"),

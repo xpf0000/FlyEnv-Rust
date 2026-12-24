@@ -17,14 +17,55 @@ pub(super) struct Launch {
     bin: PathBuf,
     install: discovery::Distribution,
     java: discovery::Java,
-    profile: PathBuf,
-    runtime: tempfile::TempDir,
+    pub(super) profile: PathBuf,
+    identity: base::Identity,
+    runtime: Runtime,
     ports: server_xml::Listeners,
+}
+
+// A selected base may be moved or replaced while Catalina is running.
+// Never let TempDir recursively remove a replacement at the old pathname.
+struct Runtime {
+    path: PathBuf,
+    identity: (u64, u64),
+}
+
+impl Runtime {
+    fn create(parent: &Path) -> Result<Self> {
+        let path = tempfile::Builder::new()
+            .prefix("run-")
+            .tempdir_in(parent)?
+            .keep();
+        let identity = base::directory(&path)?;
+        Ok(Self { path, identity })
+    }
+
+    fn verified(&self) -> Result<&Path> {
+        if base::directory(&self.path)? != self.identity {
+            return Err(Error::new("ownership", "Tomcat runtime directory changed"));
+        }
+        Ok(&self.path)
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        if let Ok(path) = self.verified()
+            && let Err(error) = fs::remove_dir_all(path)
+        {
+            eprintln!("Failed to remove Tomcat runtime: {error}");
+        }
+    }
 }
 
 impl Launch {
     fn ports(&self) -> impl Iterator<Item = u16> + '_ {
-        self.ports.http.iter().copied().chain(self.ports.shutdown)
+        self.ports
+            .http
+            .iter()
+            .chain(&self.ports.https)
+            .copied()
+            .chain(self.ports.shutdown)
     }
 
     fn log(&self) -> PathBuf {
@@ -52,10 +93,8 @@ impl TomcatModule {
         let profile = self.base(&install)?;
         let scan = ScanControl::default();
         let java = self.java(&scan.start()?, &Default::default())?;
-        let runtime = tempfile::Builder::new()
-            .prefix("run-")
-            .tempdir_in(profile.join("temp"))?;
-        let run = runtime.path();
+        let runtime = Runtime::create(&profile.join("temp"))?;
+        let run = runtime.verified()?;
         self.snapshot_config(&profile, run)?;
         for name in ["bin", "temp", "work"] {
             fs::create_dir(run.join(name))?;
@@ -75,6 +114,7 @@ impl TomcatModule {
             bin: bin.into(),
             install,
             java,
+            identity: base::Identity::capture(&profile)?,
             profile,
             runtime,
             ports,
@@ -110,14 +150,20 @@ impl TomcatModule {
         action: &mut ServiceAction,
         reserved: Vec<TcpListener>,
     ) -> Result<ServiceStatus> {
-        if !plan.install.matches() || self.base(&plan.install)? != plan.profile {
+        plan.identity.verify()?;
+        if !plan.install.matches() {
             return Err(Error::new(
                 "ownership",
                 "The Tomcat installation or base changed",
             ));
         }
         plan.java.verify()?;
-        let run = plan.runtime.path();
+        if plan.profile.starts_with(&self.owner.path)
+            && self.private_base(&plan.install)? != plan.profile
+        {
+            return Err(Error::new("ownership", "Private Tomcat base changed"));
+        }
+        let run = plan.runtime.verified()?;
         let receipt = run.join("launched.pid");
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;

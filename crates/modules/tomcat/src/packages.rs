@@ -110,6 +110,7 @@ impl VersionProvider for TomcatModule {
             version,
             Some(token),
             |dir, verify| {
+                self.protect_bases(dir)?;
                 let status = self.status()?;
                 if lock(&self.service)?.has_child()
                     && status.bin.as_ref().is_none_or(|bin| bin.starts_with(dir))

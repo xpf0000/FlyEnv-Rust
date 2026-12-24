@@ -7,6 +7,7 @@ const IPV4_LOOPBACK: &str = "127.0.0.1";
 
 pub struct Listeners {
     pub http: Vec<u16>,
+    pub https: Vec<u16>,
     pub shutdown: Option<u16>,
 }
 
@@ -78,6 +79,7 @@ pub fn listeners(text: &str) -> Result<Listeners> {
         }
     };
     let mut http = Vec::new();
+    let mut https = Vec::new();
     for connector in connectors(server) {
         if connector.attribute("address") != Some(IPV4_LOOPBACK) {
             return Err(Error::new("listen", "Bind Tomcat connectors to 127.0.0.1"));
@@ -89,8 +91,7 @@ pub fn listeners(text: &str) -> Result<Listeners> {
                     | "org.apache.coyote.http11.Http11NioProtocol"
                     | "org.apache.coyote.http11.Http11Nio2Protocol"
             )
-        ) || matches!(connector.attribute("SSLEnabled"), Some(value) if !value.eq_ignore_ascii_case("false"))
-        {
+        ) {
             return Err(Error::new(
                 "connector",
                 "Expected a local Tomcat HTTP connector",
@@ -103,7 +104,18 @@ pub fn listeners(text: &str) -> Result<Listeners> {
                 "Tomcat listening ports must be distinct",
             ));
         }
-        http.push(port);
+        match connector.attribute("SSLEnabled").unwrap_or("false") {
+            value if value.eq_ignore_ascii_case("false") => http.push(port),
+            value
+                if value.eq_ignore_ascii_case("true")
+                    && connector
+                        .children()
+                        .any(|child| named(child, "SSLHostConfig")) =>
+            {
+                https.push(port)
+            }
+            _ => return Err(Error::new("connector", "Expected Tomcat SSLHostConfig")),
+        }
     }
     if http.is_empty() {
         return Err(Error::new(
@@ -111,7 +123,11 @@ pub fn listeners(text: &str) -> Result<Listeners> {
             "Configure at least one Tomcat HTTP connector",
         ));
     }
-    Ok(Listeners { http, shutdown })
+    Ok(Listeners {
+        http,
+        https,
+        shutdown,
+    })
 }
 
 pub fn private_template(shipped: &str) -> Result<String> {

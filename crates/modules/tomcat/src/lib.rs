@@ -1,6 +1,7 @@
 //! The private base and foreground runtime for an installed Tomcat distribution.
 #![cfg(unix)]
 
+mod base;
 mod discovery;
 mod documents;
 mod packages;
@@ -98,10 +99,10 @@ impl SoftwareModule for TomcatModule {
     fn managed_files(
         &self,
         version: Option<&str>,
-        _bin: Option<&Path>,
+        bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
-        self.profile_files(version, logs)
+        self.profile_files(version, bin, logs)
     }
 
     fn manifest(&self) -> ModuleManifest {
@@ -143,6 +144,10 @@ impl SoftwareModule for TomcatModule {
 
     fn logs(&self) -> Option<&dyn LogProvider> {
         Some(self)
+    }
+
+    fn picked_service_data_directory(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
+        self.bind_base(bin, path)
     }
 
     fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
