@@ -56,8 +56,8 @@
       "proof": {
         "frankenphp.entry.forward": {
           "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
-          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
-          "quote": "无安装时自动显示 Static，日志无选择不创建编辑器，未写 Caddyfile"
+          "revision": "e8b51260d64b915b9d24e6eae3a38e231195e2b7",
+          "quote": "无安装时自动显示 Static，日志两通道均显示 No Logs，三项工具禁用，不创建启动日志和 Caddyfile"
         },
         "frankenphp.entry.reverse": {
           "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
@@ -465,8 +465,8 @@
       "proof": {
         "frankenphp.logs.forward": {
           "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
-          "revision": "cccd8ee6fdd3e2cf4f100303cc3d9dc18681541e",
-          "quote": "实窗分别读取 8.5.5 和 8.4.16 的输出与错误，轮转后取消保持新文件，确认清空当前通道并保留轮转旧档"
+          "revision": "e8b51260d64b915b9d24e6eae3a38e231195e2b7",
+          "quote": "中文实窗普通日志从零字节追加后自动显示，切换只见对应通道，轮转后取消保留、确认仅清空当前 out"
         },
         "frankenphp.logs.reverse": {
           "artifact": "docs/v1/evidence/macos/frankenphp-native.md",

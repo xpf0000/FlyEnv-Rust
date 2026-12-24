@@ -117,3 +117,15 @@ PARITY module.frankenphp frankenphp.logs frankenphp.logs.reverse 5bb47c5a3abdbc7
 ### 续验检查
 
 补充导出测试后 `cargo clippy --locked -p flyenv-application --test franken_catalog --no-deps -- -D warnings` 通过。默认检查首次只提示 caddy.static 的 discovery.rs 摘要过期，独立后审确认 Caddy 路径不变，更新该项摘要后 `python3 scripts/check-migration.py --self-test` 退出 0，41 例通过。单独执行 `python3 scripts/check-migration.py --target module.frankenphp --self-test` 仍退出 1，缺少 docs/v1/acceptance/module.frankenphp.json，五条方向断言仍阻塞，未生成通过索引。
+
+### 日志页截图对齐 · e8b51260
+
+以用户两张截图和固定版 FrankenPHP/Logs.vue、Log/setup.ts 为依据。独立前审 /root/pre 核实标题栏连体单选、正文只读和底栏三段。仅当选中版本存在时读该版本 start-out 或 start-error。原有 entry.forward 关于无选择不建编辑器的记录只对应旧修订。现在无选择保留编辑器并禁止读写。未更改文件来源、清空保护和桥接契约。
+
+- `python3 -Bu tests/ui/verify-franken-native.py --mode logs --screenshots-dir OUTPUT --frankenphp "$HOME"/Library/PhpWebStudy/app/frankenphp/{1.10.1,1.12.2}/frankenphp`。首次断言左缩进差 11，接入 joined onCard 与 monacoLayout 后英文通过。补中文浅色 1440×948，首次对话框使用英文 Cancel 失败，按实际语言修复驱动后通过。标题栏 61，组高 32，距卡左约 12、上约 16，缩略栏宽 120。依次核验[缺文件](franken-native/log-card/missing.png)、[零字节](franken-native/log-card/initial.png)、[持续写入后的正文](franken-native/log-card/out.png)、[错误](franken-native/log-card/error.png)和[清空](franken-native/log-card/cleared.png)。使用隔离样本，不改本机原文件。
+- `python3 -Bu tests/ui/franken-offline.py OUTPUT` 通过。[未选普通](franken-native/log-card/unselected-out.png)和[未选错误](franken-native/log-card/unselected-error.png)均无可用操作。同步实包驱动中的过期预期，未重复实包操作。nsh check、架构和默认迁移检查通过。
+- 用户现场只读核对，原版和 Native 的 1.12.2 两份启动日志均为 0 字节，原版 1.10.1 的 out 有 session.sid_length，Native 的 frankenphp.log 是单独运行日志。未自动混用不同来源。
+
+PARITY module.frankenphp frankenphp.entry frankenphp.entry.forward e8b51260d64b915b9d24e6eae3a38e231195e2b7 无安装时自动显示 Static，日志两通道均显示 No Logs，三项工具禁用，不创建启动日志和 Caddyfile
+
+PARITY module.frankenphp frankenphp.logs frankenphp.logs.forward e8b51260d64b915b9d24e6eae3a38e231195e2b7 中文实窗普通日志从零字节追加后自动显示，切换只见对应通道，轮转后取消保留、确认仅清空当前 out
