@@ -12,6 +12,70 @@ pub(super) type Packages = managed_zip::Packages<ApacheTomcat>;
 #[derive(Default)]
 pub(super) struct ApacheTomcat;
 
+// The original archive belongs to the Electron profile. Seed a private copy
+// so corrupt-cache eviction, cancellation and publication never mutate it.
+fn seed_legacy_cache(
+    ctx: &InstallContext,
+    version: &str,
+    cache: &Path,
+    archive: &Path,
+) -> Result<()> {
+    use flyenv_platform::version_cache::Fingerprint;
+    use std::io::{Read, Write};
+    let Some(profile) = cache.ancestors().nth(2) else {
+        return Ok(());
+    };
+    let Some(paths) = flyenv_platform::paths::ServerPaths::for_profile(profile)? else {
+        return Ok(());
+    };
+    let file = format!("tomcat-{version}.tar.gz");
+    let target = cache.join(&file);
+    let source = paths.server.join("cache").join(format!("static-{file}"));
+    let cache_id = base::directory(cache)?;
+    if target.try_exists()?
+        || target.is_symlink()
+        || flyenv_core::files::checked_private_file(&source, &paths.server).is_err()
+    {
+        return Ok(());
+    }
+    let (Ok(before), Ok(mut original)) = (Fingerprint::read(&source), std::fs::File::open(&source))
+    else {
+        return Ok(());
+    };
+    let staging = archive
+        .parent()
+        .ok_or_else(|| Error::new("ownership", archive.display()))?;
+    let mut copy = tempfile::NamedTempFile::new_in(staging)?;
+    let mut buffer = [0; 65536];
+    loop {
+        ctx.ensure_active()?;
+        let Ok(count) = original.read(&mut buffer) else {
+            return Ok(());
+        };
+        if count == 0 {
+            break;
+        }
+        copy.write_all(&buffer[..count])?;
+    }
+    ctx.ensure_active()?;
+    if Fingerprint::read(&source).ok().as_ref() != Some(&before)
+        || !managed_zip::directory_entry_matches(&source, &original)?
+    {
+        return Ok(());
+    }
+    if base::directory(cache)? != cache_id
+        || !managed_zip::directory_entry_matches(copy.path(), copy.as_file())?
+    {
+        return Err(Error::new("ownership", "Tomcat cache changed"));
+    }
+    if let Err(err) = copy.persist_noclobber(&target)
+        && err.error.kind() != std::io::ErrorKind::AlreadyExists
+    {
+        return Err(err.error.into());
+    }
+    Ok(())
+}
+
 impl managed_zip::Publisher for ApacheTomcat {
     const BIN: &'static str = "tomcat";
     const EXECUTABLE: &'static str = "bin/catalina.sh";
@@ -31,6 +95,19 @@ impl managed_zip::Publisher for ApacheTomcat {
             Err(error) if matches!(error.code, "network" | "catalog") => Ok(Vec::new()),
             result => result,
         }
+    }
+    fn download_archive(
+        ctx: &InstallContext,
+        version: &str,
+        cache: &Path,
+        archive: &Path,
+    ) -> Option<Result<String>> {
+        // An unreadable legacy cache is a miss. Use the normal validator and
+        // single download retry for all releases, including the imported copy.
+        seed_legacy_cache(ctx, version, cache, archive)
+            .and_then(|()| ctx.ensure_active())
+            .err()
+            .map(Err)
     }
     fn flyenv_dirs(version: &str) -> Vec<PathBuf> {
         vec![format!("static-tomcat-{version}").into()]

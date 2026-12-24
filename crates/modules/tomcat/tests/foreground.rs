@@ -309,3 +309,183 @@ fn selected_external_base_defaults_https_and_replacement() {
     assert!(module.read().is_err());
     assert_eq!(fs::read_dir(external).unwrap().count(), 0);
 }
+
+#[test]
+#[ignore = "two official Tomcat installations and a JDK"]
+fn selected_documents_reject_stale_edits_and_rotated_cursors() {
+    use flyenv_module_api::module::LogProvider;
+    use std::io::Write;
+    let dirs: Vec<_> = env::split_paths(&env::var_os("FLYENV_TEST_TOMCAT").unwrap())
+        .map(|p| p.canonicalize().unwrap())
+        .collect();
+    assert_eq!(dirs.len(), 2);
+    let tmp = tempfile::tempdir().unwrap();
+    let module = open(&tmp.path().canonicalize().unwrap());
+    module.scan(&dirs).unwrap();
+    let bin = dirs[0].join("bin/catalina.sh");
+    select(&module, &bin);
+    let server = module.read().unwrap();
+    let prefix = server.revision.split(':').next().unwrap();
+    let web_key = format!("{prefix}:web.xml");
+    let kind = format!("{prefix}:console");
+    let web = module.read_target(&web_key).unwrap();
+    let external = format!("{}\n<!-- outside -->", web.text);
+    fs::write(&web.path, &external).unwrap();
+    assert!(module.save(&web.text, &web.revision).is_err());
+    assert_eq!(fs::read_to_string(&web.path).unwrap(), external);
+    let latest = module.read_target(&web_key).unwrap();
+    module.save(&web.text, &latest.revision).unwrap();
+    assert_eq!(module.read().unwrap().revision, server.revision);
+    let missing = module.read_log(&kind, None).unwrap();
+    assert!(!missing.exists && missing.cursor.is_none());
+    let file = missing.path;
+    assert!(file.ends_with("logs/catalina.out"));
+    let untouched = file.with_file_name("localhost_access_log.2026-12-24.txt");
+    fs::write(&untouched, b"access").unwrap();
+    fs::write(&file, format!("{}\nfirst\n", "z".repeat(2 * 1024 * 1024))).unwrap();
+    let first = module.read_log(&kind, None).unwrap();
+    assert!(first.text.ends_with("first\n") && first.text.len() < 2 * 1024 * 1024);
+    fs::OpenOptions::new()
+        .append(true)
+        .open(&file)
+        .unwrap()
+        .write_all(b"second\n")
+        .unwrap();
+    let appended = module.read_log(&kind, first.cursor.as_ref()).unwrap();
+    assert!(!appended.reset);
+    assert_eq!(appended.text, "second\n");
+    let previous = appended.cursor.unwrap();
+    fs::rename(&file, file.with_extension("old")).unwrap();
+    fs::write(&file, b"rotated").unwrap();
+    let rotated = module.read_log(&kind, Some(&previous)).unwrap();
+    assert!(rotated.reset && rotated.text == "rotated");
+    assert!(module.clear_confirmed(&kind, &previous.id).is_err());
+    let current = rotated.cursor.unwrap();
+    select(&module, &dirs[1].join("bin/catalina.sh"));
+    assert!(module.clear_confirmed(&kind, &current.id).is_err());
+    assert!(module.read_target(&web_key).is_err());
+    assert_eq!(fs::read(&file).unwrap(), b"rotated");
+    select(&module, &bin);
+    assert_eq!(
+        module
+            .clear_confirmed(&kind, &current.id)
+            .unwrap()
+            .cursor
+            .unwrap()
+            .offset,
+        0
+    );
+    assert!(fs::read(&file).unwrap().is_empty());
+    fs::remove_file(&file).unwrap();
+    std::os::unix::fs::symlink(&untouched, &file).unwrap();
+    assert!(module.read_log(&kind, None).is_err());
+    assert!(module.clear_confirmed(&kind, &current.id).is_err());
+    assert_eq!(fs::read(&untouched).unwrap(), b"access");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires Tomcat 9 and 10 in FLYENV_TEST_TOMCAT and a JDK"]
+fn discovery_rechecks_changed_jar_and_deduplicates_path() {
+    use std::{os::unix::fs::symlink, time::Instant};
+    let dirs: Vec<_> = env::split_paths(&env::var_os("FLYENV_TEST_TOMCAT").unwrap())
+        .map(|p| p.canonicalize().unwrap())
+        .collect();
+    let bin = dirs[0].join("bin/catalina.sh");
+    if env::var_os("TOMCAT_PROBE_CHILD").is_none() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let alias = root.join("alias");
+        fs::create_dir(&alias).unwrap();
+        symlink(dirs[0].join("bin"), root.join("first")).unwrap();
+        fs::write(alias.join("tc9"), format!("\"{}\" $@\n", bin.display())).unwrap();
+        let status = Command::new(env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "discovery_rechecks_changed_jar_and_deduplicates_path",
+                "--nocapture",
+            ])
+            .env("HOME", &root)
+            .env("FLYENV_DATA_ROOT", &root)
+            .env("TOMCAT_PROBE_CHILD", "1")
+            .env(
+                "PATH",
+                format!(
+                    "{}/first:{}/bin:/usr/bin:/bin",
+                    root.display(),
+                    dirs[1].display()
+                ),
+            )
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let copy = root.join("test copy");
+    for file in [
+        "bin/catalina.sh",
+        "bin/setclasspath.sh",
+        "bin/version.sh",
+        "bin/bootstrap.jar",
+        "lib/catalina.jar",
+    ] {
+        fs::create_dir_all(copy.join(file).parent().unwrap()).unwrap();
+        fs::copy(dirs[1].join(file), copy.join(file)).unwrap();
+    }
+    let module = open(&root);
+    let mut input = dirs.clone();
+    input.push(copy.clone());
+    let probe = |name: &str| {
+        let start = Instant::now();
+        let report = module
+            .scan_report_in_batch(&input, &Default::default())
+            .unwrap();
+        println!(
+            "{name} {:?} verified={} failures={}",
+            start.elapsed(),
+            report.items.len(),
+            report.issues.len()
+        );
+        let rows: Vec<_> = report.items.iter().filter(|row| row.bin == bin).collect();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].in_path);
+        assert_eq!(rows[0].aliases, ["tc9"]);
+        assert!(
+            report
+                .items
+                .iter()
+                .position(|r| r.install_dir == dirs[1])
+                .unwrap()
+                < report.items.iter().position(|r| r.bin == bin).unwrap()
+        );
+        report
+    };
+    for name in ["cold", "warm"] {
+        assert!(
+            probe(name)
+                .items
+                .iter()
+                .any(|row| row.install_dir == copy && row.version.starts_with("10."))
+        );
+    }
+    let jar = copy.join("lib/catalina.jar");
+    fs::write(&jar, b"bad jar").unwrap();
+    let broken = probe("corrupt");
+    assert!(!broken.items.iter().any(|row| row.install_dir == copy));
+    assert!(
+        broken
+            .issues
+            .iter()
+            .any(|row| row.install_dir == copy && row.error.code == "version")
+    );
+    fs::copy(dirs[0].join("lib/catalina.jar"), jar).unwrap();
+    assert!(
+        probe("repair")
+            .items
+            .iter()
+            .any(|row| row.install_dir == copy && row.version.starts_with("9."))
+    );
+}

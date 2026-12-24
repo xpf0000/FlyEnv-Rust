@@ -89,3 +89,12 @@ PARITY module.tomcat tomcat.site tomcat.site.forward 043082b443b4ebbdd58c55cfd2e
 PARITY module.tomcat tomcat.site tomcat.site.reverse 043082b443b4ebbdd58c55cfd2ef6242616393f6 手写 mapped.xml 冲突保留旧服务及记录，其他 ID 和畸形日期日志没有替代本次 WAR 请求
 PARITY module.tomcat tomcat.consumers tomcat.consumers.forward 45e8aaa58f57d3ab2e77de15ff4bb633619c808a HTTP MCP 按 bin 枚举七份配置和 catalina.out，configRead 后七文件均存在
 PARITY module.tomcat tomcat.consumers tomcat.consumers.reverse 45e8aaa58f57d3ab2e77de15ff4bb633619c808a 单独列举没有初始化 base，关闭后监听地址可以重新绑定
+
+## 7d2e3507 后的缓存、发现和文件 · 2026-12-24
+
+同一 macOS arm64，归档和 JDK21 同上。独立根，不再申请或执行 Homebrew 安卸。
+
+- 原版旧缓存名称未被识别，完好归档也走了 14,815,539 字节网络。仅正常桌面 profile 从 server/cache/static-tomcat-10.1.63.tar.gz 复制，按 transfer 暂存、目录和源身份复查，不覆盖并发目标。独立后审指出临时目录替换后按路径清理风险，改用已有暂存内的 NamedTempFile 后补测，公共暂存若被并发替换时的按路径清理仍不在证明范围。
+- `FLYENV_TOMCAT_ARCHIVE=TOMCAT10_ARCHIVE cargo test --locked -p flyenv-tomcat --test legacy_cache -- --ignored --exact cache_copy_and_retry --nocapture` 退出 0。隔离 HOME、FLYENV_DATA_ROOT 及目录列表夹具。完好缓存接收 0 字节，损坏缓存重新接收 14,815,539 字节，原文件不变。符号链接未用作旧缓存，收到真实 131,072 字节时拒绝重复安装并取消，私有归档未发布、安装目录为空。放入已校验归档后重试接收 0 字节并安装。未测复制中途取消。
+- 以上方 foreground 命令增加 `--exact discovery_rechecks_changed_jar_and_deduplicates_path`，退出 0。子进程 PATH 首位软链与自定义目录重复仍仅一行，显示 tc9 别名，10 排在 9 前。两发行加副本首次探测 591.83 ms，再次 65.20 ms。损坏副本 JAR 后两行有效、一个 version 错误，134.31 ms。换成 9 的 JAR 后识别新版本，152.20 ms。单次观测，不代表登录环境或性能承诺。
+- 同一命令增加 `--exact selected_documents_reject_stale_edits_and_rotated_cursors`，退出 0。外改 web.xml 后拒绝陈旧保存，重读后保存，server.xml 版本未变。Catalina 缺失、长内容、追加、换文件、切版本、清空及越界软链均核对实际文件。旧游标和另一版本不能清空当前文件。
