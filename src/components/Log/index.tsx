@@ -1,7 +1,7 @@
 import { EditorFindPanel } from "../UI/EditorFindPanel"
 import { FileSearchRefresh } from "../UI/FileSearchRefresh"
 import { editorFamily, editorSize } from "../../store/Editor"
-import { cleanup, Clipboard, keymap, signal, Text, View, type JSX } from "nsh"
+import { cleanup, keymap, signal, Text, View, type JSX } from "nsh"
 import { Editor, type EditorRef } from "nsh/base"
 import type { LogChunk, LogCursor } from "../../bridge"
 import { visibleIni } from "./VisibleIni"
@@ -9,14 +9,11 @@ import { LogOverview } from "./Overview"
 import { notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import {
-  Action,
-  Check,
   confirm,
   Empty,
   editorLook,
   IconButton,
   panel,
-  Tip,
 } from "../UI/index"
 
 export function LogView(p: {
@@ -59,7 +56,7 @@ export function LogView(p: {
   const application = p.presentation === "application"
   const fileCard = p.fileCard || !!p.header || (!drawer && !application)
   const toolWidth = drawer || fileCard ? 52 : undefined
-  const follow = signal(application)
+  let follow = true
   let contentHeight = -1
   const scroll = signal({ top: 0, viewport: 0, total: 0 })
   const loaded = signal(!!p.missingFile)
@@ -120,9 +117,9 @@ export function LogView(p: {
       if (next !== text()) {
         setContent(next)
         setTimeout(() => { if (alive && exists()) void onScroll() }, 0)
-        if (follow())
+        if (follow)
           setTimeout(() => {
-            if (alive && follow()) end()
+            if (alive && follow) end()
           }, 0)
       }
     } catch (error) {
@@ -159,16 +156,6 @@ export function LogView(p: {
       if (pendingReset) void refresh()
     }
   }
-  const copy = async () => {
-    try {
-      const result = await Clipboard.writeText(text())
-      if (result === "failed") notify("clipboardError", undefined, true)
-      else notify("copied")
-    } catch (error) {
-      p.fail(error)
-    }
-  }
-
   keymap.bind("mod+f", () => {
     if (available()) tools.set(true)
   })
@@ -203,11 +190,11 @@ export function LogView(p: {
                   decorations={colors()}
                   onScroll={({ offset, contentSize, size }) => {
                     scroll.set({ top: offset.y, viewport: size.height, total: contentSize.height })
-                    if (application) {
-                      const atEnd = offset.y + size.height >= contentSize.height - 1
-                      if (atEnd || contentHeight === contentSize.height) follow.set(atEnd)
-                      contentHeight = contentSize.height
-                    }
+                    // Growth moves the bottom before the scheduled reveal. Only a
+                    // scroll in the same buffer should pause following the tail.
+                    const atEnd = offset.y + size.height >= contentSize.height - 1
+                    if (atEnd || contentHeight === contentSize.height) follow = atEnd
+                    contentHeight = contentSize.height
                     void onScroll()
                   }}
                   scrollBeyondLastLine={false}
@@ -232,21 +219,7 @@ export function LogView(p: {
                 <If when={tools() && available()}>
                   <EditorFindPanel kind="log" width={editorWidth()} query={query()} matches={matches()}
                     change={v => query.set(v)} previous={() => editor?.run("findPrevious")}
-                    next={() => editor?.run("findNext")} close={() => tools.set(false)}>
-                    <Text class="flex-1 min-w-0 select-text text-xs text-muted-foreground" style={{ numberOfLines: 1 }}
-                      tooltip={<Tip text={path()} />}>{path()}</Text>
-                    <Action label={t("copy")} disabled={!text()} onPress={() => void copy()} />
-                    <If when={!application}>
-                      <Check
-                        label={t("follow")}
-                        checked={follow()}
-                        onChange={(value) => {
-                          follow.set(value)
-                          if (value) end()
-                        }}
-                      />
-                    </If>
-                  </EditorFindPanel>
+                    next={() => editor?.run("findNext")} close={() => tools.set(false)} />
                 </If>
               </View>
             </If>

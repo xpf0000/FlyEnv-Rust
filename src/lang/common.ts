@@ -136,7 +136,6 @@ export const commonMessages = {
   copy: ["Copy", "复制"],
   copied: ["Copied", "已复制"],
   clipboardError: ["Clipboard write failed.", "写入剪贴板失败。"],
-  follow: ["Auto-scroll", "自动滚动"],
   missingLog: ["No Logs", "当前无日志"],
   revealLog: ["Show log file in folder", "在文件夹中显示日志"],
   logTools: ["Reading tools", "阅读工具"],
