@@ -139,7 +139,7 @@ export function createTomcatModule(sessions: TerminalSessions) {
       },
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
       groupControl: list.groupControl,
-      startupTargets: serviceTargets(list, scan),
+      startupTargets: serviceTargets(list, scan, { switchVersion: true }),
       monitor: list.serviceInUse,
       inUse: () => list.serviceInUse() || server.busy() || web.busy() || source.active() || source.busy() ||
         operations.pending() || sessions.owns("tomcat"),

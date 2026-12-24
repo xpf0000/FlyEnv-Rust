@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 pub(super) use controller::operations;
-pub use controller::{Action, Catalog, Change, Registry};
+pub use controller::{Action, Catalog, Change, Position, Registry};
 pub type Source = Arc<dyn Registry>;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -28,6 +28,10 @@ pub struct Site {
     pub auto_ssl: bool,
     pub ssl: Certificate,
     pub tomcat: Deployments,
+    #[serde(rename = "isTop")]
+    pub is_top: bool,
+    #[serde(rename = "projectPort")]
+    pub project_port: Option<u16>,
     pub mark: String,
     pub url: String,
     #[serde(rename = "envFile")]

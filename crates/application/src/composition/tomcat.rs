@@ -15,6 +15,15 @@ fn decode(rows: Vec<Value>) -> Result<Vec<Site>> {
 }
 
 impl Registry for TomcatSites {
+    fn position(&self, args: flyenv_tomcat::site::Position) -> Result<Catalog> {
+        open_sites(&self.sites, &self.root)?.position_tomcat(
+            &args.revision,
+            args.id,
+            args.is_top,
+            args.index,
+        )?;
+        self.read()
+    }
     fn release(&self, revision: &str, site: &Site) -> Result<()> {
         open_sites(&self.sites, &self.root)?.release_tomcat_leaf(
             revision,

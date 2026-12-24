@@ -31,7 +31,23 @@ pub struct Change {
     pub site: Site,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Position {
+    pub id: u64,
+    pub revision: String,
+    pub is_top: bool,
+    pub index: u32,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Target {
+    id: u64,
+    revision: String,
+}
+
 pub trait Registry: Send + Sync {
+    fn position(&self, args: Position) -> Result<Catalog>;
     fn release(&self, revision: &str, site: &Site) -> Result<()>;
     fn read(&self) -> Result<Catalog>;
     fn save(&self, change: Change, check: &mut dyn FnMut(&[Site]) -> Result<()>)
@@ -39,7 +55,7 @@ pub trait Registry: Send + Sync {
 }
 
 impl TomcatModule {
-    pub(super) fn registry(&self) -> Result<&dyn Registry> {
+    pub(crate) fn registry(&self) -> Result<&dyn Registry> {
         self.sites
             .as_deref()
             .ok_or_else(|| invalid("Site registry unavailable"))
@@ -127,6 +143,30 @@ struct Empty {}
 pub(crate) fn operations(module: &TomcatModule) -> Vec<ModuleOperation<'_>> {
     vec![
         ModuleOperation::new("appBaseContexts", candidates::list),
+        ModuleOperation::new("positionSite", move |args: Position| {
+            module.registry()?.position(args)
+        }),
+        ModuleOperation::new("revealSite", move |args: Target| {
+            let catalog = module.registry()?.read()?;
+            let site = catalog
+                .items
+                .iter()
+                .find(|s| s.id == args.id && catalog.revision == args.revision)
+                .ok_or_else(|| invalid("Tomcat site changed"))?;
+            if !site.root.is_absolute() || !site.root.is_dir() {
+                return Err(invalid("Expected a Tomcat application directory"));
+            }
+            let output = flyenv_platform::command::command_output(
+                std::process::Command::new("/usr/bin/open")
+                    .arg("-R")
+                    .arg(&site.root),
+                std::time::Duration::from_secs(10),
+            )?;
+            if !output.status.success() {
+                return Err(invalid("Finder could not reveal the application directory"));
+            }
+            Ok(true)
+        }),
         ModuleOperation::new("sites", move |_: Empty| module.registry()?.read()),
         ModuleOperation::new("saveSite", move |args: Change| module.save_site(args)),
     ]

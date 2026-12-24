@@ -37,6 +37,29 @@ impl Sites {
         Ok((doc.revision.clone(), visible(&doc)))
     }
 
+    pub fn position_tomcat(&self, revision: &str, site: u64, top: bool, index: u32) -> Result<()> {
+        self.update(Some(revision), |doc| {
+            let mut rows = visible(doc);
+            let at = rows
+                .iter()
+                .position(|r| r["id"] == site)
+                .ok_or_else(|| Error::new("conflict", "Tomcat site changed"))?;
+            let mut row = rows.remove(at);
+            row["isTop"] = json!(top);
+            let pinned = rows.iter().filter(|r| r["isTop"] == true).count();
+            let index = index as usize;
+            if index > if top { pinned } else { rows.len() - pinned } {
+                return Err(Error::new("conflict", "Tomcat order changed"));
+            }
+            rows.insert(if top { index } else { pinned + index }, row);
+            for (target, value) in doc.rows.iter_mut().filter(|r| eligible(r)).zip(rows) {
+                *target = value;
+            }
+            Ok(())
+        })?;
+        Ok(())
+    }
+
     pub fn save_tomcat(
         &self,
         revision: &str,
@@ -73,6 +96,11 @@ impl Sites {
                 doc.rows.remove(i);
             } else {
                 row["type"] = json!("tomcat");
+                if row["projectPort"].is_null()
+                    && let Some(fields) = row.as_object_mut()
+                {
+                    fields.remove("projectPort");
+                }
                 if row["useSSL"] == true && row["autoSSL"] == true {
                     let name = row["name"]
                         .as_str()

@@ -382,7 +382,8 @@
       "src/modules/Tomcat/Sites.tsx",
       "src/modules/Hosts/Module.tsx",
       "crates/modules/tomcat/src/site/publication.rs",
-      "src/modules/Hosts/SystemHosts.tsx"
+      "src/modules/Hosts/SystemHosts.tsx",
+      "src/modules/Tomcat/SiteRow.tsx"
     ],
     "depends": [
       "Host/Tomcat 表单与列表、日志链接、证书、启动时同步及重启"
@@ -401,7 +402,7 @@
     "parity": {
       "actual": "提交站点和受管配置后进入 hosts 合并预览，仅 sync 成功继续原代次重启；回环 HTTPS、WAR、Context、Rewrite、证书延迟清理",
       "open": [
-        "确认写成功和失败分支、日志与链接、排序及快速编辑"
+        "真实系统 hosts 写入分支、Finder、快捷编辑与原版 projectPort 缺失链接"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -443,9 +444,9 @@
       "docs/v1/evidence/macos/tomcat.md"
     ],
     "parity": {
-      "actual": "MCP 文件按 bin 定位，运行验证覆盖 provider",
+      "actual": "MCP HTTP 按安装定位七配置和 Catalina，启动组支持绑定版本的冷启动及换版",
       "open": [
-        "MCP 真实请求、侧栏、托盘、组控指定版本及异常回收"
+        "侧栏、托盘、组控切换、异常回收及最终冻结验证"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",

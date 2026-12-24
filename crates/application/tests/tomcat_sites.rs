@@ -168,6 +168,17 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     assert_eq!(request("alpha.test", http, "index.jsp", None), "alpha.test");
     call(&app, "tomcat.stop", json!({}));
     assert!(!live_key.exists());
+    let log = call(&app, "tomcat.logs", json!({"kind":"site:1:beta.test"}));
+    assert!(
+        log["path"]
+            .as_str()
+            .unwrap()
+            .contains("beta.test-tomcat_access_log")
+    );
+    assert!(
+        app.request("tomcat.logs", r#"{"kind":"site:2:alpha.test"}"#)
+            .is_err()
+    );
     assert_eq!(fs::read(sentinel).unwrap(), b"user");
     let saved = call(&app, save, change("add", &retired, &site));
     let war = outside.join("sample.war");
@@ -232,6 +243,19 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     );
     assert_eq!(request("alpha.test", http, "index.jsp", None), "alpha.test");
     assert_eq!(fs::read_to_string(manual).unwrap(), "<!-- user -->");
-    assert_eq!(fs::read(registry).unwrap(), before);
+    assert_eq!(fs::read(&registry).unwrap(), before);
+    call(&app, "tomcat.stop", json!({}));
+    let log = call(&app, "tomcat.logs", json!({"kind":"site:2:alpha.test"}));
+    assert!(log["text"].as_str().unwrap().contains("/war/index.jsp"));
+    let position = json!({"revision":edited["revision"],"id":1,"index":0,"isTop":true});
+    let sorted = call(&app, "tomcat.ext.positionSite", position.clone());
+    assert_eq!(sorted["items"][0]["id"], 1);
+    assert_eq!(sorted["items"][0]["isTop"], true);
+    assert!(
+        app.request("tomcat.ext.positionSite", &position.to_string())
+            .is_err()
+    );
+    let rows_after: Vec<Value> = serde_json::from_slice(&fs::read(registry).unwrap()).unwrap();
+    assert_eq!(rows_after[1], rows[0]);
     app.shutdown().unwrap();
 }

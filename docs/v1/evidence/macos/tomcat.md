@@ -50,3 +50,9 @@ python3 tests/ui/verify-tomcat.py --archive TOMCAT9_ARCHIVE TOMCAT10_ARCHIVE \
 - 原版写回 base，故在站点 bridge 集成测试加入 server.xml、mapped.xml、rewrite.config 的真实增删与原生 ROOT 无重复描述符断言。首次编译因发布方法可见性不足，改为 crate 内可见。单测 8/8，集成 1/1。
 - 用户要求保存后走已有 hosts 预览确认。实窗测试增加检查合并页已选中，关闭而不写入系统 hosts。新增、切回 PHP、编辑、JSP、确认删除共五段通过。AppContext 测试改验 saveSite 返回原 bin 和 generation，保存后 PID 不变，另行调用 restartSaved 实际加载新 WAR。该调用仅证明后续动作，未冒充系统文件提交成功。协议自检仍为 610 方法。
 - 独立后审发现目录替换、CRLF 和过早清理证书。发布增加原 base、父目录及文件身份核验、按既有换行计算待写结果、1 MiB 可重读上限。cargo test --locked -p flyenv-tomcat --lib 10/10，覆盖发布晚冲突、换同名目录或同文文件、CRLF 回退及过大结果。运行中删除自动站点后，证书保留到持有旧快照的最后一个 Launch 释放。tomcat_sites 增加删除后旧站点仍响应、停止后私钥消失，1/1，7.11 秒。严格 Clippy 通过。
+
+## d349d48d 后的菜单和直接消费者
+
+- 站点实窗改用菜单，增加置顶和[链接](tomcat/tomcat-site-links.png)，[访问日志](tomcat/tomcat-site-access.png)显示 drawer.test 的 GET /index.jsp 200。原版 Host/Link.vue 使用 projectPort，未设置时生成不可用的 undefined 链接。未替用户改成 HTTP 端口。Rust 集成新增按真实请求核对日志、删除站点后旧日志令牌失效、排序不动 PHP 行和重复 revision 拒绝，1/1。第一次编译发现跨子模块 registry 可见性，改为 crate 内部后 wire 82 DTO/枚举和 612 方法通过，NSH 检查、严格 Clippy、架构 runtime 和默认迁移检查通过。
+- `cargo test --locked -p flyenv-application --test tomcat_mcp --no-run` 后以临时 HOME、CFFIXED_USER_HOME、PATH=/usr/bin:/bin、JAVA_HOME=JDK21、FLYENV_TEST_TOMCAT=Apache 解压目录运行生成的测试程序 --ignored。真实回环 HTTP MCP，get_service_exec_info、list_config_files 与 list_log_files 定位同一 bin、7 个配置及 catalina.out，未创建 base。configRead 后 7 个文件均存在，关闭释放监听。1/1。
+- `python3 tests/ui/verify-nginx-progress.py OUTPUT` 仅使用 Tomcat 共用的 StaticVersionsProbe 组件夹具。四帧为[无总量](tomcat/unknown.png)、[仅收到 1 KiB](tomcat/received.png)、[25%](tomcat/known.png)及[校验 100%](tomcat/complete.png)。`nsh test tests/ui/PackageCatalogUpgrade.test.tsx --target macos` 11/11。以上不替代真实网络或升级。启动组实窗第一次在异步弹窗打开前输入失败，增加等待。冷启动版和首选版本分离，改按 StartupTargets.ts 区分冷启动和切换，选用原版 ModuleInstalledItem._onStart 的换版语义。一次开发宿主启动前 SIGSEGV，诊断 122041.ips 主线程 strlen、dyld4 selector，未定位根因。后续分开记录两个版本的偏好、端口、JSP 与 PID。一次业务动作均通过但进度夹具创建临时 TSX 导致宿主重建，按冻结要求作废该次结果。

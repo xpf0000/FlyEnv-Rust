@@ -35,7 +35,19 @@ export interface Deployments {
   contexts: Context[]
   rewrite: Rewrite
 }
+export interface Target {
+  id: number
+  revision: string
+}
+export interface Position {
+  id: number
+  revision: string
+  isTop: boolean
+  index: number
+}
 export interface Site {
+  isTop: boolean
+  projectPort: number | null
   id: number
   name: string
   root: string
@@ -66,6 +78,8 @@ export interface Change {
 export interface Operations {
   documentTarget: { args: Selected; result: Documents }
   appBaseContexts: { args: AppBase; result: Context[] }
+  revealSite: { args: Target; result: boolean }
+  positionSite: { args: Position; result: Catalog }
   sites: { args: NoArgs; result: Catalog }
   saveSite: { args: Change; result: Catalog }
 }

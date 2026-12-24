@@ -324,22 +324,70 @@ impl ConfigProvider for TomcatModule {
     }
 }
 
+impl TomcatModule {
+    fn log_target(&self, kind: &str) -> Result<(PathBuf, PathBuf)> {
+        if let Some(token) = kind.strip_prefix("site:") {
+            let (id, name) = token
+                .split_once(':')
+                .ok_or_else(|| Error::new("selection", "Missing Tomcat site"))?;
+            let registered = self.registry()?.read()?.items.into_iter().any(|site| {
+                site.id.to_string() == id && site.name.trim().eq_ignore_ascii_case(name)
+            });
+            if !registered
+                || name.is_empty()
+                || !name
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b".-".contains(&c))
+            {
+                return Err(Error::new("superseded", "Tomcat site changed"));
+            }
+            let root = self.owner.path.join("site-logs");
+            let prefix = format!("{name}-tomcat_access_log.");
+            let mut latest = None;
+            if root.try_exists()? {
+                base::directory(&root)?;
+                for entry in fs::read_dir(&root)? {
+                    let entry = entry?;
+                    if entry.file_type()?.is_file()
+                        && entry.file_name().to_str().is_some_and(|file| {
+                            file.strip_prefix(&prefix)
+                                .and_then(|v| v.strip_suffix(".log"))
+                                .is_some_and(|day| {
+                                    day.len() == 10
+                                        && day.bytes().all(|c| c.is_ascii_digit() || c == b'-')
+                                })
+                        })
+                        && latest.as_ref().is_none_or(|old| entry.path() > *old)
+                    {
+                        latest = Some(entry.path());
+                    }
+                }
+            }
+            return Ok((
+                latest.unwrap_or_else(|| root.join(format!("{name}-tomcat_access_log.log"))),
+                root,
+            ));
+        }
+        let doc = self.selected_documents()?;
+        Ok((Self::log_path(&doc, kind)?, doc.directory))
+    }
+}
 impl LogProvider for TomcatModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        let doc = self.selected_documents()?;
-        files::read_log(&Self::log_path(&doc, kind)?, &doc.directory, kind, cursor)
+        let (path, root) = self.log_target(kind)?;
+        files::read_log(&path, &root, kind, cursor)
     }
 
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        let doc = self.selected_documents()?;
-        files::clear_module_log(&Self::log_path(&doc, kind)?, &doc.directory, kind, Some(id))
+        let (path, root) = self.log_target(kind)?;
+        files::clear_module_log(&path, &root, kind, Some(id))
     }
 
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        let doc = self.selected_documents()?;
-        files::clear_log(&Self::log_path(&doc, kind)?, &doc.directory, kind)
+        let (path, root) = self.log_target(kind)?;
+        files::clear_log(&path, &root, kind)
     }
 }

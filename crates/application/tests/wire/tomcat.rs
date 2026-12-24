@@ -58,7 +58,17 @@ pub(super) fn samples(app: &AppContext) -> Value {
     )
     .unwrap();
     assert_eq!(contexts[0]["path"], "/");
-    json!({"appBaseContexts":{"args":request,"result":contexts},"documentTarget":{"args":args,"result":documents},"sites":{"args":{},"result":catalog},"saveSite":{"args":change,"result":catalog}})
+    let target = json!({"id":1,"revision":"missing"});
+    let position = json!({"id":1,"revision":"missing","index":0,"isTop":true});
+    assert!(
+        app.request("tomcat.ext.revealSite", &target.to_string())
+            .is_err()
+    );
+    assert!(
+        app.request("tomcat.ext.positionSite", &position.to_string())
+            .is_err()
+    );
+    json!({"revealSite":{"args":target,"result":true},"positionSite":{"args":position,"result":catalog},"appBaseContexts":{"args":request,"result":contexts},"documentTarget":{"args":args,"result":documents},"sites":{"args":{},"result":catalog},"saveSite":{"args":change,"result":catalog}})
 }
 
 #[cfg(not(unix))]

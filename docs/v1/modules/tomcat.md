@@ -21,3 +21,5 @@ tomcat.site 首段 · Sites.edit 提供只读 type=tomcat 且未经 legacyReview
 站点写入前审交换。Host/Tomcat/TomcatSiteController.ts 优先运行行，原版 Host/index.ts 对全部行计数，第四站点起验证许可。Sites.edit 私有 revision 事务合并明确的 Tomcat 字段，保留其他类型和未知字段。先准备配置，冲突不提交。提交后仅原运行实例重启，失败保留记录并独立报告；系统 hosts 不绕过已有受控 writer，不直接改系统。原版默认 80/443 与本轮明确保留的高端口约束冲突。
 
 12839597 后的 tomcat.site。按 Tomcat/index.ts:272 和 Site.ts:221 将运行计划中的变更发布到已归属 base，仅触及 server.xml 和带标记的 Context、Rewrite。持有操作、文件和站点修订锁，若站点文档提交失败逆序恢复，遇到并行手改保留手改并报告冲突。用户[确认](../approvals/module.tomcat-site.json)站点提交后进入现有系统 hosts 预览确认。预览由 Hosts 页持有，只在 sync 成功后用保存时的 bin、generation 请求 restartSaved，关闭、助手不可用或写失败时不重启。未授权实测写入系统文件。
+
+站点菜单增量。原版 Host/Tomcat/ListTable.vue 及 Host/Sort/index.vue 管理打开目录、编辑、链接、日志、置顶和排序、删除，双击改名和备注。Host/Link.vue 对 Tomcat 使用 projectPort，而正常编辑表单未设置此字段，保留该原版差异，不替换为业务端口。按 site id 和修订约束 Finder 操作；日志按登记 ID 和域名选取最新轮转项，沿用通用 cursor；排序只改非隔离 Tomcat 行，修订冲突不写，不触发重启。

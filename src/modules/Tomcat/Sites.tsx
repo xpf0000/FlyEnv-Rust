@@ -6,6 +6,7 @@ import type { Installation } from "../../bridge"
 import { Action, confirm, Field, font, IconButton, panel, Toggle } from "../../components/UI"
 import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
+import { SiteRow } from "./SiteRow"
 import type { Action as Operation, Catalog, Context, Operations, Site } from "./Wire"
 
 registerMessages("tomcatSite", {
@@ -19,7 +20,7 @@ registerMessages("tomcatSite", {
 })
 const text = (key: string) => t("tomcatSite." + key)
 const blank = (): Site => ({
-  id: Date.now(), name: "", mark: "", root: "", url: "", envFile: "",
+  isTop: false, projectPort: null, id: Date.now(), name: "", mark: "", root: "", url: "", envFile: "",
   useSSL: false, autoSSL: false, ssl: { cert: "", key: "" }, port: { tomcat: 80, tomcat_ssl: 443 },
   tomcat: { contexts: [], rewrite: { enabled: false, content: "" } },
 })
@@ -71,6 +72,14 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       error.set(result.warning ?? "")
       pending.set(result)
     } catch (e) { report(e) }
+    finally { busy.set(false) }
+  }
+  const move = async (id: number, isTop: boolean, index: number) => {
+    const base = snapshot()
+    if (!base || busy()) return
+    busy.set(true)
+    try { snapshot.set(await client.specific("positionSite", { revision: base.revision, id, isTop, index })) }
+    catch (e) { report(e) }
     finally { busy.set(false) }
   }
   const finish = async (synced: boolean) => {
@@ -182,14 +191,11 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       <Errors />
       <Scroll class="min-h-0 flex-1">
         <If when={!busy() && !items().length}><Text class={font + " p-4"}>{text("empty")}</Text></If>
-        <Each of={items()} key={site => site.id}>{site => <View class="min-h-[59px] flex-row items-center gap-3 border-b border-border px-3 py-2">
-          <View class="flex-1 gap-1"><Text class={font + " font-semibold"}>{site().name}</Text>
-            <Text class="select-text text-xs text-muted-foreground">{site().root}</Text></View>
-          <Text class={font}>{site().mark}</Text>
-          <Text class={font}>{site().port.tomcat}{site().useSSL ? " / " + site().port.tomcat_ssl : ""}</Text>
-          <Action id={"tc-edit-" + site().id} label={text("edit")} disabled={busy()} onPress={() => open(site())} />
-          <Action id={"tc-delete-" + site().id} label={text("remove")} disabled={busy()} onPress={() => void save("del", site())} />
-        </View>}</Each>
+        <Each of={items()} key={site => site.id}>{site =>
+          <SiteRow client={client} site={site()} catalog={snapshot()!} busy={busy()}
+            edit={() => open(site())} remove={() => void save("del", site())}
+            move={(top, index) => void move(site().id, top, index)} quick={row => void save("edit", row)} />
+        }</Each>
       </Scroll>
       <If when={!!draft()}><Editor /></If>
       <If when={!!pending()}><Preview /></If>

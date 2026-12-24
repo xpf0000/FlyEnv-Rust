@@ -70,16 +70,21 @@ def main():
                  + 'expect(app.count("text:drawer.test")).toBe(0)\n'
                  + click("site-project") + 'await app.press("text:Tomcat Projects")\n')
             assert json.loads(registry.read_text()) == [row]
-            step(click("tc-edit-" + ident) + fill("mark", "edited") + click("tc-save") + dismiss
+            step(click("tc-menu-" + ident) + click("tc-sort-" + ident) + click("tc-sticky") + click("tc-popup-close")
+                 + click("tc-menu-" + ident) + click("tc-links-" + ident) + shot("links") + click("tc-popup-close"))
+            assert json.loads(registry.read_text())[0]["isTop"]
+            step(click("tc-menu-" + ident) + click("tc-edit-" + ident) + fill("mark", "edited") + click("tc-save") + dismiss
                  + 'await app.waitFor("text:edited")\n' + 'await app.scroll("id:sidebar",520)\nawait app.wait(350)\n' + click("nav-tomcat") + click("tab-service")
                  + click("service-start-" + key) + f'await app.waitFor("id:service-stop-{key}",{{timeout:45000}})')
             assert subprocess.check_output(["curl", "--noproxy", "*", "-fsS", "--max-time", "12",
                                             "-H", "Host: drawer.test", "http://127.0.0.1:" + port + "/index.jsp"]) == b"Site 5"
             step(click("service-stop-" + key) + f'await app.waitFor("id:service-start-{key}",{{timeout:14000}})\n'
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts") + 'if(!app.count("id:tc-add")) {\n' + click("site-project")
-                 + 'await app.press("text:Tomcat Projects") }\napp.onDialog(()=>"Cancel")\n' + click("tc-delete-" + ident))
+                 + 'await app.press("text:Tomcat Projects") }\n'
+                 + click("tc-menu-" + ident) + click("tc-log-" + ident) + 'await app.waitFor("id:tc-access-log")\n'
+                 + shot("access") + click("tc-log-close") + 'app.onDialog(()=>"Cancel")\n'  + click("tc-menu-" + ident) + click("tc-delete-" + ident))
             assert json.loads(registry.read_text())[0]["mark"] == "edited"
-            step('app.onDialog(()=>"Confirm")\n' + click("tc-delete-" + ident)
+            step('app.onDialog(()=>"Confirm")\n' + click("tc-menu-" + ident) + click("tc-delete-" + ident)
                  + dismiss + 'await app.waitFor("text:No sites")\n' + shot("removed"))
             assert json.loads(registry.read_text()) == []
             print("Tomcat add, edit, JSP, cancel and delete verified")
