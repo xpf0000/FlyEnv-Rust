@@ -238,7 +238,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
@@ -282,18 +282,49 @@
         "scope": "缺 share 的临时目录夹具及失败回收",
         "result": "PASSED",
         "evidence": "docs/v1/evidence/macos/mariadb.md"
+      },
+      {
+        "id": "mariadb.packages.brew.forward",
+        "scope": "仅搜得 mariadb@11.8 时 info --json --formula mariadb mariadb@11.8，结果为两行",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/tomcat-brew-impact.md"
+      },
+      {
+        "id": "mariadb.packages.brew.reverse",
+        "scope": "搜索为空或退出 7 均仅 info --json --formula mariadb，无写命令，退出 7 保留一条 managerFailed 警告",
+        "result": "PASSED",
+        "evidence": "docs/v1/evidence/macos/tomcat-brew-impact.md"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/mariadb.md",
       "docs/v1/evidence/macos/mariadb-management.md",
-      "docs/v1/evidence/macos/mariadb-ui/README.md"
+      "docs/v1/evidence/macos/mariadb-ui/README.md",
+      "docs/v1/evidence/macos/tomcat-brew-impact.md"
     ],
     "platformRuns": {
       "macos": {
         "command": "cargo test --locked -p flyenv-application --test mysql_sources live_mariadb_catalogs -- --ignored --nocapture",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/mariadb.md"
+      }
+    },
+    "parity": {
+      "actual": "MariaDB 始终查询主配方 mariadb，并合并搜索返回的编号配方。搜索为空或普通失败时仍查询主配方。",
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "open": [],
+      "proof": {
+        "mariadb.packages.brew.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat-brew-impact.md",
+          "revision": "b8ab77d7fb333a784fcee48b17b461a9c6fe7385",
+          "quote": "仅搜得 mariadb@11.8 时 info --json --formula mariadb mariadb@11.8，结果为两行"
+        },
+        "mariadb.packages.brew.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat-brew-impact.md",
+          "revision": "b8ab77d7fb333a784fcee48b17b461a9c6fe7385",
+          "quote": "搜索为空或退出 7 均仅 info --json --formula mariadb，无写命令，退出 7 保留一条 managerFailed 警告"
+        }
       }
     }
   },

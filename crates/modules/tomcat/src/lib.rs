@@ -133,7 +133,7 @@ impl SoftwareModule for TomcatModule {
         Some(CatalogSpec {
             package: "tomcat",
             port_package: None,
-            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Versioned,
+            brew_lookup: flyenv_module_api::package_catalog::BrewLookup::VersionedSearch,
             row_actions: true,
             official_brew: None,
             port_description: "",

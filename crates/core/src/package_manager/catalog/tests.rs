@@ -499,3 +499,104 @@ esac"#,
     assert_eq!(result.rows[0].installed, ["1.2.3"]);
     assert_eq!(result.warnings.len(), 1);
 }
+
+#[test]
+fn versioned_search_never_invents_a_base_formula() {
+    let spec = CatalogSpec {
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::VersionedSearch,
+        ..SPEC
+    };
+    for (response, count) in [
+        ("exit 1", None),
+        ("exit 0", Some(0)),
+        ("echo sample@2", Some(1)),
+        ("echo other", None),
+        ("echo other/tap/sample@2", None),
+    ] {
+        let (_temp, bin) = fake(&format!(
+            r#"
+echo "$*" >> "$0.calls"
+case "$1" in
+ search) {response};;
+ info) echo '[{{"full_name":"sample@2","versions":{{"stable":"2"}},"installed":[]}}]';;
+ *) exit 5;;
+esac"#
+        ));
+        let result = brew::catalog(&spec, &reader(&bin));
+        assert_eq!(result.ok().map(|r| r.rows.len()), count);
+        let calls = fs::read_to_string(bin.with_extension("calls")).unwrap();
+        let mut expected = String::from("search -q --formula /^sample(@[0-9.]+)?$/\n");
+        if count == Some(1) {
+            expected.push_str("info --json --formula sample@2\n");
+        }
+        assert_eq!(calls, expected);
+    }
+}
+
+#[test]
+fn independent_versions_still_queries_the_base_even_when_search_fails() {
+    let spec = CatalogSpec {
+        package: "mariadb",
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::IndependentVersions,
+        ..SPEC
+    };
+    for (response, names) in [
+        ("echo mariadb@11.8", "mariadb mariadb@11.8"),
+        ("exit 0", "mariadb"),
+        ("exit 7", "mariadb"),
+    ] {
+        let (_temp, bin) = fake(&format!(
+            r#"
+echo "$*" >> "$0.calls"
+case "$1" in
+ search) {response};;
+ info)
+    shift 3
+    sep=""
+    printf '['
+    for item in "$@"; do
+        printf '%s{{"full_name":"%s","versions":{{"stable":"11.8"}},"installed":[]}}' "$sep" "$item"
+        sep=","
+    done
+    printf ']';;
+ *) exit 5;;
+esac"#
+        ));
+        let result = brew::catalog(&spec, &reader(&bin)).unwrap();
+        let calls = fs::read_to_string(bin.with_extension("calls")).unwrap();
+        println!("{response}: {calls}warnings: {:?}", result.warnings);
+        assert_eq!(
+            calls,
+            format!("search -q --formula /^mariadb@[0-9.]+$/\ninfo --json --formula {names}\n")
+        );
+        assert_eq!(
+            result
+                .rows
+                .iter()
+                .map(|r| r.name.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+            names
+        );
+        assert_eq!(result.warnings.len(), usize::from(response == "exit 7"));
+    }
+}
+
+#[test]
+fn versioned_search_rejects_unrequested_taps() {
+    let spec = CatalogSpec {
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::VersionedSearch,
+        ..SPEC
+    };
+    let (_temp, bin) = fake(
+        r#"
+case "$1" in
+ search) echo sample@2;;
+ info) echo '[{"full_name":"sample@2","tap":"other/tap","versions":{"stable":"2"},"installed":[]}]';;
+ *) exit 5;;
+esac"#,
+    );
+    let error = brew::catalog(&spec, &reader(&bin)).unwrap_err();
+    assert_eq!(error.code, "catalogFormat");
+    assert!(error.message.contains("Unexpected formula tap"));
+}

@@ -28,3 +28,13 @@ Reviewer /root/post。依据单模块 Goal §5.6 和[前审](mariadb-pre.md)，�
 复核共享 wire、两品牌 PortQuery、DB-PAIR 和 AppKit 测试，MySQLManage.test.tsx 3/3，包括 10.10.0、10.10.1、异常版本、MySQL 8.4 对照和双节往返。MCP HTTP 的 mariadb_context_and_approved_stop 1/1。工程索引保留全仓 fmt 和 ohmyrust audit 的既有失败，不作全仓通过声明。
 
 **APPROVED**。上述 macOS arm64 增量无未解决阻塞或高优先级问题。结论不延伸到 Linux、Windows、真实系统包变更、输入法候选窗或全量环境。
+
+## Tomcat 查询分支对 mariadb.packages 的 L2 影响
+
+本轮独立后审 /root/post，仅核对 macOS 的配方查询和普通搜索失败隔离。上文历史验收及原前审 /root/pre 的归属保持不变。本轮 /root/review 看到 VersionedSearch 工作区草案后才审查影响范围，不将该记录追溯为编写草案前的审查。
+
+- 原版 c39c72df 的 Mariadb/index.ts 先登记 mariadb，Version.ts 的 brewSearch 在普通失败时保留该项。Rust 的 mysql-family 仍注册 IndependentVersions，新增枚举仅由 Tomcat 选择。brew.rs 的 MariaDB 名称限制、主配方预置、编号合并和部分失败处理保持不变，操作路径未改。
+- 复核[对照记录](../evidence/macos/tomcat-brew-impact.md)、mariaBefore、coreL2 和 lintL2。逐一比较 b8ab77d7 对应的 1167 个受控文件，l2before 仅在 tests.rs 增加定向夹具，l2after 仅四个记录文件有差异，均与当前工作区逐字节一致。两轮定向夹具只差排版。基线 1/1，增量 catalog 45/45，lintL2 显示完成。
+- 临时命令记录均显示仅搜得 mariadb@11.8 仍同时查询主配方和编号配方，返回两行。空结果和退出 7 时仍仅查主配方，后者保留一条 managerFailed，均无写命令。仅据模拟命令及源码确认本次影响，不重复计入历史实机包管理验收。未重跑业务，未签收 Tomcat 或其他模块。
+
+PARITY module.mariadb mariadb.packages /root/post APPROVED f7657323b09b21dc4eabf6c87af552a12dacc359bf7e088c2df9d3a33a293de0

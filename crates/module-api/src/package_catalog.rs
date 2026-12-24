@@ -13,6 +13,8 @@ pub type PortVersionProbe = fn(&str, std::time::Duration) -> flyenv_shared::Resu
 pub enum BrewLookup {
     Direct,
     ExactSearch,
+    /// Query only the base and numbered siblings actually returned by search.
+    VersionedSearch,
     Versioned,
     /// Core server formulae with mutually independent versioned siblings.
     IndependentVersions,

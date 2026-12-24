@@ -49,9 +49,10 @@ elif args == ["uninstall", "--formula", "--verbose", name]:
     print("Permission denied", flush=True)
     sys.exit(7)
 elif args[:3] == ["search", "-q", "--formula"]:
+    assert args[3] == "/^tomcat(@[0-9.]+)?$/"
     if (base / "search-failed").exists():
         sys.exit(1)
-    print("tomcat@10\\ntomcat@9")
+    print("tomcat\\ntomcat@10\\ntomcat@9")
 elif args[:3] == ["info", "--json", "--formula"] and len(args) > 4:
     sys.exit(1)
 elif args == ["info", "--json", "--formula", "tomcat@9"]:
@@ -81,13 +82,15 @@ elif args == ["info", "--json", "--formula", "nginx"]:''')
                              reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
                 if args.failed_search:
                     step(press("nav-tomcat") + press("tab-versions") + press("tab-brew")
-                         + wait("change-brew-tomcat") + shot("search-failure")
+                         + 'await app.waitFor("text:Could not read the Homebrew catalog.")\n'
+                         + shot("search-error")
+                         + 'expect(app.count("id:change-brew-tomcat")).toBe(0)\n'
                          + 'expect(app.count("id:change-brew-tomcat%4010")).toBe(0)')
                     calls = (managers / "calls").read_text().splitlines()
                     assert any(c.startswith("search -q --formula") for c in calls)
-                    assert "info --json --formula tomcat" in calls
+                    assert not any(c.startswith("info ") for c in calls)
                     assert not output.exists()
-                    print("PASS failed search, base formula fallback")
+                    print("PASS failed search, error shown without metadata queries")
                     return
                 if args.running:
                     binary = distribution / "bin/catalina.sh"

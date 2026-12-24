@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.brew",
+  "scope": "Homebrew 列表、授权、安装升级卸载及重扫",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户就原版仅按搜索结果查询、Rust 起点总是补查基础配方的差异作出选择。",
+  "decision": "MODIFY",
+  "statement": "只查询搜索返回的配方，保留错误提示"
+}
