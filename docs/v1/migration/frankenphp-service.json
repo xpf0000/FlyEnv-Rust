@@ -36,7 +36,7 @@
       {
         "stage": "post",
         "status": "OPEN",
-        "issue": "打开目录的 Finder 实际对象、图标色差和完整焦点链待核"
+        "issue": "Finder 目录已核对，图标色差和完整焦点链待核"
       }
     ],
     "evidence": [
@@ -51,7 +51,7 @@
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
-        "打开目录的 Finder 实际对象、图标色差和完整焦点链待核"
+        "Finder 目录已核对，图标色差和完整焦点链待核"
       ],
       "proof": {
         "frankenphp.entry.forward": {
@@ -105,7 +105,7 @@
       {
         "stage": "post",
         "status": "OPEN",
-        "issue": "三字段解析较严格，部分输出及失败行展示仍待对照"
+        "issue": "分流输出、非零退出行与跨进程缓存已测，非标准版本字符的严格解析差异仍在"
       }
     ],
     "evidence": [
@@ -120,7 +120,7 @@
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
-        "三字段解析较严格，部分输出及失败行展示仍待对照"
+        "分流输出、非零退出行与跨进程缓存已测，非标准版本字符的严格解析差异仍在"
       ],
       "proof": {
         "frankenphp.discovery.forward": {
@@ -174,7 +174,7 @@
       {
         "stage": "post",
         "status": "OPEN",
-        "issue": "错误目录来源拒绝，断网、刷新请求次数与原版差异待测"
+        "issue": "失败和有效缓存请求次数已测，错误来源拒绝及成功传输全链计数待核"
       }
     ],
     "evidence": [
@@ -182,20 +182,25 @@
     ],
     "assertions": {
       "frankenphp.catalog.forward": "PASSED",
-      "frankenphp.catalog.reverse": "NOT_RUN"
+      "frankenphp.catalog.reverse": "PASSED"
     },
     "parity": {
       "actual": "mac arm 目录、Static 和 Homebrew、发布链接",
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
-        "错误目录来源拒绝，断网、刷新请求次数与原版差异待测"
+        "失败和有效缓存请求次数已测，错误来源拒绝及成功传输全链计数待核"
       ],
       "proof": {
         "frankenphp.catalog.forward": {
           "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
           "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
           "quote": "实窗真实目录首项 1.14.2，Homebrew 返回 1.13.6，无 Port 入口"
+        },
+        "frankenphp.catalog.reverse": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9",
+          "quote": "隔离实窗冷启和过期各一次 CONNECT，有效缓存刷新与重进零新增请求，503 后旧缓存字节保留"
         }
       }
     }
@@ -286,15 +291,15 @@
       "Homebrew 查询、安装升级卸载、终端任务取消和关闭"
     ],
     "strategy": "ADAPT",
-    "status": "BLOCKED",
+    "status": "IN_PROGRESS",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-application --test franken_catalog",
+        "command": "PYTHONPATH=tests/ui python3 -Bu /tmp/fp-brew-authorized.py docs/v1/evidence/macos/franken-native",
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
       }
@@ -307,24 +312,35 @@
       {
         "stage": "post",
         "status": "OPEN",
-        "issue": "自动添加与查询次数有差异，真实安装涉及升级既有依赖，未执行"
+        "issue": "实际安装卸载已测，缺 tap 确认和 info 次数差异、卸载后刷新失败及真实升级仍开放"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/frankenphp-native.md"
     ],
     "assertions": {
-      "frankenphp.brew.forward": "BLOCKED",
-      "frankenphp.brew.reverse": "BLOCKED"
+      "frankenphp.brew.forward": "PASSED",
+      "frankenphp.brew.reverse": "PASSED"
     },
     "parity": {
       "actual": "查询真实单配方，显式添加 tap，PTY 按任务操作",
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
-        "自动添加与查询次数有差异，真实安装涉及升级既有依赖，未执行"
+        "实际安装卸载已测，缺 tap 确认和 info 次数差异、卸载后刷新失败及真实升级仍开放"
       ],
-      "proof": {}
+      "proof": {
+        "frankenphp.brew.forward": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9",
+          "quote": "实窗安装 1.13.6，核对收据及服务行，取消卸载后程序仍在，确认后 Cellar 与入口移除"
+        },
+        "frankenphp.brew.reverse": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9",
+          "quote": "卸载成功后刷新因信任失败而保留旧行，独立实例拒绝未信任配方，临时信任单配方再刷新显示 Install"
+        }
+      }
     }
   },
   {
@@ -365,7 +381,7 @@
       {
         "stage": "post",
         "status": "OPEN",
-        "issue": "既有预检会在写入前拒绝无效配置，与原版顺序不同"
+        "issue": "另存冲突及失败清理已测，既有预检会在写入前拒绝无效配置，与原版顺序不同"
       }
     ],
     "evidence": [
@@ -380,7 +396,7 @@
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
-        "既有预检会在写入前拒绝无效配置，与原版顺序不同"
+        "另存冲突及失败清理已测，既有预检会在写入前拒绝无效配置，与原版顺序不同"
       ],
       "proof": {
         "frankenphp.config.forward": {
@@ -437,7 +453,7 @@
     ],
     "assertions": {
       "frankenphp.logs.forward": "PASSED",
-      "frankenphp.logs.reverse": "BLOCKED"
+      "frankenphp.logs.reverse": "PASSED"
     },
     "parity": {
       "actual": "版本分流、清空与轮转，旧日志不提权",
@@ -451,6 +467,11 @@
           "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
           "revision": "cccd8ee6fdd3e2cf4f100303cc3d9dc18681541e",
           "quote": "实窗分别读取 8.5.5 和 8.4.16 的输出与错误，轮转后取消保持新文件，确认清空当前通道并保留轮转旧档"
+        },
+        "frankenphp.logs.reverse": {
+          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
+          "revision": "5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9",
+          "quote": "无选择和错误版本拒绝，轮转后旧游标不能清空，新游标仅清空当前 out，历史和其他通道与版本保留"
         }
       }
     }

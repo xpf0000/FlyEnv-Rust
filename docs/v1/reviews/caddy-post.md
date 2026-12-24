@@ -123,8 +123,10 @@ caddy.foreground-service 核对行启动 2.11.2 的 PID、HTTP 与坏配置未�
 
 PARITY module.caddy caddy.foreground-service post-static-consumer-independent APPROVED 444d0f044c71ca452648afe1fc6ecbe87d4d34e2a2d49b0a77f53a571e56dbbd
 
-PARITY module.caddy caddy.static post-static-consumer-independent APPROVED cca6b52a68f0def5d3489f8af69642f74b578e96bc02aa85719a08acbd23e29d
+PARITY module.caddy caddy.static post-static-consumer-independent APPROVED 592ab2093f787916c2c2696af1d5823d430859800355bd62f6f5ccb79d332356
 
 ## FrankenPHP 共享实现增量复核
 
 7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。
+
+5bb47c5a 仅调整 FrankenPHP 探测拼接和缓存键。依据 [/root/post 续审](frankenphp-service-post.md)，仅更新 caddy.static 摘要，Caddy 探测及静态安装路径未变。

@@ -79,3 +79,41 @@ PARITY module.frankenphp frankenphp.logs frankenphp.logs.forward cccd8ee6fdd3e2c
 - 自测单独运行 `python3 -B scripts/test-check-migration.py`，41 项通过。进一步以 LLDB 16.0.0 批处理启动独立 1.12.2 子进程，保留 ASLR，9 秒内未取得 PID 文件和故障栈，超时结束了本次专用调试组。未更改调试权限。此步骤无结论。
 - Homebrew 预演的新增依赖为 argon2、capstone、gd、gmp、oniguruma、libpsl、tidy-html5、php-zts、watcher。将升级的已装依赖为 freetds、jpeg-turbo、icu4c@78、krb5、libpq、pcre2、libnghttp3、libngtcp2、curl、net-snmp、openldap。已清理临时 XDG 配方信任文件，未执行真实安装、升级或卸载。
 - 共享文件与控件影响复核完成后，`python3 scripts/check-migration.py` 退出 0。22 项既有行为仅更新后审摘要，另补一条既有注册的双向验证，不改变其他目标状态。默认检查通过不代表单目标严格验收通过。
+
+## 12 月 24 日续验
+
+以下结果更新上文对应缺项。续验起点 969b7f0c，产品修订 5bb47c5a，测试补充 86f8fe7d。AppKit 开发宿主 SHA256 为 6f7998bb12025b4d79cb5816372367b0469e8a891e5d0f9c733cdf257b9cfb33，每次在隔离数据根启动 App.tsx，拒绝运行中重载。OUTPUT 为本页相邻 franken-native 目录。旧记录仅在路径未受变更影响时沿用。
+
+### 分流探测、目录和文件
+
+- 固定原版 FrankenPHP/index.ts 的 binVersionRaw 直接连接 stdout 与 stderr。原 Rust 加空格使 Caddy v2.10 和 .2 h1:fixture 被截为 2.10。执行 `cargo test --locked -p flyenv-caddy --test franken_cache -- --skip linked_cache` 初次复现。只改 FrankenPHP 拼接和探测键 components/2。按相同测试目标分别过滤 split_output、process_cache、log_cursor 通过。预置旧缓存后两扫只探一次得到 2.10.2。三个独立进程 21621、21646、21662 的两个文件累计探测次数 [1,1] → [1,1] → [1,2]，仅替换的 1.10.2 重探为 1.10.3。坏缓存可复制时零下载发布，缺少版本不可选，卸载保留缓存。此项仍未模拟普通复制失败后的重下。
+- `python3 -Bu tests/ui/franken-finder.py OUTPUT` 通过。[分流和退出 9 两行](franken-native/split-and-invalid.png)中仅完整版本可启动。Open 对应隔离安装目录，核验后只关新 Finder 窗口。
+- `python3 -Bu tests/ui/franken-offline.py OUTPUT` 通过。最初两次发现导航前已有请求，改为从启动前计数且仅展示目标，去掉多余点击。代理只返回 503。[冷启动](franken-native/catalog-offline.png)一次 CONNECT 到 api.one-env.com:443，空态无额外通知。[有效缓存](franken-native/catalog-offline-warm.png)含 1.10.1 与 1.9.1，刷新、离开重进无新增请求。过期 3601 秒后增加一次同主机连接，仍未写主配置。未测成功传输全程次数。
+- `cargo test --locked -p flyenv-application --test franken_catalog` 分别过滤 discovery_retries 与 export_frankenphp_drafts 通过。探测变更后复核重试。另存覆盖导入源同目录及异目录，重复写内容一致。软链和过长名称失败无新增条目，导入源和受管两份配置不变。日志测试覆盖长中文行、跨块 UTF-8、截断重置和轮转。不含 root 所属旧文件。
+- 运行 `cargo clippy --locked -p flyenv-caddy --all-targets --no-deps -- -D warnings`，补进程测试后单独检查 --test franken_cache，均通过。架构检查通过。
+
+### Homebrew 真实副作用与失败边界
+
+用户许可仅安装和卸载本轮新增 FrankenPHP，保留新增依赖，允许预演列出的 11 项升级。Homebrew 7.0.17。临时 XDG_CONFIG_HOME 只信任 dunglas/frankenphp/frankenphp 和 shivammathur/php/php-zts 两个配方，关闭自动更新、分析、清理、自动卸依赖及依赖反查，结束后清除临时信任。沿用原有 tap。真实操作通过一次性 /tmp/fp-brew-authorized.py 驱动正式窗口，不作为可自动重跑的脚本。先核对空 Cellar、无入口及两次 `brew install --dry-run --formula --verbose dunglas/frankenphp/frankenphp` 的目标和依赖清单一致。
+
+1. 从[未安装行](franken-native/real-brew-before.png)打开[终端](franken-native/real-install.png)，实际执行 `brew install --formula --verbose dunglas/frankenphp/frankenphp`。核实[提示](franken-native/real-brew-prompt.png)后通过原终端输入 y。[安装完成](franken-native/real-install-done.png)后确认[刷新](franken-native/real-install-refresh.png)，核验收据与 --version，得到 1.13.6、PHP 8.6.0、Caddy 2.11.9，[服务表](franken-native/real-installed-service.png)识别同一版本。
+2. 取消卸载时程序仍在。仅确认 `brew uninstall --formula --verbose dunglas/frankenphp/frankenphp`。检查 Cellar/frankenphp、opt 和 bin 入口均已移除。[卸载终态](franken-native/real-uninstall-done.png)报告后续刷新失败，临时信任失效，[旧行](franken-native/real-uninstall-refresh.png)保留。没有重复卸载。另一隔离实例先[拒绝不受信任的配方](franken-native/real-untrusted.png)，测试侧临时单独信任该配方后[刷新回 Install](franken-native/real-recovered.png)，info 的 installed 为空。原会话未证明自动恢复。
+3. 比较安装前后 brew list --versions --formula。保留新增 argon2 20190702_1、capstone 5.0.9、gd 2.3.3_6、gmp 6.3.0、oniguruma 6.9.10、libpsl 0.23.3、php-zts 8.6.0、tidy-html5 5.8.0、watcher 0.14.5。实际升级 curl 8.21.0 → 8.24.0、icu4c@78 78.3 → 78.3_1、libpq 18.6 → 19.0、net-snmp 5.9.5.2 → 5.9.5.2_2、openldap 2.7.0 → 2.7.2，旧版本仍在，opt 已指向新版本。预演其余六项未变化。
+4. `python3 -Bu tests/ui/verify-caddy-actions.py upgrade OUTPUT/upgrade --frankenphp "$HOME/Library/PhpWebStudy/app/frankenphp/1.10.1/frankenphp"` 通过。隔离管理器的[两版收据](franken-native/upgrade/brew.png)来自目标 tap，[升级预览](franken-native/upgrade/preview.png)与清理均取消，变更命令为零。未实际升级 FrankenPHP。
+5. 独立前审补核原版 Version.ts 的 brewInfoJson。单次 info 失败被捕获并返回空数组，所以 tap 查询或添加失败时调用 info 零次，tap 成功后即使首次 info 失败仍调用第二次。以此更正早期描述。Rust 保留缺 tap 确认、信任错误提示和单次查询，差异未签结。
+
+### 调试器对照
+
+此前 LLDB 清空自身环境时启动超时。先验证保留环境能启动调试子进程，再仅对被调试的 1.12.2 设置 target.inherit-env false 和临时 HOME、XDG、PHPRC、PHP_INI_SCAN_DIR、TMPDIR，保留 ASLR。无站点，admin off。首例 PID 14586 存活 25 秒。adapt JSON、旧 session 两项、空 php.ini、两线程四组 PID 14893、14911、14948、14975 各存活 7 秒，确认命令和隔离配置后定向结束，调试器仅停在 SIGTERM。未捕获既有四次 SIGSEGV 的故障栈。没有更改默认线程、系统 INI 或启动条件。
+
+PARITY module.frankenphp frankenphp.catalog frankenphp.catalog.reverse 5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9 隔离实窗冷启和过期各一次 CONNECT，有效缓存刷新与重进零新增请求，503 后旧缓存字节保留
+
+PARITY module.frankenphp frankenphp.brew frankenphp.brew.forward 5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9 实窗安装 1.13.6，核对收据及服务行，取消卸载后程序仍在，确认后 Cellar 与入口移除
+
+PARITY module.frankenphp frankenphp.brew frankenphp.brew.reverse 5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9 卸载成功后刷新因信任失败而保留旧行，独立实例拒绝未信任配方，临时信任单配方再刷新显示 Install
+
+PARITY module.frankenphp frankenphp.logs frankenphp.logs.reverse 5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9 无选择和错误版本拒绝，轮转后旧游标不能清空，新游标仅清空当前 out，历史和其他通道与版本保留
+
+### 续验检查
+
+补充导出测试后 `cargo clippy --locked -p flyenv-application --test franken_catalog --no-deps -- -D warnings` 通过。默认检查首次只提示 caddy.static 的 discovery.rs 摘要过期，独立后审确认 Caddy 路径不变，更新该项摘要后 `python3 scripts/check-migration.py --self-test` 退出 0，41 例通过。单独执行 `python3 scripts/check-migration.py --target module.frankenphp --self-test` 仍退出 1，缺少 docs/v1/acceptance/module.frankenphp.json，五条方向断言仍阻塞，未生成通过索引。

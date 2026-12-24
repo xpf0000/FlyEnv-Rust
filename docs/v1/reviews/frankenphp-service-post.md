@@ -107,3 +107,17 @@
 | --- | --- | --- |
 | nginx.goal.cache-retry | [540dac20 的 retry.md](../evidence/macos/module.nginx/retry.md) 记录坏缓存仅抓一次、短响应无残件，替换文件或父目录均零抓取。macOS 的 download.rs 自行组成 static-nginx-{version}.tar.xz，仅借用未改的 cached_archive 与 directory_entry_matches。ZIP 另行抓取解包。两者均不调用本轮改动的 managed_zip::install_with，且非空扩展的公共拼名规则也保持。公共 invalid_cache_is_replaced_after_install_check_fails 和 Caddy 截断包回归通过。 | 同意续签 |
 | nginx.goal.notes | [a6faa02d 的 selection.md](../evidence/macos/module.nginx/selection.md) 记录临时 Finder 标题、双击失焦、同版异路径的 Enter 与 Esc 以及重开保留。installedProvider 按 bin 读写备注，未设 componentColumns，故宽度为零，新显隐与裁剪分支均不命中。Note、路径打开和偏好未改。InstalledRows 已过同版备注隔离、提交、取消、清空以及失焦切换，ServiceTable 已过目录错误等三例。保留原审仅按 Finder 标题核对的边界。 | 同意续签 |
+
+## 续审 · 969b7f0c 至 5bb47c5a3abdbc7522ed2ea2d8b4bc14e78c7fe9
+
+`/root/post` 复核生产差异、测试与本次 macOS 记录。以下新结论取代前文同一缺口的旧状态。另核了该提交后工作区的 franken_catalog.rs 导出用例，未把它算入该 SHA。
+
+- **L2 caddy.static 同意续签**。本次唯一生产差异在 discovery.rs。仅 FrankenPhp 更改缓存规则和拼接两路输出，Caddy 仍用 caddy/version/2、version 和 parse_version。原 CAD.versions.change、CAD.static.cancel 及上文截断缓存实测仍可继承，未改变缓存扩展名、目录归属、取消和卸载。
+- **discovery.forward、reverse 通过**。固定原版 binVersionRaw 直接连接两路文本。本次红测得到截断的 2.10，改为直接拼接并将缓存键从 components/1 改为 components/2 后得到 2.10.2。预置旧错误缓存，再扫两次仅执行一次探测。重复目录、非零退出与替换重测通过。另起三个独立进程 21621、21646、21662，探测计数 [1,1]、[1,1]、[1,2]，仅重探由 1.10.2 替换为 1.10.3 的程序。[实窗](../evidence/macos/franken-native/split-and-invalid.png) 中分流行可启动，退出 9 的行保留错误路径且无启动入口。对非标准版本字符的原有严格检查仍保留，未声称接受全部异常格式。
+- **entry.forward、reverse**。沿用四页、默认选择及菜单顺序。此次点击 Open，Finder 新窗口匹配隔离安装目录后关闭。驱动接受目录 URL、唯一标题或见证文件之一，未限定必须读取 AXDocument。此前该动作的缺口关闭，完整焦点链与图标差异仍独立记录。
+- **catalog.reverse 通过**。隔离代理只回 503。冷启一次 CONNECT，空态无错误通知。植入未过期目录后刷新和重进无新增连接，过期 3601 秒后刷新再次连接，旧缓存原文保留且未创建主配置。合计两次均到 api.one-env.com:443。只证明本次失败与缓存路径，不代表成功下载全过程请求数。
+- **static**。可复制但不含完整版本的缓存零下载发布，探测报 version，不可选为命令目标。按回执卸载后保留缓存。与原版按复制成功判断安装相符。该例与受保护硬链接都不能替代普通复制失败后重下的反例。
+- **logs.reverse 通过**。生产 LogProvider 无选择或错误版本时拒绝，当前文件缺失可区分。长中文尾部无替换字符，分段追加的“尾”读全后仅出现一次，截断重置。轮转后旧身份清空被拒，新身份确认仅清空 1.10.1 的 out，旧档、stderr、1.12.2 的 out 字节保持。此结论不含 root 所有不可写日志的改名与失败恢复。
+- **config**。导入含中文的草稿，在导入源同目录与另一个目录创建并重复导出，分别核对内容。软链和过长文件名失败后目录条目数不变，主文件与默认副本拒绝覆盖，导入源不变。结合先前面板的取消和替换实测，支持另存保护。保存前校验顺序差异仍开放。
+- **brew 实包已验证部分**。主审确认已获用户对预演变更的授权。实窗安装 1.13.6，检查收据、实际 PHP 8.6.0、Caddy 2.11.9 与服务行。取消卸载保留程序，确认后移除程序和入口。实际清单差异为新增 9 项依赖，curl、icu4c@78、libpq、net-snmp、openldap 五项增加版本。预演的 11 项升级不能当作实际升级数。[卸载完成](../evidence/macos/franken-native/real-uninstall-done.png) 明示刷新失败，[旧行](../evidence/macos/franken-native/real-uninstall-refresh.png) 遇到信任错误。另一个隔离根先拒绝展示安装操作，再由测试外部信任单配方并刷新，确认回到未安装。不能算原卸载任务自动恢复。缺 tap 触发条件、重复 info 和真实升级路径仍开放。
+- **稳定性**。调试矩阵四次均观察到进程存活，随后 SIGTERM。该结果不能排除既有 1.12.2 间歇 SIGSEGV。单项实测不改变整体验收未关闭的结论。
