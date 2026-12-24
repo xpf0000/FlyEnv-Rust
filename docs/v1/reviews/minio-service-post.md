@@ -76,10 +76,12 @@ minio.common 核配置生效后的控制台换端口及外改冲突保留原进�
 
 本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
 
-PARITY module.minio minio.common post-static-consumer-independent APPROVED fd1972de043e9b9ce6711d3840b7a9da564dcc6ea1360666f13fcaa5dfc803e3
+PARITY module.minio minio.common post-static-consumer-independent APPROVED f80d039cc53840281086cae2e61073667644acca0b730b09d84aeb58fad16269
 
-PARITY module.minio minio.installed-object-store post-static-consumer-independent APPROVED f5a8cdb9d92af54fae7b191c498e46cd409677c2d0d0ffd7ccd477909f937a95
+PARITY module.minio minio.installed-object-store post-static-consumer-independent APPROVED 3fadb247d31187485ff4d21a1bf5af7841f34848f8c94862e37f97c7c72e8c4c
 
-PARITY module.minio minio.version-and-package-library post-static-consumer-independent APPROVED 91e76d1db928c662daa99645428c845929588a33392529692cffebceaa4bd6a8
+PARITY module.minio minio.version-and-package-library post-static-consumer-independent APPROVED 9b5be5ea120d20915881abcce432b59a8102158063fcc2e85ea4a5c33945d6e3
 
 补核 ConfigScrollbar 回执与当前探针摘要一致。共享探针使用 ClickHouse 实窗，短文、滚动和返回三帧滑块底缘距窗口底部均为 100.0 pt。此结果仅用于公共编辑器滚动条。
+
+公共工具条变更与摘要复核见 [独立增量后审](file-tools-post.md)（/root/post）。

@@ -1,0 +1,41 @@
+# 配置与模块日志工具条增量后审
+
+独立 reviewer `/root/post`，macOS arm64。核对 Rust 起点 `8d23452e` 至工作区，原版参照 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c` 的 Conf、Log 与 Nginx 入口。用户本轮明确要求模块配置与日志的搜索、刷新统一显示为与文件操作同类的图标按钮组。按钮可见性与旧版的差异由此授权。独立应用日志保留现状。
+
+## 实际调用与反例
+
+- `FileSearchRefresh.tsx` 复用 `IconButton` 的文件工具样式与提示，两个 52 pt 控件相邻起点间距 51 pt。配置页从常用设置搜索先切到源码，复用原查找面板。重读走 `DocumentController.load`，保留脏稿确认、读取及保存互斥。文件卡片和紧凑栏现在也显示此组。已有检查按钮仍由调用者决定。底栏可换行，旧画面的绝对坐标不能直接继承。
+- 模块日志在右侧打开已有搜索工具，刷新仍调用 `refresh(true)`。文件不存在、读取失败及清空期间按原 `available` 禁用。未改变版本、路径、游标、轮转、确认清空、读取失败处理。独立应用日志的 `presentation="application"` 分支仍无此组，左侧打开与清空保留。
+- 查阅主执行者提供的真实运行输出，未重复启动程序。`/tmp/ft-test` 两项通过，覆盖从常用设置搜索、读回磁盘、无日志禁用、追加后搜索与刷新及按钮几何。`/tmp/ft-shared` 的 ConfigActionsReview 一项及 LogReader 五项通过，包含过时选择器回复、空文件、换行与概览。点击日志刷新后的文字断言只证明内容仍可见，重置游标另由代码核对。
+- 最终配置文件卡片上下留白 18 pt，紧凑栏 14 pt，检查入口与右侧按钮组使用 `ml-auto` 整组靠右。核对 `/tmp/ft-ui` 的三段实窗操作及 [配置](../evidence/macos/file-tools/config.png)、[800×600 配置](../evidence/macos/file-tools/compact.png)、[日志](../evidence/macos/file-tools/log.png)。左右控件同排，右组搜索在前、刷新在后，无文字搜索框常驻或重复刷新。两处点击均打开对应查找框。日志由脚本在临时目录写入一行测试文本，仅用于核对工具条。
+
+## 回执范围与结论
+
+核对 [七个验收索引](../acceptance/) 的 234 条检查引文及以下行为的双向引文与原证据。按 `scripts/migration_parity.py`，一份回执文件进入该目标每个登记行为的摘要。与起点逐份比较，七份报告所指回执只有 ConfigScrollbar 及 Nginx 单独的 NginxUpgrade 更新，命令、平台、目标和其余运行结果一致。更新前反查直接失效 5 项，替换回执后核对 `/tmp/ft-after` 共 68 项。**同意续签下列 68 项失效摘要**，其中七个索引共 67 项，另有 PostgreSQL 一项。限于本轮 UI 差异和共享回执，保留原平台、原观察修订及原结论范围。
+
+七份旧 ConfigScrollbar 都执行 `python3 -E -B tests/ui/verify-clickhouse-scrollbar.py`，旧摘要前缀为 `58261c17`。脚本固定使用隔离的 ClickHouse 编辑器，无目标参数。`/tmp/ft-franken.json` 对应的一次实窗执行退出 0，1200×950、900×560 滚动、恢复宽窗切页返回的滑块底部均距窗底 100 pt。在此版本复算摘要为 `cb48b9065c71148cfc5f7bd9ba244c47043be987fe7f55a239c9b85af86d4f1f`。同意七个索引共用这一项运行结果，各自保留目标及其他探针。不能据此声称重跑了七个模块的全流程或获得新的七套截图。若探针输入再改，应以匹配最终输入的真实复跑替换。
+
+| 目标及可续签 ID | 本轮核实的影响 |
+| --- | --- |
+| module.caddy · `caddy.foreground-service`、`caddy.static`、`caddy.consumers` | 配置双文件、恢复草稿、显式保存、日志搜索与轮转清空的处理不变。后两项仅受整份回执影响。 |
+| module.clickhouse · `CH1`、`CH2`、`CH3`、`CH4`、`CH5`、`CH6` | CH3 的 XML 导入、默认副本、旧修订保护与日志轮转沿用原路径。公共实窗直接覆盖配置滚动条。服务表、版本与其他操作保留旧证据。 |
+| module.mailpit · `mailpit.entry-rows`、`mailpit.config-log`、`mailpit.dual-listener-inbox`、`mailpit.releases`、`mailpit.brew` | 配置草稿、额外字段、端口及日志身份校验未改。其余行操作、双监听、发布与包管理只继承原范围。 |
+| module.minio · `minio.common`、`minio.installed-object-store`、`minio.version-and-package-library` | 常用设置、无默认模板、冲突拒写与当前版本 stderr 清空仍走原处理。未更改安装与包目录。 |
+| module.neo4j · `NEO1`、`NEO2`、`NEO3`、`NEO4`、`NEO5`、`NEO6` | NEO4 保留缺副本禁用恢复、旧修订拒写、HTTP 与 Bolt 及日志轮转确认。未改 Java 选择、安装、服务入口。 |
+| module.rustfs · `RFS1`、`RFS2`、`RFS3`、`RFS4`、`RFS5`、`RFS6` | RFS1 仍无恢复默认入口。RFS3 的 CRLF 与外改保护、RFS5 的版本日志刷新与取消清空不变。其余行为保留旧证据。 |
+| module.postgresql · `postgresql.service-profiles` | 此项直接引用 Log/index.tsx。[原日志实测](../evidence/macos/postgresql-goal/README.md)的缺文件禁用、按版本读取 pg.log、取消保留与确认清空、提示文案仍成立。未改变配置目录、PID、SQL 或版本绑定。无须续签 pgAdmin。 |
+
+### module.nginx
+
+[旧工具栏证据](../evidence/macos/module.nginx/config-toolbar.md)的右侧三个入口均不存在只适用于旧修订。本轮保留无检查按钮、无文字 Search 的断言，新增搜索与重载图标可用。单独核对 `/tmp/ft-ng` 与 `/tmp/ft-ng.json`，`python3 -E -B tests/ui/verify-nginx-legacy.py --upgrade` 退出 0，摘要 `3e7e8f81341ccb91eb33789e582c6e25796ad75b7cfa582eecbe98af2b04a8a1`。主文件 143，副本 147，跨页草稿仍为 147，保存后磁盘与副本一致。离页后外改为 151，返回直接读到 151。故 `nginx.goal.restore.reverse` 的“未使用重载按钮”仍为真，不可解释成入口不存在。访问及错误日志分离与保存、清空提示仍通过。打包脚本只核对了断言差异，未计为打包实跑。
+
+同意续签直接引用共享组件的 `nginx.goal.custom`、`nginx.goal.restore`、`nginx.goal.read-log`、`nginx.goal.clear-log`。配置导入及另存仍只操作草稿，保存及日志清空保留原确认与失败传播。另查 `/tmp/ft-default`，首轮未响应丢弃确认，仍显示 173，超时未计。最终实窗七段通过，恢复 173 后重载取消保留草稿，确认回到 120，再次恢复并明确保存才改变磁盘。删除默认副本后重开禁用恢复，⌘F 仍可查找。这条主动重载路径与上段自动重读分别核验。
+
+另同意以下仅受整份回执变动影响的 ID 继承原观察。除 `version.static-table` 外，每项统一加前缀 `nginx.goal.`。
+
+- `alias`、`aside`、`assets`、`brew`、`cache-hit`、`cache-retain`、`cache-retry`、`catalog`、`common`、`default-file`、`flight`、`group`、`group-selection`、`install`、`log-prepare`、`mcp`、`mime`。
+- `notes`、`path`、`php`、`port`、`save`、`scan`、`selection`、`sites`、`spawn`、`static-ui`、`switch`、`tabs`、`temp`、`template`、`uninstall`、`verify`、`version.static-table`。
+
+### 其他定向回归
+
+`/tmp/ft-node` 英文缺文件常用设置处保存按钮 y=719，未满足旧断言 y>725，首轮失败。保留 y>725 断言，修正留白后英文复跑通过，包括外改冲突、重读取消及确认、缺文件与空文件。此项只计英文。另查 `/tmp/ft-apache`，Timeout 120 改为 137、重复保存及恢复草稿通过。两项均不扩展上述续签范围。

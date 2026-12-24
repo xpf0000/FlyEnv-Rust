@@ -19,7 +19,7 @@ post-nginx-independent 复核 version.static-table。对照 c39c72df 的 static/
 
 本次只签结 Nginx 的静态表直接消费，未签 MacPorts 安装卸载或全模块验收。
 
-PARITY module.nginx version.static-table post-nginx-independent APPROVED 4bfc7bdd13b1c760c9be4cecc3dc7d2f1cdb7d1c1a995677eb89ca7864821984
+PARITY module.nginx version.static-table post-nginx-independent APPROVED c752c46b32917b6cd83f88a112d2c4607e32cd29242def6c0ab89d60c9d94af1
 
 ## 32d035eb 的 Nginx 消费复核
 
@@ -30,3 +30,5 @@ dfe2ec11 相对 f5464dd6 仅撤销 Nginx 的固定 Homebrew 操作栏注册。�
 ## 9b6fae8d · 原版静态安装复核
 
 post-nginx-independent 核对 c39c72df 的 static/index.vue、StaticTable、Nginx provider 及[实窗记录](../evidence/macos/module.nginx/original-installations.md)。本轮取代上文 Unmanaged 预期。已安装行显示卸载，外部且无权删除的条目禁用操作。标准原版包允许经确认卸载，缺程序但有有效收据的清理入口仍在。mreal 两版已安装，mlegacy 在隔离目录核实取消和确认后的动作。mstatic 两例通过，含外部行禁用、复制、取消重试、进度及空列表与失败的区别。七份 StaticVersions 回执均与当前探针匹配。
+
+公共工具条变更与摘要复核见 [独立增量后审](file-tools-post.md)（/root/post）。

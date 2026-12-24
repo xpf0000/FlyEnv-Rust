@@ -30,9 +30,9 @@ module.rs 只增只读操作，Store 未改组启动绑定、停止检查和失�
 
 逐条核对 selection.md 和 service.json 的四条双向断言。identity-sources-log 对应 verify-package-sources.py 读取旧三字段偏好，浏览 Brew 与 MacPorts 再切回版本页，文件内容与原始序列化文本相同。identity-table 两次实窗通过。认可上述两项 macOS arm64 行为，保留无历史身份及 Finder 标题匹配的边界。
 
-PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 6a0bdad4faef775d573200cbef555b001f37b1fc97d266d5ff8f7ce300a19aa3
+PARITY module.nginx nginx.goal.notes post-nginx-independent APPROVED 4764cbb3d895058906f8f6df11faa4f590b3f45e02e2228a72a5e2319e81abe4
 
-PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED fe76630952b4e8acd9def5732617b77d85a1c8e4af8f07e1c30c5d5562a9e281
+PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED 8aa04065eb358bd0ab758cd18c66c12d45bca2079b15ac437aafee30bf66be51
 
 ## a271d5ed 扫描与命令复核
 
@@ -42,11 +42,11 @@ PARITY module.nginx nginx.goal.selection post-nginx-independent APPROVED fe76630
 - nginx.goal.path 对照 ServiceManager/EXT/index.vue 的环境来源与更新入口。scan-path 中两项属于环境，首个命中项独占 in_path。跟踪 Commands.ts 到 command_env.rs，保留原有确认、修订与扫描归属检查。command-ui 与独立复跑均在一次性 HOME、ZDOTDIR 操作，取消时两个配置保持原文，确认后 bash 与 zsh 均解析至同一选定程序，重开后从菜单移除且程序保留。command-api 三项通过，覆盖切换后别名仍指向原程序、越权拒绝和部分写入修复。
 - nginx.goal.alias 对照 EXT/alias.vue 与 aliasEdit.vue 按 bin 维护的编辑、取消和删除。command-ui 取消配置写入时保留草稿且未生成命令，确认后两种 shell 均可运行 webtest -v。独立用 PYTHONPATH=tests/ui python3 -B 从标准输入运行 verify-nginx-commands.py 的内存副本，在第二次开窗删除前追加编辑操作。打开 alias-edit 对应记录，核实名称 webtest，输入 ignored 后按 alias-cancel，等待编辑器消失，逐字节比较 alias.json 和 webtest 包装脚本均未变。再取消删除、确认删除和移除 PATH，退出 0。追加操作仅作独立复核，未修改测试文件。
 
-PARITY module.nginx nginx.goal.alias post-nginx-independent APPROVED 894b792264375abeaadd75248a65ef2f0dc9aefa35d0ebd1ea0b6a8712e2f344
+PARITY module.nginx nginx.goal.alias post-nginx-independent APPROVED ee857c60fcff57c012a6310cedfc7ea7a8904fb9f09ff46e1c520a02694f8d9d
 
-PARITY module.nginx nginx.goal.path post-nginx-independent APPROVED 27603c413df5b2c9e3375d2659597685cb81bf9b295d0010dbe5ea01c30c6a57
+PARITY module.nginx nginx.goal.path post-nginx-independent APPROVED de9089479d96f3dbf864c4149e477e78953cae3e06d939ed06aa1ac565c7e0b8
 
-PARITY module.nginx nginx.goal.scan post-nginx-independent APPROVED 96a62ef52e53edb57643698931e01b18968d3257a91aa239c4de9764f86dd465
+PARITY module.nginx nginx.goal.scan post-nginx-independent APPROVED a5d9c282709106e1c89d5949a84fc9e33a66aae2a20d6779b74325914789aebd
 
 ## 最终验收复核
 
@@ -68,3 +68,5 @@ dfinalunit 覆盖默认候选和显式根优先级。d-legacy 实窗只使用 Ph
 ## FrankenPHP 共享实现增量复核
 
 7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。
+
+公共工具条变更与摘要复核见 [独立增量后审](file-tools-post.md)（/root/post）。

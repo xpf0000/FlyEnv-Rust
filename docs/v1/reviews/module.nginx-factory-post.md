@@ -19,16 +19,18 @@ temp-other 的实际 nginx 运行覆盖 MIME、PHP 版本去重、现存文件�
 
 核对 factory.md 与 config.json、files.json 的十条双向断言，认可上述五项在 macOS arm64 的限定行为与已列保护差异。另用 git show 取出 c39c72df 原包，SHA-256 为 9df62b03d18680ebf3f7a77c100f0a54b0225998157724d0be4d83bdc41b9ecd。解压后比较十四项辅助文件及经过上文路径、用户、挂载与 keepalive 空格适配的主模板，均匹配。独立计算 cb105b69 的十一份 macOS 输入文件摘要，均与 factory.md 和工作区一致。机器门禁仅跟踪源码，模板和辅助文件后续变化需重新逐字节核查。
 
-PARITY module.nginx nginx.goal.assets post-nginx-independent APPROVED 6549995eb0d6bedf39e0c83073c82dab6f9732422b3be417ba73db3bfcea0c71
+PARITY module.nginx nginx.goal.assets post-nginx-independent APPROVED 696431ab933578a515882c8b7487000042a0acdbb6fe559aa8498ecef5456793
 
-PARITY module.nginx nginx.goal.default-file post-nginx-independent APPROVED 102c31a22c08ba97f67ee7ceea655688b5d0f7f4e00ce40377e6f1473ec0a06c
+PARITY module.nginx nginx.goal.default-file post-nginx-independent APPROVED 43c7da600829a2cf6f96bf818f7827ad9d7a66670aa709745e75a428912e3f81
 
-PARITY module.nginx nginx.goal.sites post-nginx-independent APPROVED 568665b11e027a30369c61c854ef82e6d274d4e93c8ca239abe0c3a9212c988c
+PARITY module.nginx nginx.goal.sites post-nginx-independent APPROVED 85487fb3ae03d655f2985680b031e27d1434bbd86aa8e39ddffccfd233ff4b8e
 
-PARITY module.nginx nginx.goal.temp post-nginx-independent APPROVED 31a15aefea53a51b3d5ba7036197ffa3156849646af2c413f9647aa02b50528e
+PARITY module.nginx nginx.goal.temp post-nginx-independent APPROVED db77762628b19d06e4a2eefafab197518c1383e36ed12d7e7c32e1ab9586f721
 
-PARITY module.nginx nginx.goal.template post-nginx-independent APPROVED 3a01847dcc2ba499d76681cfdc4ec6bd1c7a7170407470ecd77c2cad6b57ec8d
+PARITY module.nginx nginx.goal.template post-nginx-independent APPROVED 5f3068ce1903da5d21146a12ea432ecff04d7493f177d01f22fb665dd55a4a8d
 
 ## 32d035eb 工厂配置增量
 
 核对旧版 zip 的 common/conf/nginx.conf 与 nginx.conf.in 字节一致。d-assets 验 14 份辅助文件及拒绝外链，d-default 验缺默认副本禁用。主文件运行中丢失报告 missing，重新初始化才补写，单独修改的副本不覆盖。首次审查发现带 user root owner 首行的旧版默认副本无法继承已挂载站点，现按原版两个路径的原样替换结果精确匹配。dfinalunit 覆盖含空格的旧版文本、附加手改、保留挂载与副本字节。新生成的配置对含空格的路径加引号，移除 root worker 指令。dhost 通过证书及站点用例，d-legacy 真实加载旧 vhost 并产生双日志。
+
+公共工具条变更与摘要复核见 [独立增量后审](file-tools-post.md)（/root/post）。

@@ -130,20 +130,22 @@ CH1 核首次进入、版本排序和未预建数据目录。CH2 核坏缓存恢
 
 本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
 
-PARITY module.clickhouse CH1 post-static-consumer-independent APPROVED b2250e40312edc5b631901990106468af5c5fb535ffdf7c2316e36029b540801
+PARITY module.clickhouse CH1 post-static-consumer-independent APPROVED 5cf0e15bcd7284a0ae99156987bd800bbd210070c56877e229dfa06d72a32a8e
 
-PARITY module.clickhouse CH2 post-static-consumer-independent APPROVED af202e30941998b5e4cbb5183aba520947fbd5c0be20ad7b15fd206e922cbc0e
+PARITY module.clickhouse CH2 post-static-consumer-independent APPROVED 06cfd4d55b5c6602e0066f2ef003947204878366bcb804be182a0b0b415db5fd
 
-PARITY module.clickhouse CH3 post-static-consumer-independent APPROVED 3cd1e1fdfc2168e0a58ba060087bde75f3cb48ffd75624d396b48cf0dec4b037
+PARITY module.clickhouse CH3 post-static-consumer-independent APPROVED 7cde53c50d2570371de4a9a739f978634de7ab0516a034b4305dae7977218d72
 
-PARITY module.clickhouse CH4 post-static-consumer-independent APPROVED 47a72e84e850ec0098716d691f48b842491c6618be58e16fad7387c50d012283
+PARITY module.clickhouse CH4 post-static-consumer-independent APPROVED f75ee90a12bf6f4c0cf4c4c7710f8d023797ae44f3a25b9df287286d52d88ed6
 
-PARITY module.clickhouse CH5 post-static-consumer-independent APPROVED 60fc733e76cbcdd33bf8a69b11e34707cee7e70121e28b22081b21fe71c81006
+PARITY module.clickhouse CH5 post-static-consumer-independent APPROVED 7f9a168b0aafecba00935c898e02ef28aff8ddc338e9146ed653e25dcc6343f6
 
-PARITY module.clickhouse CH6 post-static-consumer-independent APPROVED ec63d9615c28ec8fe70017a8d3bbabb63e7b67caed07d96f86320c87cb4d2ab4
+PARITY module.clickhouse CH6 post-static-consumer-independent APPROVED 7484064103eb62852eb549e56f9800a797d0b81343fedc99bab7df26bcb0e75c
 
 补核 ConfigScrollbar 回执与当前探针摘要一致。共享探针使用 ClickHouse 实窗，短文、滚动和返回三帧滑块底缘距窗口底部均为 100.0 pt。此结果仅用于公共编辑器滚动条。
 
 ## FrankenPHP 共享实现增量复核
 
 7315700b 至 a826c4f0 的[独立影响审查](frankenphp-service-post.md)由 `/root/post` 完成。仅更新该表列明的既有行为摘要，保留原审查角色和证据。没有对这些目标重新迁移或扩大验收范围。
+
+公共工具条变更与摘要复核见 [独立增量后审](file-tools-post.md)（/root/post）。

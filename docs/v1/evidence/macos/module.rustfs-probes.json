@@ -20,7 +20,7 @@
         "-B",
         "tests/ui/verify-clickhouse-scrollbar.py"
       ],
-      "sha256": "58261c17a374ebbebdea531e48f034f954cf04d8a0264988f9fa55cb251a5ee1",
+      "sha256": "cb48b9065c71148cfc5f7bd9ba244c47043be987fe7f55a239c9b85af86d4f1f",
       "exitCode": 0
     },
     "InstalledAlias": {
