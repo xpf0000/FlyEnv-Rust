@@ -37,3 +37,9 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 | `python3 -B tests/ui/verify-php-terminal-sudo.py --sidebar` | 首次实窗点击后等待 UID 超时。第二次加观测，正式窗口显示“已从终端执行，无法获取执行结果”，UID 文件仍未出现。两次退出 1。该证据确认侧栏派发回执，实际提权留待有交互时复测。 |
 
 两种托盘 PHP 项共用模块开关，实机的带 sudo 组合要分别记录。未完成项和后续入口见 [PHP 目标记录](../../../modules/module.php.md)。
+
+## PHP-FPM 通用 Nginx include 实测
+
+`python3 -B tests/ui/verify-php-fpm.py --legacy-nginx /opt/homebrew/bin/nginx --fpm FPM_A FPM_B` 退出 0。正式 PHP-FPM 窗口启动 PHP 8.3.32 和 8.4.23，两套池均通过 FastCGI，应用数据根下的 `nginx/common/conf/enable-php.conf` 缺失。单独的手写回环站点引用通用文件，缺文件时 `nginx -t` 报错。夹具从固定原版提交读取 macOS 模板，分别填入两套真实池的私有 socket。两次配置检查通过，HTTP 回读对应版本、`fpm-fcgi`、私有 ini 路径和查询参数。两套 PHP-FPM 从正式窗口停止，socket 均已释放。
+
+改写模板的动作只在临时夹具中发生。此结果确认通用 include 的兼容缺口，并证明私有 socket 可作为其 FastCGI 目标。自动发布与覆盖保护仍待实现及验收。

@@ -1,6 +1,8 @@
 """Start two PHP-FPM installations in a development window or an unpacked macOS app."""
 import argparse
+import contextlib
 import hashlib
+import http.client
 import json
 import os
 from pathlib import Path
@@ -21,6 +23,8 @@ parser.add_argument("--fpm", type=Path, nargs=2, required=True)
 entry = parser.add_mutually_exclusive_group()
 entry.add_argument("--screenshots-dir", type=Path, help="Capture the development window")
 entry.add_argument("--app", type=Path, help="Verify both module entries in the signed macOS bundle")
+entry.add_argument("--legacy-nginx", type=Path, help="Compare an explicit generic include with the original template")
+parser.add_argument("--original-checkout", type=Path, default=Path(__file__).resolve().parents[3] / "FlyEnv")
 args = parser.parse_args()
 bins = [path.resolve(strict=True) for path in args.fpm]
 versions = [subprocess.check_output([bin, "-n", "-v"], text=True).splitlines()[0].split()[1] for bin in bins]
@@ -45,6 +49,53 @@ def endpoint(process):
     paths = [line[1:] for line in lines if line.startswith("n/") and line.endswith(".sock")]
     assert len(paths) == 1, lines
     return Path(paths[0])
+
+
+def verify_generic_include(base, home, script, sockets):
+    # Use the same relative include as a hand-authored server in the app's
+    # private Nginx configuration directory. The fixture copies the original
+    # template into a separate root before substituting private sockets.
+    template = subprocess.check_output([
+        "git", "-C", args.original_checkout, "show",
+        "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c:static/tmpl/macOS/enable-php.conf",
+    ], text=True)
+    assert not (home / "nginx/common/conf/enable-php.conf").exists()
+    config_dir = base / "custom-nginx"
+    config_dir.mkdir()
+    config = config_dir / "nginx.conf"
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    temp_paths = "".join(f"{kind}_temp_path {kind}_temp;\n" for kind in
+                         ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
+    config.write_text(f'daemon off;\npid nginx.pid;\nerror_log error.log;\nevents {{}}\nhttp {{\n{temp_paths}'
+                      f'server {{ listen 127.0.0.1:{port}; root "{script.parent}"; include enable-php.conf; }}\n}}\n')
+    (config_dir / "fastcgi.conf").write_text("fastcgi_param QUERY_STRING $query_string;\nfastcgi_param REQUEST_METHOD $request_method;\n")
+    (config_dir / "pathinfo.conf").touch()
+    command = [args.legacy_nginx.resolve(strict=True), "-p", str(config_dir) + "/", "-c", config,
+               "-e", config_dir / "error.log"]
+    missing = subprocess.run([*command, "-t"], capture_output=True, text=True, timeout=10)
+    assert missing.returncode and "enable-php.conf" in missing.stderr and "No such file" in missing.stderr, missing.stderr
+    print("Both native PHP-FPM pools started. A hand-authored generic include fails Nginx config test when absent.", flush=True)
+    for i, path in enumerate(sockets):
+        (config_dir / "enable-php.conf").write_text(
+            template.replace("/tmp/phpwebstudy-php-cgi-##VERSION##.sock", str(path)))
+        subprocess.run([*command, "-t"], check=True, timeout=10)
+        with subprocess.Popen(command) as process:
+            try:
+                await_result(lambda: (config_dir / "nginx.pid").exists()
+                             and (config_dir / "nginx.pid").read_text().strip() == str(process.pid),
+                             "Private Nginx did not start")
+                with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=5)) as connection:
+                    connection.request("GET", "/" + script.name + "?x=include")
+                    response = connection.getresponse()
+                    assert response.status == 200
+                    assert json.loads(response.read())[:4] == [versions[i], "fpm-fcgi", str(data[i] / "php.ini"), "include"]
+                print(f"Original include template with socket {i + 1} served PHP {versions[i]}.", flush=True)
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=10)
 
 
 def run_script(path, script):
@@ -184,6 +235,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-php-ui-") as tmp:
         sockets = [endpoint(process) for process in processes]
         for i, path in enumerate(sockets):
             assert run_script(path, script)[:4] == [versions[i], "fpm-fcgi", str(data[i] / "php.ini"), "proof"]
+        if args.legacy_nginx:
+            verify_generic_include(base, home, script, sockets)
+            for id, path in zip(ids, sockets):
+                steps(click("nav-php-fpm") + click("service-stop-" + id) + wait("service-start-" + id))
+                assert not path.exists()
+            raise SystemExit(0)
         steps(f'await app.hover("id:details-{ids[1]}")\n' + wait("php-open-ini-" + ids[1])
               + capture("php-menu") + click("php-open-ini-" + ids[1]) + wait("php-ini-editor")
               + capture("php-ini"))

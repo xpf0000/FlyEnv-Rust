@@ -9,10 +9,10 @@
 | CLOSED · 代码与回归 | PHP 侧栏、托盘共用开关、全局手动启停与命名组已接入 Terminal 派发。四项 AppKit 测试覆盖端口顺序、普通项目独立启停、后台拒绝、派发异常和命名组继续策略。 |
 | DELTA | 真实侧栏已显示派发回执，两次均未收到 UID 文件。经典托盘与真实 sudo 组合、失效版本行、新建向导目录面板、系统包写入、在线新建、同态图标测量和宿主自动启动仍开放。 |
 | NEW / 延期 | 用户在 2026-12-25 决定保持 PHP 单目标，旧 PHP 项目与目录授权导入留给独立迁移。外部 PID 文件启动仍受项目进程所有权保护。 |
-| 门禁 | `python3 -B scripts/check-migration.py --target module.php --self-test` 退出 1，缺目标验收索引。`php.fpm-owner` 已补独立计划，Nginx 旧公共模板行为仍属未决差异。 |
+| 门禁 | `python3 -B scripts/check-migration.py --target module.php --self-test` 退出 1，缺目标验收索引。`php.fpm-owner` 已有独立计划及通用 Nginx include 的实机正反例，自动发布仍是未决差异。 |
 
 [入口及八条行为记录](php-entry.md) · [项目行为](php-projects.md) · [原有 FPM 记录](php-fpm.md) · [本轮实测](../evidence/macos/php-goal-final/README.md) · [独立审查](../reviews/module.php-delta-review.md)
 
-恢复时先在隔离根复现手写 Nginx 站点经通用 `enable-php.conf` 访问两套 PHP-FPM 的切换，再验证 Rust 受管配置与私有 socket 的适配。外部 PID 文件需有可验证的进程归属。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
+恢复时先将已复现的通用 `enable-php.conf` 兼容场景接到 PHP-FPM 启动链，验证按成功启动顺序发布对应私有 socket，并保留已有用户配置和目录保护。外部 PID 文件需有可验证的进程归属。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
 
 默认全库迁移检查退出 1，既有 `node.project-registration` 缺已审核目标计划绑定。PHP 目标检查与该问题分别记录。
