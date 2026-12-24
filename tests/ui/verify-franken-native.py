@@ -126,7 +126,7 @@ def logs(index):
     print("output/error", version, "matched", flush=True)
 
 
-def rotate(version):
+def rotate(version, cancel="Cancel", confirm="Confirm"):
     log = module / f"frankenphp-{version}-start-out.log"
     step(press("tab-logs") + wait("frankenphp-out-log") + 'await app.waitUntil(()=>app.enabled("id:log-clear"))\n')
     before = log.read_bytes()
@@ -134,11 +134,43 @@ def rotate(version):
     log.rename(old)
     log.write_text("rotated-日志\n")
     step(press("log-refresh") + 'await app.waitUntil(()=>app.texts().join("").includes("rotated-日志"))\n'
-         'app.onDialog(()=>"Cancel")\n' + press("log-clear") + 'await app.wait(450)\n')
+         f'app.onDialog(()=>{json.dumps(cancel)})\n' + press("log-clear") + 'await app.wait(450)\n')
     assert log.read_text() == "rotated-日志\n"
-    step('app.onDialog(()=>"Confirm")\n' + press("log-clear") + 'await app.wait(600)\n')
+    step(f'app.onDialog(()=>{json.dumps(confirm)})\n' + press("log-clear") + 'await app.wait(600)\n')
     assert log.read_bytes() == b"" and old.read_bytes() == before
     print("rotation, cancel, clear and old bytes verified", flush=True)
+
+
+def log_card():
+    out = module / f"frankenphp-{profiles[0][0]}-start-out.log"
+    error = module / f"frankenphp-{profiles[0][0]}-start-error.log"
+    step('await app.setViewport(1440,948)\n' + press("tab-logs") + wait("frankenphp-out-log")
+         + 'await app.waitUntil(()=>app.texts().join("").includes("当前无日志"))\n'
+         + 'expect(app.enabled("id:log-clear")).toBe(false)\n' + shot("missing"))
+    out.touch()
+    error.write_text("error-only-错误\n")
+    (module / f"frankenphp-{profiles[1][0]}-start-out.log").write_text("different-version\n")
+    (module / "frankenphp.log").write_text("runtime-only\n")
+    step('await app.waitUntil(()=>app.enabled("id:log-clear"))\n' + shot("initial"))
+    out.write_text("<br />\n<b>Deprecated</b>: PHP Startup: session.sid_length INI setting is deprecated in <b>Unknown</b> on line <b>0</b><br />\n" * 240)
+    step('''await app.waitUntil(()=>app.texts().join("").includes("session.sid_length"))
+const panel = app.layout("id:log-panel")
+const group = app.layout("id:frankenphp-log-channels")
+expect(app.texts().join("").includes("different-version")).toBe(false)
+expect(app.texts().join("").includes("error-only")).toBe(false)
+expect(app.texts().join("").includes("runtime-only")).toBe(false)
+expect(Math.abs(group.x-panel.x-12)).toBeLessThan(2)
+expect(Math.abs(group.y-panel.y-16)).toBeLessThan(2)
+expect(group.height).toBe(32)
+expect(app.layout("id:log-overview").width).toBe(120)
+''' + shot("out") + press("tab-error") + wait("frankenphp-error-log")
+         + 'await app.waitUntil(()=>app.texts().join("").includes("error-only"))\n'
+         + 'expect(app.texts().join("").includes("session.sid_length")).toBe(false)\n'
+         + shot("error") + press("tab-out") + wait("frankenphp-out-log")
+         + 'await app.waitUntil(()=>app.texts().join("").includes("session.sid_length"))\n')
+    rotate(profiles[0][0], "取消", "确定")
+    assert error.read_text() == "error-only-错误\n"
+    step('await app.waitUntil(()=>!app.texts().join("").includes("rotated-日志"))\n' + shot("cleared"))
 
 
 def narrow():
@@ -274,7 +306,7 @@ def service():
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", type=Path, required=True)
 parser.add_argument("--frankenphp", nargs=2, type=Path, required=True)
-parser.add_argument("--mode", choices=("service", "group", "tray", "static", "download", "default", "narrow", "restart"), default="service")
+parser.add_argument("--mode", choices=("service", "group", "tray", "static", "download", "default", "narrow", "logs", "restart"), default="service")
 parser.add_argument("--alternate", action="store_true", help="Use the second version for the default empty-site flow")
 args = parser.parse_args()
 shots = args.screenshots_dir.resolve()
@@ -285,6 +317,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-franken-native-") as tmp, socket
     base = Path(tmp).resolve()
     home = base / "app"
     home.mkdir()
+    if args.mode == "logs":
+        (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN", theme="light", accent="#409eff",
+            editorConfig=dict(theme="auto", fontSize=16, lineHeight=2))))
     show_node_navigation(home)
     visibility = home / "module-visibility.json"
     flags = json.loads(visibility.read_text())
@@ -327,7 +362,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-franken-native-") as tmp, socket
             if args.mode == "service":
                 step("".join(f'await app.setViewport({width},800)\n' + shot(f"service-{width}")
                              for width in (1200, 1440, 800)) + 'await app.setViewport(1200,800)\n')
-            if args.mode == "narrow":
+            if args.mode == "logs":
+                reserved.close()
+                log_card()
+            elif args.mode == "narrow":
                 reserved.close()
                 narrow()
             else:

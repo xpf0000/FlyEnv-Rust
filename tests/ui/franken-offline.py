@@ -68,6 +68,13 @@ with tempfile.TemporaryDirectory(prefix="franken-offline-") as temp, ThreadingHT
             step(press("catalog-refresh") + empty)
             assert attempts.count(catalog) == 2, attempts
             assert json.loads(cache.read_text()) == ["1.10.1", "1.9.1"]
+            for channel in ("out", "error"):
+                step(press("tab-logs" if channel == "out" else "tab-error")
+                     + f'await app.waitFor("id:frankenphp-{channel}-log")\n'
+                     + 'await app.waitUntil(()=>app.texts().join("").includes("No Logs"))\n'
+                     + ''.join(f'expect(app.enabled("id:log-{key}")).toBe(false)\n'
+                               for key in ("reveal", "refresh", "clear")) + shot("unselected-" + channel))
+            assert not list((home / "frankenphp").glob("*-start-*.log"))
             assert not (home / "frankenphp/Caddyfile").exists()
     finally:
         server.shutdown()

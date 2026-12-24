@@ -11,7 +11,7 @@ import VersionManager from "../../components/VersionManager/Index"
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
-import { confirm, Empty, panel, Segments } from "../../components/UI"
+import { confirm, Segments } from "../../components/UI"
 import { DocumentController } from "../../core/Module/DocumentController"
 import { lazyService } from "../../core/Module/LazyService"
 import { serviceTargets } from "../../core/Module/StartupTargets"
@@ -77,19 +77,19 @@ export function createFrankenPhpModule(sessions: TerminalSessions) {
       read: client.readConfig, save: list.saveWithRestart(client.saveConfig), fail,
       discard: () => confirm(t("reload"), t("discard")), saved: file => notify("saved", file.path),
     })
-    const channels = () => <Segments id="frankenphp-log-channels" value={stream()} onChange={stream.set} items={[
-      { value: "out", title: t("frankenphp.log") }, { value: "error", title: t("errorLog") },
-    ]} />
-    const version = () => list.current()?.version
-    const logs = (stream: "out" | "error") =>
-      <If when={!!version()} else={<View class={panel}>{channels()}<Empty label={t("notSelected")} /></View>}>
-        <Each of={version() ? [version()!] : []} key={value => value}>
-          {v => <LogView header={channels()} editorId={"frankenphp-" + stream + "-log"} label={"frankenphp-" + v() + "-start-" + stream + ".log"}
-            read={cursor => client.readLog(stream + ":" + v(), cursor)}
-            clear={cursor => client.clearLog(stream + ":" + v(), cursor?.id)}
-            reveal={() => client.revealLog(stream + ":" + v())} fail={fail} />}
-        </Each>
-      </If>
+    const channels = () => <View class="h-[61px] shrink-0 px-3 justify-center border-b border-border">
+      <Segments id="frankenphp-log-channels" joined onCard value={stream()} onChange={stream.set} items={[
+        { value: "out", title: t("frankenphp.log") }, { value: "error", title: t("errorLog") },
+      ]} />
+    </View>
+    const logs = (channel: "out" | "error") =>
+      <Each of={[list.current()?.version ?? ""]} key={value => value}>
+        {version => <LogView monacoLayout header={channels()} editorId={"frankenphp-" + channel + "-log"}
+          missingFile={!version()} label={version() ? "frankenphp-" + version() + "-start-" + channel + ".log" : t("missingLog")}
+          read={cursor => client.readLog(channel + ":" + version(), cursor)}
+          clear={cursor => client.clearLog(channel + ":" + version(), cursor?.id)}
+          reveal={() => client.revealLog(channel + ":" + version())} fail={fail} />}
+      </Each>
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
         <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} /> },

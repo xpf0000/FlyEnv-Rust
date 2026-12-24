@@ -43,8 +43,9 @@ with tempfile.TemporaryDirectory(prefix="franken-brew-window-") as temp:
     with live_window("App.tsx", home, env=env, startup_timeout=300, background=True,
                      reject_log=("rebuilt App.tsx", "connected, build 2", "hot reload", "Rust code changed")) as step:
         step(press("nav-frankenphp") + wait("static-catalog") + shot("empty-initial")
-             + press("tab-logs") + 'await app.waitUntil(()=>app.texts().includes("Select an installed version first."))\n'
-             + 'expect(app.count("id:log-panel")).toBe(0)\n' + shot("empty-logs"))
+             + press("tab-logs") + wait("frankenphp-out-log")
+             + 'await app.waitUntil(()=>app.texts().join("").includes("No Logs"))\n'
+             + 'expect(app.enabled("id:log-clear")).toBe(false)\n' + shot("empty-logs"))
         assert not (home / "frankenphp/Caddyfile").exists()
         step(press("tab-versions") + press("tab-brew") + wait(button)
              + 'expect(app.texts().includes(' + json.dumps(version) + ')).toBe(true)\n'
