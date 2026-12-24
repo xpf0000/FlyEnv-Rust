@@ -157,3 +157,50 @@ fn duplicate_registration_and_stale_exports_follow_the_listener() {
     module.shutdown().unwrap();
     assert!(TcpStream::connect(address(&restarted[0])).is_err());
 }
+
+#[test]
+fn preferences_failure_does_not_replay_or_unpublish_a_neighbor() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let sites = [root.join("a"), root.join("b")];
+    for site in &sites {
+        fs::create_dir(site).unwrap();
+        fs::write(site.join("index.html"), "preserved").unwrap();
+    }
+    let module = HttpServe::new(&root).unwrap();
+    module.add_selected_directories(&sites).unwrap();
+    let before = call(&module, "list", json!({})).unwrap();
+    let config = root.join("httpserver/directories.json");
+    let original = root.join("saved");
+    fs::rename(&config, &original).unwrap();
+    fs::create_dir(&config).unwrap();
+    let target = json!({"path":sites[0]});
+    assert!(call(&module, "remove", target.clone()).is_err());
+    let partial = call(&module, "list", json!({})).unwrap();
+    assert_eq!(partial[0]["run"], false);
+    assert!(TcpStream::connect(address(&before[0])).is_err());
+    assert_eq!(partial[1], before[1]);
+    assert_eq!(get(&partial[1]).unwrap(), "preserved");
+    fs::remove_dir(&config).unwrap();
+    fs::rename(original, &config).unwrap();
+    let after = call(&module, "remove", target).unwrap();
+    assert_eq!(after, json!([before[1]]));
+    assert_eq!(fs::read(sites[0].join("index.html")).unwrap(), b"preserved");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(config).unwrap()).unwrap(),
+        json!([sites[1]])
+    );
+}
+
+#[test]
+fn other_interface_consumers_retain_their_default_classification() {
+    use flyenv_platform::interfaces;
+    let candidates = [
+        ("en0".to_string(), Ipv4Addr::new(10, 0, 0, 1)),
+        ("Hyper-V".into(), Ipv4Addr::new(192, 168, 0, 2)),
+        ("utun4dev".into(), Ipv4Addr::new(172, 16, 0, 3)),
+        ("bridge8".into(), Ipv4Addr::new(192, 168, 0, 4)),
+    ];
+    let expected = [1, 0, 2, 3].map(|i| (i == 3, candidates[i].1));
+    assert_eq!(interfaces::order(candidates), expected);
+}

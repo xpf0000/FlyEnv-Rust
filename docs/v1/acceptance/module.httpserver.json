@@ -1,0 +1,248 @@
+{
+  "target": "module.httpserver",
+  "excluded": {
+    "tool": "HttpServe/Module.ts 注册在 webServer，未挂工具箱。",
+    "database": "HttpServer.ts 只读静态目录，无数据库初始化或接管。",
+    "installations": "模块随应用提供，无安装行或版本选择。",
+    "versions": "Index.vue 仅有添加与列表，无版本来源。",
+    "static": "serve-handler 分发目录文件，不下载软件包。",
+    "packages": "启动使用内置运行时，不经包管理器。",
+    "upgrade": "无软件升级或配方查询。",
+    "sql": "没有 SQL 客户端或备份恢复入口。",
+    "project": "目录以静态文件响应，不绑定语言运行时。",
+    "dependency": "懒加载内置 HTTP 实现，无外部服务选择。",
+    "drawer": "删除用确认框，二维码用悬浮层，没有抽屉。",
+    "config": "仅持久化目录数组，没有配置编辑页。",
+    "logs": "页面无日志阅读或轮转操作。",
+    "terminal": "运行时没有 PTY 会话。",
+    "cache": "没有版本查询缓存。导出图仅随当前监听存活。"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "HTP1",
+      "assertion": "HTP1.core.entry",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "正式进入 /httpserver 后首条业务断言来自生产 Index，空态只显示 Add 和目录选择入口。"
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "HTP3",
+      "assertion": "HTP3.core.failure",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "失效目录启动失败保持已停行，恢复原路径后重试成功，静态 HTTP 404 和目录边界可区分。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "HTP1",
+      "assertion": "HTP1.core.scope",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "固定 webServer 第 16 项，原版 0add4ad5 经 ref 转发 Add，836be585 延迟加载，Rust lazyModule 不创建版本实例。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "HTP1",
+      "assertion": "HTP1.ui.frame",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "800 折叠，960 和 1200 展开。复测 1200×800 英文浅色空态整窗，原版与 AppKit 侧栏图标实绘均 15×15 点。",
+      "observed": {
+        "widths": [
+          800,
+          960,
+          1200
+        ],
+        "fullWindow": true,
+        "sameState": true
+      },
+      "effects": {
+        "icon": {
+          "reference": {
+            "path": "docs/v1/evidence/macos/original/http-serve/original-1200x800-en-light-empty.png",
+            "sha256": "6a09a7da942f332971b7ccd1c212e7cd47ce2fef2b9edc41499da3c1b91e8ef3",
+            "box": [
+              54,
+              0,
+              76,
+              90
+            ],
+            "density": 2
+          },
+          "actual": {
+            "path": "docs/v1/evidence/macos/http-serve/desktop-empty.png",
+            "sha256": "273ec99b5971d4d39f7986f10d88e9a0a7e19a9366668175d0284be7ec05731d",
+            "box": [
+              54,
+              684,
+              76,
+              90
+            ],
+            "density": 2
+          }
+        }
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "HTP2",
+      "assertion": "HTP2.ui.controls",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "路径按钮打开对应私有目录，链接进入 Chrome，标题与随机站点相同。原实窗重开停机无 None，手动停机有 None，确认移除保留源。"
+    },
+    "ui.extras": {
+      "result": "CLOSED",
+      "behavior": "HTP1",
+      "assertion": "HTP1.ui.extras",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "8017d89f",
+      "quote": "常选工具栏仅有 Add，空区及非空列表均可添加，不附加版本、右键或服务底栏。",
+      "observed": {
+        "expected": [
+          "Add"
+        ],
+        "actual": [
+          "Add"
+        ],
+        "extraEntrances": []
+      },
+      "impact": "Index.vue 与 Index.tsx 的工具栏及菜单分支未改。"
+    },
+    "interaction.nested": {
+      "result": "PASSED",
+      "behavior": "HTP2",
+      "assertion": "HTP2.interaction.nested",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "删除确认可用 Escape 取消，确认后只移除配置行并保留源文件，重开读回保存数组。"
+    },
+    "dynamic.reflow": {
+      "result": "PASSED",
+      "behavior": "HTP2",
+      "assertion": "HTP2.dynamic.reflow",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "六行列表溢出后滚动到末行继续停止和移除，空态清除旧占位并恢复稳定空间。",
+      "observed": {
+        "overflowTriggered": true,
+        "nextAction": true,
+        "staleSpace": false
+      }
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "HTP5",
+      "assertion": "HTP5.files.write",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "二维码在独立导出目录与站点内各保存一份，Vision 读回 300 像素 PNG 的实际 URL，站点 HTTP 读取 PNG 与磁盘逐字节相等。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "PASSED",
+      "behavior": "HTP5",
+      "assertion": "HTP5.files.collision",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "连续取消两次不写文件，已有同名文件取消替换后仍为 unchanged，再选 Replace 后可解码，Finder 选中准确路径。"
+    },
+    "batch.mixed": {
+      "result": "PASSED",
+      "behavior": "HTP1",
+      "assertion": "HTP1.batch.mixed",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "五个有效目录和一个普通文件混合拖入时只新增有效目录，源普通文件保持 unchanged。",
+      "observed": {
+        "successes": 6,
+        "failures": 1,
+        "outputsChecked": true,
+        "protectedUnchanged": true
+      }
+    },
+    "panels.native": {
+      "result": "PASSED",
+      "behavior": "HTP5",
+      "assertion": "HTP5.panels.native",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "真实保存面板确认后 Finder 选中文件，再开两次均停留在上次站点目录，取消后原 PNG 字节不变。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "HTP3",
+      "assertion": "HTP3.service.direct",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "六个目录各自监听随机端口，从本机两条物理 IPv4 地址逐项 GET 均返回对应根内容和三项通配 CORS，URL 顺序与文本一致。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "HTP4",
+      "assertion": "HTP4.service.transition",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "受控 working 期间仅本行禁用启停和移除，Add 与邻行可用。重复 IP 各有链接，释放后复原。真实重复注册不更换端口。"
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "HTP4",
+      "assertion": "HTP4.service.consumers",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "HttpServe 的 service 对象属于目录列表，路由没有组控、托盘和 MCP 操作，MCPServer.ts 的同名 HTTP 监听另属 MCP。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "HTP5",
+      "assertion": "HTP5.messages.error",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "受管根保存失败只显示一个本地化错误提示，位置居中，关闭后不重复。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "HTP4",
+      "assertion": "HTP4.messages.lifetime",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "同一失败手动关闭和三秒自动关闭均只清理当前提示，重试产生一条新提示。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "HTP4",
+      "assertion": "HTP4.tasks.owner",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "同根别名重复添加保持行与端口，停止后 keep-alive 读回 EOF 并拒绝原二维码，邻根仍可 GET，shutdown 后拒绝连接。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "HTP4",
+      "assertion": "HTP4.tasks.partial",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "将 directories.json 换成目录使删除失败，已停行保留、邻根仍返回 preserved，恢复配置后重试只剩邻根。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "HTP1",
+      "assertion": "HTP1.wire.contract",
+      "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+      "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+      "quote": "AppContext 实际序列化 list、rootPath、qr、stop、start、remove，旧 addDropped 和未授权 QR 均拒绝，删除后 index.html 仍存在。"
+    }
+  }
+}

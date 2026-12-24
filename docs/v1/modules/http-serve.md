@@ -1,5 +1,7 @@
 # Http Serve
 
+**module.httpserver · VERIFIED**　macOS arm64。起点 `ff5dfd4f65c6987e06d2db27dbfb29f7fa0cbfef`，生产冻结 `39c7e6fb225deeb25a9531ce3a651676e60cfce2`。HTP1–5 已完成双向补验，真实 Finder 拖放、保存面板、二维码、HTTP 监听、失败恢复和退出回收均有冻结证据。前审与后审已关联，局限是未验证另一台设备访问本机物理接口。
+
 原版固定 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。入口与顺序依据 HttpServe/Module.ts、aside.vue、Index.vue 与 List.vue，连接 render/store/app.ts、main/core/ConfigManager.ts、IPCHandler.ts、HttpServer.ts、shared/network.ts 与可选 Runtime。
 
 | 行为 | 源码事实、验收与迁移边界 |

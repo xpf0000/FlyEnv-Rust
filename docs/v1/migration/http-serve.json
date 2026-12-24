@@ -16,7 +16,7 @@
     "acceptance": "docs/v1/modules/http-serve.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -32,8 +32,8 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "http_post",
-        "result": "RECHECK_PENDING"
+        "reviewer": "post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -48,22 +48,57 @@
       {
         "stage": "post",
         "resolution": "实际验签包在空态及顶部 Add 使用真实 NSOpenPanel，选两目录及两次取消后保留实际设置和监听。真实 Finder 拖放待验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "受信文件事件或系统目录面板授权，规范路径按实体去重。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/http-serve/README.md",
       "docs/v1/evidence/macos/original/http-serve/runtime.json",
       "docs/v1/evidence/macos/http-serve/README.md",
-      "docs/v1/evidence/macos/release-preflight-8017d89.md"
+      "docs/v1/evidence/macos/release-preflight-8017d89.md",
+      "docs/v1/evidence/macos/http-serve/delta.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-http-serve-delta.py",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        "artifact": "docs/v1/evidence/macos/http-serve/delta.md"
       }
     },
-    "acceptanceTarget": "module.httpserver"
+    "acceptanceTarget": "module.httpserver",
+    "assertions": {
+      "HTP1.core.scope": "PASSED",
+      "HTP1.ui.frame": "PASSED",
+      "HTP1.ui.extras": "PASSED",
+      "HTP1.wire.contract": "PASSED",
+      "HTP1.core.entry": "PASSED",
+      "HTP1.batch.mixed": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "actual": "顶部 Add 和空区共用单目录选择，取消无动作，整表混拖只加新目录，保存路径并自动启动。受信文件事件或系统目录面板授权，规范路径按实体去重。",
+      "open": [],
+      "proof": {
+        "HTP1.core.entry": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "正式进入 /httpserver 后首条业务断言来自生产 Index，空态只显示 Add 和目录选择入口。"
+        },
+        "HTP1.batch.mixed": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "五个有效目录和一个普通文件混合拖入时只新增有效目录，源普通文件保持 unchanged。"
+        }
+      }
+    }
   },
   {
     "id": "HTP2",
@@ -81,7 +116,7 @@
     "acceptance": "docs/v1/modules/http-serve.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -97,8 +132,8 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "http_post",
-        "result": "RECHECK_PENDING"
+        "reviewer": "post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -113,22 +148,54 @@
       {
         "stage": "post",
         "resolution": "解包应用真实单独停一个监听、邻根持续 GET，两个独立回合重开恢复已保存路径为停机，源文件保留。"
+      },
+      {
+        "stage": "post",
+        "resolution": "以受管路径数组保存，拒绝失效或替换成链接的根，不擅自重新授权。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/http-serve/README.md",
       "docs/v1/evidence/macos/original/http-serve/runtime.json",
       "docs/v1/evidence/macos/http-serve/README.md",
-      "docs/v1/evidence/macos/release-preflight-8017d89.md"
+      "docs/v1/evidence/macos/release-preflight-8017d89.md",
+      "docs/v1/evidence/macos/http-serve/delta.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-http-serve-delta.py",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        "artifact": "docs/v1/evidence/macos/http-serve/delta.md"
       }
     },
-    "acceptanceTarget": "module.httpserver"
+    "acceptanceTarget": "module.httpserver",
+    "assertions": {
+      "HTP2.ui.controls": "PASSED",
+      "HTP2.interaction.nested": "PASSED",
+      "HTP2.dynamic.reflow": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "actual": "路径和链接各自外开，新增行本次追加、重启最新在前且不自启，初始空链接与手动停止有别，取消删除保留运行，确认删除保留源文件。以受管路径数组保存，拒绝失效或替换成链接的根，不擅自重新授权。",
+      "open": [],
+      "proof": {
+        "HTP2.ui.controls": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "路径按钮打开对应私有目录，链接进入 Chrome，标题与随机站点相同。原实窗重开停机无 None，手动停机有 None，确认移除保留源。"
+        },
+        "HTP2.dynamic.reflow": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "六行列表溢出后滚动到末行继续停止和移除，空态清除旧占位并恢复稳定空间。"
+        }
+      }
+    }
   },
   {
     "id": "HTP3",
@@ -146,7 +213,7 @@
     "acceptance": "docs/v1/modules/http-serve.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -162,8 +229,8 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "http_post",
-        "result": "RECHECK_PENDING"
+        "reviewer": "post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -174,21 +241,48 @@
       {
         "stage": "post",
         "resolution": "真实回环并行目录、Range、HEAD、CORS、静态索引、尾斜线和根目录权限已复验。实体局域网及少数网卡前缀待验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "目录句柄逐层只读，拒绝符号链接穿越。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/http-serve/README.md",
       "docs/v1/evidence/macos/original/http-serve/runtime.json",
-      "docs/v1/evidence/macos/http-serve/README.md"
+      "docs/v1/evidence/macos/http-serve/README.md",
+      "docs/v1/evidence/macos/http-serve/delta.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-http-serve-delta.py",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        "artifact": "docs/v1/evidence/macos/http-serve/delta.md"
       }
     },
-    "acceptanceTarget": "module.httpserver"
+    "acceptanceTarget": "module.httpserver",
+    "assertions": {
+      "HTP3.core.failure": "PASSED",
+      "HTP3.service.direct": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "每根独立随机端口提供静态响应和三项通配 CORS，localhost 后逐项列物理 IPv4，保留重复地址，无物理时仅取首个虚拟候选。",
+      "open": [],
+      "proof": {
+        "HTP3.core.failure": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "失效目录启动失败保持已停行，恢复原路径后重试成功，静态 HTTP 404 和目录边界可区分。"
+        },
+        "HTP3.service.direct": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "六个目录各自监听随机端口，从本机两条物理 IPv4 地址逐项 GET 均返回对应根内容和三项通配 CORS，URL 顺序与文本一致。"
+        }
+      }
+    }
   },
   {
     "id": "HTP4",
@@ -207,7 +301,7 @@
     "acceptance": "docs/v1/modules/http-serve.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -223,7 +317,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "http_post",
+        "reviewer": "post",
         "result": "APPROVED"
       }
     },
@@ -235,21 +329,52 @@
       {
         "stage": "post",
         "resolution": "真实 keep-alive、同根启动与移除并发、独立停止、偏好失败重试和应用退出关闭已复验。通过同代次读回跨页完成的首次添加。"
+      },
+      {
+        "stage": "post",
+        "resolution": "模块持有运行时、监听及连接，退出先收回监听再回收工作线程。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/http-serve/README.md",
       "docs/v1/evidence/macos/original/http-serve/runtime.json",
-      "docs/v1/evidence/macos/http-serve/README.md"
+      "docs/v1/evidence/macos/http-serve/README.md",
+      "docs/v1/evidence/macos/http-serve/delta.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-http-serve-delta.py",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        "artifact": "docs/v1/evidence/macos/http-serve/delta.md"
       }
     },
-    "acceptanceTarget": "module.httpserver"
+    "acceptanceTarget": "module.httpserver",
+    "assertions": {
+      "HTP4.service.consumers": "PASSED",
+      "HTP4.tasks.partial": "PASSED",
+      "HTP4.service.transition": "PASSED",
+      "HTP4.tasks.owner": "PASSED",
+      "HTP4.messages.lifetime": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "首次启动分配运行时，切页和各自停止相互独立，宿主退出清理每条监听与连接。",
+      "equivalence": "原版应用并行发出各运行时清理，Rust 模块内逐根通知并等待 Tokio 回收，不启动额外进程，冷停止不创建运行时。",
+      "open": [],
+      "proof": {
+        "HTP4.service.transition": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "受控 working 期间仅本行禁用启停和移除，Add 与邻行可用。重复 IP 各有链接，释放后复原。真实重复注册不更换端口。"
+        },
+        "HTP4.tasks.owner": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "同根别名重复添加保持行与端口，停止后 keep-alive 读回 EOF 并拒绝原二维码，邻根仍可 GET，shutdown 后拒绝连接。"
+        }
+      }
+    }
   },
   {
     "id": "HTP5",
@@ -270,7 +395,7 @@
     "acceptance": "docs/v1/modules/http-serve.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -286,8 +411,8 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "http_post",
-        "result": "RECHECK_PENDING"
+        "reviewer": "post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -302,21 +427,54 @@
       {
         "stage": "post",
         "resolution": "解包应用里真实回环链接可辨，独立助手的指针及 AX 焦点试验未到达下载按钮，SavePanel、保存、覆盖和 Finder 待验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "沿用合法主机端口文件名和受信面板，拒绝写入受管根或非普通目标，落盘前复验活跃链接。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/http-serve/README.md",
       "docs/v1/evidence/macos/original/http-serve/runtime.json",
       "docs/v1/evidence/macos/http-serve/README.md",
-      "docs/v1/evidence/macos/release-preflight-8017d89.md"
+      "docs/v1/evidence/macos/release-preflight-8017d89.md",
+      "docs/v1/evidence/macos/http-serve/delta.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-http-serve.py --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-http-serve-delta.py",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/http-serve/README.md"
+        "artifact": "docs/v1/evidence/macos/http-serve/delta.md"
       }
     },
-    "acceptanceTarget": "module.httpserver"
+    "acceptanceTarget": "module.httpserver",
+    "assertions": {
+      "HTP5.files.write": "PASSED",
+      "HTP5.files.collision": "PASSED",
+      "HTP5.panels.native": "PASSED",
+      "HTP5.messages.error": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "actual": "悬停一秒显示当前链接的 240 点二维码，下载先生成 300 像素 PNG 再选路径，取消无写入，写入成功后 Finder 选中，失败提示。沿用合法主机端口文件名和受信面板，拒绝写入受管根或非普通目标，落盘前复验活跃链接。",
+      "open": [],
+      "proof": {
+        "HTP5.files.write": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "二维码在独立导出目录与站点内各保存一份，Vision 读回 300 像素 PNG 的实际 URL，站点 HTTP 读取 PNG 与磁盘逐字节相等。"
+        },
+        "HTP5.files.collision": {
+          "artifact": "docs/v1/evidence/macos/http-serve/delta.md",
+          "revision": "39c7e6fb225deeb25a9531ce3a651676e60cfce2",
+          "quote": "连续取消两次不写文件，已有同名文件取消替换后仍为 unchanged，再选 Replace 后可解码，Finder 选中准确路径。"
+        }
+      }
+    }
   }
 ]
