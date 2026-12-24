@@ -23,3 +23,14 @@
 ### tool.SSLMake.SSL2 延迟请求补核
 
 核对 tests/ui/SSLMake.test.tsx、SSLMakeProbe.tsx 与 /tmp/ssl-fixture.log，macOS 组件测试 1/1 通过。探针使用生产 createSslTool 和可控延迟客户端，提交后编辑路径并卸载、重挂 Header 和表单，确认按钮提交后及重挂后均禁用，重挂时保存路径为空。完成后关闭提示，已提交参数仍为去空格的 local.test 和 /tmp/original，新草稿 /new 未被覆盖，按钮可用。该证据覆盖界面禁用与状态隔离，未计为重复请求次数断言或正式整窗切页签发。
+
+## Tomcat 面板注册的 L2 增量复核
+
+/root/post 对照 /root/review 的增量前审及[历史实测配对](../evidence/macos/tomcat-native-impact.md)。从 75bc79e8 到本次工作区，登记实现仅 lib.rs 新增私有模块声明和 TomcatPanel 注册。原 FlyEnv 方法、宿主名和注册保持，逐项比较历史修订中的相关原生方法体与当前一致。APPROVED 限以下 macOS 既有路径的源码影响，本轮未重跑工具，原审查及未验项保留。
+
+- tool.SSLMake.SSL2。对照 c39c72df 的文件及目录选择与空值校验。fde13b0a 的 panels 分别取消和确认，仍使用 rootCA 的 crt 过滤和目录选择。4246bd4f 的 wide、narrow 最终复拍与旧后审第 21 行对应，空提交报红、填入后恢复。无签发根据校验分支判断，未监听系统进程。
+- tool.SSLMake.SSL5。fde13b0a 的确认分支由 Finder AX 验证外部根选中，4246bd4f 的 issue 验证重试清错和提示关闭。reveal_ssl_root 不安装证书。关闭不定位和定位失败只核源码，未将两轮写成同一实例。
+
+PARITY tool.SSLMake tool.SSLMake.SSL2 /root/post APPROVED 1caf206f55bd81f9aa8efc38606329b0c887d586b26eb1d3faeef2bc0b4fe2e9
+
+PARITY tool.SSLMake tool.SSLMake.SSL5 /root/post APPROVED 649fbdc9dff1ac4209b6549f012cb44d5cfc5ce5bd5bf26e1b4528ab3ba29161

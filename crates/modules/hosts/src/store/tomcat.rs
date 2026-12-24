@@ -13,6 +13,16 @@ fn visible(doc: &Document) -> Vec<Value> {
         .collect()
 }
 
+// The original quick editor compares against all host kinds. Only share
+// the names, never the paths or SSL fields of a different project type.
+fn other_names(doc: &Document) -> Vec<String> {
+    doc.rows
+        .iter()
+        .filter(|row| row["type"] != "tomcat" && row.get("legacyReview").is_none_or(|v| v == false))
+        .filter_map(|row| row["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
 fn merge(previous: &mut Value, next: Value) {
     if let Value::Object(fields) = next
         && let Some(object) = previous.as_object_mut()
@@ -31,10 +41,10 @@ fn merge(previous: &mut Value, next: Value) {
 }
 
 impl Sites {
-    pub fn tomcat_rows(&self) -> Result<(String, Vec<Value>)> {
+    pub fn tomcat_rows(&self) -> Result<(String, Vec<Value>, Vec<String>)> {
         let _guard = lock(&self.edit)?;
         let doc = self.read_for_preview()?;
-        Ok((doc.revision.clone(), visible(&doc)))
+        Ok((doc.revision.clone(), visible(&doc), other_names(&doc)))
     }
 
     pub fn position_tomcat(&self, revision: &str, site: u64, top: bool, index: u32) -> Result<()> {
@@ -66,7 +76,7 @@ impl Sites {
         action: &str,
         mut row: Value,
         entitled: impl FnOnce() -> Result<bool>,
-        check: impl FnOnce(Vec<Value>) -> Result<()>,
+        check: impl FnOnce(Vec<Value>, Vec<String>) -> Result<()>,
     ) -> Result<String> {
         let mut staged = None;
         let saved = self.update((revision != "missing").then_some(revision), |doc| {
@@ -130,7 +140,7 @@ impl Sites {
                     doc.rows.insert(at, row);
                 }
             }
-            check(visible(doc))
+            check(visible(doc), other_names(doc))
         })?;
         if let Some(dir) = staged {
             drop(dir.keep());

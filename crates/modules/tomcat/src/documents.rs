@@ -324,6 +324,31 @@ impl ConfigProvider for TomcatModule {
     }
 }
 
+// Tomcat's default AccessLogValve uses .yyyy-MM-dd. Lexical ordering
+// only selects the most recent file after excluding lookalikes.
+fn access_log_date(date: &str) -> bool {
+    if date.len() != 10
+        || !date.bytes().enumerate().all(|(i, c)| match i {
+            4 | 7 => c == b'-',
+            _ => c.is_ascii_digit(),
+        })
+    {
+        return false;
+    }
+    let year = date[..4].parse::<u16>().unwrap();
+    let day = date[8..].parse::<u8>().unwrap();
+    let days = match &date[5..7] {
+        "01" | "03" | "05" | "07" | "08" | "10" | "12" => 31,
+        "04" | "06" | "09" | "11" => 30,
+        "02" if year.is_multiple_of(400) || year.is_multiple_of(4) && !year.is_multiple_of(100) => {
+            29
+        }
+        "02" => 28,
+        _ => return false,
+    };
+    year > 0 && (1..=days).contains(&day)
+}
+
 impl TomcatModule {
     fn log_target(&self, kind: &str) -> Result<(PathBuf, PathBuf)> {
         if let Some(token) = kind.strip_prefix("site:") {
@@ -352,18 +377,7 @@ impl TomcatModule {
                         && entry.file_name().to_str().is_some_and(|file| {
                             file.strip_prefix(&prefix)
                                 .and_then(|v| v.strip_suffix(".log"))
-                                .is_some_and(|day| {
-                                    day.len() == 10
-                                        && day.bytes().enumerate().all(|(i, c)| {
-                                            if i == 4 || i == 7 {
-                                                c == b'-'
-                                            } else {
-                                                c.is_ascii_digit()
-                                            }
-                                        })
-                                        && matches!(day[5..7].parse::<u8>(), Ok(1..=12))
-                                        && matches!(day[8..].parse::<u8>(), Ok(1..=31))
-                                })
+                                .is_some_and(access_log_date)
                         })
                         && latest.as_ref().is_none_or(|old| entry.path() > *old)
                     {

@@ -1,4 +1,4 @@
-import { FlyEnv } from "flyenv-native"
+import { TomcatPanel } from "flyenv-native"
 import { UrlQr } from "../../components/UI/UrlQr"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
 import { Image, Clipboard, openUrl, signal, Text, View, windowSize } from "nsh"
@@ -53,7 +53,9 @@ export function SiteRow(p: {
     if (!row) return
     quick.set(undefined)
     const name = row.name.trim()
-    if (!name || p.catalog.items.some(item => item.id !== row.id && item.name === name)) row.name = p.site.name
+    const duplicate = p.catalog.otherNames.includes(name) ||
+      p.catalog.items.some(item => item.id !== row.id && item.name === name)
+    row.name = !name || duplicate ? p.site.name : name
     if (row.name !== p.site.name || row.mark !== p.site.mark) p.quick(row)
   }
   function Cell(c: { field: "name" | "mark" }) {
@@ -63,10 +65,7 @@ export function SiteRow(p: {
         <Each of={[siteUrl(p.site)]} key={url => url}>{url =>
           <UrlQr url={url()} openUrl={() => void openUrl(url()).catch(fail)}
             loadImage={() => p.client.specific("siteQr", { id: p.site.id, revision: p.catalog.revision, export: false })}
-            saveImage={async () => {
-              const image = await p.client.specific("siteQr", { id: p.site.id, revision: p.catalog.revision, export: true })
-              await FlyEnv.exportBase64File(image.slice("data:image/png;base64,".length))
-            }}>
+            saveImage={() => TomcatPanel.saveSiteQr(id, p.catalog.revision, url())}>
             <View class="flex-row items-center gap-2" style={{ marginLeft: p.depth * 16 }}>
               <Image src={linkIcon} class="size-[18px] tint-foreground" />
               <Text class={font + " shrink"} style={{ numberOfLines: 1 }}>{url()}</Text>

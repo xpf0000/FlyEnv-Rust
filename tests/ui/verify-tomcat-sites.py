@@ -26,6 +26,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--distribution", type=Path, required=True)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--qr-panel", action="store_true", help="Only exercise native site QR export")
+    parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
     out = args.screenshots_dir.resolve()
     out.mkdir(exist_ok=True, parents=True)
@@ -35,7 +37,7 @@ def main():
 
     dismiss = ('await app.waitFor("id:hosts-mergedFile")\n'
                'expect(app.enabled("id:hosts-mergedFile")).toBe(false)\n' + click("hosts-close"))
-    with tempfile.TemporaryDirectory(prefix="flyenv-tomcat-site-") as temp:
+    with tempfile.TemporaryDirectory(prefix="flyenv-tomcat-site-", dir="/tmp") as temp:
         base = Path(temp).resolve()
         home = base / "app"
         home.mkdir()
@@ -47,6 +49,10 @@ def main():
         env = application_environment(base, base / "fnm", base / "nvm")
         binary = args.distribution.resolve() / "bin/catalina.sh"
         key = quote(str(binary), safe="")
+        if args.qr_panel:
+            user = base / "user"
+            user.mkdir()
+            env.update(HOME=str(user), CFFIXED_USER_HOME=str(user), ZDOTDIR=str(user))
         env["PATH"] = str(binary.parent) + os.pathsep + env["PATH"]
         env["JAVA_HOME"] = os.environ["JAVA_HOME"]
         folder = base / "web apps"
@@ -56,19 +62,49 @@ def main():
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = str(s.getsockname()[1])
-        with live_window("App.tsx", home, env=env, startup_timeout=900,
+        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not (args.qr_panel or args.quick),
                          reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step(click("nav-tomcat") + click("tab-service") + f'await app.waitFor("id:select-{key}")\n'
                  + 'await app.waitFor("id:tomcat-base-directory")\n'
-                 + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts") + click("site-project") + 'await app.press("text:Tomcat Projects")\n'
+                 + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts"))
+            if args.quick:
+                step('await app.waitFor("text:No sites")')
+                registry.write_text(json.dumps([{"type": "php", "id": 3, "name": "other.test"}]))
+            step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
                  + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
-                 + fill("http", port) + shot("drawer") + click("tc-save") + dismiss + shot("saved"))
-            row = json.loads(registry.read_text())[0]
+                 + fill("http", port) + (fill("mark", "ProbeNote") if args.quick else "") + shot("drawer") + click("tc-save") + dismiss + shot("saved"))
+            row, = [r for r in json.loads(registry.read_text()) if r["type"] == "tomcat"]
             assert row["type"] == "tomcat" and row["name"] == "drawer.test"
             ident = str(row["id"])
             url = "http://drawer.test:" + port
+            if args.quick:
+                from nginx_window import host_pid
+                driver = base / "click"
+                subprocess.run(["swiftc", Path(__file__).with_name("nginx-double-click.swift"),
+                                "-o", driver], check=True)
+                original = registry.read_bytes()
+                stamp = registry.stat().st_mtime_ns
+                step(f'''await app.setViewport(1200,800)
+await app.waitFor("text:ProbeNote")
+await app.wait(400)
+const cell=app.layout("text:ProbeNote")
+await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.width/2)+"-"+Math.round(cell.y+cell.height/2)+".png")''')
+                shot_path, = base.glob("cell-*.png")
+                subprocess.run([driver, host_pid(), *shot_path.stem.split("-")[1:]], check=True)
+                step(f'await app.waitFor("id:tc-quick-name-{ident}")\n'
+                     + fill("quick-name-" + ident, "other.test")
+                     + 'await app.keyboard.press("Enter")\n'
+                     + f'await app.waitFor("label:{url}")\nawait app.wait(550)\n'
+                     + 'expect(app.count("id:hosts-mergedFile")).toBe(0)')
+                assert registry.read_bytes() == original and registry.stat().st_mtime_ns == stamp
+                print("PASS cross-type duplicate name reverted without writing or hosts preview")
+                return
             step(f'await app.hover("label:{url}")\nawait app.waitFor("id:url-qr-image")\n'
                  + shot("qr") + 'await app.hover("id:tc-add")\nawait app.wait(700)\n')
+            if args.qr_panel:
+                from tomcat_qr_panel import verify
+                verify(step, base, url, registry)
+                return
             step(click("site-project") + 'await app.press("text:PHP Projects")\n'
                  + click("site-add") + 'await app.waitFor("id:site-name")\n' + click("site-cancel")
                  + f'expect(app.count("text:{url}")).toBe(0)\n'

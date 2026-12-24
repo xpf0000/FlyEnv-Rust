@@ -17,3 +17,19 @@
 git log --follow 查 SSLMake/Index.vue、git log -S sslMakeAlert --all 查渲染层并读 git show。710cf43e 修复带空格路径，94291e9d 加滚动，9c39a143 补根 critical 和标识扩展，8e825927 显式 CAserial。git grep 与 git log --all -i -G 'sslMake|Dev Root CA' -- test 未找到专项回归，未运行原版测试。
 
 对照主清单五组覆盖上述范围，前审通过。认可同目录缺根仍建、异目录缺根提前拒绝以免误写、完成根保留而叶暂存的适配。原版 shell 字符串和 HTML 提示不宜继承，固定 /usr/bin/openssl 参数调用，文件名单作文本，互斥、防覆盖和链接检查含 srl，拒绝危险输入，加密 key 不得交互卡死。后审核实失败后保留内容、重试、进程回收及 Finder 实际目标。本记录为源码与历史调查，未执行系统写入、生成或截图验收。
+
+## Tomcat 宿主注册的 L2 影响 · tool.SSLMake.SSL2
+
+/root/review 核对 src/render/components/Tools/SSLMake/Index.vue。SSLMake.tsx → choose_certificate_path(rootCA) 和 choose_project_directory。分开验证两种面板及空值提交无生成动作。
+
+历史对照见 docs/v1/evidence/macos/sslmake/README.md。L8 fde13b0a panels 真实面板各取消和选择，L7、L23 4246bd4f 重拍空提交与输入恢复。创建新目录只核源码，延迟客户端测试不充当真机。
+
+PARITY {"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","platform":"macos","start":"75bc79e825d7acd012b64262f401c29daf0287f3","dirty":{".agents/skills/flyenv-migration/SKILL.md":"68c475b75736379e714f9d5adbc5e3974583dca899ec28f3a61a000016c89b44","AGENTS.md":"1f695f931ff4e6892a3ada3735d53a4a44e310822ef2c04e6c617714ef4bb65f","FlyEnv-Rust-单模块迁移-Goal任务书.md":"7f608dbc082bae5b7bf7e9e287700578f32198202d29d42d05c868c7aaaecaf2","FlyEnv-Rust-Bidirectional-Parity-Goal.md":"b8ed6bd8cdcd33c39fb446d01e5e707a06adf84a83fbfd965d1256a0a83ac315"},"target":"tool.SSLMake","behavior":"tool.SSLMake.SSL2","reviewer":"/root/review","source":"src/render/components/Tools/SSLMake/Index.vue","categories":["UI","FILESYSTEM","FAILURE"],"expected":"根证书使用 .crt 文件选择，输出位置使用目录选择，取消不改值，域名或输出为空时阻止提交。","scope":"SSLMake.tsx → choose_certificate_path(rootCA) 和 choose_project_directory。分开验证两种面板及空值提交无生成动作。","forward":"SSL2.3","reverse":"SSL2.2"}
+
+## Tomcat 宿主注册的 L2 影响 · tool.SSLMake.SSL5
+
+/root/review 核对 src/render/components/Tools/SSLMake/Index.vue。SSLMake.tsx → reveal_ssl_root，核对所选外部根、关闭提示、旧失败提示恢复及无自动导入。
+
+历史对照见 docs/v1/evidence/macos/sslmake/README.md。L8 fde13b0a Swift AX 确认 Finder 选中外部根，L10 4246bd4f 失败重试、旧提示消失、关闭且未安装。定位失败仅核源码。
+
+PARITY {"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","platform":"macos","start":"75bc79e825d7acd012b64262f401c29daf0287f3","dirty":{".agents/skills/flyenv-migration/SKILL.md":"68c475b75736379e714f9d5adbc5e3974583dca899ec28f3a61a000016c89b44","AGENTS.md":"1f695f931ff4e6892a3ada3735d53a4a44e310822ef2c04e6c617714ef4bb65f","FlyEnv-Rust-单模块迁移-Goal任务书.md":"7f608dbc082bae5b7bf7e9e287700578f32198202d29d42d05c868c7aaaecaf2","FlyEnv-Rust-Bidirectional-Parity-Goal.md":"b8ed6bd8cdcd33c39fb446d01e5e707a06adf84a83fbfd965d1256a0a83ac315"},"target":"tool.SSLMake","behavior":"tool.SSLMake.SSL5","reviewer":"/root/review","source":"src/render/components/Tools/SSLMake/Index.vue","categories":["UI","FILESYSTEM","FAILURE"],"expected":"签发成功后提示，确认才定位根证书，关闭不定位，不自动安装证书。","scope":"SSLMake.tsx → reveal_ssl_root，核对所选外部根、关闭提示、旧失败提示恢复及无自动导入。","forward":"SSL5.2","reverse":"SSL5.1"}

@@ -40,3 +40,11 @@
 ### IMG-UI-07 同目录另存
 
 /root/pre 独立复核 9d709b5b 至 11d0f754 实现、失败复现、Rust 与实窗结果，APPROVED。两张图片按预期生成独立副本，原图字节未变，坏图独立失败。多源争用同一目标仍拒绝。
+
+## Tomcat 面板注册的 L2 增量复核
+
+/root/post 对照 /root/review 的增量前审及[历史实测配对](../evidence/macos/tomcat-native-impact.md)。从 75bc79e8 到本次工作区，登记实现仅 lib.rs 新增私有模块声明和 TomcatPanel 注册。原 FlyEnv 方法、宿主名和注册保持，逐项比较历史修订中的相关原生方法体与当前一致。APPROVED 限以下 macOS 既有路径的源码影响，本轮未重跑工具，原审查及未验项保留。
+
+- image-compress.preview。对照 c39c72df 的 BasePreview 选图和下载。初轮 IMG-UI-02 锁屏阻塞，不作成功依据。取 c37c3a33 复验记录第 34、37、41 行，AppKit 取消与确认 Open、Save 后输出 32×16，IMG-FILE-03 的七格式解码由同轮 Rust 18/18 复核。Controller 的单选、保存和成功后 showImageCompressOutput 调用未变，未据此认定 Finder 选中或批量导出。原 /root/image_review 与 /root/pre 结论仍归原审查者。
+
+PARITY tool.ImageCompress image-compress.preview /root/post APPROVED c98f159b6d633a32cc335270d8ed30c0de7e0feffc26ac971ec6f233ef51e79f

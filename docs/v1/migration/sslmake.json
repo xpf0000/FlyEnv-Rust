@@ -103,7 +103,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
@@ -118,7 +118,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/sslmake/README.md"
+      "docs/v1/evidence/macos/sslmake/README.md",
+      "docs/v1/evidence/macos/tomcat-native-impact.md"
     ],
     "platformRuns": {
       "macos": {
@@ -127,26 +128,48 @@
         "artifact": "docs/v1/evidence/macos/sslmake/README.md"
       }
     },
-    "assertions": {
-      "SSL2.1": {
+    "assertions": [
+      {
+        "id": "SSL2.1",
         "check": "两种尺寸主题、输入与滚动",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL2.2": {
+      {
+        "id": "SSL2.2",
         "check": "空提交红框与编辑恢复",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL2.3": {
+      {
+        "id": "SSL2.3",
         "check": "根和目录分别取消与确认",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL2.4": {
+      {
+        "id": "SSL2.4",
         "check": "延迟快照、禁用和重挂",
         "status": "PASSED",
         "level": "NSH delayed client fixture"
+      }
+    ],
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "根证书使用 .crt 文件选择，输出位置使用目录选择，取消不改值，域名或输出为空时阻止提交。",
+      "open": [],
+      "proof": {
+        "SSL2.3": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "fde13b0aec5d8e5996d2f4dbe2f2be82f92fd541",
+          "quote": "根证书和目录面板各自取消保持字段，选择后分别填回文件和目录"
+        },
+        "SSL2.2": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "4246bd4f0d22bf24e5bc1e266e80f0df4a8b24d4",
+          "quote": "空提交出现红框，编辑后恢复，空提交未签发"
+        }
       }
     }
   },
@@ -384,7 +407,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
@@ -399,7 +422,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/sslmake/README.md"
+      "docs/v1/evidence/macos/sslmake/README.md",
+      "docs/v1/evidence/macos/tomcat-native-impact.md"
     ],
     "platformRuns": {
       "macos": {
@@ -408,16 +432,36 @@
         "artifact": "docs/v1/evidence/macos/sslmake/README.md"
       }
     },
-    "assertions": {
-      "SSL5.1": {
+    "assertions": [
+      {
+        "id": "SSL5.1",
         "check": "成功提示、旧错误清除和关闭",
         "status": "PASSED",
         "level": "AppKit / macOS"
       },
-      "SSL5.2": {
+      {
+        "id": "SSL5.2",
         "check": "确认定位外部根且不导入",
         "status": "PASSED",
         "level": "AppKit / macOS"
+      }
+    ],
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "签发成功后提示，确认才定位根证书，关闭不定位，不自动安装证书。",
+      "open": [],
+      "proof": {
+        "SSL5.2": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "fde13b0aec5d8e5996d2f4dbe2f2be82f92fd541",
+          "quote": "确认后 Finder AX 选中外部根证书，没有安装根证书"
+        },
+        "SSL5.1": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "4246bd4f0d22bf24e5bc1e266e80f0df4a8b24d4",
+          "quote": "失败重试成功后旧错误消失，关闭成功提示，没有自动安装"
+        }
       }
     }
   }

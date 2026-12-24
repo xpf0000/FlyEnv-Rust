@@ -49,7 +49,7 @@
       },
       "post": {
         "result": "APPROVED",
-        "reviewer": "post-ohmyrust-independent"
+        "reviewer": "/root/post"
       }
     },
     "findings": [

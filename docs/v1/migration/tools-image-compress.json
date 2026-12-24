@@ -334,7 +334,8 @@
       "post": "docs/v1/reviews/tools-image-compress-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tools-image-compress/README.md"
+      "docs/v1/evidence/macos/tools-image-compress/README.md",
+      "docs/v1/evidence/macos/tomcat-native-impact.md"
     ],
     "platformRuns": {
       "macos": {
@@ -345,11 +346,11 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/post",
         "result": "APPROVED"
       }
     },
@@ -359,6 +360,28 @@
         "status": "RESOLVED",
         "resolution": "五种预览、双向统计和原生导出"
       }
-    ]
+    ],
+    "assertions": {
+      "IMG-FILE-03": "PASSED",
+      "IMG-UI-02": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "选择图片后展示处理结果，下载当前预览时由保存面板选目标，取消不导出，保存成功后定位文件。",
+      "open": [],
+      "proof": {
+        "IMG-FILE-03": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "c37c3a339f2d0b37d7fa9b3b0f4924d2ef850bb7",
+          "quote": "按预览标识导出 JPEG、PNG、WebP、AVIF、GIF、TIFF、HEIF，重开解码为目标宽度"
+        },
+        "IMG-UI-02": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "c37c3a339f2d0b37d7fa9b3b0f4924d2ef850bb7",
+          "quote": "初轮面板阻塞由后续 AppKit 复验覆盖，取消 Open、确认 Open、取消 Save、确认 Save，输出宽 32"
+        }
+      }
+    }
   }
 ]

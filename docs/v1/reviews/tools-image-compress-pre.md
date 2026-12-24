@@ -49,3 +49,11 @@
 ### IMG-UI-07 同目录另存
 
 /root/pre 独立核查原版 c39c72df 的 Image/index.ts 与 ImageCompressTask.ts。原版按公共目录拼接路径，同名时 Sharp 可能拒绝同路径输入输出，缓冲分支还可能覆盖原图。采用 ADAPT，关闭覆盖且唯一目标为自身时生成副本，保留其他目标冲突保护。
+
+## Tomcat 宿主注册的 L2 影响 · image-compress.preview
+
+/root/review 核对 src/render/components/Tools/ImageCompress/BasePreview.vue。BasePreview、CompressPreview、EffectsPreview → Preview.tsx → Controller.ts 的 choose_image_compress_paths(false)、choose_save_path、imageCompressExport、show_image_compress_output。只查预览，不扩展到批量。
+
+历史对照见 docs/v1/evidence/macos/tools-image-compress/README.md。L14、L34、L41 c37c3a33 后续复测覆盖 L8 初次阻塞，真实面板 Open/Save 取消及提交，七种格式导出解码见 Rust 文件断言。原版 ImageCompress/setup.ts:244 按 MIME 命名，起点按后端格式和 previewId 导出。不能推断取消时 Finder 负事件已有观察。
+
+PARITY {"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","platform":"macos","start":"75bc79e825d7acd012b64262f401c29daf0287f3","dirty":{".agents/skills/flyenv-migration/SKILL.md":"68c475b75736379e714f9d5adbc5e3974583dca899ec28f3a61a000016c89b44","AGENTS.md":"1f695f931ff4e6892a3ada3735d53a4a44e310822ef2c04e6c617714ef4bb65f","FlyEnv-Rust-单模块迁移-Goal任务书.md":"7f608dbc082bae5b7bf7e9e287700578f32198202d29d42d05c868c7aaaecaf2","FlyEnv-Rust-Bidirectional-Parity-Goal.md":"b8ed6bd8cdcd33c39fb446d01e5e707a06adf84a83fbfd965d1256a0a83ac315"},"target":"tool.ImageCompress","behavior":"image-compress.preview","reviewer":"/root/review","source":"src/render/components/Tools/ImageCompress/BasePreview.vue","categories":["UI","FILESYSTEM","FAILURE"],"expected":"选择图片后展示处理结果，下载当前预览时由保存面板选目标，取消不导出，保存成功后定位文件。","scope":"BasePreview、CompressPreview、EffectsPreview → Preview.tsx → Controller.ts 的 choose_image_compress_paths(false)、choose_save_path、imageCompressExport、show_image_compress_output。只查预览，不扩展到批量。","forward":"IMG-FILE-03","reverse":"IMG-UI-02"}

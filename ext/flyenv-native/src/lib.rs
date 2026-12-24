@@ -1,5 +1,6 @@
 mod base64_file;
 mod highlight;
+mod tomcat;
 #[cfg(target_os = "macos")]
 mod http_serve_drop;
 use flyenv_application::AppContext;
@@ -664,6 +665,7 @@ impl FlyEnv {
 #[native_module("flyenv-native")]
 fn native(registry: &mut Registry) {
     registry.setup(highlight::register).module::<FlyEnv>();
+    registry.module::<tomcat::TomcatPanel>();
     #[cfg(target_os = "macos")]
     registry.register::<http_serve_drop::HttpServeDrop>();
 }

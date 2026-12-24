@@ -117,6 +117,7 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     let initial = call(&app, "tomcat.ext.sites", json!({}));
     let change = |action: &str, catalog: &Value, item: &Value| json!({"revision":catalog["revision"],"site":item,"action":action});
     let save = "tomcat.ext.saveSite";
+    assert_eq!(initial["otherNames"], json!(["other.test"]));
     assert_eq!(initial["items"].as_array().unwrap().len(), 1);
     assert_eq!(
         app.request(save, &change("add", &initial, &site).to_string())
@@ -132,6 +133,7 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     fs::write(&registry, serde_json::to_vec(&rows).unwrap()).unwrap();
     let initial = call(&app, "tomcat.ext.sites", json!({}));
     let added = call(&app, save, change("add", &initial, &site));
+    assert_eq!(added["otherNames"], json!(["other.test"]));
     assert_eq!(added["items"].as_array().unwrap().len(), 2);
     assert!(
         app.request(save, &change("del", &initial, &site).to_string())
@@ -293,6 +295,32 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     let log = call(&app, "tomcat.logs", json!({"kind":"site:2:alpha.test"}));
     assert!(log["path"].as_str().unwrap().contains("/site-logs/2/"));
     assert!(log["text"].as_str().unwrap().contains("/war/index.jsp"));
+    let path = PathBuf::from(log["path"].as_str().unwrap());
+    let future = path.with_file_name("alpha.test-tomcat_access_log.9998-12-31.log");
+    fs::write(&future, b"next day").unwrap();
+    fs::write(
+        path.with_file_name("alpha.test-tomcat_access_log.9999-02-29.log"),
+        b"invalid date",
+    )
+    .unwrap();
+    let rotated = call(
+        &app,
+        "tomcat.logs",
+        json!({"kind":"site:2:alpha.test","cursor":log["cursor"]}),
+    );
+    assert_eq!(rotated["reset"], true);
+    assert_eq!(rotated["text"], "next day");
+    let clear = |cursor: &Value| {
+        app.request(
+            "tomcat.logClear",
+            &json!({"kind":"site:2:alpha.test","expectedId":cursor["id"]}).to_string(),
+        )
+    };
+    assert!(clear(&log["cursor"]).is_err());
+    assert_eq!(fs::read(&future).unwrap(), b"next day");
+    clear(&rotated["cursor"]).unwrap();
+    assert!(fs::read(&future).unwrap().is_empty());
+    assert!(fs::read_to_string(path).unwrap().contains("/war/index.jsp"));
     let position = json!({"revision":edited["revision"],"id":1,"index":0,"isTop":true});
     let sorted = call(&app, "tomcat.ext.positionSite", position.clone());
     assert_eq!(sorted["items"][0]["id"], 1);

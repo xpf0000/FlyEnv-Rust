@@ -73,6 +73,7 @@ export interface Catalog {
   restart: Restart | null
   revision: string
   items: Site[]
+  otherNames: string[]
   warning: string | null
 }
 export interface Change {

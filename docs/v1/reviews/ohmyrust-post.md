@@ -225,7 +225,9 @@ PARITY tool.rsa-key-generator tool.rsa-key-generator.R5 post-ohmyrust-independen
 
 PARITY tool.rsa-key-generator tool.rsa-key-generator.R6 post-ohmyrust-independent APPROVED 31fe182ff78ed6005c56395041f16b529281b3650d5368a2a17d7ea77a709883
 
-PARITY tool.JsonParse tools.json-converter post-ohmyrust-independent APPROVED 20e93bdcaa73d872dc94d1d1967006fe1a890ea447224a5165dd7a1888f3ae49
+历史摘要保留于此，原审查归 post-ohmyrust-independent。
+
+`PARITY tool.JsonParse tools.json-converter post-ohmyrust-independent APPROVED 20e93bdcaa73d872dc94d1d1967006fe1a890ea447224a5165dd7a1888f3ae49`
 
 PARITY module.neo4j NEO1 post-ohmyrust-independent APPROVED 20cf7892d9a2c632d3ff12cc28b30b595455d282006da9083c5e2e87e919d55e
 
@@ -272,3 +274,9 @@ post-ohmyrust-independent 复核 Caddy、ClickHouse、Mailpit、MinIO、Neo4j、
 ### caddy.consumers · Tomcat 站点保存后的 Hosts 预览
 
 2026-12-24，/root/post（tomcat-independent-post）独立复核 12839597 后的共享文件差异。原 reviewer 字段保留历史归属，本次影响判断由本段复核人负责。仅 src/modules/Hosts/Module.tsx 触及本项摘要，替回起点字节可重现旧摘要。新增 preview 只传给 Tomcat 分支，SystemHosts 的可选回调只对该分支启用。PHP 初始选择、保存条件、首站启动和 Caddy 实例未变。uisite7 的五段实窗通过，含从 Tomcat 切回 PHP 打开并取消新增后站点记录不变。复核 adb6b1d7、e857368d 的引用与原文，保留首站 HTTP、组控和按 ID 隔离日志结论。本轮未重跑 Caddy 或写入系统 hosts。
+
+## Tomcat 面板注册的 L2 增量复核
+
+/root/post 对 tools.json-converter 的本次影响复核为 APPROVED。逐份比较 75bc79e8 的登记实现，只有 ext/flyenv-native/src/lib.rs 添加 mod tomcat 及同宿主 TomcatPanel 注册。原 FlyEnv 的 import_json_converter、export_json_converter 与 7aff9358 的方法体相同，JsonConverter.tsx 的调用和按标签保存草稿逻辑未变。沿用[既有双向观察](../evidence/macos/ohmyrust.md)中 800 窗口排序、格式化、压缩、标签切换、取消后两份草稿保留。本轮未重跑 JsonParse，不扩大到原 Finder 超时和分栏重开。原 post-ohmyrust-independent 仅负责历史审查。
+
+PARITY tool.JsonParse tools.json-converter /root/post APPROVED 59f53e60857947191711d4c21a402088b5c4895b12dc317d7d4062f1ff2eb602

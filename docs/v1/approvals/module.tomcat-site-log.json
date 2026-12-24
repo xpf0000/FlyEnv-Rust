@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.site",
+  "scope": "Host/Tomcat 表单与列表、日志链接、证书、启动时同步及重启",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户在保留站点 ID 隔离、原版无日期路径与实际轮转文件二选一时的答复，仅授权访问日志读取目标",
+  "decision": "MODIFY",
+  "statement": "读取该站点最新的实际访问日志"
+}

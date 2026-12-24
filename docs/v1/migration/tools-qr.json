@@ -245,7 +245,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
@@ -260,7 +260,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/tools-qr/README.md"
+      "docs/v1/evidence/macos/tools-qr/README.md",
+      "docs/v1/evidence/macos/tomcat-native-impact.md"
     ],
     "platformRuns": {
       "macos": {
@@ -295,6 +296,24 @@
         "name": "受管根失败无写及重试新建目录",
         "result": "PASSED"
       }
-    ]
+    ],
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "二维码生成器建议 qr-code.png，取消不写，保存当前工具二维码 PNG 后定位。",
+      "open": [],
+      "proof": {
+        "QR4.2": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "85beec632e4cf53fb80230cca7c0fa51ee0bf67a",
+          "quote": "工具默认名 qr-code.png，PNG 为 1024²，Vision 解码飞行测试-123"
+        },
+        "QR4.5": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "85beec632e4cf53fb80230cca7c0fa51ee0bf67a",
+          "quote": "受管目录拒写，没有 qr-code.png，系统新建目录后重试成功并解码"
+        }
+      }
+    }
   }
 ]

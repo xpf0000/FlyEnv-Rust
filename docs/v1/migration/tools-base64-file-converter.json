@@ -260,7 +260,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
@@ -275,7 +275,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/base64-file-converter/README.md"
+      "docs/v1/evidence/macos/base64-file-converter/README.md",
+      "docs/v1/evidence/macos/tomcat-native-impact.md"
     ],
     "platformRuns": {
       "macos": {
@@ -299,6 +300,44 @@
         "result": "PASSED",
         "level": "AppKit + OS",
         "check": "受管路径报错，目标旧字节不变，恢复可操作。"
+      }
+    },
+    "assertions": [
+      {
+        "id": "B64F4.1",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "octet-stream 原字节保存、Finder 定位。"
+      },
+      {
+        "id": "B64F4.2",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "取消面板无产物，取消替换保留旧值，确认替换带空白裸串只写 a。"
+      },
+      {
+        "id": "B64F4.3",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "受管路径报错，目标旧字节不变，恢复可操作。"
+      }
+    ],
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "保存有效 Base64 时由面板选择路径，取消不写，写成后在 Finder 定位结果。",
+      "open": [],
+      "proof": {
+        "B64F4.1": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "16927b2a5f19a569d63e2ce2caa245e7081f6f19",
+          "quote": "52634 提交 data URL，磁盘读回 00 ff fe 80，Finder 选中结果"
+        },
+        "B64F4.3": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "16927b2a5f19a569d63e2ce2caa245e7081f6f19",
+          "quote": "52806 受管根拒绝替换，原 protected 文件保留"
+        }
       }
     }
   },
@@ -334,7 +373,7 @@
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "/root/pre",
+        "reviewer": "/root/review",
         "result": "APPROVED"
       },
       "post": {
@@ -349,7 +388,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/base64-file-converter/README.md"
+      "docs/v1/evidence/macos/base64-file-converter/README.md",
+      "docs/v1/evidence/macos/tomcat-native-impact.md"
     ],
     "platformRuns": {
       "macos": {
@@ -373,6 +413,44 @@
         "result": "PASSED",
         "level": "Node + Rust",
         "check": "迟到、读错、取消和退出隔离，目录拒读，未知类型兜底。"
+      }
+    },
+    "assertions": [
+      {
+        "id": "B64F5.1",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "选择二进制和取消后保持完整 URL。"
+      },
+      {
+        "id": "B64F5.2",
+        "result": "PASSED",
+        "level": "AppKit + OS",
+        "check": "多文件首项、中文及特殊字符、缺失路径保留、重试空文件。"
+      },
+      {
+        "id": "B64F5.3",
+        "result": "PASSED",
+        "level": "Node + Rust",
+        "check": "迟到、读错、取消和退出隔离，目录拒读，未知类型兜底。"
+      }
+    ],
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "选择或拖入文件只读取首项并展示完整 data URL，取消选择保持原结果。",
+      "open": [],
+      "proof": {
+        "B64F5.1": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "16927b2a5f19a569d63e2ce2caa245e7081f6f19",
+          "quote": "52457 选择 FlyEnv-Input.bin 得 data:application/octet-stream;base64,AP/+gA==，再取消结果未变"
+        },
+        "B64F5.2": {
+          "artifact": "docs/v1/evidence/macos/tomcat-native-impact.md",
+          "revision": "ec40b12da2715a12be4e4b0e0dfaad7071b78974",
+          "quote": "52247 拖入多文件读取首项，缺失路径保留原结果，重试空文件"
+        }
       }
     }
   },

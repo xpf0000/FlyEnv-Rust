@@ -12,6 +12,8 @@ pub struct Catalog {
     pub restart: Option<Restart>,
     pub revision: String,
     pub items: Vec<Site>,
+    #[serde(default, rename = "otherNames")]
+    pub other_names: Vec<String>,
     pub warning: Option<String>,
 }
 
