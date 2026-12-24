@@ -1,7 +1,7 @@
 import { signal } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import { fail } from "../../core/Notification"
+import { fail, messageError } from "../../core/Notification"
 import { lazyModule } from "../../core/Module/LazyService"
 import { Index } from "./Index"
 import type { LinkTarget, Operations, ServedDirectory } from "./Wire"
@@ -87,10 +87,15 @@ export function createHttpServeModule(native: HttpServeNative) {
         start={path => void change(path, "start")} stop={path => void change(path, "stop")}
         remove={path => void change(path, "remove")}
         openDirectory={path => void native.openDirectory(path).catch(fail)}
-        loadQr={target => client.specific("qr", target)} saveQr={async target => {
-          // Prepare before showing the panel. Native save rechecks ownership after selection.
-          await client.specific("qr", { ...target, export: true })
-          await native.saveQr(target)
+        loadQr={target => client.specific("qr", target)}
+        saveQr={async target => {
+          try {
+            // Prepare before showing the panel. Native save rechecks ownership after selection.
+            await client.specific("qr", { ...target, export: true })
+            await native.saveQr(target)
+          } catch (error) {
+            if (current()) messageError(error)
+          }
         }} />,
     }
   })
