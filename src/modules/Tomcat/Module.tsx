@@ -15,6 +15,7 @@ import { managedArchiveSource } from "../../components/VersionManager/ManagedArc
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { lazyService } from "../../core/Module/LazyService"
+import { ownedServiceControls } from "../../core/Module/OwnedServiceControls"
 import { serviceTargets } from "../../core/Module/StartupTargets"
 import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
@@ -134,16 +135,12 @@ export function createTomcatModule(sessions: TerminalSessions) {
       if (result && current()) navigation.scanned(list.selected())
       return result
     }
+    const controls = ownedServiceControls(list, scan)
     return {
       page: () => <ModulePage id="tomcat-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
-      service: {
-        running: list.running,
-        disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
-        disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
-        toggle: list.toggleService,
-      },
+      service: controls.service,
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      groupControl: list.groupControl,
+      groupControl: controls.groupControl,
       startupTargets: async () => (await serviceTargets(list, scan, { switchVersion: true })()).map(target => ({
         ...target,
         async run(action: "start" | "stop", interactive: boolean) {
@@ -156,8 +153,8 @@ export function createTomcatModule(sessions: TerminalSessions) {
           await target.run(action, interactive)
         },
       })),
-      monitor: list.serviceInUse,
-      inUse: () => list.serviceInUse() || server.busy() || web.busy() || source.active() || source.busy() ||
+      monitor: controls.monitor,
+      inUse: () => controls.monitor() || server.busy() || web.busy() || source.active() || source.busy() ||
         operations.pending() || sessions.owns("tomcat"),
       dirty: () => server.dirty() || web.dirty(),
       tick: () => { void list.refreshStatus() },

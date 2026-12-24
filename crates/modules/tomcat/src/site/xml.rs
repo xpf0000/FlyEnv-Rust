@@ -73,7 +73,10 @@ fn host(site: &Site, previous: Option<Node<'_, '_>>, text: &str, logs: &Path) ->
                         return Err(invalid("User-managed Tomcat RewriteValve"));
                     }
                 }
-                if child.attribute("className") == Some(ACCESS) {
+                if let Some(class) = child
+                    .attribute_node("className")
+                    .filter(|attr| attr.value() == ACCESS)
+                {
                     access = true;
                     if managed(child) {
                         // Redirect only the owned log directory. Preserve user formatting,
@@ -85,7 +88,7 @@ fn host(site: &Site, previous: Option<Node<'_, '_>>, text: &str, logs: &Path) ->
                             result.push_str(&directory);
                             result.push_str(&text[value.end..span.end]);
                         } else {
-                            let at = child.attribute_node("className").unwrap().range().start;
+                            let at = class.range().start;
                             result.push_str(&text[span.start..at]);
                             result.push_str(&format!(r#"directory="{directory}" "#));
                             result.push_str(&text[at..span.end]);

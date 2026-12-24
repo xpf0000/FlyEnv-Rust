@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.discovery",
+  "scope": "冷扫、刷新、共存版本、路径与缓存失效",
+  "approvedBy": "user",
+  "source": "2026-12-24 说明原版 startup.sh 列表记录与 catalina.sh run 实际启动的历史原因后，用户针对是否把旧版 startup.sh 首选项及备注转换为同一安装的 catalina.sh 的答复。范围仅限该记录兼容决定。",
+  "decision": "MODIFY",
+  "statement": "不转换旧记录，需要重新选择版本"
+}

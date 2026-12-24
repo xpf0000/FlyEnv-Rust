@@ -1,7 +1,9 @@
 //! FlyEnv macOS feed and the Apache Tomcat tarball layout.
+mod catalog;
 use super::*;
 use flyenv_core::download::{InstallContext, Progress, github_release, managed_zip};
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
+use flyenv_platform::version_cache::Fingerprint;
 use flyenv_shared::{
     Error,
     archive::{Format, unpack_cancellable},
@@ -10,17 +12,21 @@ use flyenv_shared::{
 pub(super) type Packages = managed_zip::Packages<ApacheTomcat>;
 
 #[derive(Default)]
-pub(super) struct ApacheTomcat;
+pub(super) struct ApacheTomcat {
+    // Retry bypasses the same rejected legacy file, never a user replacement.
+    rejected: Mutex<BTreeMap<String, Fingerprint>>,
+    seeded: Mutex<Option<Fingerprint>>,
+}
 
 // The original archive belongs to the Electron profile. Seed a private copy
 // so corrupt-cache eviction, cancellation and publication never mutate it.
 fn seed_legacy_cache(
+    publisher: &ApacheTomcat,
     ctx: &InstallContext,
     version: &str,
     cache: &Path,
     archive: &Path,
 ) -> Result<()> {
-    use flyenv_platform::version_cache::Fingerprint;
     use std::io::{Read, Write};
     let Some(profile) = cache.ancestors().nth(2) else {
         return Ok(());
@@ -42,6 +48,9 @@ fn seed_legacy_cache(
     else {
         return Ok(());
     };
+    if lock(&publisher.rejected)?.get(version) == Some(&before) {
+        return Ok(());
+    }
     let staging = archive
         .parent()
         .ok_or_else(|| Error::new("ownership", archive.display()))?;
@@ -68,10 +77,10 @@ fn seed_legacy_cache(
     {
         return Err(Error::new("ownership", "Tomcat cache changed"));
     }
-    if let Err(err) = copy.persist_noclobber(&target)
-        && err.error.kind() != std::io::ErrorKind::AlreadyExists
-    {
-        return Err(err.error.into());
+    match copy.persist_noclobber(&target) {
+        Ok(_) => *lock(&publisher.seeded)? = Some(before),
+        Err(err) if err.error.kind() == std::io::ErrorKind::AlreadyExists => (),
+        Err(err) => return Err(err.error.into()),
     }
     Ok(())
 }
@@ -91,23 +100,33 @@ impl managed_zip::Publisher for ApacheTomcat {
         )
     }
     fn catalog(cache: &Path) -> Result<Vec<String>> {
-        match github_release::catalog_for(cache, Self::BIN, Self::url) {
+        match catalog::load(cache) {
             Err(error) if matches!(error.code, "network" | "catalog") => Ok(Vec::new()),
             result => result,
         }
     }
-    fn download_archive(
+    fn seed_cache(
+        &self,
         ctx: &InstallContext,
         version: &str,
         cache: &Path,
         archive: &Path,
-    ) -> Option<Result<String>> {
-        // An unreadable legacy cache is a miss. Use the normal validator and
-        // single download retry for all releases, including the imported copy.
-        seed_legacy_cache(ctx, version, cache, archive)
-            .and_then(|()| ctx.ensure_active())
-            .err()
-            .map(Err)
+    ) -> Result<()> {
+        *lock(&self.seeded)? = None;
+        seed_legacy_cache(self, ctx, version, cache, archive)?;
+        ctx.ensure_active()
+    }
+    fn retry_invalid_cache(&self, version: &str, error: &Error) -> bool {
+        if error.code != "incomplete" {
+            return true;
+        }
+        if let Ok(mut seeded) = lock(&self.seeded)
+            && let Some(id) = seeded.take()
+            && let Ok(mut rejected) = lock(&self.rejected)
+        {
+            rejected.insert(version.into(), id);
+        }
+        false
     }
     fn flyenv_dirs(version: &str) -> Vec<PathBuf> {
         vec![format!("static-tomcat-{version}").into()]
@@ -119,11 +138,22 @@ impl managed_zip::Publisher for ApacheTomcat {
         ctx: &InstallContext,
         archive: &Path,
         staging: &tempfile::TempDir,
-        _: &str,
+        version: &str,
     ) -> Result<tempfile::TempDir> {
-        unpack_cancellable(archive, staging, Self::ARCHIVE.0, 512 * 1024 * 1024, || {
-            ctx.ensure_active()
-        })
+        let tree =
+            unpack_cancellable(archive, staging, Self::ARCHIVE.0, 512 * 1024 * 1024, || {
+                ctx.ensure_active()
+            })?;
+        let root = Self::root(tree.path(), version);
+        for file in discovery::INSTALLATION_FILES {
+            if !root.join(file).is_file() {
+                return Err(Error::new(
+                    "incomplete",
+                    format!("Missing Tomcat file: {file}"),
+                ));
+            }
+        }
+        Ok(tree)
     }
     fn verify(ctx: &InstallContext, root: &Path, _: &str) -> Result<()> {
         for file in discovery::INSTALLATION_FILES {
@@ -226,4 +256,43 @@ mod tests {
             [PathBuf::from("static-tomcat-9.0.120")]
         );
     }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn downloaded_tarball_missing_launcher_never_reaches_publish() -> Result<()> {
+    use flyenv_core::download::Transfer;
+    use managed_zip::Publisher;
+    use std::{fs, process::Command, sync::mpsc, time::Duration};
+
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let release = "apache-tomcat-10.1.63";
+    fs::create_dir_all(root.join(release).join("bin"))?;
+    fs::write(root.join(release).join("bin/README"), "incomplete")?;
+    let tar = Command::new("/usr/bin/tar")
+        .current_dir(&root)
+        .env("COPYFILE_DISABLE", "1")
+        .args(["-czf", "-", release])
+        .output()?;
+    assert!(tar.status.success());
+    let transfer = Arc::new(Transfer::default());
+    let destination = root.join("tomcat-10.1.63");
+    let (send, recv) = mpsc::channel();
+    transfer.start("10.1.63", &destination, move |ctx| {
+        let staging = ctx.staging()?;
+        let archive = staging.path().join("download.tar.gz");
+        fs::write(&archive, tar.stdout)?;
+        ctx.installing()?;
+        let error = ApacheTomcat::extract(ctx, &archive, &staging, "10.1.63").unwrap_err();
+        send.send(error.code).unwrap();
+        Err(error)
+    })?;
+    assert_eq!(
+        recv.recv_timeout(Duration::from_secs(5)).unwrap(),
+        "incomplete"
+    );
+    transfer.shutdown(Duration::from_secs(3))?;
+    assert!(!destination.exists());
+    Ok(())
 }

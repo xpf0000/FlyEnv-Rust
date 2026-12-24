@@ -16,4 +16,10 @@
 
 tomcat.base 的映射与中断问题已解决，APPROVED。结论限本项，不计为安装迁移、运行时全部故障或整目标通过。
 
-PARITY module.tomcat tomcat.base tomcat-independent-post APPROVED bc58a8179fc32a7044a6e8c48b52d392ede6877ee7b433d93fc07b94d80b6bb4
+PARITY module.tomcat tomcat.base tomcat-independent-post APPROVED 05d2fa552a534f3dae59480163ae817563a39307d064d394d796cb18d0faeee6
+
+### 2026-12-24 · 服务监测接入的影响复核
+
+tomcat-independent-post（/root/post）复核 cc14ae39 后的 Module.tsx。ownedServiceControls 接管侧栏、组控及状态监测，过渡中拒绝组控，停止超时后仍能从侧栏发起停止。Tomcat 工具栏 BasePath、bin 绑定、选择器、凭据和按主版本取默认目录均未改。入口仍使用相同的 scan 与 refreshStatus 初始化及自有启动组目标。服务端取消 HEAD，显式重试停止时重新核验 PID，无新目录写入逻辑。noheadT 的外部目录与 TLS 用例通过，同轮双版本访问日志刷新等待失败，改为停机后核对的 nohead2 单例通过。既有 picker2 与 baseT 的目录结论仍适用。本项 APPROVED，原摘要前缀 bc58a8179fc3，已按门禁刷新唯一签名。未重跑业务，未签收服务过渡或静态安装。
+
+2026-12-24，tomcat-independent-post 复核 documents.rs 的 access_log_date。仅 site: 分支调用，四位年份和两位日期解析失败时返回 false，月份与闰年规则未改。目录凭据、初始化及 bin 映射未变，沿用 picker2 和 baseT。本项续签，前次摘要前缀 9856f7311c29，未重跑业务。

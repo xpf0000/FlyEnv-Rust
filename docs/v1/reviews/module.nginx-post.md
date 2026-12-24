@@ -190,7 +190,7 @@ post-nginx-independent 核对原版 Base.installSoft、Nginx._installSoftHandle�
 - nginx.goal.cache-retry。cache-extra2 覆盖五种失败。替换缓存或把父目录改为外链时抓取计数为零，外部文件不变。回环响应声明 1024 字节只返回 partial，生产流写入器报 network，无半包。新包无效与坏缓存重取后仍无效均只抓取一次，完整归档保留，暂存回收。cache-green 实测截断重取。沿用本地权限、取消及身份保护，不把本地失败当作损坏。
 - nginx.goal.install。cache-green 实际传输 16384 字节后取消，重试下载 1825696 字节，重扫、启动及 HTTP 成功。结合 held、static7 及完整命令记录核实取消重试和两版程序。原版缓存解包成功后不再核实程序，Rust 保留发布保护。cache-extra2 对合法但缺程序包误期望 io，按 shared/error.rs 映射修正后 cache-extra3 实测 missing，未发布，缓存原文不变。
 
-PARITY module.nginx nginx.goal.cache-retry post-nginx-independent APPROVED 3012427bfa80d194a5bad6c8ade33a18f7e452cd09fe7c1eed4833b86406fefd
+PARITY module.nginx nginx.goal.cache-retry post-nginx-independent APPROVED 03716247dd3f482d8a72db916e43c04507db98dc1f3ee26b4f09c9da8071b7a2
 
 PARITY module.nginx nginx.goal.install post-nginx-independent APPROVED a25df0ecbc7e056222f529610b4d4ac60e47b6034e02cddc8c47b18c59491892
 

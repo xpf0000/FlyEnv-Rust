@@ -30,7 +30,8 @@
       "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-readiness.md"
     ],
     "platformRuns": {
       "macos": {
@@ -40,9 +41,9 @@
       }
     },
     "parity": {
-      "actual": "前台 JVM、私有快照和回环 HTTP/HTTPS，失败恢复旧实例",
+      "actual": "前台 JVM、私有快照和回环 HTTP/HTTPS，失败恢复旧实例。启动校验进程组和回环监听，不发 HEAD。停机超时继续监测",
       "open": [
-        "启动成功条件与起点监听、收据和配置保护差异，意外退出提示、重复点击和停止过渡"
+        "重复点击、停机超时重试、意外退出提示语义和单项后审"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -149,12 +150,13 @@
       "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-discovery.md"
     ],
     "parity": {
-      "actual": "PATH 两版本与受管目录首选，真实 Java 类探测",
+      "actual": "PATH 两版本与受管目录首选，真实 Java 类探测。旧 startup.sh 不转首选及备注，真实子进程验证缓存失效",
       "open": [
-        "startup.sh 与 catalina.sh 的旧选择身份、登录 PATH、无有效行、跨进程缓存计数"
+        "登录 PATH、失效选择回退、无有效行及单项后审"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
@@ -195,7 +197,9 @@
     "implementation": [
       "crates/modules/tomcat/src/packages.rs",
       "crates/modules/tomcat/src/discovery.rs",
-      "src/modules/Tomcat/Module.tsx"
+      "src/modules/Tomcat/Module.tsx",
+      "crates/modules/tomcat/src/packages/catalog.rs",
+      "crates/core/src/download/managed_zip.rs"
     ],
     "depends": [
       "静态列表、安装、取消、卸载与刷新"
@@ -210,12 +214,13 @@
       "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-static.md"
     ],
     "parity": {
-      "actual": "实际目录、下载、跨页和确认卸载",
+      "actual": "实际目录、下载、跨页和确认卸载。仅保留可信行，缺启动文件拒绝自动重下，手动重试通过",
       "open": [
-        "版本来源和缺 bin 的归档、旧目录删除、复制中取消及进度实窗"
+        "正式窗口下载进度、跨页回连、取消和单项后审"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",

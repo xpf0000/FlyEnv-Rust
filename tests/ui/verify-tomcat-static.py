@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--progress", action="store_true")
     args = parser.parse_args()
     version = args.version
     assert len(version.split(".")) == 3 and all(s.isdecimal() for s in version.split("."))
@@ -48,6 +49,16 @@ def main():
         with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
             steps(click("nav-tomcat") + click("tab-versions") + 'await app.waitFor("id:tab-static")\n'
                   + 'expect(app.count("id:tab-port")).toBe(0)\n' + action("Install") + shot("catalog"))
+            if args.progress:
+                positive = ('await app.waitUntil(()=>app.texts().some(t=>/[1-9][0-9]*(?:[.][0-9]+)? (KiB|MiB)/.test(t)),{timeout:35000})\n'
+                            'console.log("progress",app.texts().filter(t=>/KiB|MiB/.test(t)))\n')
+                steps(click(package) + action("Cancel") + positive + shot("downloading") + click("tab-service")
+                      + click("tab-versions") + action("Cancel") + positive + shot("reattached")
+                      + click(package) + action("Retry") + shot("cancelled"))
+                assert not binary.exists()
+                assert not list((root / "packages").glob(".transfer-*"))
+                print("PASS live download, return and cancel", version)
+                return
             steps(click(package) + click("tab-service") + click("tab-versions") + action("Uninstall") + shot("installed"))
             assert binary.is_file()
             output = subprocess.check_output([binary, "version"], env=env, text=True)

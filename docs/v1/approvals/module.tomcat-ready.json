@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.installed-foreground-jvm",
+  "scope": "服务行、切换、重启、停止、退出及 PID 维护",
+  "approvedBy": "user",
+  "source": "2026-12-24 说明 Rust 起点在 25 秒内核对进程归属及全部回环监听并发送 HEAD / 后，用户对启动成功判定的答复。",
+  "decision": "MODIFY",
+  "statement": "只保留归属和端口检查，去掉 HEAD 探测"
+}

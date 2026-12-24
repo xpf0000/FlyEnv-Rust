@@ -335,8 +335,9 @@ fn access_log_date(date: &str) -> bool {
     {
         return false;
     }
-    let year = date[..4].parse::<u16>().unwrap();
-    let day = date[8..].parse::<u8>().unwrap();
+    let (Ok(year), Ok(day)) = (date[..4].parse::<u16>(), date[8..].parse::<u8>()) else {
+        return false;
+    };
     let days = match &date[5..7] {
         "01" | "03" | "05" | "07" | "08" | "10" | "12" => 31,
         "04" | "06" | "09" | "11" => 30,

@@ -25,6 +25,7 @@ def main():
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--tray", action="store_true", help="Hide the main window and stop the selected JVM through its tray switch")
     parser.add_argument("--failure", action="store_true")
+    parser.add_argument("--transition", action="store_true")
     parser.add_argument("--config", action="store_true")
     args = parser.parse_args()
     out = args.screenshots_dir.resolve()
@@ -90,6 +91,40 @@ def main():
                     jsp = profile / "webapps/ROOT/index.jsp"
                     jsp.parent.mkdir()
                     jsp.write_text(f"Group <%= {9+i} %>")
+            if args.transition:
+                start = "service-start-" + keys[1]
+                stop = "service-stop-" + keys[1]
+                other = "service-start-" + keys[0]
+                busy = ('await app.waitUntil(()=>!app.enabled("id:switch-tomcat"))\n'
+                        f'expect(app.enabled("id:{other}")).toBe(false)\n')
+                def shot(name):
+                    return f'await app.screenshot({json.dumps(str(out / ("tomcat-" + name + ".png")))})\n'
+                step(press(start) + busy + f'expect(app.enabled("id:{start}")).toBe(false)\n'
+                     + f'await app.press("id:{start}")\n' + shot("starting")
+                     + f'await app.waitFor("id:{stop}",{{timeout:30000}})')
+                pid = check(1)
+                # Only pause the verified private JVM. Always resume it, even on assertion failure.
+                os.kill(pid, signal.SIGSTOP)
+                try:
+                    step(press(stop) + busy + f'expect(app.enabled("id:{stop}")).toBe(false)\n'
+                         + f'await app.press("id:{stop}")\n' + shot("stopping")
+                         + 'await app.waitUntil(()=>app.enabled("id:switch-tomcat"),{timeout:23000})\n'
+                         + 'await app.wait(1200)\n'
+                         + 'expect(String(app.accessibility("id:switch-tomcat")?.checked)).toBe("true")\n'
+                         + shot("stop-timeout") + press("switch-tomcat") + busy)
+                finally:
+                    os.kill(pid, signal.SIGCONT)
+                step(f'await app.waitUntil(()=>app.enabled("id:{start}") && '
+                     'String(app.accessibility("id:switch-tomcat")?.checked)==="false",{timeout:20000})')
+                stopped(1)
+                output = root / "profiles/tomcat10/logs/catalina.out"
+                assert output.read_text().count("Starting service [Catalina]") == 1
+                step(press(start) + f'await app.waitFor("id:{stop}",{{timeout:30000}})')
+                assert check(1) != pid
+                step(press(stop) + f'await app.waitFor("id:{start}",{{timeout:30000}})')
+                stopped(1)
+                print("PASS busy controls, slow stop, timeout ownership and explicit retry")
+                return
             if args.config:
                 start = "service-start-" + keys[1]
                 stop = "service-stop-" + keys[1]

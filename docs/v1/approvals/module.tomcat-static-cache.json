@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.static",
+  "scope": "静态列表、安装、取消、卸载与刷新",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户针对可解压却缺启动文件的 Tomcat 静态缓存，决定拒绝发布后不自动下载。",
+  "decision": "MODIFY",
+  "statement": "直接报错，等用户手动重试"
+}

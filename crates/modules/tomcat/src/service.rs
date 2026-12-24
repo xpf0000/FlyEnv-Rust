@@ -1,11 +1,10 @@
 use super::*;
-use flyenv_core::web_panel::{owned_connection, require_ipv4_listener};
+use flyenv_core::web_panel::require_ipv4_listener;
 use flyenv_module_api::service::{Phase, ServiceStatus};
 use flyenv_platform::{command::check_active, process::OwnedProcess};
 use flyenv_shared::Error;
 use std::{
     fs,
-    io::{BufRead, BufReader, Read, Write},
     net::{Ipv4Addr, TcpListener},
     os::unix::fs::symlink,
     process::Command,
@@ -77,13 +76,6 @@ impl Launch {
         for port in self.ports() {
             require_ipv4_listener(pid, port)?;
         }
-        let mut socket = owned_connection(pid, self.ports.http[0])?;
-        socket.write_all(b"HEAD / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
-        let mut status = String::new();
-        BufReader::new(socket.take(256)).read_line(&mut status)?;
-        if !status.starts_with("HTTP/1.") {
-            return Err(Error::new("ready", "Tomcat HTTP is not ready"));
-        }
         Ok(())
     }
 }
@@ -146,7 +138,11 @@ impl TomcatModule {
         {
             let mut owner = lock(&self.service)?;
             owner.check_before_stop(action)?;
-            if !owner.begin_graceful_stop()? {
+            #[cfg(target_os = "macos")]
+            let signalled = owner.retry_graceful_stop()?;
+            #[cfg(not(target_os = "macos"))]
+            let signalled = owner.begin_graceful_stop()?;
+            if !signalled {
                 owner.request_stop(|_| {
                     Err(Error::new("platform", "Tomcat requires Unix supervision"))
                 })?;

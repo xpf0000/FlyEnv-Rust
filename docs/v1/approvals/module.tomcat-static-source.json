@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.static",
+  "scope": "静态列表、安装、取消、卸载与刷新",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户针对版本接口的 Apache dlcdn 固定下载地址和三段数字版本限制，以及异常行如何影响列表的答复。",
+  "decision": "MODIFY",
+  "statement": "保留地址和版本限制，只跳过不合规的行"
+}

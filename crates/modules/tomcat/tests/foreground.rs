@@ -166,6 +166,22 @@ fn both_foreground_jvms_serve_their_private_jsp_and_reclaim_the_ports() {
         );
     }
     module.shutdown().unwrap();
+    // The default Valve buffers requests. Inspect the flushed log after stop.
+    for profile in &profiles {
+        let access = fs::read_dir(profile.join("logs"))
+            .unwrap()
+            .flatten()
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("localhost_access_log")
+            })
+            .map(|entry| fs::read_to_string(entry.path()).unwrap())
+            .collect::<String>();
+        assert!(access.contains("GET /index.jsp"), "{access}");
+        assert!(!access.contains("HEAD / "), "{access}");
+    }
     for port in ports {
         assert!(TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok());
     }

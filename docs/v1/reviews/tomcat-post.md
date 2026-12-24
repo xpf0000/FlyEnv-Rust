@@ -150,4 +150,10 @@ tomcat-independent-post（/root/post）核实[用户决定](../approvals/module.
 
 复核单页版本绑定及共享日志组件。读取失败时记录错误并禁用清空，轮询恢复后重读，同一错误不重复通知。沿用[双版本实测和回归](../evidence/macos/tomcat.md)及上文 documentsZh3、documentsEn4、logResume 的逐项复核。两版 JSP 后直接显示 Catalina，访问日志仍独立记录，缺失、轮转、Finder 定位、清空取消、旧游标和跨版本保护、权限失败与恢复均有对应证据。本轮未重跑，macOS 本项 VERIFIED。其他平台及整目标未签结。
 
-PARITY module.tomcat tomcat.catalina-log tomcat-independent-post APPROVED 79b120255b861b0b794c2bee634c198c914769dc87c8f95bd3db96ce2c2f643b
+PARITY module.tomcat tomcat.catalina-log tomcat-independent-post APPROVED 742778b25d816ea1791b319c32c2c082cb96b32272b85a3fc0cb453ec6f6b308
+
+### 2026-12-24 · 服务监测接入的影响复核
+
+tomcat-independent-post（/root/post）复核 cc14ae39 后的 Module.tsx。ownedServiceControls 接管侧栏、组控及状态监测，过渡中拒绝组控，停止超时后仍能从侧栏发起停止。服务监测与页面留存现包括 starting、stopping。VersionDocuments 的选中实例绑定、consoleLog 目标、工具组、错误恢复和确认清空均未改。按用户决定移除启动 HEAD 后，noheadT 中双版访问日志提前检查失败，nohead2 在停机后读到两版 GET 且无 HEAD。此处是访问日志补验，Catalina 单页仍沿用上文 documentsEn4、documentsZh3 和 logResume。本项 APPROVED，原摘要前缀 79b120255b86，已按门禁刷新唯一签名。未重跑业务，未签收服务过渡或静态安装。
+
+2026-12-24，tomcat-independent-post 复核 documents.rs 的 access_log_date。仅 site: 分支调用，四位年份和两位日期解析失败时返回 false，月份与闰年规则未改。console 标识仍指向 catalina.out，沿用 documentsZh3、documentsEn4 和 logResume。本项续签，前次摘要前缀 d40585ce42d6，未重跑业务。

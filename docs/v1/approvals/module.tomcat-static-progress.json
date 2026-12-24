@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.static",
+  "scope": "静态列表、安装、取消、卸载与刷新",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户针对静态版本表下载中按钮及字节数展示的答复。",
+  "decision": "MODIFY",
+  "statement": "沿用 Rust 共用控件，显示字节数并允许取消"
+}

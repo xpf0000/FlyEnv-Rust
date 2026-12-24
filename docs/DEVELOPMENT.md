@@ -241,3 +241,7 @@ Homebrew 更新和清理按[分层复测命令](v1/evidence/macos/homebrew-upgra
 ### Tomcat 的站点与发行包
 
 macOS 站点入口在 Site 的 Tomcat Projects。站点清单沿用 hosts/host.json 的修订校验和许可证，自动证书使用私有 CA。测试使用隔离应用根、可丢弃的 Apache 发行目录与 JDK。运行 `JAVA_HOME=$(/usr/libexec/java_home) FLYENV_TEST_TOMCAT="$TOMCAT10" cargo test --locked -p flyenv-application --test tomcat_sites -- --ignored`，再按[实窗记录](v1/evidence/macos/tomcat.md)验收 JSP、回环高端口、SNI、WAR 和 Rewrite。Homebrew 测试默认仅读目录。真实安装前单独核实依赖、交互确认和持久升级授权，测试后逐项核对新增项。勿对已有安装运行卸载测试。
+
+旧版 startup.sh 首选和备注不会转给 catalina.sh。每套安装的外部 CATALINA_BASE 需重新选定，原件保留。用 [导入、登录环境与重开用例](v1/evidence/macos/tomcat-discovery.md) 验证。启动成功要求 JVM 归属和全部回环监听通过，不再发 HEAD 请求。应用内容另用 JSP 验证。停机超时测试 `tests/ui/verify-tomcat-consumers.py --transition` 只暂停临时根和发行目录均已核对的 JVM，务必使用隔离安装。
+
+静态目录跳过无效地址和版本，保留 Apache dlcdn 三段版本。可解压但缺文件的缓存直接报错，手动重试时跳过同一旧文件。截断包的单次自动重下保持原样。[静态包用例](v1/evidence/macos/tomcat-static.md) 中手动重试和真实进度测试需要网络，复制中取消可离线运行。

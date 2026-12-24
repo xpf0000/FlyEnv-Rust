@@ -2193,6 +2193,7 @@ dependencies = [
  "qrcode",
  "roxmltree",
  "serde",
+ "serde_json",
  "tempfile",
 ]
 

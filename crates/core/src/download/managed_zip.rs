@@ -48,6 +48,18 @@ pub trait Publisher: Default + Send + Sync + 'static {
     const ARCHIVE: (Format, &'static str) = (Format::Zip, "zip");
     /// A bundled sample may have become user configuration since installation.
     const BUNDLED_CONFIG: Option<&'static str> = None;
+    fn seed_cache(
+        &self,
+        _ctx: &InstallContext,
+        _version: &str,
+        _cache: &Path,
+        _archive: &Path,
+    ) -> Result<()> {
+        Ok(())
+    }
+    fn retry_invalid_cache(&self, _version: &str, _error: &Error) -> bool {
+        true
+    }
     /// Releases whose original installer already verifies publisher metadata
     /// can own that specialized transfer and return its observed SHA-256.
     fn download_archive(
@@ -456,7 +468,7 @@ fn install_with<P: Publisher>(
     ctx: &InstallContext,
     version: &str,
     cache: &Path,
-    _publisher: &P,
+    publisher: &P,
     validate: impl Fn() -> Result<()>,
     fetch: impl FnOnce(&InstallContext, &Path) -> Result<()>,
 ) -> Result<()> {
@@ -481,6 +493,7 @@ fn install_with<P: Publisher>(
         P::verify(ctx, &root, version)?;
         Ok((tree, root))
     };
+    publisher.seed_cache(ctx, version, cache, &archive)?;
     let specialized = P::download_archive(ctx, version, cache, &archive);
     let mut hit = true;
     let (_tree, root) = if let Some(result) = specialized {
@@ -495,12 +508,15 @@ fn install_with<P: Publisher>(
                     hit = true;
                     prepared = Some(cached);
                 }
-                Err(_) => {
+                Err(error) => {
                     ctx.ensure_active()?;
                     validate()?;
                     fs::remove_file(&archive)?;
                     if directory_entry_matches(&cached, &source)? {
                         fs::remove_file(&cached)?;
+                    }
+                    if !publisher.retry_invalid_cache(version, &error) {
+                        return Err(error);
                     }
                 }
             }
