@@ -39,3 +39,13 @@
 ### 其他定向回归
 
 `/tmp/ft-node` 英文缺文件常用设置处保存按钮 y=719，未满足旧断言 y>725，首轮失败。保留 y>725 断言，修正留白后英文复跑通过，包括外改冲突、重读取消及确认、缺文件与空文件。此项只计英文。另查 `/tmp/ft-apache`，Timeout 120 改为 137、重复保存及恢复草稿通过。两项均不扩展上述续签范围。
+
+## 配置查找浮层增量后审 · d0655d2c
+
+独立 reviewer `/root/post`，macOS arm64。比较 `26d0367f..d0655d2c`，复核[实际入口与截图](../evidence/macos/file-tools.md)和主执行者提供的运行回执。固定原版 Conf/index.vue 与 setup.ts 在源码区创建 Monaco。按用户要求修复查找时行号偏移和正文不可见。旧实现把查找栏和编辑器作为同级布局项。此次把查找、替换放在编辑器与概览所在区域右上方，绝对定位，宽度不超过 420 pt 和容器宽度。查找框仍自动聚焦，上下查找、替换、全部替换、关闭和匹配数沿用原回调。未改快捷键、配置文件读写、默认草稿、日志页或独立应用日志。
+
+- `/tmp/find-before` 中打开查找后编辑器布局返回 null，旧断言无法读取 x，未测得可报告的位移数值。`/tmp/find-test` 初步通过，最终 `/tmp/ft-test` 两例通过。800×600 探针从常用设置切回源码，查找期间编辑器 x、y、宽、高不变，概览 x 不变，面板上边与编辑器对齐、右边与概览对齐。关闭后输入框消失，编辑器 x 与宽度不变。
+- `/tmp/find-ui` 三段正式入口通过。[Nginx](../evidence/macos/find-overlay/nginx.png) 按按钮查 worker，正文两处高亮，行号可见。[缩至 800×600](../evidence/macos/find-overlay/compact.png) 后仍显示两处匹配，关闭后切换到 [FrankenPHP](../evidence/macos/find-overlay/frankenphp.png)，⌘F 出现空查找框，替换按钮禁用。浮层可覆盖右上方少量正文及概览，未挤占编辑器宽度。`/tmp/find-commands` 的 Nginx 实窗经 ⌘⌥F 查到一处，全部替换后文本改变、匹配数归零。未计为保存到磁盘或其他平台实测。
+- 复核 `/tmp/ft-shared` 的 ConfigActionsReview、ConfigScrollbar，三次滑块底部距窗底均为 100 pt。复核 `/tmp/ft-ng` 的 NginxUpgrade，主副本、跨页草稿、明确保存、日志分离与成功提示通过。ApacheDefaults 另跑通过，不属于七份索引。逐份比较起点与最新回执，并从当前源文件复算命令及摘要。七份只更新 ConfigScrollbar（`08e713c753eddbfe19dd7a12aa9b203ddf51b23f10467a766adc7a8eefe372aa`），Nginx 另更新 NginxUpgrade（`0175a0099b5a2294029a89aac1b6db28e07ccb417bf8227f686788444e8c8d5b`），均退出 0。沿用上文一次公共实窗观测的适用范围。
+
+**同意本轮仅续签上述七个目标的 67 个 ID。** 将 `/tmp/find-after` 与上轮 68 项按 ID 求差，唯一剔除项为 `postgresql.service-profiles`，无新增。Caddy 3、ClickHouse 6、Mailpit 5、MinIO 3、Neo4j 6、RustFS 6、Nginx 38。仅 `nginx.goal.custom`、`nginx.goal.restore` 直接绑定 Conf/index.tsx，两项原观察中的导入、另存、取消、跨页草稿和显式保存未受布局影响。其余 65 项仅受回执文件摘要影响，含上轮直接引用日志文件的 `nginx.goal.read-log` 与 `nginx.goal.clear-log`。逐条复核七份索引和 67 项双向引文，未将旧图作为当前浮层的实测依据。

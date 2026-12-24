@@ -12,3 +12,11 @@ Rust 起点 8d23452e，代码 47e2f7cb。原版 c39c72df 的 src/render/componen
 - python3 -Bu tests/ui/verify-nginx-default.py 初次未响应确认，增加取消保留 173、确认恢复 120 后复跑通过。python3 -Bu tests/ui/verify-node-npmrc.py --lang en --screenshots-dir /tmp/ft-node-ui 首轮工具条位置偏高，修正留白后原位置断言与冲突保护通过。打包版、其他平台本次未跑。
 
 [独立后审和影响范围](../../reviews/file-tools-post.md)
+
+## 查找浮层修复 · d0655d2c
+
+起点 26d0367f。用户在 Nginx 配置页打开查找后，行号移至右侧，正文不可见。原版 Conf 的 Monaco 查找工具浮在编辑器上。NSH 显式 display flex 默认横排，旧查找栏与编辑器争用宽度。独立前审 /root/pre 核实该原因。按用户要求在共享配置编辑区域右上角绝对定位两行查找、替换控件，最大宽度 420 pt，受编辑区域宽度限制。保留日志工具条、快捷键、草稿和文件逻辑。
+
+- macOS arm64 隔离 App.tsx 英文浅色。[Nginx](find-overlay/nginx.png) 点击搜索并键入 worker，两次命中，正文和行号可见。[缩至 800×600](find-overlay/compact.png) 后关闭。进入 [FrankenPHP](find-overlay/frankenphp.png) 按 Cmd+F 也能打开浮层。
+- nsh test tests/ui/FileSearchRefresh.test.tsx --target macos 先在旧代码复现，查找期间拿不到编辑器布局。修复后两例通过。检查编辑器开关前后横坐标、宽度，打开时纵坐标、高度、缩略图位置和查找浮层右边缘。nsh test tests/ui/EditorCommands.test.tsx --target macos 通过，含 Nginx 查找、全部替换与计数。nsh check 和 python3 scripts/check-architecture.py 通过。
+- 复跑 ConfigActionsReview、ConfigScrollbar、NginxUpgrade 与 ApacheDefaults 通过。按上述同命令同输入原则复用公共滚动条结果。
