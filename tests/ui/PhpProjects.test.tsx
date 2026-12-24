@@ -54,5 +54,10 @@ for (const mode of ["en", "zh"]) {
     await app.press("id:project-runtime")
     await choices()
     await shot("-cli")
+    await app.keyboard.press("escape")
+    await app.keyboard.press("escape")
+    await app.scroll("id:project-scroll", 940)
+    await app.press("id:project-run-php-0")
+    await app.waitFor("id:php-terminal-dispatched")
   })
 }

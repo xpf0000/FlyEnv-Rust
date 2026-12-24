@@ -76,7 +76,7 @@ export function ProjectRow(p: {
     }
   }
   const run = (action: "start" | "stop" | "restart") =>
-    action === "start" && p.item.isSudo && p.page.presets
+    action === "start" && p.item.isSudo && (p.page.presets || p.page.interactiveSudo)
       ? terminal()
       : runs.runFromRow(id, action, p.item.path, () => notify("success"))
   const role = () => t(owned() ? "stop" : "start")

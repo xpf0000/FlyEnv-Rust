@@ -1,4 +1,4 @@
-import { mount, signal, View } from "nsh"
+import { mount, signal, Text, View } from "nsh"
 import { Window } from "nsh/desktop"
 import { Action } from "../../src/components/UI"
 import { applyAppearance } from "../../src/theme"
@@ -24,11 +24,17 @@ const items = cli.map(({ version, installDir, bin }, i) => ({
   comment: i ? "CLI worker" : "PHP site", binVersion: version, binPath: installDir, binBin: bin,
   runCommand: i ? "" : "php -S 127.0.0.1:8080", projectPort: i ? 3000 : 8080, additionalProjectPorts: i ? [] : [8081],
 }))
+const elevated = { ...items[0], isSudo: true }
 
 class Sample extends ModuleClient<Installation, Operations> {
   private started = false
-  override async specific<K extends keyof Operations>(name: K): Promise<Operations[K]["result"]> {
-    if (name === "projects") return { revision: "fixture", items, portInputs: [] }
+  readonly terminalDispatched = signal(false)
+  override async specific<K extends keyof Operations>(name: K, args: Operations[K]["args"]): Promise<Operations[K]["result"]> {
+    if (name === "projects") return { revision: "fixture", items: [elevated, items[1]], portInputs: [] }
+    if (name === "projectTerminal" && "id" in args && args.id === elevated.id && "revision" in args && args.revision === "fixture") {
+      this.terminalDispatched.set(true)
+      return true
+    }
     const item = items[0]
     if (name === "groupProjects") return [{ id: item.id, label: item.comment, path: item.path, port: item.projectPort }]
     if (name === "projectStart" || name === "projectStop") this.started = name === "projectStart"
@@ -43,9 +49,11 @@ class Sample extends ModuleClient<Installation, Operations> {
 function Probe() {
   const shown = signal(false)
   const title = () => t("php.projects")
+  const client = new Sample("php")
   const controller = projectWorkspace("php", () => true, {
     title, runtimeLabel: () => t("php.runtime"), openLicense: () => {},
-  }, { installations: () => cli, scan: async () => true, scanError: () => "" }, new Sample("php"))
+    interactiveSudo: true,
+  }, { installations: () => cli, scan: async () => true, scanError: () => "" }, client)
   const tabs = [
     { id: "projects", title, page: controller.page },
     { id: "service", title: () => t("service"), page: () => <View /> },
@@ -67,6 +75,7 @@ function Probe() {
       <Action id="en" label="English" onPress={() => void show(false)} />
       <Action id="zh" label="中文" onPress={() => void show(true)} />
     </If>
+    <If when={client.terminalDispatched()}><Text testID="php-terminal-dispatched">Terminal dispatch recorded</Text></If>
     <If when={shown()}>
       <View class="flex-1 pr-[22px] pb-5 pt-5 gap-5" style={{ paddingLeft: locale() === "en" ? 294 : 59 }}>
         <ModulePage id="php-tabs" tabs={tabs} selected="projects" onChange={() => {}} />

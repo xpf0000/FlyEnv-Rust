@@ -102,6 +102,10 @@ impl ProjectRuntime for PhpModule {
             &["php"]
         }
     }
+
+    fn interactive_sudo(&self) -> bool {
+        true
+    }
 }
 
 #[cfg(test)]
@@ -168,6 +172,63 @@ mod tests {
         fs::write(&fpm, "replaced")?;
         assert!(module.known(&cli).is_err());
         assert_eq!(fs::read_to_string(&calls)?, "xxx");
+        Ok(())
+    }
+
+    #[test]
+    fn sudo_is_available_only_through_the_interactive_terminal_owner() -> Result<()> {
+        use serde_json::{Value, json};
+        use std::cell::Cell;
+
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().canonicalize()?;
+        let module = PhpModule::new(
+            &root,
+            VersionCache::new(root.clone()).into(),
+            Default::default(),
+        )?;
+
+        let row = json!({
+            "id": "site", "path": root, "comment": "", "isService": true,
+            "binBin": "", "binPath": "", "binVersion": "", "commandType": "command",
+            "runCommand": "printf php-test", "runFile": "", "projectPort": 0,
+            "configPath": [], "logPath": [], "pidPath": "", "isSudo": true,
+            "envVarType": "none", "envVar": "", "envFile": "", "runInTerminal": false
+        });
+        fs::write(
+            module.owner.path.join("projects.json"),
+            json!([row]).to_string(),
+        )?;
+        let dispatched = Cell::new(false);
+        let operations = module.projects.operations_with_opener(&module, |command| {
+            assert_eq!(command.get_program(), "/usr/bin/osascript");
+            let script = fs::read_to_string(Path::new(command.get_args().next().unwrap()))?;
+            assert!(script.contains("/usr/bin/sudo -- /bin/zsh -lc "));
+            assert!(script.contains("printf php-test"));
+            assert!(!dispatched.replace(true));
+            Ok(())
+        });
+        let invoke = |name: &str, body: &str| {
+            operations
+                .iter()
+                .find(|op| op.name == name)
+                .unwrap()
+                .invoke(body)
+        };
+        let list: Value = serde_json::from_str(&invoke("projects", "{}")?).unwrap();
+        let args = json!({"id": "site", "revision": list["revision"]});
+        assert_eq!(invoke("projectTerminal", &args.to_string())?, "true");
+        assert!(dispatched.get());
+        let statuses: Value = serde_json::from_str(&invoke("projectStatuses", "{}")?).unwrap();
+        assert_eq!(statuses[0]["state"], "stopped");
+        assert!(statuses[0]["pid"].is_null());
+        assert_eq!(
+            invoke("projectStart", r#"{"id":"site"}"#).unwrap_err().code,
+            "unsupported_config"
+        );
+        let statuses: Value = serde_json::from_str(&invoke("projectStatuses", "{}")?).unwrap();
+        assert_eq!(statuses[0]["state"], "error");
+        assert!(statuses[0]["pid"].is_null());
         Ok(())
     }
 }

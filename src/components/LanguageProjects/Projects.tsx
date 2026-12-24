@@ -46,6 +46,7 @@ export type ProjectsProps = {
   headerAction?: HeaderAction
   rowAction?: RowAction
   presets?: LaunchPresets
+  interactiveSudo?: boolean
   scanError: () => string
   installations: () => Installation[]
   scan: () => Promise<boolean>

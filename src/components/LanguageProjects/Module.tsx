@@ -159,7 +159,10 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
 export function projectWorkspace(
   idModule: string,
   current: () => boolean,
-  options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "headerAction" | "rowAction" | "editor" | "presets"> & { noServices?: string },
+  options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "headerAction" | "rowAction" | "editor" | "presets"> & {
+    noServices?: string
+    interactiveSudo?: boolean
+  },
   list: { installations(): Installation[]; scanError(): string; scan(): Promise<boolean> },
   client = new ModuleClient<Installation, Operations>(idModule),
 ) {
@@ -227,6 +230,7 @@ export function projectWorkspace(
       headerAction={options.headerAction}
       rowAction={options.rowAction}
       presets={options.presets}
+      interactiveSudo={options.interactiveSudo}
       editor={options.editor}
       open={(revision, id, target) => client.specific("openProject", { revision, id, target })}
       installations={list.installations}

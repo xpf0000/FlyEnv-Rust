@@ -354,6 +354,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
   const projects: ModuleDefinition = lazyService(php, current => projectWorkspace("php", current, {
     title: () => t("php.projects"), runtimeLabel: () => t("php.runtime"), openLicense,
     noServices: "php.projectSwitchDisabledTip",
+    interactiveSudo: true,
   }, {
     installations: () => projectRuntimes(versionsList?.installations() ?? []),
     scanError: () => versionsList?.scanError() ?? "",
