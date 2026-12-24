@@ -32,8 +32,19 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/php-fpm-window.md",
-      "docs/v1/evidence/macos/php-fpm-services.md"
+      "docs/v1/evidence/macos/php-fpm-services.md",
+      "docs/v1/evidence/macos/php-goal-final/README.md"
     ],
+    "parity": {
+      "actual": "共享安装表按实际程序发现。Rust 以各安装绑定的 ini、pool 和私有 FastCGI 套接字运行，并按实例代次管理重启和停止。Rust 受管站点解析对应私有端点。",
+      "origin": "UNRESOLVED",
+      "change": "MODIFY",
+      "open": [
+        "原版成功启动后刷新 Nginx 通用 enable-php.conf，手写站点对旧文件和旧套接字的依赖仍待确定兼容语义。",
+        "补录双向实测证据并独立复核相关缓存、失败和进程归属场景。"
+      ],
+      "proof": {}
+    },
     "platformRuns": {
       "macos": {
         "command": "python3 tests/ui/verify-php-fpm.py --fpm FPM_A FPM_B --screenshots-dir OUTPUT",

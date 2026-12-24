@@ -82,6 +82,18 @@ let flutterPicker = CommandLine.arguments[3] == "choose-private-folder"
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
         .deletingLastPathComponent(), prefix: "flyenv-flutter-")
+let phpProjectPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host" && {
+    let requested = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+    switch CommandLine.arguments[3] {
+    case "choose-private-folder":
+        return requested.lastPathComponent == "FlyEnv-Positive-PHP Project"
+            && isPrivateFixture(requested.deletingLastPathComponent(), prefix: "flyenv-php-project-picker-")
+    case "cancel-folder-panel":
+        return isPrivateFixture(requested, prefix: "flyenv-php-project-picker-")
+    default:
+        return false
+    }
+}()
 let llamaPicker = ["choose-private-folder", "import-private-config"].contains(CommandLine.arguments[3])
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -206,7 +218,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (qdrantFixture != nil || postgresPicker || flutterPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -483,11 +495,11 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let fixture = requested.deletingLastPathComponent()
-    guard postgresPicker || flutterPicker || llamaPicker || sslPicker || imagePicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
+    guard postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if postgresPicker || flutterPicker || llamaPicker || sslPicker || imagePicker {
+    if postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }

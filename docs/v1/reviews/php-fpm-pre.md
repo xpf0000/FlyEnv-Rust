@@ -26,3 +26,13 @@ python3 tests/parity/verify-original-php-fpm.py \
 实际结果为两份 FPM 配置 -t 和 Nginx -t 通过。四次 HTTP/TLS 响应分别读回 8.3.32、8.4.23、SAPI fpm-fcgi、各自的私有 php.ini 路径和传入的查询参数。停止第一主进程后，第二版本再次通过 HTTP 和 TLS；所有临时进程随后退出。第一次试验发现 nginx -t 创建的空 PID 文件会使基于“文件存在”的等待过早返回，最终脚本等待 PID 内容等于本次真实 Nginx 子 PID 后再发请求。
 
 另在固定原仓库运行 FLYENV_TEST_PHP_FPM 指向 8.3.32 的 node_modules/.bin/tsx scripts/homebrew-upgrade-php-stop-test.ts，三项 PASS，包括真实进程标题/EXE 归属、另一前缀同 minor 的 FPM 仍运行、迟到旧根不触及它。产品接入后应重新从正式模块路由和窗口完成以上矩阵，并对同版本两条目录、无 FPM 的 CLI、冲突端点、无效配置、配置保存后重启、项目无绑定与外部进程补负例。Linux 和 Windows 分别需要原生运行证据。
+
+## PHP 单目标的共享 FPM 行为补记
+
+2026-12-25 由 `/root/php_pre` 从固定原版独立复核 `php.fpm-owner`，并对照本轮起点 `e022165d4d9f7b7a7f7141b7c4220cb66206e7ff`。补记晚于既有共用服务的实现。起点无 PHP 行为相关的工作区改动。以上历史夹具和窗口证据各按其运行时的入口和覆盖范围引用。本节是源码核对及断言计划，实机通过以本轮或仍适用的已登记证据为准。
+
+- `Php/index.ts:667–714` 从用户和系统目录发现 FPM，去重后按实际文件执行 `-n -v`，保留坏行诊断及 MacPorts 同后缀 CLI 配对。`versionBinVersion` 复用成功探测缓存。验收应有两套可运行安装、坏行、同版本不同路径及暖扫命中和失败或替换后重探的对照。用只有 CLI 的目录验证 FPM 表没有错误地列出可启动的池。
+- `getIniPath` 按 FPM 程序路径确定私有 ini，首用复制对应 CLI 找到的配置或模板。`_startServer` 使用指定 FPM、该 ini、按版本系列准备的 pool 和 PID 路径前台运行，原版 socket 按系列生成。`_stopServer` 依靠实例身份确认进程树退出。PHP 行读取表和文件，PHP-FPM 行控制所点进程，PHP 项目侧栏控制独立的 CLI 项目。用两条真实程序检查 FastCGI 返回的版本、配置路径和生效值，观察定向保存/重启、停止一条和应用退出，核对其他实例与用户文件。
+- Rust 起点沿用 `OwnedProcess`、程序指纹、私有配置修订和 0700 socket 目录。保存产生的重启受实例代次约束。实测仍需区分文件写入、进程归属、服务就绪和下游请求成功，覆盖无效配置、失效修订、迟到停止、恶意或陈旧 PID/socket 及同系列冲突。原版启动成功后还刷新 Nginx 的通用 `common/conf/enable-php.conf`。Rust 受管站点解析当前安装的私有 socket，手写站点对旧公共模板或 socket 的依赖仍是可观察差异，保持保护并单列依据与验证。
+
+PARITY {"target":"module.php","behavior":"php.fpm-owner","platform":"macos","reviewer":"/root/php_pre","categories":["CACHE","CONFIG","DATA","DEPENDENCY","FAILURE","FILESYSTEM","LIFECYCLE","PERFORMANCE","PERMISSION","PLATFORM","PROCESS","UI","WORKFLOW"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/fork/module/Php/index.ts","expected":"共享安装表按真实 FPM 文件探测并保留版本及 CLI 配对，所点安装使用对应私有 ini 和版本 pool 前台运行，按实例身份停止，原版成功启动后刷新 Nginx 通用 PHP 配置","scope":"macOS PHP 服务行及所点配置日志，PHP-FPM 共用发现和进程归属，直接 FastCGI 站点绑定与 Nginx 通用模板副作用，及 PHP 项目进程隔离","forward":"php.fpm-owner.forward","reverse":"php.fpm-owner.reverse","start":"e022165d4d9f7b7a7f7141b7c4220cb66206e7ff","dirty":{}}

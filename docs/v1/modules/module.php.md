@@ -5,12 +5,13 @@
 | 本轮队列 | 结果 |
 | --- | --- |
 | CLOSED | 10 项公共探针命令与摘要可复用。双版本 FPM、按行 ini 重启、显隐隔离、项目 HTTP 和读回已有本轮实测。 |
-| DELTA | 项目行交互式 sudo 接入完成。AppKit 2 项与 Rust 派发、后台拒绝回归通过。真实 Terminal 授权、侧栏交互提权、托盘控制、失效版本行操作、原生文件面板、系统包写入、在线新建和侧栏图标同态测量仍开放。 |
-| NEW | 固定原版项目数据与授权存于 localForage。尚无 PHP 导入链路。外部 PID 文件启动仍受项目进程所有权保护。 |
-| 门禁 | `python3 -B scripts/check-migration.py --target module.php --self-test` 退出 1，缺目标验收索引。`--plan module.php` 另报 `php.fpm-owner` 缺前审计划与反查记录。 |
+| CLOSED · 本轮补验 | 项目行真实 Terminal sudo 写出 UID 0。PHP 项目原生目录面板通过两次取消、选择和保存后重开。主窗隐藏后从现代托盘停止 PHP 项目，进程与端口释放且宿主持续运行。 |
+| DELTA | 侧栏交互提权、经典托盘和其他组合、失效版本行操作、新建向导的目录面板、系统包写入、在线新建及同态图标测量仍开放。 |
+| NEW / 延期 | 用户在 2026-12-25 决定保持 PHP 单目标，旧 PHP 项目与目录授权导入留给独立迁移。外部 PID 文件启动仍受项目进程所有权保护。 |
+| 门禁 | `python3 -B scripts/check-migration.py --target module.php --self-test` 退出 1，缺目标验收索引。`php.fpm-owner` 已补独立计划，Nginx 旧公共模板行为仍属未决差异。 |
 
 [入口及八条行为记录](php-entry.md) · [项目行为](php-projects.md) · [原有 FPM 记录](php-fpm.md) · [本轮实测](../evidence/macos/php-goal-final/README.md) · [独立审查](../reviews/module.php-delta-review.md)
 
-恢复时带上已留证据，从原版 PHP 项目数据和授权的兼容范围决策开始。若纳入应用级旧数据迁移，先对齐 [应用旧数据目标](legacy-data.md) 的边界。PID 文件兼容需先确定满足当前所有权保护的语义，再验证不会接管其他进程。任务书要求系统包写入及真实特权验证取得明确授权。其余场景按计划补证并独立复审后再运行目标门禁。
+恢复时先处理 PHP-FPM 启动与 Nginx 通用 `enable-php.conf` 的差异，核对手写站点消费旧文件或套接字的实际结果。外部 PID 文件需有可验证的进程归属。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
 
 默认全库迁移检查退出 1，既有 `node.project-registration` 缺已审核目标计划绑定。PHP 目标检查与该问题分别记录。

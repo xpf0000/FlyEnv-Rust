@@ -11,6 +11,7 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window, root
+from packaged_window import await_result
 
 ui = runpy.run_path(str(Path(__file__).with_name("verify-ruby-perl.py")))
 wait, press, field, label, action, ready, closed = (
@@ -18,6 +19,7 @@ wait, press, field, label, action, ready, closed = (
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--fpm", type=Path, nargs=2, required=True)
 parser.add_argument("--screenshots-dir", type=Path, required=True)
+parser.add_argument("--tray", action="store_true", help="Stop the PHP project from the actual macOS tray")
 args = parser.parse_args()
 out = args.screenshots_dir.resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -47,6 +49,11 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-project-") as tm
     visibility = home / "module-visibility.json"
     prefs = json.loads(visibility.read_text())
     prefs["showItem"]["php-fpm"] = True
+    if args.tray:
+        prefs["showItem"] = {key: key in ("php", "php-fpm") for key in prefs["showItem"]}
+        (home / "settings.json").write_text(json.dumps({
+            "locale": "en", "theme": "light", "accent": "#409eff", "trayStyle": "modern",
+        }))
     visibility.write_text(json.dumps(prefs))
     managers = base / "managers"
     for exe in ("port", "brew"):
@@ -115,7 +122,7 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-project-") as tm
               + press("project-file-close") + 'await app.scroll("id:project-scroll",-940)\n'
               + action(run, "Stop") + press(run) + action(run, "Start"))
         closed(port)
-    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=not args.tray) as steps:
         steps(enter + wait("project-row-" + worker) + action(run, "Start") + press(run) + action(run, "Stop"))
         response(1)
         quick = (field("project-search", " ") + 'await app.keyboard.press("tab")\n' * 3
@@ -127,8 +134,30 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-project-") as tm
               + f'await app.submit("id:project-quick-comment-{site}")\n' + label("CLI switched")
               + action(run, "Stop") + shot("switched"))
         assert json.loads(doc.read_text())[0]["binBin"] == str(kegs[0] / "bin/php")
-        response(0)
-        steps(press("switch-php") + action(run, "Start"))
+        pid = response(0)
+        if args.tray:
+            source = base / "php-tray.swift"
+            source.write_text(Path(__file__).with_name("mongodb-tray.swift").read_text().replace(
+                '"tray-service-mongodb"', '"tray-service-php"'))
+            helper = base / "tray"
+            subprocess.run(["/usr/bin/swiftc", source, "-o", helper], check=True, timeout=120)
+            host_pid = runpy.run_path(str(Path(__file__).with_name("verify-tools-json.py")))["host_pid"]
+            steps('const main=app.window("main")\nawait main.pressClose()\n'
+                  'await app.waitUntil(()=>main.state()?.visible===false)')
+            assert response(0) == pid
+            host = host_pid()
+            subprocess.run([helper, host], check=True, timeout=20)
+
+            def retired():
+                with socket.socket() as client:
+                    return client.connect_ex(("127.0.0.1", port)) != 0 and subprocess.run(
+                        ["/bin/ps", "-p", str(pid)], capture_output=True).returncode != 0
+
+            await_result(retired, "PHP tray stop did not release its PID and HTTP listener")
+            assert host_pid() == host, "The same app host must survive the tray stop"
+            print(f"Stopped PHP project PID {pid} from the actual tray with the main window hidden.")
+        else:
+            steps(press("switch-php") + action(run, "Start"))
         closed(port)
     assert not (managers / "mutations").exists()
     print("Private PHP CLI and PHP-FPM entries, service toggle, HTTP and persistence passed.")

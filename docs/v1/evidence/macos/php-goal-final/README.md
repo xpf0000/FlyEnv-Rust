@@ -11,4 +11,16 @@
 | PHT7 · 交互路由 | `nsh test tests/ui/PhpProjects.test.tsx --target macos` 退出 0，中英 2 项。复跑以代理收到目标 ID 和修订为断言。首轮场景未挂载通知，随后调整代理观察位置与断言顺序。真实授权及调用结果仍待验。 |
 | 公共组件和静态检查 | [10 项探针](../module.php-probes.json) 均退出 0。PHP 服务、常用配置、禁用函数、扩展、扩展表、端口终端和创建的 AppKit 测试均通过。架构运行及自检、wire 自检、迁移脚本自检、`nsh check App.tsx` 均通过。改动 Rust 文件 rustfmt 通过。工作区全量 fmt 有无关文件既有格式差异。 |
 
-共享探针只证明实际执行的公共场景。真实 Terminal 授权、实际系统包写入、托盘、文件面板、旧数据及其他目标门禁缺项见 [PHP 目标记录](../../../modules/module.php.md)。未验 Windows 和 Linux。
+共享探针只证明实际执行的公共场景。其余验收缺项见 [PHP 目标记录](../../../modules/module.php.md)。Windows 和 Linux 待验。
+
+## 2026-12-25 增量验收
+
+macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc3534acb0c1c498a50664`。使用临时应用目录与项目目录。
+
+| 断言 | 命令与结果 |
+| --- | --- |
+| PHPJ.picker.directory | `python3 -B tests/ui/verify-php-project-picker.py` 退出 0。正式 PHP 项目编辑器打开原生目录面板。两次取消均保持项目存储字节。选中目录后第二次取消保留所选路径，保存并重开读回同一条记录。原目录内哨兵文件保持原字节。首次执行缺少默认服务必填命令，改用原版非服务项目表单完成持久化断言。 |
+| PHPJ.tray.stop | `python3 -B tests/ui/verify-php-projects.py --tray --fpm FPM_A FPM_B --screenshots-dir OUTPUT` 退出 0。主窗隐藏后，PHP 8.3.32 仍由 PID 43758 在 49969 端口响应。点击同一宿主的现代托盘 PHP 项，进程退出、端口释放，原 AppKit 宿主仍在运行。初次执行在异步停机完成前查询端口，后补终态等待。复跑发现设置夹具缺 accent，补齐后通过。 |
+| PHPJ.sudo.terminal | `python3 -B tests/ui/verify-php-terminal-sudo.py` 退出 0。经用户同意，从正式 PHP 项目行启用并启动 sudo，真实 Terminal 命令只在临时项目目录写入回执。内容为 `0`，文件属主 UID 为 0。后台拒绝由既有 Rust 回归覆盖。 |
+
+本轮托盘证据覆盖现代托盘的一条普通 PHP 项目停服。目录面板证据覆盖 PHP 项目编辑器选目录与取消。经典托盘、多项目组合、创建项目向导的目录面板和 Finder 仍待核。
