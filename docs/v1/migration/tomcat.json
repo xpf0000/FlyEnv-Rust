@@ -99,7 +99,7 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "ModulePage / ServiceManager",
     "implementation": [
       "src/modules/Tomcat/Module.tsx"
@@ -114,18 +114,17 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-navigation-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-navigation.md"
     ],
     "parity": {
-      "actual": "服务表首开和五页签，额外底栏已隐藏",
-      "open": [
-        "侧栏完整视觉、键鼠焦点、加载与运行中同状态比对，其他标签"
-      ],
-      "origin": "UNRESOLVED",
-      "change": "MODIFY",
+      "actual": "注册号 4，按显示集合排序，服务页显示 base，无安装进入版本页，五个页签原序，版本仅静态和 Homebrew",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
       "proof": {
         "tomcat.navigation.forward": {
           "artifact": "docs/v1/evidence/macos/tomcat.md",
@@ -137,7 +136,8 @@
           "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
           "quote": "无手动选版时 10.1.63 行已选中且目录选择按钮可用"
         }
-      }
+      },
+      "equivalence": "原版与 Rust 按 typeFlag 排序，注册序号不代表固定屏幕行号。原生标签与服务控件承接原页面的选择、切页和展示，实际操作与状态见窗口对照。"
     },
     "platformRuns": {
       "macos": {
@@ -149,7 +149,24 @@
     "assertions": {
       "tomcat.navigation.forward": "PASSED",
       "tomcat.navigation.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "侧栏序号、无安装和运行中切页",
+        "resolution": "核对排序与预设，覆盖空选择、过渡和运行中五标签。重开预设提示有隐藏对照，未认定来源。"
+      }
+    ]
   },
   {
     "id": "tomcat.discovery",
@@ -328,11 +345,13 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "PackageSources / CatalogOperations",
     "implementation": [
       "src/modules/Tomcat/Module.tsx",
-      "crates/modules/tomcat/src/lib.rs"
+      "crates/modules/tomcat/src/lib.rs",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/module-api/src/package_catalog.rs"
     ],
     "depends": [
       "Homebrew 列表、授权、安装升级卸载及重扫"
@@ -344,7 +363,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-brew-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
@@ -352,10 +371,8 @@
     ],
     "parity": {
       "actual": "Brew 列表、实机安装、跨页回连、取消及确认卸载，无 MacPorts",
-      "open": [
-        "搜索失败时基础配方回退策略及独立后审"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "proof": {
         "tomcat.brew.forward": {
@@ -368,6 +385,10 @@
           "revision": "12839597a6b20116287a4f87ecc5ba6231e7ee63",
           "quote": "取消卸载后文件存在，确认卸载后文件消失且列表恢复 Install，未展示 MacPorts"
         }
+      },
+      "authority": {
+        "path": "docs/v1/approvals/module.tomcat-brew.json",
+        "quote": "只查询搜索返回的配方，保留错误提示"
       }
     },
     "platformRuns": {
@@ -380,7 +401,24 @@
     "assertions": {
       "tomcat.brew.forward": "PASSED",
       "tomcat.brew.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "搜索失败时不应补查裸名，执行前重查同样遵循返回集合",
+        "resolution": "仅 Tomcat 声明 VersionedSearch，错误显式保留，实机搜索和隔离命令验证，无重复系统写入"
+      }
+    ]
   },
   {
     "id": "tomcat.base",

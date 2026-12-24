@@ -2,6 +2,7 @@
 import argparse
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -363,6 +364,8 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
         owner = tmp / "sandbox-home"
         (owner / "tmp").mkdir(parents=True)
         env = {"FLYENV_CAPTURE_VIEWS": views, "TMPDIR": str(owner / "tmp") + "/", "CFFIXED_USER_HOME": str(owner), "PATH": "/usr/bin:/bin"}
+        if views == "tomcat" and os.environ.get("FLYENV_TOMCAT_NAVIGATION") == "1":
+            env["FLYENV_TOMCAT_NAVIGATION"] = "1"
         subprocess.run([electron, "vite.proof.mjs"], cwd=tmp, check=True,
                        env={**env, "ELECTRON_RUN_AS_NODE": "1"})
         result = subprocess.run([electron, f"--user-data-dir={owner / 'userData'}",

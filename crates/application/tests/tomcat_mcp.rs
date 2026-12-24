@@ -37,16 +37,19 @@ fn tomcat_file_targets() {
     let api = |name: &str, args: Value| {
         serde_json::from_str::<Value>(&app.request(name, &args.to_string()).unwrap()).unwrap()
     };
-    api("tomcat.scan", json!({"dirs":[install]}));
+    let other = env::var_os("FLYENV_TEST_TOMCAT_SECOND")
+        .map(|path| PathBuf::from(path).canonicalize().unwrap());
+    let dirs: Vec<_> = std::iter::once(&install).chain(other.as_ref()).collect();
+    api("tomcat.scan", json!({"dirs":dirs}));
     api(
         "tomcatPreferences.save",
-        json!({"selected":bin,"dirs":[install],"notes":{}}),
+        json!({"selected":bin,"dirs":dirs,"notes":{}}),
     );
     let cfg = api("mcp.ext.getConfig", json!({}));
     let token = cfg["token"].as_str().unwrap();
     drop(socket);
     assert_eq!(api("mcp.ext.start", json!({}))["running"], true);
-    let call = |name: &str| {
+    let request = |name: &str, version: &str| {
         let body=json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":{"flag":"tomcat","version":version}}}).to_string();
         let mut socket = TcpStream::connect(addr).unwrap();
         socket
@@ -66,6 +69,7 @@ fn tomcat_file_targets() {
         }
         panic!("Missing Tomcat MCP response");
     };
+    let call = |name: &str| request(name, version);
     let info = call("get_service_exec_info");
     assert_eq!(info["bin"], json!(bin));
     let base = root
@@ -89,6 +93,33 @@ fn tomcat_file_targets() {
             .iter()
             .all(|row| row["exists"] == true)
     );
+    if let Some(other) = other {
+        let second = other
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .strip_prefix("apache-tomcat-")
+            .unwrap();
+        let second_base = root
+            .join("tomcat/profiles")
+            .join(format!("tomcat{}", second.split('.').next().unwrap()));
+        assert_ne!(base, second_base);
+        let info = request("get_service_exec_info", second);
+        assert_eq!(info["bin"], json!(other.join("bin/catalina.sh")));
+        let files = request("list_config_files", second);
+        assert_eq!(files, info["configFiles"]);
+        assert_eq!(files.as_array().unwrap().len(), 7);
+        assert_eq!(files[0]["path"], json!(second_base.join("conf/server.xml")));
+        assert_eq!(
+            request("list_log_files", second),
+            json!([{"name":"catalina.out","path":second_base.join("logs/catalina.out"),"exists":false}])
+        );
+        assert!(!second_base.exists());
+        assert_eq!(call("list_config_files"), paths);
+        assert_eq!(call("get_service_exec_info")["bin"], json!(bin));
+        println!("MCP versions {version} -> {second} -> {version} isolated; second profile absent");
+    }
     app.shutdown().unwrap();
     assert!(TcpListener::bind(addr).is_ok());
 }

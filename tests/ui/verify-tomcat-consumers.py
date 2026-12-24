@@ -24,11 +24,15 @@ def main():
     parser.add_argument("--distributions", nargs=2, type=Path, required=True)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--tray", action="store_true", help="Hide the main window and stop the selected JVM through its tray switch")
+    parser.add_argument("--tray-start", action="store_true")
+    parser.add_argument("--group-retry", action="store_true")
     parser.add_argument("--failure", action="store_true")
+    parser.add_argument("--navigation", action="store_true")
     parser.add_argument("--transition", action="store_true")
     parser.add_argument("--retry-config", action="store_true")
     parser.add_argument("--config", action="store_true")
     args = parser.parse_args()
+    args.tray = args.tray or args.tray_start
     out = args.screenshots_dir.resolve()
     out.mkdir(exist_ok=True, parents=True)
     bins = [root.resolve() / "bin/catalina.sh" for root in args.distributions]
@@ -51,6 +55,13 @@ def main():
             helper = base / "tray.swift"
             helper.write_text(Path(__file__).with_name("mongodb-tray.swift").read_text().replace(
                 "tray-service-mongodb", "tray-service-tomcat"))
+            if args.tray_start:
+                # A switch leaves the tray visible. Reuse the open panel on the second press.
+                helper.write_text(helper.read_text().replace(
+                    '_ = AXUIElementPerformAction(button, "AXPress" as CFString)',
+                    'let open = (value(app, "AXWindows") as? [AXUIElement] ?? []).contains { window in\n'
+                    '    find(window, { value($0, "AXIdentifier") as? String == target }) != nil\n'
+                    '}\nif !open { _ = AXUIElementPerformAction(button, "AXPress" as CFString) }'))
         visibility.write_text(json.dumps(settings))
         env = application_environment(base, base / "fnm", base / "nvm")
         env["JAVA_HOME"] = os.environ["JAVA_HOME"]
@@ -75,7 +86,7 @@ def main():
             with socket.socket() as client:
                 assert client.connect_ex(("127.0.0.1", ports[i])) != 0
 
-        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not args.tray,
+        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not (args.tray or args.navigation),
                          reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step(press("nav-tomcat") + press("tab-service") + 'await app.waitFor("id:tomcat-base-directory")')
             with socket.socket() as first, socket.socket() as second:
@@ -92,6 +103,34 @@ def main():
                     jsp = profile / "webapps/ROOT/index.jsp"
                     jsp.parent.mkdir()
                     jsp.write_text(f"Group <%= {9+i} %>")
+            if args.navigation:
+                def capture(name):
+                    path = out / f"tomcat-nav-{name}.png"
+                    return f'await app.wait(450)\nawait app.screenshot({json.dumps(str(path))})\n'
+
+                stop = "service-stop-" + keys[1]
+                step(press("service-start-" + keys[1])
+                     + f'await app.waitFor("id:{stop}",{{timeout:35000}})\n'
+                     )
+                try:
+                    step('await app.waitUntil(()=>String(app.accessibility("id:switch-tomcat")?.checked)==="true")\n'
+                         + capture("running"))
+                    pid = check(1)
+                    step('await app.hover("id:tab-server")\n' + capture("hover"))
+                    for name, expected in [("versions", "tab-static"), ("server", "tomcat-server-xml"),
+                                           ("web", "tomcat-web-xml"), ("logs", "log-clear")]:
+                        step(press("tab-" + name)
+                             + f'await app.waitFor("id:{expected}",{{timeout:20000}})\n'
+                             + f'expect(app.accessibility("id:tab-{name}")?.selected).toBe(true)\n'
+                             + capture(name))
+                    step(press("tab-service") + f'await app.waitFor("id:{stop}")\n'
+                         + 'await app.keyboard.press("tab")\n' + capture("keyboard"))
+                    assert check(1) == pid
+                finally:
+                    step(press("tab-service") + press(stop)
+                         + f'await app.waitFor("id:service-start-{keys[1]}",{{timeout:35000}})')
+                    stopped(1)
+                return
             if args.transition:
                 start = "service-start-" + keys[1]
                 stop = "service-stop-" + keys[1]
@@ -261,10 +300,22 @@ def main():
                     ["ps", "-axo", "pid=,ppid=,command="], text=True).splitlines() if len(line.split(None, 2)) == 3]
                 runner, = [p for p, parent, cmd in rows if parent == str(os.getpid()) and "nsh run App.tsx" in cmd]
                 host, = [p for p, parent, cmd in rows if parent == runner and "/nsh-app-flyenv-native-macos-host --dev-server " in cmd]
-                step(press("switch-tomcat") + f'await app.waitFor("id:service-stop-{keys[1]}",{{timeout:25000}})\n'
-                     'const main=app.window("main")\nawait main.pressClose()\n'
-                     'await app.waitUntil(()=>main.state()?.visible===false)')
-                check(1)
+                hide = ('const main=app.window("main")\nawait main.pressClose()\n'
+                        'await app.waitUntil(()=>main.state()?.visible===false)')
+                if args.tray_start:
+                    step(hide)
+                    subprocess.run(["swift", helper, host], check=True, timeout=45)
+                    deadline = time.monotonic() + 30
+                    while time.monotonic() < deadline:
+                        with socket.socket() as client:
+                            if client.connect_ex(("127.0.0.1", ports[1])) == 0:
+                                break
+                        time.sleep(0.25)
+                    check(1)
+                    stopped(0)
+                else:
+                    step(press("switch-tomcat") + f'await app.waitFor("id:service-stop-{keys[1]}",{{timeout:25000}})\n' + hide)
+                    check(1)
                 subprocess.run(["swift", helper, host], check=True, timeout=45)
                 deadline = time.monotonic() + 20
                 while time.monotonic() < deadline:
@@ -283,6 +334,20 @@ def main():
             run = press("group-run-" + group["id"])
             started = 'await app.waitFor("text:Started",{timeout:23000})\n'
             stop = 'await app.waitFor("text:Stopped",{timeout:23000})\n'
+            if args.group_retry:
+                with socket.socket() as occupied:
+                    occupied.bind(("127.0.0.1", ports[0]))
+                    occupied.listen()
+                    step(run + 'await app.waitUntil(()=>app.texts().some(v=>v.startsWith("Failed · ")),{timeout:30000})\n'
+                         + f'await app.screenshot({json.dumps(str(out / "tomcat-group-failure.png"))})')
+                    stopped(1)
+                stopped(0)
+                step(run + started)
+                check(0, preferred=0)
+                step(run + stop)
+                stopped(0)
+                print("PASS group failure, same row retry, stopped")
+                return
             step(run + started + f'await app.screenshot({json.dumps(str(out / "tomcat-group.png"))})')
             check(0, preferred=0)
             step(run + stop)
