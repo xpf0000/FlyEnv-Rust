@@ -61,10 +61,11 @@ def cards(enabled):
 def tools(zh, available):
     reveal = "在文件夹中显示配置文件" if zh else "Show configuration in folder"
     return ("".join(f'expect(app.count("id:config-{key}")).toBe(0)\n'
-                    for key in ("default", "documentation", "check", "reload"))
+                    for key in ("default", "documentation", "check"))
+            + 'expect(app.count("id:config-reload")).toBe(1)\n'
             + "".join(f'expect(app.count({json.dumps(selector)})).toBe(1)\n'
                       f'expect(app.enabled({json.dumps(selector)})).toBe({json.dumps(available)})\n'
-                      for selector in ("label:" + reveal, "id:config-save", "id:config-import", "id:config-export")))
+                      for selector in ("label:" + reveal, "id:config-save", "id:config-import", "id:config-export", "id:config-search")))
 
 
 def saved(file, expected):
@@ -142,12 +143,12 @@ def run(base, screenshots, lang):
         saved(mode, "false")
         external = "audit=true\n"
         config.write_text(external)
-        steps(replace("fund=true\n") + press("config-save") + wait("config-reload") + displayed("fund=true"))
+        steps(replace("fund=true\n") + press("config-save") + wait("notice-error") + displayed("fund=true"))
         assert config.read_text() == external
         cancel, accept = ("取消", "确定") if zh else ("Cancel", "Confirm")
         steps(f'app.onDialog(()=>"{cancel}")\n' + press("config-reload") + displayed("fund=true"))
         steps(f'app.onDialog(()=>"{accept}")\n' + press("config-reload") + displayed("audit=true")
-              + 'await app.waitUntil(()=>!app.count("id:config-reload"))\n')
+              + 'await app.waitUntil(()=>app.enabled("id:config-reload"))\n')
         assert config.read_text() == external
     config.unlink()
     with launch() as steps:

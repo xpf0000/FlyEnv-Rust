@@ -29,6 +29,7 @@ import i_sort from "../../../assets/icons/sort.svg"
 import i_lock from "../../../assets/icons/lock.svg"
 import i_folder_add from "../../../assets/icons/folder-add.svg"
 import FolderOpened from "../../../assets/icons/element-plus/FolderOpened.svg"
+import Search from "../../../assets/icons/element-plus/Search.svg"
 import Refresh from "../../../assets/icons/element-plus/Refresh.svg"
 import Loading from "../../../assets/icons/element-plus/Loading.svg"
 import Memo from "../../../assets/icons/element-plus/Memo.svg"
@@ -158,6 +159,7 @@ export const images = {
   SaveAs,
   LoadDefault,
   FolderOpened,
+  Search,
   Refresh,
   Loading,
   Memo,

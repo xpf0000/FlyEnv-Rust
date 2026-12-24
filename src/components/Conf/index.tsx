@@ -1,3 +1,4 @@
+import { FileSearchRefresh } from "../UI/FileSearchRefresh"
 import { configColors, configSyntax } from "./Highlight"
 import { ConfigurationOverview, visibleRows, type OverviewScroll } from "./Overview"
 import { editorConfig } from "../../store/Preferences"
@@ -49,7 +50,6 @@ export function Configuration(p: {
   const compactTools = p.fileOnly || p.drawer
   const hasFileHeader = p.fileCard || p.userFile || !!p.header
   const fileCard = !compactTools || hasFileHeader
-  const extraCommands = !compactTools && !hasFileHeader
   const showDefault = () => !p.fileOnly && !p.userFile
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
@@ -242,8 +242,8 @@ export function Configuration(p: {
           })}
         </If>
       </If>
-      <View class={fileCard ? "h-[69px] flex-row items-center gap-3 px-5 border-t border-border" :
-        "h-[60px] flex-row items-center gap-3 bg-form-nav px-5"}>
+      <View class={fileCard ? "min-h-[69px] flex-row flex-wrap items-center gap-3 px-5 py-[18px] border-t border-border" :
+        "min-h-[60px] flex-row flex-wrap items-center gap-3 bg-form-nav px-5 py-[14px]"}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
             <Each of={["code", "common"]}>
@@ -341,26 +341,20 @@ export function Configuration(p: {
             id="config-documentation" name="http" size={20} label={p.documentation ?? ""}
             onPress={() => { if (p.documentation) void openUrl(p.documentation).catch(fail) }} />
         </If>
-        <View class="flex-1" />
-        <If when={extraCommands}><Action label={t("search")} onPress={showFind} disabled={!config()} /></If>
-        <If when={!!p.check}>
-          <IconButton
-            id="config-check"
-            name="select"
-            label={t("check")}
-            disabled={p.check?.disabled() || dirty() || unavailable()}
-            onPress={() => p.check?.run()}
-          />
-        </If>
-        <If when={extraCommands || !!p.reloadNeeded?.() || !!p.userFile?.reloadNeeded()}>
-          <IconButton
-            id="config-reload"
-            name="Refresh"
-            label={t("reload")}
-            disabled={loading() || saving() || pending()}
-            onPress={() => void loadFile()}
-          />
-        </If>
+        <View class="ml-auto flex-row items-center gap-3 shrink-0">
+          <If when={!!p.check}>
+            <IconButton
+              id="config-check"
+              name="select"
+              label={t("check")}
+              disabled={p.check?.disabled() || dirty() || unavailable()}
+              onPress={() => p.check?.run()}
+            />
+          </If>
+          <FileSearchRefresh kind="config" search={showFind} refresh={() => void loadFile()}
+            searchDisabled={!config() || !!p.missingFile}
+            refreshDisabled={!!p.missingFile || loading() || saving() || pending() || !!p.commonPending?.()} />
+        </View>
       </View>
     </View>
   )

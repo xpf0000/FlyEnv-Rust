@@ -1,3 +1,4 @@
+import { FileSearchRefresh } from "../UI/FileSearchRefresh"
 import { editorFamily, editorSize } from "../../store/Editor"
 import { cleanup, Clipboard, keymap, signal, Text, View, type JSX } from "nsh"
 import { Editor, type EditorRef } from "nsh/base"
@@ -258,17 +259,6 @@ export function LogView(p: {
           disabled={!available()}
           onPress={() => void p.reveal().catch(p.fail)}
         />
-        <If when={!application}>
-          <IconButton
-            toolWidth={toolWidth}
-            id="log-refresh"
-            name="Refresh"
-            fileTool
-            label={t("refresh")}
-            disabled={!available()}
-            onPress={() => void refresh(true)}
-          />
-        </If>
         <IconButton
           toolWidth={toolWidth}
           id="log-clear"
@@ -278,6 +268,11 @@ export function LogView(p: {
           disabled={!available()}
           onPress={() => void clear()}
         />
+        <If when={!application}>
+          <View class="flex-1" />
+          <FileSearchRefresh kind="log" search={() => tools.set(true)} refresh={() => void refresh(true)}
+            searchDisabled={!available()} refreshDisabled={!available()} />
+        </If>
       </View>
     </View>
   )
