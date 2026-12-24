@@ -8,7 +8,7 @@ import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { button, confirm, Segments, Tip } from "../../components/UI"
+import { button, confirm, Tip } from "../../components/UI"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager from "../../components/VersionManager/Index"
 import { versionTabs } from "../../components/VersionManager/Navigation"
@@ -21,7 +21,6 @@ import type { Documents, Operations } from "./Wire"
 
 registerMessages("tomcat", {
   log: ["Log", "日志"],
-  access: ["Access Log", "访问日志"],
   console: ["Catalina Output", "Catalina 输出"],
   base: ["Open CATALINA_BASE", "打开 CATALINA_BASE"],
   logChanged: ["Reload the Tomcat log before clearing it.", "请重新加载 Tomcat 日志后再清空。"],
@@ -67,7 +66,7 @@ export function createTomcatModule(sessions: TerminalSessions) {
       current: list.current,
       target: async bin => {
         const target = await load(bin)
-        return {kind: target[kind], logs: {access: target.accessLog, console: target.consoleLog}}
+        return {kind: target[kind], logs: {console: target.consoleLog}}
       },
       read: client.readConfig,
       save: list.saveWithRestart(client.saveConfig),
@@ -81,9 +80,9 @@ export function createTomcatModule(sessions: TerminalSessions) {
       reveal: client.revealLog,
       discard: () => confirm(t("reload"), t("discard")),
       check: {disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check")},
-    }, {configId: `tomcat-${kind}-xml`, logId: "tomcat-access-log", logName: "access", logLabel: () => t("tomcat.access"), language: "xml"})
+    }, {configId: `tomcat-${kind}-xml`, monacoLogLayout: true,
+      logId: "tomcat-console-log", logName: "console", logLabel: () => t("tomcat.console"), language: "xml"})
     const server = makeDocuments("server"), web = makeDocuments("web")
-    const log = signal("access")
     const tabs = [
       {id: "service", title: () => t("service"), page: () => <View class="flex-1 min-w-0">
         <Each of={list.current() ? [list.current()!] : []} key={row => row.bin}>
@@ -94,13 +93,7 @@ export function createTomcatModule(sessions: TerminalSessions) {
       {id: "versions", title: () => t("versions"), page: () => <VersionManager provider={versions} />},
       {id: "server", title: () => "server.xml", page: server.config},
       {id: "web", title: () => "web.xml", page: web.config},
-      {id: "logs", title: () => t("tomcat.log"), page: () => <View class="flex-1">
-        <Segments id="tomcat-log-stream" value={log()} onChange={log.set}
-          items={[{value: "access", title: t("tomcat.access")}, {value: "console", title: t("tomcat.console")}]} />
-        <If when={log() === "access"} else={server.logPage("tomcat-console-log", () => t("tomcat.console"), "console")}>
-          {server.log()}
-        </If>
-      </View>},
+      {id: "logs", title: () => t("tomcat.log"), page: server.log},
     ]
     const scan = async () => {
       const result = await list.scan(false)

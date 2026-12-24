@@ -16,3 +16,7 @@ python3 tests/ui/verify-tomcat.py --archive TOMCAT9_ARCHIVE TOMCAT10_ARCHIVE \
 `FLYENV_TEST_TOMCAT` 将两份解包目录按平台 PATH 分隔符连接。用例使用回环与临时文件。Tomcat 单元测试 2/2、Clippy、NSH 检查、两份 Cargo 锁、架构运行时与反例、wire 39 DTO/枚举及 80 个模块操作通过。Homebrew 普通版本页与 MacPorts 路由拒绝已接入，实际软件包写入另验。
 
 [运行 9.0.120](tomcat-running-1.png) · [运行 10.1.63](tomcat-running-2.png) · [server.xml](tomcat-server.png) · [Catalina 输出](tomcat-console.png)
+
+## tomcat.catalina-log · 2026-12-24
+
+原版 Logs.vue Unix 分支与 e1d220d9 的路径一致。起点实窗在 JSP 后 5 秒内找不到 console 编辑器，出现 Access Log 与 Catalina Output。因移除分段与切换目标，按上方 verify-tomcat.py 命令重新运行。两份归档来自 archive.apache.org，对照独立 .sha512 文件通过。macOS arm64 App.tsx 1200×800 四窗退出 0，9.0.120 PID 96723 端口 54218，10.1.63 PID 97304 端口 54219，保存、JSP、直接进入日志看到 org.apache.catalina、无分段及访问编辑器、访问文件仍有 GET、停止和重开均通过。[单页](tomcat-direct-log.png)。不是原版同状态视觉签收。

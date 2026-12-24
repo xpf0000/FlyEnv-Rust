@@ -96,8 +96,10 @@ def main():
                 assert fetch(ports[i]) == (200, f'ordinary-{i} Apache Tomcat/{version}')
                 pid = int(subprocess.check_output(['/usr/sbin/lsof', '-anP', f'-tiTCP:{ports[i]}',
                                                    '-sTCP:LISTEN'], text=True).strip())
-                steps('await app.press("id:tab-logs")\nawait app.waitFor("id:tomcat-log-stream")\n'
-                      'await app.press("id:tab-console")\nawait app.waitFor("id:tomcat-console-log")\n'
+                steps('await app.press("id:tab-logs")\nawait app.waitFor("id:tomcat-console-log")\n'
+                      'expect(app.count("id:tomcat-log-stream")).toBe(0)\n'
+                      'expect(app.count("id:tomcat-access-log")).toBe(0)\n'
+                      'await app.waitUntil(()=>app.texts().some(text=>text.includes("org.apache.catalina")))\n'
                       + (shot('tomcat-console') if i == 0 else '') + 'await app.press("id:tab-service")\n'
                       f'await app.press("id:service-stop-{row}")\n' + button('start', row))
                 assert any('GET /index.jsp' in entry.read_text() for entry in (data / 'logs').glob('*access_log*'))

@@ -5,3 +5,9 @@
 用户选择版本后可打开自己的 `CATALINA_BASE` 并编辑 `server.xml` 和 `web.xml`。初次从该发行的配置复制到私有主版本目录。运行时用不可变配置快照和相应实例的应用目录。现有文档和部署随停止、换版及回滚保留。当前支持私有 IPv4 高端口 HTTP，端口冲突在停旧服务前返回。启动后需要真实 JVM、监听与 HTTP 就绪，候选失败会尝试恢复上一份运行计划。
 
 两套正式发行的 Rust 协议回归和四个普通窗口覆盖版本、配置、私有 JSP、实际 Catalina 及访问日志、失败恢复和回收。正式站点表中的 Tomcat 主机、Context、WAR、HTTPS 和 Rewrite、静态软件源、外部 `CATALINA_BASE` 授权、Homebrew 实际写入、独立视觉审核及其他平台仍待验。[原版调查](../reviews/tomcat-service-pre.md) · [实机证据](../evidence/macos/tomcat.md)
+
+## module.tomcat · macOS arm64 · IN_PROGRESS
+
+原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 75bc79e825d7acd012b64262f401c29daf0287f3，main 已有规则及任务书修改保留。原服务证据按断言复用。新 FULL 计划见 [前审](../reviews/tomcat-pre.md)。旧服务和页面为 DELTA，静态源、目录选择与站点接入为 NEW。
+
+当前 tomcat.catalina-log。Logs.vue 虽接收 access_log，Unix 唯一目标为所选 base/logs/catalina.out。起点普通窗口 9.0.120 JSP 成功后直接进 Log，5 秒内无 tomcat-console-log，出现 Access Log 和 Catalina Output。改用公共 VersionDocuments 单日志页。挂载时按安装项绑定，卸载释放订阅，切换版本丢弃旧目标，Rust 按当前选择和 cursor 校验清空。保留后端访问日志，不新增请求、权限或文件操作。复测命令见[证据](../evidence/macos/tomcat.md)。
