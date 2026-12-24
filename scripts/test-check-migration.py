@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from test_migration_effects import EffectChecks
+
 spec = importlib.util.spec_from_file_location("migration_gate", Path(__file__).with_name("check-migration.py"))
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
@@ -171,7 +173,7 @@ class BehaviorGateTests(unittest.TestCase):
                 gate.check_inventory(dict(catalog, entries=changed), set(pinned.values()), self.root)
 
 
-class AcceptanceTests(unittest.TestCase):
+class AcceptanceTests(EffectChecks, unittest.TestCase):
     """A synthetic target is closed through the same audit used by CI."""
 
     def setUp(self):
@@ -203,7 +205,7 @@ class AcceptanceTests(unittest.TestCase):
 
     def audit(self, report, items=None, target=None):
         if report is not None:
-            self.write(gate.acceptance.DIRECTORY / "module.example.json", json.dumps(report))
+            self.write(gate.acceptance.DIRECTORY / (self.target["id"] + ".json"), json.dumps(report))
         gate.acceptance.audit(self.root, {"entries": [self.target]},
                               items if items is not None else [self.item], gate.artifact, target)
 
@@ -258,7 +260,9 @@ class AcceptanceTests(unittest.TestCase):
                 if name == "mailpit":
                     self.assertIn("TerminalProviders", plan["probes"])
                     self.assertNotIn("database", plan["required"])
-                if name == "Qdrant":
+                if name == "Qdrant":  # VersionDocuments -> configToolsFor -> native import/export
+                    self.assertIn("panels", plan["required"])
+                if name == "tool.EncryptDecryptText":
                     self.assertNotIn("panels", plan["required"])
                 if name.startswith("tool."):
                     self.assertNotIn("service.direct", plan["checks"])
@@ -269,6 +273,9 @@ class AcceptanceTests(unittest.TestCase):
     def test_tomcat_cannot_exclude_indirect_consumers(self):
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
         entry = gate.acceptance.target_entry(catalog, "module.tomcat")
+        # Mount real production sources in the isolated report root.
+        for path in ("src", "crates"):
+            (self.root / path).symlink_to(gate.ROOT / path, target_is_directory=True)
         # Reject false N/A before consulting probe receipts or signed evidence.
         for group in ("interaction", "files", "panels", "terminal", "cache", "wire", "drawer", "dependency"):
             self.write(gate.acceptance.DIRECTORY / "module.tomcat.json", json.dumps({
@@ -633,7 +640,14 @@ class ParityTests(unittest.TestCase):
         fixture = AcceptanceTests()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
+        # An indirect control added to an otherwise plain new entry triggers
+        # evidence before parity, even though its manifest is unchanged.
+        module = "src/modules/Example/Module.tsx"
+        self.write(module, 'const metadata = {typeFlag: "example"}; const page = () => <Toggle/>')
         report = fixture.report
+        labels = dict(expected={"default": ["Visible"]}, actual={"default": ["Visible"]})
+        report["checks"]["ui.controls"]["effects"] = {"labels": labels}
+        fixture.write(fixture.post, (fixture.root/fixture.post).read_text() + "\nEFFECT labels E1 compared visible caption")
         self.item["assertions"]["E1"] = "PASSED"
         self.item["evidence"].append(fixture.proof)
         self.write(fixture.proof, (fixture.root/fixture.proof).read_text().replace("ab123456", self.sha[:10]))
@@ -650,6 +664,13 @@ class ParityTests(unittest.TestCase):
                 gate.check_behaviors(items, {self.source}, self.root)
                 gate.acceptance.audit(self.root, self.catalog, items, gate.artifact, self.entry["id"])
                 gate.parity.evaluate(self.root, self.catalog, items, locations, gate.artifact, self.entry["id"])
+            check()
+            labels["actual"]["default"] = []
+            self.write(gate.acceptance.DIRECTORY/"module.example.json", json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "labels differ"):
+                check()
+            labels["actual"]["default"] = ["Visible"]
+            self.write(gate.acceptance.DIRECTORY/"module.example.json", json.dumps(report))
             check()
             self.effect.update(change="ADD", actual="extra request", approved=True)
             self.write(self.path, json.dumps([self.item]))

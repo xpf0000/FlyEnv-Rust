@@ -39,3 +39,28 @@ python3 -B tests/ui/verify-tomcat-consumers.py --distributions "$T9" "$T10" --sc
 - 保存成功通知覆盖 web.xml，首次点击不能切页，关闭后可操作。建议限定在共用通知热区核对。Java 预设重开进入模块前已有 Fail，隐藏 Tomcat 仍出现，早期调试宿主崩溃重试通过。两者根因未定，不归因为 Tomcat。
 - 树样本三行，未测长列表行定位。文字存在不保证未被遮挡，仍需同状态截图。既有目录替换反例覆盖先换后停，没有证明核对身份到删除之间并发改名安全。建议单独验证该时间窗。本轮未改产品。
 - 下次以 4c6287a1 之后的产品变更和上述未决项为界。本次复盘提交仅含本页、迁移 README、规则和自检脚本及两份专项脚本，不计为产品返修。
+
+## 增量复盘 · 公共门禁
+
+2026-12-24。用户在首次复盘后追问公共收益，随后指定按新版任务书补公共保护。历史范围和产品截止仍为上文的 75bc79e8 至 4c6287a1。本轮从 5afe97e21cf0b9ff7bed0af3c65c1449a0a2e4de 续接，无新增产品提交或产品工作区差异。另读未提交新版复盘任务书，连同原四份用户文件只作背景，不提交。沿用原版 c39c72df、专项实测和开放项，未重新签收 Tomcat 或其他产品。
+
+### 重复原因和适用边界
+
+- [MinIO](minio-retrospective.md) 到 f4848493 的字标裁切与 Tomcat 是同一条断链。共享 Aside.tsx 默认 18 点，contain 取模块配置。c4e5cba7 的 MinioWordmark 只被专名选中，RustFS、Neo4j 的几何检查也限指定页面。原 ui.frame 有审查文字，机器只验窗口宽度和两个布尔值。初次复盘把测量放进 --navigation，仍靠人点名。现在按侧栏入口从原版和实窗分别量前景，保留字母分段、图形细节和具体软件尺寸的专项依据。
+- [Mailpit 首开](mailpit-retrospective.md) 已防预点行，Tomcat 仍能在缺 conf 时通过。原 installations.first 只拒绝预选与预点。MinIO 组启后回页失联和 Tomcat 停机超时伪停也说明，真实进程成功与页面状态可能分离。公共检查绑定发行资源、下游对象、动作后的新增错误、进程与资源。JVM 归属、Valve 文件名、JSP/SNI、权限恢复和具体停止协议仍由专项验证。
+- 5afe97e2 用名字补八组条件。另一服务、拆分页面和声明遗漏依然可能漏选。此次从模块入口及导入、Composition 额外挂载、控制器和后端调用补推导，去掉 Tomcat 专名选择。还查明旧 Qdrant 负例错误。VersionDocuments 通过 configToolsFor 继承 importFile/exportFile，Conf 实际有原生面板。改作正例，以无入口和未挂载文件作负例。
+
+### 自动路径及对照
+
+[正常流程和字段](../migration/README.md#按实际入口核对运行结果) · [推导与校验](../../../scripts/migration_effects.py) · [隔离反例](../../../scripts/test_migration_effects.py)。以下 A 为 Tomcat，B 为没有本轮专属分支的 n8n。两者使用真实源码、库存与导入，隔离构造观测和回执，另跑没有 capabilities 的 module.example。三者均按 plan → template → audit 调用和命令行相同的选择与关闭代码，无手选场景或探针。每次只改一项，逐一核实预期错误，恢复后通过。测试不代表 n8n 产品或 NSH 新实测。
+
+| 上轮经验与触发 | 默认拦截和恢复 | 合法差异及人工核对 |
+| --- | --- | --- |
+| ①⑧ 侧栏图形、截图量化 | ui.frame 按 PNG 摘要、逻辑宽高拒绝裁切及换图。另在未登记目标回放 4fc2309d 的 36×35 和 MinIO 的 36×34 均拒绝，40×28 和完整字标通过 | 1× 对 2×、留白不同通过。Tomcat 用原版 40×29，MinIO 缺同状态 Vue 整图，用历史认可的 30 点字标宽度及独立绘制包围框，未冒充原版。公共阈值按背景色差，字标量得 60×10，专项蓝色阈值为 60×8。形状、位置、低对比度和合法裁切仍需同状态后审 |
+| ②③ 开关、菜单及默认项 | ui.controls 拒绝有 ID 无可见标签，ui.extras 拒绝空态 Browse 和行内 Details，恢复原条件文字及顺序通过 | 无入口页不选。原版仅图形时核图形和提示，文字位置、遮挡及未列入预期的入口由后审查 |
+| ④⑤ 完整发行、下游初始化 | installations.first 拒绝只留 bin、代建结果、绑定另一安装。core.entry 拒绝未完成、回读空、后台新增错误 | 发行多带无关文件通过。人工核对清单来自原版、下游结果不是复述选中值、旧消息与新错误的分界 |
+| ⑥ 服务启停 | service.transition 拒绝进程不符、失败时界面丢 owner、停机后仍占资源。恢复同一进程及释放记录通过 | 无服务入口不要求。选择能保留进程的失败输入，后审核真实 PID、端点及重复操作 |
+| ⑦ 间接能力 | 逐组错误 N/A 被拒。未登记夹具另挂 Sheet、Java 环境和缓存命中八组，终端失败回执不能关闭 | 注释、未挂载页面、无面板工具不触发对应项。静态推导不能穷举动态别名、跨包转发与运行条件 |
+| ⑨ 构建与磁盘 | probePlan 自动列空间、复用候选及最小补跑命令。Tomcat 10、MinIO 11 份匹配，n8n 缺 7 份。隔离改一份只补 InstalledRows，失效回执拒绝。默认调度模拟 TerminalProviders 退出 7，复用其余三份，只补一份后通过 | 复用上轮冷构建等待 900 秒、同一构建结束后定向通过的对照。不自动清缓存、跳过受影响项或承诺耗时，确认间接影响和冻结环境后再复用 |
+
+分别运行 `python3 scripts/check-migration.py --plan` 加 module.tomcat、module.minio、module.n8n、module.qdrant、tool.EncryptDecryptText，并核对 n8n 的 --template。A、B 均自动生成六项，文本工具零项。缺任一观测或独立 EFFECT 行均拒绝。完整签名夹具还验证标签错误阻止关闭、恢复通过。显式 --target module.tomcat 和 module.minio 均按预期拒绝缺 init 的原索引。默认检查保留原历史，未补写回执或改动签名。自检中的探针调度只模拟进程返回，图像测量实际执行。未重跑有效旧窗口。最后执行 `python3 scripts/check-migration.py --self-test`，默认审计与 49 项自检通过。本次仅有规则、测试和两份文档增量。下轮以本节覆盖的公共规则与上文产品边界为准。

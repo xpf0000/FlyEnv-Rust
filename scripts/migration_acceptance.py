@@ -3,6 +3,10 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
+
+import migration_effects as effects
 
 # Frozen at a84a6db8. Never add new targets. --target always checks these too.
 HISTORICAL = frozenset({"module.mariadb", "module.mysql", "module.postgresql",
@@ -95,6 +99,10 @@ def target_entry(catalog, name):
 
 
 def required_groups(root, entry):
+    return declared_groups(root, entry) | effects.infer(root, entry)[0]
+
+
+def declared_groups(root, entry):
     kind, key = entry["id"].split(".", 1)
     groups = {"core"}
     if kind in {"tool", "module"}:
@@ -110,12 +118,8 @@ def required_groups(root, entry):
         return groups
     # These services use file panels, terminal sessions and a version cache through
     # shared controllers that are not separate manifest capabilities.
-    if key in {"mailpit", "apache", "tomcat"}:
+    if key in {"mailpit", "apache"}:
         groups.update({"interaction", "files", "panels", "terminal", "cache", "wire"})
-    # Tomcat projects live under Hosts. A cold group start needs a JDK
-    # even when the user never visits the Java module.
-    if key == "tomcat":
-        groups.update({"drawer", "dependency"})
     if key in {"mysql", "mariadb", "mongodb", "postgresql"}:
         groups.add("dependency")
     if key in {"mysql", "mariadb"}:
@@ -154,8 +158,13 @@ def required_groups(root, entry):
 
 
 def plan(root, entry, include=()):
-    required = required_groups(root, entry) | set(include)
-    return {"target": entry["id"], "required": sorted(required), "probes": probe_names(required, entry["id"]),
+    extra, risks = effects.infer(root, entry)
+    required = declared_groups(root, entry) | extra | set(include)
+    probes = probe_names(required, entry["id"])
+    return {"target": entry["id"], "required": sorted(required), "probes": probes,
+            "effects": {name: {"case": effects.GUIDE[name][0], "review": effects.GUIDE[name][1],
+                               "post": f"EFFECT {name} <assertion> <独立核对结果>"} for name in sorted(risks)},
+            "probePlan": probe_plan(root, entry["id"], probes, include) if probes else {},
             "checks": {f"{group}.{key}": text for group, cases in RULES.items() if group in required
                        for key, text in cases.items()},
             "conditional": {g: cases for g, cases in RULES.items() if g not in required}}
@@ -187,6 +196,8 @@ def template(planned):
         if key in OBSERVATIONS:
             case["observed"] = dict.fromkeys(OBSERVATIONS[key].split())
         result["checks"][key] = case
+    for name, spec in planned.get("effects", {}).items():
+        result["checks"][spec["case"]].setdefault("effects", {})[name] = effects.draft(name)
     return result
 
 
@@ -282,13 +293,26 @@ def related_items(entry, items):
     return related
 
 
+def original_receipt(root, path):
+    # Only unchanged historical reports in the background inventory audit.
+    # Explicit closure, new reports and any resubmission always take today's checks.
+    if not (root / ".git").exists():
+        return False
+    frozen = subprocess.run(["git", "show", f"5afe97e21cf0b9ff7bed0af3c65c1449a0a2e4de:{path}"],
+                            cwd=root, capture_output=True)
+    return frozen.returncode == 0 and frozen.stdout == (root / path).read_bytes()
+
+
 def check_target(root, entry, items, artifact, fresh=False):
     name = entry["id"]
     path = DIRECTORY / (name + ".json")
     report = json.loads(artifact(root, str(path), DIRECTORY, ".json").read_text(), object_pairs_hook=read_unique)
     if report["target"] != name:
         raise ValueError(f"wrong target in {path}")
-    required = required_groups(root, entry)
+    extra, risks = effects.infer(root, entry)
+    if not fresh and original_receipt(root, path):
+        extra, risks = set(), set()
+    required = declared_groups(root, entry) | extra
     omitted = report["excluded"]
     if not isinstance(omitted, dict) or set(omitted) - (RULES.keys() - required):
         raise ValueError(f"{name}: unknown or mandatory group excluded")
@@ -350,6 +374,7 @@ def check_target(root, entry, items, artifact, fresh=False):
             elif case["result"] != "PASSED":
                 raise ValueError("unpassed result")
             check_observations(key, case.get("observed", {}))
+            effects.check(root, key, case, risks, reviews[bid], artifact)
         except (KeyError, ValueError, TypeError, OSError) as error:
             raise ValueError(f"{name}/{key}: {error}") from error
 
@@ -466,6 +491,32 @@ def probe_digest(root, test):
     for file in sorted(set(re.findall(r'open\(\s*["\']\./([\w.-]+\.tsx)["\']', path.read_text()))):
         digest.update(file.encode() + b"\0" + (path.parent / file).read_bytes())
     return digest.hexdigest()
+
+
+def probe_plan(root, target, tests, include):
+    """Avoid repeating successful work by surfacing evidence before building."""
+    path = root / "docs/v1/evidence/macos" / (target + "-probes.json")
+    saved = json.loads(path.read_text(), object_pairs_hook=read_unique) if path.is_file() else {}
+    eligible = []
+    pending = []
+    for name in tests:
+        run = saved.get("runs", {}).get(name, {})
+        if (saved.get("target") == target and saved.get("platform") == "macos-arm64"
+                and type(run.get("exitCode")) is int and run["exitCode"] == 0
+                and run.get("command") == probe_command(name) and run.get("sha256") == probe_digest(root, name)):
+            eligible.append(name)
+        else:
+            pending.append(name)
+    command = ["python3", "scripts/check-migration.py", "--probe", target, "--output", str(path.relative_to(root))]
+    for group in include:
+        command.extend(["--include", group])
+    if eligible:
+        for name in pending:
+            command.extend(["--only", name])
+    return {"reviewForReuse": eligible, "missingOrStale": pending,
+            "supplementAfterReview": command if pending else [],
+            "freeGiB": shutil.disk_usage(root).free // (1024 ** 3),
+            "build": "先确认间接依赖、生产实现和环境。保留构建缓存，冻结宿主，串行复用。同一回执用 --only 补缺失、失效或受影响项。无缺项不重跑。冷构建超时先检查活跃构建和磁盘。"}
 
 
 def run_probes(root, entry, output, only, include=()):

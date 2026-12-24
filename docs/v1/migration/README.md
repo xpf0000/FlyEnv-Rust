@@ -16,12 +16,14 @@ id=module.qdrant
 python3 scripts/check-migration.py --plan "$id"
 work=$(mktemp -d)
 python3 scripts/check-migration.py --plan "$id" --template > "$work/report.json"
+# 首次无回执时运行下行。已有回执先看 probePlan，按影响补验。
 python3 scripts/check-migration.py --probe "$id" --output "docs/v1/evidence/macos/$id-probes.json"
 # 关联实测、独立后审，复核草稿后保存为 docs/v1/acceptance/<完整ID>.json
 python3 scripts/check-migration.py --target "$id" --self-test
 ```
 
 - `required` 从原版库存、原生声明和已确认的模块特性选取。首次接入后再看一次计划。逐组审查 `conditional`，例如涉及文件的工具按实际情况在计划、模板、探针命令上都加 `--include files --include panels`。有条件组命中时补入全部对应断言。没有公共套件时跳过探针命令，仍需真实业务测试。
+- `probePlan` 列可复用候选、缺失或失效项和可用 GiB。确认生产代码、间接依赖与环境后用 supplementAfterReview 中的参数补跑，另补受影响项。空数组表示没有机械缺项。复用冻结实例和构建缓存，冷启动超时先查活跃构建。
 - `--probe` 只执行登记的隔离 NSH 测试和实窗脚本。每套结果即时写入指定文件，失败后继续独立套件。保留原失败日志，可用 `--only StaticVersions` 等单独复测。关闭时重算测试与直接打开的 TSX 夹具摘要。生产实现、间接依赖和环境是否失效由后审核实。通用实窗断言见 [migration_probes.py](../../../tests/ui/migration_probes.py) 和 [direct、download 调用](../../../tests/ui/verify-qdrant-delta.py)。
 - `config` 选取 `ConfigScrollbar`，用隔离 ClickHouse 配置页作为共享编辑器样本，比较短而宽的文件、缩窗滚到底、切文件返回时的横条位置。`versions` 选取 `SegmentCorners`，在同一控件动态切换单、双、三项，验证选中态、首尾圆角、内部分隔线。两项使用 macOS arm64、2× 和 ImageMagick 7 的 `magick`。可用 `--only` 分别复测，严格门禁重算实窗驱动、夹具及对应组件摘要。后审仍须从目标自己的入口核对实际使用的尺寸、主题、内容和显隐，不能用公共样本代替目标截图。见[漏验反例](../reviews/clickhouse-retrospective.md)。
 - 配置和日志的查找交互分别在 `ConfigActionsReview`、`LogReader` 中执行[公共断言](../../../tests/ui/FileSearchChecks.ts)。打开、输入、关闭时核对正文位置和可见内容，追加后同时看文件、视口与计数。仅 `module.frankenphp` 追加 `FrankenPHPFiles`，在隔离窗口核对原版模板、默认副本和双通道日志。夹具不能证明真实引擎启动输出，升级时须另核实际版本、有效配置和标准流文件。见[复盘与复现](../reviews/module.frankenphp-retrospective.md)。
@@ -34,6 +36,19 @@ python3 scripts/check-migration.py --target "$id" --self-test
 - `observed` 记录真实测量。进度用同一单位记录轨道宽度和填充宽度，首帧空条、部分进度和完成分开取证。整窗以不同逻辑宽度验证最小、常宽和宽屏。菜单数组保留顺序。旧库用已有业务标记和真实回读值。不得用凭据或用户私有数据。脚本校验观测关系、证据引用和审查对应，截图语义、实际前置步骤和未自动识别的能力由独立审查负责。
 
 目标关闭时把验收索引加入版本控制，更新 INVENTORY 对应目标为 VERIFIED。默认检查和既有 CI 自动检查新增 VERIFIED 目标以及已有验收索引。a84a6db8 时已在 INVENTORY 关闭的五项保留原历史结论，显式 `--target` 仍严格检查。独立的历史行为记录不触发整项目标关闭。仅改已有模块局部功能时按变更影响复验，历史结论不能替代新验收。
+
+### 按实际入口核对运行结果
+
+`--plan` 的 `effects` 随当前入口推导，`--template` 把空字段放回对应场景的 `effects`。先对照原版定预期，实际操作后填实测值。每项由该行为的独立后审另写一行 `EFFECT <名称> <断言ID> <检查依据和结论>`。列明对照了什么、如何排除假通过。保留原场景证据、审查行和 PARITY 签名。缺数据、矛盾、截图变更、漏审均阻止关闭。
+
+| 名称 | 数据和反例 |
+| --- | --- |
+| icon | reference 与 actual 各填仓库内 docs/v1/evidence/macos 下整图 path、sha256、物理像素 box 数组 [左,上,宽,高]、整数倍率 density。固定语言、主题和状态，框住完整图标槽，避开字和开关。ImageMagick 7 实测相对主背景色通道差超过 55 的前景，按倍率比较宽高，允许 1 点栅格误差。核实原版内距、缩放、合法裁切、内部形状和对齐。不要用同一图或缩小取框掩盖裁切。 |
+| labels、menu | expected 和 actual 各为状态到有序可见项数组的映射。菜单至少含 empty、row，无入口填空数组。开关列出条件前后状态，纯图形用实际图形及提示识别。后审排查文字被遮、热区错、仅有无障碍名称和组件多带的入口。 |
+| install、init | required 与 found 是所需发行资源和实际命中清单。selected 与 resolved 写同一选择及实际绑定身份。preparedByTest 为 false。初始化 settled 为 true，expected 与 readBack 记录非空下游结果，不能重复行选中值。newErrors 只列进入后新错误，成功时为空数组。 |
+| lifecycle | owner 写带代次的进程身份，resources 写实际端口、套接字等资源标识数组。started、afterFailure、stopped 分别记录系统 process、界面 visibleOwner、实际 held 数组。选择能保留原进程的受控失败，前两步核实同一对象，重试停机后两项身份为 null、持有数组为空。不要对用户进程注入故障。 |
+
+[推导范围](../../../scripts/migration_effects.py)包括侧栏库存、模块本地导入、组合入口另挂的页面、共用控制器和同名 Rust 模块中的高风险调用。动态分派和跨包间接调用仍需独立查证。报告中的实测值须有可复核的原始证据。结构检查不能证明数据采集真实。默认全库审计保留与 5afe97e2 逐字相同的旧验收索引原有要求。新建、变更索引及显式 `--target` 均执行新规则。自检需要该段 Git 历史和 ImageMagick 7。
 
 ## 双向行为门禁
 
