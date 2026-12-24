@@ -122,10 +122,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-meilisearch-window-") as temp:
         assert versions[0] != versions[1] and api(port, "/indexes")[1]["results"] == []
         index(port, "Glacier")
         steps('await app.press("id:tab-logs")\nawait app.waitFor("id:meilisearch-log")\n'
-              'await app.waitUntil(()=>app.enabled("id:log-tools"))\n'
-              'await app.press("id:log-tools")\nawait app.waitFor("id:log-search")\n'
+              'await app.waitUntil(()=>app.enabled("id:log-find"))\n'
+              'await app.press("id:log-find")\nawait app.waitFor("id:log-search")\n'
               + f'await app.paste("id:log-search",{{text:"{port}"}})\n'
-              'await app.press("text:Next match")\nawait app.press("id:log-tools")\n'
+              'await app.press("id:log-find-next")\nawait app.press("id:log-tools-close")\n'
               + f'await app.waitUntil(()=>app.texts().join("").includes("{port}"))'
               + shot("meilisearch-log.png"))
         steps('await app.press("id:tab-service")\n' + act(1,False))

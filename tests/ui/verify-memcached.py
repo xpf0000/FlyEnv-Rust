@@ -79,9 +79,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-memcached-window-") as temp:
         assert query(port, b"set appkit-proof 0 0 4\r\n2026\r\nget appkit-proof\r\n") == (
             b"STORED\r\nVALUE appkit-proof 0 4\r\n2026\r\nEND\r\n")
         steps('await app.press("id:tab-error-log")\nawait app.waitFor("id:memcached-error-log")\n'
-              'await app.press("id:log-tools")\nawait app.waitFor("id:log-search")\n'
+              'await app.press("id:log-find")\nawait app.waitFor("id:log-search")\n'
               'await app.paste("id:log-search",{text:"get appkit-proof"})\n'
-              'await app.press("text:Next match")\nawait app.press("id:log-tools")\n'
+              'await app.press("id:log-find-next")\nawait app.press("id:log-tools-close")\n'
               'await app.waitUntil(()=>app.texts().some(s=>s.includes("get appkit-proof")))' + shot("diagnostic") +
               '\nawait app.press("id:tab-output")\nawait app.waitFor("id:memcached-output-log")\n'
               f'await app.press("id:tab-service")\nawait app.press("{stop}")\nawait app.waitFor("{start}")')

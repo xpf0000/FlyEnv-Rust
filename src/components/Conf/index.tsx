@@ -1,10 +1,11 @@
+import { EditorFindPanel } from "../UI/EditorFindPanel"
 import { FileSearchRefresh } from "../UI/FileSearchRefresh"
 import { configColors, configSyntax } from "./Highlight"
 import { ConfigurationOverview, visibleRows, type OverviewScroll } from "./Overview"
 import { editorConfig } from "../../store/Preferences"
 import { visibleIni } from "../Log/VisibleIni"
 import { editorFamily, editorSize } from "../../store/Editor"
-import { cleanup, colorScheme, computed, effect, keymap, openUrl, platform, signal, Text, View, type JSX } from "nsh"
+import { cleanup, colorScheme, computed, effect, keymap, openUrl, platform, signal, View, type JSX } from "nsh"
 import { Editor, Tab, Tabs, type EditorFoldRange, type EditorRef } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
@@ -12,7 +13,6 @@ import {
   Action,
   Empty,
   editorLook,
-  faint,
   Field,
   Glyph,
   Tip,
@@ -203,40 +203,25 @@ export function Configuration(p: {
               editorWidth={editorWidth()}
               scrollTo={y => editor?.setScrollOffset({ x: scroll().offset.x, y })} />
             <If when={find()}>
-              <View testID="config-find-panel" class="absolute top-0 right-0 flex-col gap-1 p-2 rounded-md border border-border bg-card shadow-md"
-                style={{ width: Math.min(420, editorWidth()) }}>
-                <View class="flex-row flex-wrap items-center gap-1">
-                  <Field
-                    id="config-find"
-                    autoFocus
-                    placeholder={t("search")}
-                    value={query()}
-                    onChange={(v) => query.set(v)}
-                    onSubmit={() => editor?.run("findNext")}
-                  />
-                  <Action label="↑" onPress={() => editor?.run("findPrevious")} />
-                  <Action label="↓" onPress={() => editor?.run("findNext")} />
-                  <Text class={faint}>{t("matches", { count: matches() })}</Text>
-                  <IconButton id="config-find-close" name="close" label={t("close")} onPress={() => find.set(false)} />
-                </View>
-                <View class="flex-row flex-wrap items-center gap-1">
-                  <Field
-                    placeholder={t("replace")}
-                    value={replacement()}
-                    onChange={(v) => replacement.set(v)}
-                  />
-                  <Action
-                    label={t("replace")}
-                    disabled={!matches()}
-                    onPress={() => editor?.replace(replacement())}
-                  />
-                  <Action
-                    label={t("replaceAll")}
-                    disabled={!matches()}
-                    onPress={() => void editor?.replaceAll(replacement())}
-                  />
-                </View>
-              </View>
+              <EditorFindPanel kind="config" width={editorWidth()} query={query()} matches={matches()}
+                change={v => query.set(v)} previous={() => editor?.run("findPrevious")}
+                next={() => editor?.run("findNext")} close={() => find.set(false)}>
+                <Field
+                  placeholder={t("replace")}
+                  value={replacement()}
+                  onChange={(v) => replacement.set(v)}
+                />
+                <Action
+                  label={t("replace")}
+                  disabled={!matches()}
+                  onPress={() => editor?.replace(replacement())}
+                />
+                <Action
+                  label={t("replaceAll")}
+                  disabled={!matches()}
+                  onPress={() => void editor?.replaceAll(replacement())}
+                />
+              </EditorFindPanel>
             </If>
           </View>
         </View>

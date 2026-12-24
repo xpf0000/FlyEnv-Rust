@@ -1,3 +1,4 @@
+import { EditorFindPanel } from "../UI/EditorFindPanel"
 import { FileSearchRefresh } from "../UI/FileSearchRefresh"
 import { editorFamily, editorSize } from "../../store/Editor"
 import { cleanup, Clipboard, keymap, signal, Text, View, type JSX } from "nsh"
@@ -13,10 +14,9 @@ import {
   confirm,
   Empty,
   editorLook,
-  Field,
-  footer,
   IconButton,
   panel,
+  Tip,
 } from "../UI/index"
 
 export function LogView(p: {
@@ -52,6 +52,8 @@ export function LogView(p: {
   const path = signal("")
   const exists = signal(false)
   const query = signal("")
+  const matches = signal(0)
+  const editorWidth = signal(0)
   const tools = signal(false)
   const drawer = p.presentation === "drawer"
   const application = p.presentation === "application"
@@ -66,6 +68,16 @@ export function LogView(p: {
   const available = () => loaded() && exists() && !readError() && !clearing()
   const display = () => exists() || application ? text() : t("missingLog")
   const { lines, visible, colors, update: onScroll } = visibleIni(display, () => editor)
+  // NSH does not emit SearchChange for an external value update. Reissue the
+  // query after the new buffer arrives so the editor owns counting and navigation.
+  const updatingSearch = signal(false)
+  const setContent = (value: string) => {
+    if (tools() && query() && value !== text()) {
+      updatingSearch.set(true)
+      setTimeout(() => { if (alive) updatingSearch.set(false) }, 0)
+    }
+    text.set(value)
+  }
   const end = () => {
     const lines = text().split("\n")
     editor?.revealPosition(
@@ -95,7 +107,7 @@ export function LogView(p: {
       loaded.set(true)
       readError.set("")
       if (!result.exists) {
-        text.set("")
+        setContent("")
         tools.set(false)
         return
       }
@@ -106,7 +118,7 @@ export function LogView(p: {
       if (application && result.text)
         setTimeout(() => { if (alive) void refresh() }, 0)
       if (next !== text()) {
-        text.set(next)
+        setContent(next)
         setTimeout(() => { if (alive && exists()) void onScroll() }, 0)
         if (follow())
           setTimeout(() => {
@@ -135,7 +147,7 @@ export function LogView(p: {
       generation++
       await p.clear(confirmedCursor)
       if (alive) {
-        text.set("")
+        setContent("")
         if (p.onCleared) p.onCleared()
         else notify("logCleared")
         pendingReset = true
@@ -177,7 +189,10 @@ export function LogView(p: {
               when={loaded()}
               else={<Empty label={t("loading")} />}
             >
-              <View class="flex-1 min-h-0 flex-row" onLayout={() => void onScroll()}>
+              <View class="flex-1 min-h-0 flex-row" onLayout={({ bounds }) => {
+                editorWidth.set(bounds.size.width)
+                void onScroll()
+              }}>
                 <Editor
                   ref={editor}
                   testID={p.editorId}
@@ -196,7 +211,8 @@ export function LogView(p: {
                     void onScroll()
                   }}
                   scrollBeyondLastLine={false}
-                  search={{ query: tools() ? query() : "" }}
+                  search={tools() && !updatingSearch() ? { query: query() } : null}
+                  onSearchChange={({ result }) => { if (!updatingSearch()) matches.set(result.count) }}
                   onFindWithSelection={({ query: selection }) => {
                     if (!available()) return
                     query.set(selection)
@@ -213,6 +229,25 @@ export function LogView(p: {
                   scrollTo={top => editor?.setScrollOffset({ x: 0, y: top })}
                   jump={(line, column) => editor?.revealPosition({ line, column }, true)}
                 />
+                <If when={tools() && available()}>
+                  <EditorFindPanel kind="log" width={editorWidth()} query={query()} matches={matches()}
+                    change={v => query.set(v)} previous={() => editor?.run("findPrevious")}
+                    next={() => editor?.run("findNext")} close={() => tools.set(false)}>
+                    <Text class="flex-1 min-w-0 select-text text-xs text-muted-foreground" style={{ numberOfLines: 1 }}
+                      tooltip={<Tip text={path()} />}>{path()}</Text>
+                    <Action label={t("copy")} disabled={!text()} onPress={() => void copy()} />
+                    <If when={!application}>
+                      <Check
+                        label={t("follow")}
+                        checked={follow()}
+                        onChange={(value) => {
+                          follow.set(value)
+                          if (value) end()
+                        }}
+                      />
+                    </If>
+                  </EditorFindPanel>
+                </If>
               </View>
             </If>
           }
@@ -220,33 +255,6 @@ export function LogView(p: {
           <Text class="select-text text-destructive">{readError()}</Text>
         </If>
       </View>
-      <If when={tools() && available()}>
-        <View class={footer}>
-          <Text class="select-text text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>{path()}</Text>
-          <Field
-            id="log-search"
-            autoFocus
-            placeholder={t("search")}
-            value={query()}
-            onChange={(v) => query.set(v)}
-            onSubmit={() => editor?.run("findNext")}
-          />
-          <Action label={t("next")} disabled={!query()} onPress={() => editor?.run("findNext")} />
-          <Action label={t("copy")} disabled={!text()} onPress={() => void copy()} />
-          <If when={!application}>
-            <Check
-              label={t("follow")}
-              checked={follow()}
-              onChange={(value) => {
-                follow.set(value)
-                if (value) end()
-              }}
-            />
-          </If>
-          <IconButton id="log-tools-close" name="close" label={t("close")}
-            onPress={() => tools.set(false)} />
-        </View>
-      </If>
       <View class={drawer ? "h-[60px] flex-row items-center gap-3 bg-form-nav px-5" :
         "flex-row items-center gap-3 border-t border-border px-5" +
         (fileCard ? " h-[69px]" : " py-5") + (application ? " bg-background" : "")}>

@@ -131,7 +131,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-elasticsearch-window-") as fixtu
             assert request(http, "/window/_doc/1")[0] == 404
             assert request(http, "/window/_doc/1?refresh=true", {"version": version})[0] == 201
             steps(press("tab-logs") + wait("elasticsearch-log")
-                  + 'await app.waitUntil(()=>app.enabled("id:log-tools"))\n' + (shot("log") if i == 1 else "")
+                  + 'await app.waitUntil(()=>app.enabled("id:log-find"))\n' + (shot("log") if i == 1 else "")
                   + press("tab-service"))
         assert versions[0] != versions[1] and pids[0] != pids[1]
         steps(act(1, False))

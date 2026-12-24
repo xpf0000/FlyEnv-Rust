@@ -69,7 +69,7 @@ def find_log(query):
     return ('await app.waitUntil(()=>app.enabled("id:log-refresh"))\n'
             'await app.keyboard.press("mod+f")\nawait app.waitFor("id:log-search")\n'
             f'await app.paste("id:log-search",{{text:{json.dumps(query)}}})\n'
-            'await app.press("text:Next match")\n'
+            'await app.press("id:log-find-next")\n'
             'await app.press("id:log-tools-close")\n'
             f'await app.waitUntil(()=>app.texts().join("").toLowerCase().replace(/\\s+/g, "").includes({needle}),{{timeout:15000}})')
 
