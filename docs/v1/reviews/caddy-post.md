@@ -121,9 +121,9 @@ caddy.foreground-service 核对行启动 2.11.2 的 PID、HTTP 与坏配置未�
 
 本模块仍由 Packages::catalog 读取私有收据。installed 为真须有受管快照，卸载继续按原路径和身份核验。原版目录兼容分支未对本模块启用。核实本模块 StaticVersions 两例通过及回执摘要，外部行不再显示 Unmanaged 且卸载禁用。该探针不代表本轮重跑模块业务。
 
-PARITY module.caddy caddy.foreground-service post-static-consumer-independent APPROVED 9a055d78823f2125ea1d16e2b2cba6a6d4c4c7c8ebb58b2dc41b5014b9908070
+PARITY module.caddy caddy.foreground-service post-static-consumer-independent APPROVED 8f5363542734166aab38637c946d2b413ab32cd7e4b429f0bce065727aeb7993
 
-PARITY module.caddy caddy.static post-static-consumer-independent APPROVED 0b58939e6ff44dae2338c62c2e244214abb92df2ca20dd075d032e2bdd59ab8d
+PARITY module.caddy caddy.static post-static-consumer-independent APPROVED 37e30e7ddba36ee9337637564573328401e9ee3ca397342830fd3301c6f84cb7
 
 ## FrankenPHP 共享实现增量复核
 

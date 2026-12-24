@@ -1,3 +1,4 @@
+import { checkConfigurationSearch } from "./FileSearchChecks"
 import { expect, open, test } from "nsh/test"
 
 test("configuration exchange shares a draft and discards obsolete picker replies", async () => {
@@ -43,4 +44,9 @@ test("configuration exchange shares a draft and discards obsolete picker replies
   await app.press("id:config-export")
   await app.waitFor("text:state newer | imported | 1 | main.conf=newer")
   expect(app.enabled("id:config-save")).toBe(true)
+})
+
+test("configuration search switches to code and reload uses the document", async () => {
+  const app = await open("./ConfigActionsReviewProbe.tsx", { platform: "macos", width: 800, height: 600 })
+  await checkConfigurationSearch(app)
 })

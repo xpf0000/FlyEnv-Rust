@@ -1,3 +1,4 @@
+import { checkLogSearch } from "./FileSearchChecks"
 import { configColors, configSyntax } from "../../src/components/Conf/Highlight"
 import { expect, open, test } from "nsh/test"
 import { logDecorations } from "../../src/components/Log/Ini"
@@ -116,4 +117,9 @@ test("configuration preserves language tokens and nested blocks across editor th
   expect(marks("xml", '<Server port="8080">')).toEqual(["text-log-section", "text-log-key", "text-log-string"])
   expect(marks("yaml", "[a,b]", "enabled: true")).toEqual(["text-log-key", "text-log-number"])
   expect(marks("toml", 'path = "file#1" # test')).toEqual(["text-log-key", "text-log-string", "text-log-comment"])
+})
+
+test("log tools stay joined and disabled until a file exists", async () => {
+  const app = await open("./LogReaderProbe.tsx", { platform: "macos", width: 800, height: 600 })
+  await checkLogSearch(app)
 })

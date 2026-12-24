@@ -378,6 +378,12 @@ PROBES = {
 # Fixed shared controls, independent of the target's own business assertions.
 # Pin the visual driver, fixture and the code responsible for the geometry.
 VISUAL_PROBES = {
+    "FrankenPHPFiles": ("tests/ui/verify-franken-files.py", "tests/ui/verify-franken-native.py",
+                        "tests/ui/verify-caddy-actions.py", "tests/ui/node_window.py", "tests/ui/migration_probes.py",
+                        "src/modules/FrankenPHP/Module.tsx", "src/components/Conf/index.tsx",
+                        "src/components/Log/index.tsx", "src/components/UI/EditorFindPanel.tsx",
+                        "crates/modules/caddy/src/document.rs", "crates/modules/caddy/src/frankenphp.Caddyfile",
+                        "crates/modules/caddy/src/frankenphp.zh.Caddyfile"),
     "NginxUpgrade": ("tests/ui/verify-nginx-legacy.py", "tests/ui/node_window.py",
                      "tests/ui/migration_probes.py", "crates/platform/src/paths.rs",
                      "crates/modules/nginx/src/files.rs", "crates/modules/nginx/src/module.rs",
@@ -420,6 +426,8 @@ def probe_command(test):
 
 def probe_names(groups, target=None):
     names = {test for group in groups for test in PROBES.get(group, [])}
+    if target == "module.frankenphp":
+        names.add("FrankenPHPFiles")
     if target == "module.apache":
         names.add("ApacheDefaults")
     if target == "module.nginx":
@@ -433,6 +441,11 @@ def probe_names(groups, target=None):
     return sorted(names)
 
 
+# Search assertions are shared by the two existing suites and their focused runner.
+FILE_SEARCH_INPUTS = ("tests/ui/FileSearchChecks.ts", "src/components/UI/EditorFindPanel.tsx",
+                      "src/components/UI/FileSearchRefresh.tsx")
+
+
 def probe_digest(root, test):
     if test in VISUAL_PROBES:
         digest = hashlib.sha256()
@@ -442,6 +455,10 @@ def probe_digest(root, test):
     # Include every NSH entry actually opened, including multiple fixtures in one suite.
     path = root / f"tests/ui/{test}.test.tsx"
     digest = hashlib.sha256(path.read_bytes())
+    if test in ("ConfigActionsReview", "LogReader"):
+        owner = "Conf" if test == "ConfigActionsReview" else "Log"
+        for file in (*FILE_SEARCH_INPUTS, f"src/components/{owner}/index.tsx"):
+            digest.update(file.encode() + b"\0" + (root / file).read_bytes())
     for file in sorted(set(re.findall(r'open\(\s*["\']\./([\w.-]+\.tsx)["\']', path.read_text()))):
         digest.update(file.encode() + b"\0" + (path.parent / file).read_bytes())
     return digest.hexdigest()

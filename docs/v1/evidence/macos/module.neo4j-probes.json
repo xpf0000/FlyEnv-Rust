@@ -10,7 +10,7 @@
         "--target",
         "macos"
       ],
-      "sha256": "46e77b8f096b2eee436d170fe1da0a62bb8bb662e54da125d1000b4f3f893e1b",
+      "sha256": "4c8f9b8edbb2d57e0637c47a541f0279c1c4500a911dda320367e2376535674c",
       "exitCode": 0
     },
     "ConfigScrollbar": {
@@ -53,7 +53,7 @@
         "--target",
         "macos"
       ],
-      "sha256": "4fb0e8d07732635dae065eb5b7d4bec430af724ce1fcc075af662ccbc3bc0ead",
+      "sha256": "d574ee527f363f4cce9d221a472c9f45a603919902291fdcd9e5ad57eb294416",
       "exitCode": 0
     },
     "SegmentCorners": {

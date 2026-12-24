@@ -436,6 +436,21 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(gate.acceptance.probe_command("NginxUpgrade"),
                          ["python3", "-E", "-B", "tests/ui/verify-nginx-legacy.py", "--upgrade"])
 
+    def test_frankenphp_requires_files_only_for_its_own_entry(self):
+        self.check_visual_probe("module.frankenphp", "FrankenPHPFiles")
+        self.assertNotIn("FrankenPHPFiles", gate.acceptance.probe_names({"config", "logs"}, "module.caddy"))
+
+    def test_frankenphp_template_rejects_legacy_thread_override(self):
+        import runpy
+        files = runpy.run_path(str(gate.ROOT / "tests/ui/verify-franken-files.py"))
+        for name in files["TEMPLATES"]:
+            self.write(name, (gate.ROOT / "crates/modules/caddy/src" / name).read_text())
+        files["verify_templates"](self.root)
+        name = "frankenphp.Caddyfile"
+        self.write(name, (self.root / name).read_text().replace("# num_threads <num_threads>", "num_threads 2"))
+        with self.assertRaisesRegex(ValueError, "differs from FlyEnv"):
+            files["verify_templates"](self.root)
+
     def test_apache_defaults_require_an_independent_startup_probe(self):
         self.check_visual_probe("module.apache", "ApacheDefaults")
         self.assertEqual(gate.acceptance.probe_command("ApacheDefaults"),
@@ -456,7 +471,7 @@ class AcceptanceTests(unittest.TestCase):
         from unittest.mock import patch
         engine = gate.acceptance
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
-        for target in ("module.apache", "module.nginx", "module.mailpit", "module.neo4j", "module.minio", "module.rustfs", "module.clickhouse", "plugin.kafka", "tool.ImageCompress"):
+        for target in ("module.frankenphp", "module.apache", "module.nginx", "module.mailpit", "module.neo4j", "module.minio", "module.rustfs", "module.clickhouse", "plugin.kafka", "tool.ImageCompress"):
             plan = engine.plan(gate.ROOT, engine.target_entry(catalog, target))
             self.assertEqual(name in plan["probes"], target == owner, target)
 
@@ -483,7 +498,8 @@ class AcceptanceTests(unittest.TestCase):
         engine = gate.acceptance
         output = self.root / self.proof.replace(".md", ".json")
         suite = {"config", "logs"}
-        for file in (*engine.VISUAL_PROBES["ConfigScrollbar"], "tests/ui/native_window.py"):
+        for file in (*engine.VISUAL_PROBES["ConfigScrollbar"], "tests/ui/native_window.py",
+                     *engine.FILE_SEARCH_INPUTS, "src/components/Log/index.tsx"):
             self.write(file, "fixture")
         for name in engine.probe_names(suite):
             self.write(f"tests/ui/{name}.test.tsx", "test")
@@ -501,11 +517,22 @@ class AcceptanceTests(unittest.TestCase):
                 verify()
             engine.run_probes(self.root, self.target, output, ["ConfigActionsReview"])
             verify()
+            for source in engine.FILE_SEARCH_INPUTS:
+                self.write(source, "changed search behavior")
+                for name in ("ConfigActionsReview", "LogReader"):
+                    with self.assertRaisesRegex(ValueError, name + ": probe changed"):
+                        engine.check_probes(self.root, self.target, {"config" if name == "ConfigActionsReview" else "logs"},
+                                            receipt, gate.artifact, fresh=True)
+                self.write(source, "fixture")
             control = "src/components/Conf/index.tsx"
             self.write(control, "changed styling")
-            with self.assertRaisesRegex(ValueError, "ConfigScrollbar: probe changed"):
+            with self.assertRaisesRegex(ValueError, "ConfigActionsReview: probe changed"):
                 verify()
             self.write(control, "fixture")
+            self.write("src/components/Conf/Overview.tsx", "changed scrollbar")
+            with self.assertRaisesRegex(ValueError, "ConfigScrollbar: probe changed"):
+                verify()
+            self.write("src/components/Conf/Overview.tsx", "fixture")
             self.write("tests/ui/LogReader.test.tsx", 'open("./Entry.tsx")')
             self.write("tests/ui/Entry.tsx", "first")
             digest = engine.probe_digest(self.root, "LogReader")

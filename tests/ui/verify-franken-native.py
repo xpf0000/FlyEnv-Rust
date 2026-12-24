@@ -198,14 +198,18 @@ http://127.0.0.1:{port} {{
 def log_card():
     out = module / f"frankenphp-{profiles[0][0]}-start-out.log"
     error = module / f"frankenphp-{profiles[0][0]}-start-error.log"
-    step('await app.setViewport(1440,948)\n' + press("tab-logs") + wait("frankenphp-out-log")
-         + 'await app.waitUntil(()=>app.texts().join("").includes("当前无日志"))\n'
-         + 'expect(app.enabled("id:log-clear")).toBe(false)\n' + shot("missing"))
-    out.touch()
     error.write_text("error-only-错误\n")
     (module / f"frankenphp-{profiles[1][0]}-start-out.log").write_text("different-version\n")
     (module / "frankenphp.log").write_text("runtime-only\n")
-    step('await app.waitUntil(()=>app.enabled("id:log-clear"))\n' + shot("initial"))
+    step('await app.setViewport(1440,948)\n' + press("tab-logs") + wait("frankenphp-out-log")
+         + 'await app.waitUntil(()=>app.texts().join("").includes("当前无日志"))\n'
+         + 'expect(app.enabled("id:log-clear")).toBe(false)\n' + shot("missing"))
+    # Keep other sources nonempty while the selected channel is empty.
+    out.touch()
+    step('await app.waitUntil(()=>app.enabled("id:log-find"))\n'
+         'expect(app.texts().includes("当前无日志")).toBe(false)\n'
+         'expect(app.texts().some(t=>/different-version|error-only|runtime-only/.test(t))).toBe(false)\n'
+         + shot("initial"))
     out.write_text("<br />\n<b>Deprecated</b>: PHP Startup: session.sid_length INI setting is deprecated in <b>Unknown</b> on line <b>0</b><br />\n" * 240)
     step('''await app.waitUntil(()=>app.texts().join("").includes("session.sid_length"))
 const panel = app.layout("id:log-panel")
@@ -222,6 +226,29 @@ expect(app.layout("id:log-overview").width).toBe(120)
          + 'expect(app.texts().join("").includes("session.sid_length")).toBe(false)\n'
          + shot("error") + press("tab-out") + wait("frankenphp-out-log")
          + 'await app.waitUntil(()=>app.texts().join("").includes("session.sid_length"))\n')
+    step(press("log-find") + wait("log-search")
+         + 'await app.type("id:log-search","session.sid_length")\nawait app.waitFor("text:240 处匹配")\n')
+
+    def append_batch(start):
+        with out.open("a") as stream:
+            stream.writelines(f"session.sid_length tail-{i}\n" for i in range(start, start + 40))
+
+    append_batch(241)
+    step('await app.waitFor("text:280 处匹配")\nawait app.waitFor("text:session.sid_length tail-280")\n'
+         + shot("search-follow") + press("log-tools-close")
+         + 'await app.press("id:log-overview",{position:{x:8,y:1}})\n'
+           'await app.waitUntil(()=>!app.texts().includes("session.sid_length tail-280"))\n')
+    append_batch(281)
+    # 240 two-line entries, two batches of 40 and the trailing empty line.
+    step('await app.waitUntil(()=>app.accessibility("id:log-overview").value.includes("共 561 行"))\n'
+         'await app.wait(350)\n'
+         'expect(app.accessibility("id:log-overview").value).toBe("第 1 行，共 561 行")\n'
+         'expect(app.texts().includes("session.sid_length tail-320")).toBe(false)\n'
+         'const rail=app.layout("id:log-overview")\n'
+         'await app.press("id:log-overview",{position:{x:8,y:rail.height-8}})\n'
+         'await app.waitFor("text:session.sid_length tail-320")\n')
+    append_batch(321)
+    step('await app.waitFor("text:session.sid_length tail-360")\n')
     rotate(profiles[0][0], "取消", "确定")
     assert error.read_text() == "error-only-错误\n"
     step('await app.waitUntil(()=>!app.texts().join("").includes("rotated-日志"))\n' + shot("cleared"))
