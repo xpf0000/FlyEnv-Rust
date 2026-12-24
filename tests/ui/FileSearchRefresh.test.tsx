@@ -3,6 +3,8 @@ import { expect, open, test } from "nsh/test"
 test("configuration search switches to code and reload uses the document", async () => {
   const app = await open("./ConfigActionsReviewProbe.tsx", { platform: "macos", width: 800, height: 600 })
   await app.waitFor("text:state disk | disk | 0 | ")
+  const before = app.layout("id:review-editor")!
+  const overview = app.layout("id:config-overview")!
   await app.press("id:tab-common")
   const search = app.layout("id:config-search")!
   const reload = app.layout("id:config-reload")!
@@ -12,8 +14,21 @@ test("configuration search switches to code and reload uses the document", async
   expect(search.y).toBe(app.layout("id:config-save")!.y)
   await app.press("id:config-search")
   await app.waitFor("id:config-find")
+  const during = app.layout("id:review-editor")!
+  expect(during.x).toBe(before.x)
+  expect(during.y).toBe(before.y)
+  expect(during.width).toBe(before.width)
+  expect(during.height).toBe(before.height)
+  const panel = app.layout("id:config-find-panel")!
+  expect(panel.y).toBe(before.y)
+  expect(panel.x + panel.width).toBe(overview.x + overview.width)
+  expect(app.layout("id:config-overview")!.x).toBe(overview.x)
   await app.type("id:config-find", "disk")
   await app.waitFor("text:1 matches")
+  await app.press("id:config-find-close")
+  await app.waitUntil(() => !app.count("id:config-find"))
+  expect(app.layout("id:review-editor")!.width).toBe(before.width)
+  expect(app.layout("id:review-editor")!.x).toBe(before.x)
   await app.press("text:Newer edit")
   await app.press("id:config-reload")
   await app.waitFor("text:state disk | disk | 0 | ")

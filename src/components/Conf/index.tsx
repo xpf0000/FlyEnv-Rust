@@ -164,37 +164,6 @@ export function Configuration(p: {
         }
       >
         <View class="flex-1 min-h-0" style={{ display: mode() === "code" ? "flex" : "none" }}>
-          <If when={find()}>
-            <View class="flex-row flex-wrap items-center gap-1 p-2">
-              <Field
-                id="config-find"
-                autoFocus
-                placeholder={t("search")}
-                value={query()}
-                onChange={(v) => query.set(v)}
-                onSubmit={() => editor?.run("findNext")}
-              />
-              <Action label="↑" onPress={() => editor?.run("findPrevious")} />
-              <Action label="↓" onPress={() => editor?.run("findNext")} />
-              <Text class={faint}>{t("matches", { count: matches() })}</Text>
-              <Field
-                placeholder={t("replace")}
-                value={replacement()}
-                onChange={(v) => replacement.set(v)}
-              />
-              <Action
-                label={t("replace")}
-                disabled={!matches()}
-                onPress={() => editor?.replace(replacement())}
-              />
-              <Action
-                label={t("replaceAll")}
-                disabled={!matches()}
-                onPress={() => void editor?.replaceAll(replacement())}
-              />
-              <IconButton name="close" label={t("close")} onPress={() => find.set(false)} />
-            </View>
-          </If>
           <View class={"flex-1 min-h-0 flex-row" + (fileCard ? " m-2" : "")}
             onLayout={({ bounds }) => {
               editorWidth.set(bounds.size.width)
@@ -233,6 +202,42 @@ export function Configuration(p: {
               scroll={scroll()} lineHeight={editorSize().lineHeight} fontSize={editorSize().fontSize}
               editorWidth={editorWidth()}
               scrollTo={y => editor?.setScrollOffset({ x: scroll().offset.x, y })} />
+            <If when={find()}>
+              <View testID="config-find-panel" class="absolute top-0 right-0 flex-col gap-1 p-2 rounded-md border border-border bg-card shadow-md"
+                style={{ width: Math.min(420, editorWidth()) }}>
+                <View class="flex-row flex-wrap items-center gap-1">
+                  <Field
+                    id="config-find"
+                    autoFocus
+                    placeholder={t("search")}
+                    value={query()}
+                    onChange={(v) => query.set(v)}
+                    onSubmit={() => editor?.run("findNext")}
+                  />
+                  <Action label="↑" onPress={() => editor?.run("findPrevious")} />
+                  <Action label="↓" onPress={() => editor?.run("findNext")} />
+                  <Text class={faint}>{t("matches", { count: matches() })}</Text>
+                  <IconButton id="config-find-close" name="close" label={t("close")} onPress={() => find.set(false)} />
+                </View>
+                <View class="flex-row flex-wrap items-center gap-1">
+                  <Field
+                    placeholder={t("replace")}
+                    value={replacement()}
+                    onChange={(v) => replacement.set(v)}
+                  />
+                  <Action
+                    label={t("replace")}
+                    disabled={!matches()}
+                    onPress={() => editor?.replace(replacement())}
+                  />
+                  <Action
+                    label={t("replaceAll")}
+                    disabled={!matches()}
+                    onPress={() => void editor?.replaceAll(replacement())}
+                  />
+                </View>
+              </View>
+            </If>
           </View>
         </View>
         <If when={mode() === "common"}>
