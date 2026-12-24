@@ -139,7 +139,18 @@ export function createTomcatModule(sessions: TerminalSessions) {
       },
       initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
       groupControl: list.groupControl,
-      startupTargets: serviceTargets(list, scan, { switchVersion: true }),
+      startupTargets: async () => (await serviceTargets(list, scan, { switchVersion: true })()).map(target => ({
+        ...target,
+        async run(action: "start" | "stop", interactive: boolean) {
+          // Module.onItemStart selects the group member even on a cold start.
+          if (action === "start" && target.bin && !list.running()) {
+            if (!await list.serviceAction(action, target.bin) || target.state() !== "running")
+              throw new Error(list.service()?.error || t("operationFailed"))
+            return
+          }
+          await target.run(action, interactive)
+        },
+      })),
       monitor: list.serviceInUse,
       inUse: () => list.serviceInUse() || server.busy() || web.busy() || source.active() || source.busy() ||
         operations.pending() || sessions.owns("tomcat"),

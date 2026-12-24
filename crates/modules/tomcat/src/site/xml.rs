@@ -26,6 +26,7 @@ fn host(site: &Site, previous: Option<Node<'_, '_>>, text: &str, logs: &Path) ->
         r#"<Host name="{name}" appBase="{}" appFlag="FlyEnv" unpackWARs="true" deployOnStartup="true" autoDeploy="true">"#,
         escape(&site.root.to_string_lossy())
     );
+    let directory = escape(&logs.join(site.id.to_string()).to_string_lossy());
     let mut access = false;
     if let Some(old) = previous {
         if !managed(old) {
@@ -72,13 +73,32 @@ fn host(site: &Site, previous: Option<Node<'_, '_>>, text: &str, logs: &Path) ->
                         return Err(invalid("User-managed Tomcat RewriteValve"));
                     }
                 }
-                access |= child.attribute("className") == Some(ACCESS);
+                if child.attribute("className") == Some(ACCESS) {
+                    access = true;
+                    if managed(child) {
+                        // Redirect only the owned log directory. Preserve user formatting,
+                        // rotation settings, conditions and nested configuration.
+                        let span = child.range();
+                        if let Some(attr) = child.attribute_node("directory") {
+                            let value = attr.range_value();
+                            result.push_str(&text[span.start..value.start]);
+                            result.push_str(&directory);
+                            result.push_str(&text[value.end..span.end]);
+                        } else {
+                            let at = child.attribute_node("className").unwrap().range().start;
+                            result.push_str(&text[span.start..at]);
+                            result.push_str(&format!(r#"directory="{directory}" "#));
+                            result.push_str(&text[at..span.end]);
+                        }
+                        continue;
+                    }
+                }
             }
             result.push_str(&text[child.range()]);
         }
     }
     if !access {
-        result.push_str(&format!(r#"<Valve appFlag="FlyEnv" className="{ACCESS}" directory="{}" prefix="{name}-tomcat_access_log" suffix=".log" pattern="%h %l %u %t &quot;%r&quot; %s %b"/>"#,escape(&logs.to_string_lossy())));
+        result.push_str(&format!(r#"<Valve appFlag="FlyEnv" className="{ACCESS}" directory="{directory}" prefix="{name}-tomcat_access_log" suffix=".log" pattern="%h %l %u %t &quot;%r&quot; %s %b"/>"#));
     }
     if site.tomcat.rewrite.enabled {
         result.push_str(&format!(
@@ -290,12 +310,13 @@ mod tests {
             },
             ..Default::default()
         };
-        let input = r#"<Server><Service><Connector port="8443" SSLEnabled="true" appFlag="FlyEnv" compression="on"><SSLHostConfig appFlag="PhpWebStudy" hostName="a.test" protocols="TLSv1.2" ciphers="HIGH"><Certificate certificateFile="OLD"/><OpenSSLConf/></SSLHostConfig></Connector><Engine><Host appFlag="FlyEnv" name="a.test" workDir="A&amp;B"><Alias>also.test</Alias></Host></Engine></Service></Server>"#;
+        let input = r#"<Server><Service><Connector port="8443" SSLEnabled="true" appFlag="FlyEnv" compression="on"><SSLHostConfig appFlag="PhpWebStudy" hostName="a.test" protocols="TLSv1.2" ciphers="HIGH"><Certificate certificateFile="OLD"/><OpenSSLConf/></SSLHostConfig></Connector><Engine><Host appFlag="FlyEnv" name="a.test" workDir="A&amp;B"><Alias>also.test</Alias><Valve className="org.apache.catalina.valves.AccessLogValve" appFlag="FlyEnv" directory='OLD' pattern="my &amp; log" rotatable="false" conditionUnless="skip"/></Host></Engine></Service></Server>"#;
         let hosts = BTreeMap::from([(site.hostname(), &site)]);
         let output = render(input, &hosts, temp.path()).unwrap();
         assert!(!output.contains("OLD"));
         assert_eq!(render(&output, &hosts, temp.path()).unwrap(), output);
         for expected in [
+            r#"pattern="my &amp; log" rotatable="false" conditionUnless="skip""#,
             r#"compression="on""#,
             r#"workDir="A&amp;B""#,
             r#"protocols="TLSv1.2""#,

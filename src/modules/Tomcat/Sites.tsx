@@ -100,8 +100,31 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
     dirty.set(true)
     draft.set({ ...draft()!, ...patch })
   }
-  const items = () => (snapshot()?.items ?? []).filter(row => [row.name, row.mark, row.root].some(v =>
-    v.toLowerCase().includes(query().trim().toLowerCase())))
+  const items = () => {
+    const filter = query().trim()
+    const rows = (snapshot()?.items ?? []).filter(row => row.name.includes(filter) || row.mark.includes(filter))
+    const names = new Set(rows.map(row => row.name))
+    const children = new Map<string, Site[]>()
+    for (const row of rows) {
+      let parent = row.name
+      do { parent = parent.includes(".") ? parent.slice(parent.indexOf(".") + 1) : "" }
+      while (parent && !names.has(parent))
+      const group = children.get(parent) ?? []
+      group.push(row)
+      children.set(parent, group)
+    }
+    const result: { site: Site; depth: number }[] = []
+    function append(name: string, depth: number) {
+      const group = children.get(name) ?? []
+      children.delete(name)
+      for (const site of group) {
+        result.push({ site, depth })
+        append(site.name, depth + 1)
+      }
+    }
+    append("", 0)
+    return result
+  }
   const Errors = () => <If when={!!error()}><Text class="select-text text-sm text-destructive">{error()}</Text></If>
   function Editor() {
     const initial = draft()!
@@ -191,10 +214,15 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       <Errors />
       <Scroll class="min-h-0 flex-1">
         <If when={!busy() && !items().length}><Text class={font + " p-4"}>{text("empty")}</Text></If>
-        <Each of={items()} key={site => site.id}>{site =>
-          <SiteRow client={client} site={site()} catalog={snapshot()!} busy={busy()}
-            edit={() => open(site())} remove={() => void save("del", site())}
-            move={(top, index) => void move(site().id, top, index)} quick={row => void save("edit", row)} />
+        <View class="flex-row items-center gap-3 border-b border-border px-3 py-2">
+          <Text class={font + " flex-1"}>{t("tcRow.site")}</Text>
+          <Text class={font + " flex-1"}>{text("comment")}</Text>
+          <Text class={font}>{t("tcRow.action")}</Text>
+        </View>
+        <Each of={items()} key={row => row.site.id}>{row =>
+          <SiteRow client={client} site={row().site} depth={row().depth} catalog={snapshot()!} busy={busy()}
+            edit={() => open(row().site)} remove={() => void save("del", row().site)}
+            move={(top, index) => void move(row().site.id, top, index)} quick={row => void save("edit", row)} />
         }</Each>
       </Scroll>
       <If when={!!draft()}><Editor /></If>

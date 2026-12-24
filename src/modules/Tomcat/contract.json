@@ -10,6 +10,7 @@
   "Context": {"id":"string","path":"string","docBase":"string"},
   "Rewrite": {"enabled":"boolean","content":"string"},
   "Deployments": {"contexts":"Context[]","rewrite":"Rewrite"},
+  "Qr": {"id":"uint53","revision":"string","export":"boolean"},
   "Target": {"id":"uint53","revision":"string"},
   "Position": {"id":"uint53","revision":"string","isTop":"boolean","index":"u32"},
   "Site": {"isTop":"boolean","projectPort":"u32?","id":"uint53","name":"string","root":"string","port":"Ports","useSSL":"boolean","autoSSL":"boolean","ssl":"Certificate","tomcat":"Deployments","mark":"string","url":"string","envFile":"string"},
@@ -19,6 +20,7 @@
   "operations": {
     "documentTarget": {"args":"Selected","result":"Documents"},
     "appBaseContexts": {"args":"AppBase","result":"Context[]"},
+    "siteQr": {"args":"Qr","result":"string"},
     "revealSite": {"args":"Target","result":"boolean"},
     "positionSite": {"args":"Position","result":"Catalog"},
     "sites": {"args":"NoArgs","result":"Catalog"},

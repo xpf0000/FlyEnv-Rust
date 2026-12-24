@@ -1,3 +1,5 @@
+import { FlyEnv } from "flyenv-native"
+import { UrlQr } from "../../components/UI/UrlQr"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
 import { Image, Clipboard, openUrl, signal, Text, View, windowSize } from "nsh"
 import { Button, Dialog, Input, Popover, Sheet, Slider } from "nsh/base"
@@ -24,6 +26,7 @@ function siteUrl(row: Site) {
 
 export function SiteRow(p: {
   client: ModuleClient<Installation, Operations>
+  depth: number
   site: Site
   catalog: Catalog
   busy: boolean
@@ -56,7 +59,20 @@ export function SiteRow(p: {
   function Cell(c: { field: "name" | "mark" }) {
     return <View class="flex-1 min-w-0 justify-center h-9"
       onPress={({ clickCount }) => { if (clickCount === 2 && !p.busy && !quick()) quick.set({ ...p.site }) }}>
-      <If when={!!quick()} else={<Text class={font} style={{ numberOfLines: 1 }}>{p.site[c.field]}</Text>}>
+      <If when={!!quick()} else={c.field === "name" ?
+        <Each of={[siteUrl(p.site)]} key={url => url}>{url =>
+          <UrlQr url={url()} openUrl={() => void openUrl(url()).catch(fail)}
+            loadImage={() => p.client.specific("siteQr", { id: p.site.id, revision: p.catalog.revision, export: false })}
+            saveImage={async () => {
+              const image = await p.client.specific("siteQr", { id: p.site.id, revision: p.catalog.revision, export: true })
+              await FlyEnv.exportBase64File(image.slice("data:image/png;base64,".length))
+            }}>
+            <View class="flex-row items-center gap-2" style={{ marginLeft: p.depth * 16 }}>
+              <Image src={linkIcon} class="size-[18px] tint-foreground" />
+              <Text class={font + " shrink"} style={{ numberOfLines: 1 }}>{url()}</Text>
+            </View>
+          </UrlQr>
+        }</Each> : <Text class={font} style={{ numberOfLines: 1 }}>{p.site.mark}</Text>}>
         <Input testID={"tc-quick-" + c.field + "-" + id} value={quick()?.[c.field] ?? ""}
           class="h-8 rounded border border-input px-2 text-sm text-foreground"
           onChange={({ value }) => quick.set({ ...quick()!, [c.field]: value })} onSubmit={commit} onFocusOut={commit} />
@@ -86,10 +102,6 @@ export function SiteRow(p: {
     </Sheet>
   }
   return <View class="min-h-[59px] flex-row items-center gap-3 border-b border-border px-3 py-2">
-    <Button class={button + " size-8"} accessibilityLabel={siteUrl(p.site)}
-      onPress={() => void openUrl(siteUrl(p.site)).catch(fail)}>
-      <Image src={linkIcon} class="size-[18px] tint-foreground" />
-    </Button>
     <Cell field="name" />
     <Cell field="mark" />
     <Popover placement="bottom" align="end" offset={8} open={menu()} onOpenChange={e => menu.set(e.open)}

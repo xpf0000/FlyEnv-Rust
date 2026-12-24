@@ -102,8 +102,9 @@ impl TomcatModule {
             let catalog = source.read()?;
             let sites = catalog.items;
             let logs = self.owner.path.join("site-logs");
-            if !sites.is_empty() {
-                self.owner.create_subdirectory(Path::new("site-logs"))?;
+            for site in &sites {
+                self.owner
+                    .create_subdirectory(&Path::new("site-logs").join(site.id.to_string()))?;
             }
             let mut changes = site::prepare(&profile, run, &logs, &sites)?;
             identity.verify()?;

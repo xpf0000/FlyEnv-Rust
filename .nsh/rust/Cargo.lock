@@ -2704,10 +2704,13 @@ dependencies = [
 name = "flyenv-tomcat"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "flyenv-core",
  "flyenv-module-api",
  "flyenv-platform",
  "flyenv-shared",
+ "png",
+ "qrcode",
  "roxmltree",
  "serde",
  "tempfile",

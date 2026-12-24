@@ -85,7 +85,7 @@ def main():
             started = 'await app.waitFor("text:Started",{timeout:23000})\n'
             stop = 'await app.waitFor("text:Stopped",{timeout:23000})\n'
             step(run + started + f'await app.screenshot({json.dumps(str(out / "tomcat-group.png"))})')
-            check(0)
+            check(0, preferred=0)
             step(run + stop)
             stopped(0)
             step(down + press("nav-tomcat") + press("tab-service") + press("select-" + keys[1])

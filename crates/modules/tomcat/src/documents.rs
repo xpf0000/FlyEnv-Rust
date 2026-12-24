@@ -341,7 +341,7 @@ impl TomcatModule {
             {
                 return Err(Error::new("superseded", "Tomcat site changed"));
             }
-            let root = self.owner.path.join("site-logs");
+            let root = self.owner.path.join("site-logs").join(id);
             let prefix = format!("{name}-tomcat_access_log.");
             let mut latest = None;
             if root.try_exists()? {
@@ -354,7 +354,15 @@ impl TomcatModule {
                                 .and_then(|v| v.strip_suffix(".log"))
                                 .is_some_and(|day| {
                                     day.len() == 10
-                                        && day.bytes().all(|c| c.is_ascii_digit() || c == b'-')
+                                        && day.bytes().enumerate().all(|(i, c)| {
+                                            if i == 4 || i == 7 {
+                                                c == b'-'
+                                            } else {
+                                                c.is_ascii_digit()
+                                            }
+                                        })
+                                        && matches!(day[5..7].parse::<u8>(), Ok(1..=12))
+                                        && matches!(day[8..].parse::<u8>(), Ok(1..=31))
                                 })
                         })
                         && latest.as_ref().is_none_or(|old| entry.path() > *old)

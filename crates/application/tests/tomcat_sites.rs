@@ -181,6 +181,36 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     );
     assert_eq!(fs::read(sentinel).unwrap(), b"user");
     let saved = call(&app, save, change("add", &retired, &site));
+    for export in [false, true] {
+        let qr = call(
+            &app,
+            "tomcat.ext.siteQr",
+            json!({"id":2,"revision":saved["revision"],"export":export}),
+        );
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let png = STANDARD
+            .decode(
+                qr.as_str()
+                    .unwrap()
+                    .strip_prefix("data:image/png;base64,")
+                    .unwrap(),
+            )
+            .unwrap();
+        let side = if export { 300_u32 } else { 240 };
+        assert_eq!(&png[16..24], side.to_be_bytes().repeat(2));
+        assert!(
+            qr.as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,iVBORw0KG")
+        );
+    }
+    assert!(
+        app.request(
+            "tomcat.ext.siteQr",
+            &json!({"id":2,"revision":retired["revision"],"export":false}).to_string()
+        )
+        .is_err()
+    );
     let war = outside.join("sample.war");
     assert!(
         Command::new("/usr/bin/jar")
@@ -245,7 +275,23 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     assert_eq!(fs::read_to_string(manual).unwrap(), "<!-- user -->");
     assert_eq!(fs::read(&registry).unwrap(), before);
     call(&app, "tomcat.stop", json!({}));
+    let first = PathBuf::from(log["path"].as_str().unwrap());
+    let logs = first.parent().unwrap();
+    assert!(logs.ends_with("site-logs/1"));
+    fs::write(
+        logs.join("alpha.test-tomcat_access_log.9999-12-31.log"),
+        "other site",
+    )
+    .unwrap();
+    fs::write(
+        logs.parent()
+            .unwrap()
+            .join("2/alpha.test-tomcat_access_log.9999999999.log"),
+        "bad date",
+    )
+    .unwrap();
     let log = call(&app, "tomcat.logs", json!({"kind":"site:2:alpha.test"}));
+    assert!(log["path"].as_str().unwrap().contains("/site-logs/2/"));
     assert!(log["text"].as_str().unwrap().contains("/war/index.jsp"));
     let position = json!({"revision":edited["revision"],"id":1,"index":0,"isTop":true});
     let sorted = call(&app, "tomcat.ext.positionSite", position.clone());

@@ -68,7 +68,9 @@ pub(super) fn samples(app: &AppContext) -> Value {
         app.request("tomcat.ext.positionSite", &position.to_string())
             .is_err()
     );
-    json!({"revealSite":{"args":target,"result":true},"positionSite":{"args":position,"result":catalog},"appBaseContexts":{"args":request,"result":contexts},"documentTarget":{"args":args,"result":documents},"sites":{"args":{},"result":catalog},"saveSite":{"args":change,"result":catalog}})
+    let qr = json!({"id":1,"revision":"missing","export":false});
+    assert!(app.request("tomcat.ext.siteQr", &qr.to_string()).is_err());
+    json!({"siteQr":{"args":qr,"result":"data:image/png;base64,fixture"},"revealSite":{"args":target,"result":true},"positionSite":{"args":position,"result":catalog},"appBaseContexts":{"args":request,"result":contexts},"documentTarget":{"args":args,"result":documents},"sites":{"args":{},"result":catalog},"saveSite":{"args":change,"result":catalog}})
 }
 
 #[cfg(not(unix))]

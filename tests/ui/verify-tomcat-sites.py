@@ -56,7 +56,8 @@ def main():
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = str(s.getsockname()[1])
-        with live_window("App.tsx", home, env=env, startup_timeout=900) as step:
+        with live_window("App.tsx", home, env=env, startup_timeout=900,
+                         reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step(click("nav-tomcat") + click("tab-service") + f'await app.waitFor("id:select-{key}")\n'
                  + 'await app.waitFor("id:tomcat-base-directory")\n'
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts") + click("site-project") + 'await app.press("text:Tomcat Projects")\n'
@@ -65,9 +66,12 @@ def main():
             row = json.loads(registry.read_text())[0]
             assert row["type"] == "tomcat" and row["name"] == "drawer.test"
             ident = str(row["id"])
+            url = "http://drawer.test:" + port
+            step(f'await app.hover("label:{url}")\nawait app.waitFor("id:url-qr-image")\n'
+                 + shot("qr") + 'await app.hover("id:tc-add")\nawait app.wait(700)\n')
             step(click("site-project") + 'await app.press("text:PHP Projects")\n'
                  + click("site-add") + 'await app.waitFor("id:site-name")\n' + click("site-cancel")
-                 + 'expect(app.count("text:drawer.test")).toBe(0)\n'
+                 + f'expect(app.count("text:{url}")).toBe(0)\n'
                  + click("site-project") + 'await app.press("text:Tomcat Projects")\n')
             assert json.loads(registry.read_text()) == [row]
             step(click("tc-menu-" + ident) + click("tc-sort-" + ident) + click("tc-sticky") + click("tc-popup-close")

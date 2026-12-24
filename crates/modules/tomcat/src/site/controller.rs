@@ -143,6 +143,7 @@ struct Empty {}
 pub(crate) fn operations(module: &TomcatModule) -> Vec<ModuleOperation<'_>> {
     vec![
         ModuleOperation::new("appBaseContexts", candidates::list),
+        ModuleOperation::new("siteQr", move |args: qr::Request| qr::render(module, args)),
         ModuleOperation::new("positionSite", move |args: Position| {
             module.registry()?.position(args)
         }),

@@ -35,6 +35,11 @@ export interface Deployments {
   contexts: Context[]
   rewrite: Rewrite
 }
+export interface Qr {
+  id: number
+  revision: string
+  export: boolean
+}
 export interface Target {
   id: number
   revision: string
@@ -78,6 +83,7 @@ export interface Change {
 export interface Operations {
   documentTarget: { args: Selected; result: Documents }
   appBaseContexts: { args: AppBase; result: Context[] }
+  siteQr: { args: Qr; result: string }
   revealSite: { args: Target; result: boolean }
   positionSite: { args: Position; result: Catalog }
   sites: { args: NoArgs; result: Catalog }

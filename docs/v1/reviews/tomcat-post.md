@@ -81,3 +81,33 @@ tomcat-independent-post 复核 12839597 后工作区更新及主审 unit8、site
 3. controller.rs 把删除的自动证书登记到旧 Launch 的 retired 列表。service.rs 在切换和恢复期间持有旧计划引用，RetiredLeaf 在最后引用释放时重读站点表并调用归属检查。site8 运行中删除后私钥仍在，旧 alpha.test 的 HTTP 请求返回原站点，停止后私钥移除，用户哨兵保留。旧计划在重启失败后实际恢复 HTTPS 仍待验。Drop 忽略重读与清理错误，异常时可能留下文件。
 
 未重复执行系统写入，未据此关闭完整站点验收。
+
+## d349d48d..45e8aaa5 · 站点行、访问日志、组控与 MCP
+
+2026-12-24，tomcat-independent-post。对照固定原版 c39c72df、两提交间的 diff、主审保留的运行日志和已提交截图。本轮未修改业务代码或重新运行窗口。结论仅涉及下列增量。
+
+### tomcat.site
+
+- 原版 Host/Tomcat/ListTable.vue 菜单顺序为打开、编辑、链接、日志、排序、删除。SiteRow.tsx 顺序一致。uisite10 端口 57658 六段通过，含置顶后检查 host.json、打开链接框、菜单编辑、停止后访问日志、取消和确认删除。site10 1/1，接口验证置顶结果、陈旧修订拒绝和 PHP 行保留。wire10 匹配 82 个 DTO 或枚举与 612 个方法。revealSite 用提交的 ID 和 revision 解析登记目录，wire 用例只验证缺失目标报错，未实测 Finder 成功、剪贴板或外部浏览器。
+- [站点行](../evidence/macos/tomcat/tomcat-site-saved.png)只显示 drawer.test。原版链接文字包含协议和非默认端口，文本与图标都能打开。当前由图标携带实际 URL。未见原有二维码弹层、父子域分组、备注悬浮提示和排序即时滚动。快速编辑只检查 Tomcat 目录中的同名项，原版检查全部站点。双击、跨类型重名、变更失败、拖动排序及焦点尚待验证。[链接框](../evidence/macos/tomcat/tomcat-site-links.png)显示 http://127.0.0.1:undefined/，与 Host/Link.vue 对缺失 projectPort 的拼接一致，无法当作有效链接。
+- [日志抽屉](../evidence/macos/tomcat/tomcat-site-access.png)可见 drawer.test 的 GET /index.jsp、状态 200。site10 验证 alpha.test 日志含 /war/index.jsp，删除后旧令牌拒绝。原版 Host/Tomcat/Logs.vue、Log/setup.ts 直接接收不含日期的路径。documents.rs 选择日期文件并回退到 .log，属于可观察差异。未覆盖定位、轮转后清空或取消。
+- **日志文件归属仍待处理**。log_target 确认当前 ID 和域名后仅按域名选文件，AccessLogValve 也按域名命名。若 A 删除后 B 复用域名，B 的有效令牌可能读到并清除 A 的日志。游标验证只能证明打开后文件未换。日期过滤只验十位数字或短横线，9999999999 也可能被当成最新项。需用新 ID 复用同域名、旧 JVM 仍运行、同前缀非日期文件及手写 Valve 分别核对，保留原日志。这里是源码风险，未执行破坏性验证。
+
+### tomcat.consumers
+
+- groupFrozen 端口 58181，十段均通过，末行确认完成，日志未出现宿主重建。命名组冷启 9.0.120，Group 9、PID 55293、端口 58189，偏好仍为 10.1.63。停止后侧栏启动 10.1.63，Group 10、PID 55457、端口 58191。再以组切回 9.0.120，Group 9、PID 55634、端口 58189，偏好变为 9。驱动核对 lsof、进程命令、JSP、偏好及旧端口和最终端口连接失败。此前受宿主重建影响的运行不计入。
+- 原版 StartupGroupRuntime.ts → ModuleInstalledItem.start → Module.onItemStart 在独占模块停止成功后、fork 启动前更新当前项。Rust 沿用冷启动 startVersion 保留首选，新增 switchVersion 允许切换，Installations.ts 等目标启动成功后才更新首选。冷启动偏好、切换失败时序和偏好保存失败仍有差异或缺少断言。未覆盖托盘。
+- mcpcheck 的 tomcat_file_targets 1/1。通过本机 HTTP MCP 调用 get_service_exec_info、list_config_files、list_log_files，核对 bin、七项配置数量和首个 server.xml 路径、catalina.out 不存在且未初始化 base。configRead 后七项均存在，关闭后监听可重新绑定。仅验证单版本默认目录，未实测多安装消歧、选定外部目录和 MCP 控制服务。
+- brewupgrade 为共享 PackageCatalogUpgrade 夹具 11/11。核看 unknown、received、known、complete 四帧，均为 Fixture 行，分别显示 0 B、1.0 KiB、25% 和校验 100%。不计为 Tomcat 真包升级、下载或取消实测。未签完整通过。
+
+## 45e8aaa5 后增量 · 二维码、日志隔离与组控偏好
+
+2026-12-24，tomcat-independent-post。核对原版、工作区与主审位于 /tmp/tomcat-goal.ArlO5c 的实测记录。本轮未另行编译或运行界面。以下先记第 11 轮实测的版本边界。
+
+- site11 1/1，clippy11 与 nsh11 完成，wire11 匹配 82 个 DTO 或枚举和 613 个方法。siteQr 按注册 ID、revision 取域名，区分 HTTPS 与非默认端口。对照 Host/Qrcode/Index.vue，预览 240、导出 300，边距一个模块。站点测试覆盖两种 PNG 数据前缀和旧 revision 拒绝，未解码验证内容或实测另存。uisite11 的 58775 实窗七段通过。核看 tomcat-site-qr.png，站点行显示 http://drawer.test:58774，悬停可见二维码和下载按钮。名称、备注按原版区分大小写过滤，子域按最近父域缩进。单行图不覆盖多层站点、展开折叠或跨类型快速编辑。
+- 日志按 site-logs/ID 隔离。site11 在另一站点目录放入相同域名的晚日期文件，并在本目录放入 9999999999.log。读取 ID 2 返回本目录实际 WAR 请求。日期检查覆盖分隔符、月份和日期范围，未校验具体月份可用天数。未验证真实复用域名后清空、旧目录历史日志或手写 Valve。第 11 轮生成器重建受管 AccessLogValve，会丢失用户添加的属性，已反馈。
+- TomcatHosts 1/1。夹具模拟取消、拒绝、警告，回调次数均为零，成功后为一。SystemHosts 2/2 覆盖读取重试、关闭后晚回执及确认取消保留草稿。均未实际写系统文件，也未通过真实助手触发 JVM 重启。
+- consumers11 端口 58823 十段通过。命名组冷启 9.0.120 时首选同步变为 9，Group 9、PID 63349、端口 58847。侧栏启 10.1.63 时首选为 10，Group 10、PID 63508、端口 58849。组切回 9，Group 9、PID 63669、端口 58847。旧端口和最终停机断言通过。冷启动偏好与原版 Module.onItemStart 对齐。已有实例切换仍在新启动成功后才保存，失败时序未对齐。
+- 共享扩展 L1。原方案向 ext/flyenv-native/src/lib.rs 新增 Tomcat 保存方法。复核 JSON 转换原 7aff9358 的两条证据仍在，排除新增 14 行后扩展字节与 45e8aaa5 一致。试算更新唯一既有 JsonParse 摘要后，默认检查还要求 B64F4、B64F5、QR4、image-compress.preview、tool.SSLMake.SSL2 和 tool.SSLMake.SSL5 绑定独立计划。未据此补签其他工具。原 JsonParse 后审已恢复起点内容。
+
+**第 11 轮之后的修订。** 复核 ext/flyenv-native/src/lib.rs 和 ohmyrust-post.md 均与 45e8aaa5 无差异，默认 python3 scripts/check-migration.py 退出 0。SiteRow 改在打开保存面板前取得 300 像素 PNG，去掉数据前缀交给已有 exportBase64File。该接口由原生面板选择路径，取消时返回 false，保存成功后定位。建议文件名为 base64.bin，与原版按网址建议 PNG 名称有差异，面板打开后未再次确认站点修订。xml.rs 改为在受管 AccessLogValve 原节点仅替换或补入 directory，保留其他属性和子节点。自定义 prefix 或 suffix 与固定读日志规则可能不匹配。上述最后两处变更仅作源码复核，不复用之前的运行证据判定已验。未签完整通过。

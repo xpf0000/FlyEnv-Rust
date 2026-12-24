@@ -3,6 +3,7 @@ mod candidates;
 mod controller;
 mod files;
 mod publication;
+mod qr;
 mod xml;
 use publication::Publication;
 
