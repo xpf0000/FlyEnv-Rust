@@ -432,13 +432,15 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "owner": "LogView / LogProvider",
     "implementation": [
       "crates/modules/tomcat/src/documents.rs",
       "src/modules/Tomcat/Module.tsx",
       "src/components/ModulePage/VersionDocuments.tsx",
-      "src/components/Log/index.tsx"
+      "src/components/Log/index.tsx",
+      "src/components/UI/FileSearchRefresh.tsx",
+      "src/core/Notification.ts"
     ],
     "depends": [
       "Tomcat 日志页、切换版本、缺失、轮转与清空保护"
@@ -457,10 +459,8 @@
     ],
     "parity": {
       "actual": "单页读取当前 base 的 catalina.out，保留定位、刷新、清空确认和文件身份保护，权限恢复后自动重读",
-      "open": [
-        "原版普通重读失败后显示空值与起点错误提示、自动恢复的差异尚未签结"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "proof": {
         "tomcat.catalina-log.forward": {
@@ -473,6 +473,10 @@
           "revision": "a7f64681f323f25063c3d8b71fc90122607460e1",
           "quote": "无访问日志分段和访问编辑器，磁盘上的访问日志仍记录 GET"
         }
+      },
+      "authority": {
+        "path": "docs/v1/approvals/module.tomcat-catalina-log.json",
+        "quote": "保留 Rust 的错误提示、禁用清空和恢复后自动重读"
       }
     },
     "platformRuns": {
@@ -490,6 +494,10 @@
       "pre": {
         "reviewer": "tomcat-independent-pre",
         "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -501,7 +509,8 @@
       {
         "stage": "post",
         "issue": "读取失败后展示和重读差异",
-        "status": "OPEN"
+        "status": "RESOLVED",
+        "resolution": "用户确认保留起点的错误提示、禁用清空和恢复后自动重读。无提权。参见用户决定与 documentsZh3 实测。"
       }
     ]
   },

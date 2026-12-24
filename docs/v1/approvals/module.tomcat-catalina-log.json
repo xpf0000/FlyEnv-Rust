@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.catalina-log",
+  "scope": "Tomcat 日志页、切换版本、缺失、轮转与清空保护",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户在已明确 macOS 普通日志不会提权、两者均保留确认及身份保护后，对无权读取 Catalina 日志时展示方式的直接答复",
+  "decision": "MODIFY",
+  "statement": "保留 Rust 的错误提示、禁用清空和恢复后自动重读"
+}

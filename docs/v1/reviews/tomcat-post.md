@@ -143,3 +143,11 @@ tomcat-independent-post（/root/post）核对 7d2e3507..c806f7bb、当前 Module
 - failedService 退出 0。61166 被占时仅一条顶部错误，关闭 1.5 秒后未见重弹。释放后 PID 11448 返回 Group 10。核对监听进程发行目录和临时 profile 后发送 TERM，页面底部显示退出 143，两类消息计数均为零。重试 PID 11601 返回同一 JSP，显式停止释放端口。退出提示语义仍待核。
 - runningConfig 首轮等待 web.xml 5 秒超时，退出 1。runningConfig2 退出 0。未改保存后 1.6 秒检查 mtime 未变，12899/61264 仍服务。改连接器后通知范围覆盖 web.xml 标签，关闭后切页成功，未证明这是首次超时的唯一原因。server.xml 与草稿一致，web.xml 字节不变，旧端口关闭，13008/61272 返回 Group 10，停止后释放。未验证连续编辑或重启失败。
 - 两段与原始观测相符。清单中 tomcat.catalina-log 记 IMPLEMENTED，权限错误展示差异为 OPEN，符合上次限定意见。上述补验不构成整目标签结。
+
+### 2026-12-24 · tomcat.catalina-log 单项签结
+
+tomcat-independent-post（/root/post）核实[用户决定](../approvals/module.tomcat-catalina-log.json)与前审目标、行为、范围及清单引文一致。原版 macOS 普通日志重读未提权。用户明确选择“保留 Rust 的错误提示、禁用清空和恢复后自动重读”，上文权限差异的待决项已解决。该决定仅覆盖本项。
+
+复核单页版本绑定及共享日志组件。读取失败时记录错误并禁用清空，轮询恢复后重读，同一错误不重复通知。沿用[双版本实测和回归](../evidence/macos/tomcat.md)及上文 documentsZh3、documentsEn4、logResume 的逐项复核。两版 JSP 后直接显示 Catalina，访问日志仍独立记录，缺失、轮转、Finder 定位、清空取消、旧游标和跨版本保护、权限失败与恢复均有对应证据。本轮未重跑，macOS 本项 VERIFIED。其他平台及整目标未签结。
+
+PARITY module.tomcat tomcat.catalina-log tomcat-independent-post APPROVED 79b120255b861b0b794c2bee634c198c914769dc87c8f95bd3db96ce2c2f643b
