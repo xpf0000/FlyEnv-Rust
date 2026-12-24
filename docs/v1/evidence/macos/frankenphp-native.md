@@ -136,3 +136,5 @@ PARITY module.frankenphp frankenphp.logs frankenphp.logs.forward e8b51260d64b915
 
 - 固定原版模板仅另设 admin off 和隔离路径，以相同二进制及追加文件描述符测试。Caddyfile 直接启动和 adapt JSON 加私有 INI 搜索目录启动两组，分别只变更线程指令。两线程均为 0 字节，默认均为 4096 字节，含 32 处 session.sid_，stderr 均为空。此前 PIPE 采集不代替文件实测。不推断 PHP 内部缓冲机制或线程与崩溃的因果。
 - `python3 -Bu tests/ui/verify-franken-native.py --mode startup-logs --screenshots-dir OUTPUT --frankenphp "$HOME"/Library/PhpWebStudy/app/frankenphp/{1.10.1,1.12.2}/frankenphp` 通过。前提为该机 PHP 会产生可见的启动提示。AppKit 临时根重建 7315700b 旧 Native 模板，使用回环临时端口，不预填日志。[两线程](franken-native/startup-logs/two.png)是 0 字节，[仅注释该行](franken-native/startup-logs/default.png)是 4096 字节并呈现两条弃用提示。补入默认组必须新增输出及逐条核对提示的断言后重测一致。两组停止均释放端口，文件内容保持各自设定。新装中英文模板均已沿用原版注释，不替用户重写存量模板。
+
+[默认配置与只读恢复增量验收](frankenphp-defaults.md)更新 frankenphp.config.forward 的运行证据。

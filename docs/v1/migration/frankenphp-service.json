@@ -370,7 +370,7 @@
       "macos": {
         "command": "python3 -B tests/ui/verify-franken-native.py --frankenphp \"$HOME\"/Library/PhpWebStudy/app/frankenphp/*/frankenphp --screenshots-dir OUTPUT --mode restart",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/frankenphp-native.md"
+        "artifact": "docs/v1/evidence/macos/frankenphp-defaults.md"
       }
     },
     "reviews": {
@@ -385,14 +385,15 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/frankenphp-native.md"
+      "docs/v1/evidence/macos/frankenphp-native.md",
+      "docs/v1/evidence/macos/frankenphp-defaults.md"
     ],
     "assertions": {
       "frankenphp.config.forward": "PASSED",
       "frankenphp.config.reverse": "BLOCKED"
     },
     "parity": {
-      "actual": "延迟创建两份模板，保存校验和运行中换代",
+      "actual": "主配置缺失时初始化两份模板，默认读取只载入草稿，清洁重进重读，显式保存预检及换代",
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
@@ -400,9 +401,9 @@
       ],
       "proof": {
         "frankenphp.config.forward": {
-          "artifact": "docs/v1/evidence/macos/frankenphp-native.md",
-          "revision": "a826c4f088fae00b55623ef2935ae1f993636a95",
-          "quote": "还原默认草稿不动现有响应，保存新根后 62026 从 PID 2954 换至 3161"
+          "artifact": "docs/v1/evidence/macos/frankenphp-defaults.md",
+          "revision": "9c0602a59598be6a9a5379800a9f73bce4151304",
+          "quote": "恢复默认仅载入草稿，端口 50403 保留 PID 44417，显式保存新根后切至 44543"
         }
       }
     }
