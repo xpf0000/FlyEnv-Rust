@@ -98,6 +98,17 @@
       ],
       "sha256": "c059f014dc008890b1a6b69ad9116c7196a6b81f07d245e73b3984e95d7d5f1a",
       "exitCode": 0
+    },
+    "TerminalProviders": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/TerminalProviders.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "8bea5a531fd4b1bbaa0034a218f3b336acf1e5b93e84b85fbb2704e18190ee25",
+      "exitCode": 0
     }
   }
 }

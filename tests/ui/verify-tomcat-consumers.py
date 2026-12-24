@@ -110,12 +110,19 @@ def main():
 
                 stop = "service-stop-" + keys[1]
                 step(press("service-start-" + keys[1])
-                     + f'await app.waitFor("id:{stop}",{{timeout:35000}})\n'
-                     )
+                     + f'await app.waitFor("id:{stop}",{{timeout:35000}})\n')
                 try:
                     step('await app.waitUntil(()=>String(app.accessibility("id:switch-tomcat")?.checked)==="true")\n'
                          + capture("running"))
                     pid = check(1)
+                    key = keys[1]
+                    step(press("details-" + key)
+                         + f'await app.waitFor("id:command-path-{key}")\n'
+                         + f'expect(app.layout("id:command-path-{key}").y<app.layout("id:command-alias-{key}").y).toBe(true)\n'
+                         + f'expect(app.count("id:command-open-{key}")).toBe(0)\n'
+                         + 'expect(app.count("id:service-close-detail")).toBe(0)\n'
+                         + capture("commands") + 'await app.keyboard.press("escape")\n'
+                         + f'await app.waitUntil(()=>!app.count("id:command-path-{key}"))\n')
                     step('await app.hover("id:tab-server")\n' + capture("hover"))
                     for name, expected in [("versions", "tab-static"), ("server", "tomcat-server-xml"),
                                            ("web", "tomcat-web-xml"), ("logs", "log-clear")]:

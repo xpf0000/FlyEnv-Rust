@@ -157,10 +157,49 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     assert!(cert.is_file());
     let reused = call(&app, save, change("edit", &issued, &auto));
     assert_eq!(issued["items"], reused["items"]);
-    let sentinel = cert.with_file_name("user.txt");
+    // A rejected switch must leave the previous registry, XML and generated pair intact.
+    let before = fs::read(&registry).unwrap();
+    let before_xml = fs::read(&xml).unwrap();
+    let mut manual = site.clone();
+    manual["autoSSL"] = json!(false);
+    let mut incomplete = manual.clone();
+    incomplete["ssl"]["key"] = json!("");
+    assert!(
+        app.request(save, &change("edit", &reused, &incomplete).to_string())
+            .is_err()
+    );
+    assert_eq!(fs::read(&registry).unwrap(), before);
+    assert_eq!(fs::read(&xml).unwrap(), before_xml);
+    assert!(cert.is_file());
+    let manual_cert = Path::new(manual["ssl"]["cert"].as_str().unwrap());
+    let manual_key = Path::new(manual["ssl"]["key"].as_str().unwrap());
+    let pair = [manual_cert, manual_key].map(|p| fs::read(p).unwrap());
+    let changed = call(&app, save, change("edit", &reused, &manual));
+    assert_eq!(changed["items"][0]["ssl"], manual["ssl"]);
+    assert!(
+        fs::read_to_string(&xml)
+            .unwrap()
+            .contains(manual_cert.to_str().unwrap())
+    );
+    assert!(cert.is_file());
+    let restored = call(&app, save, change("edit", &changed, &auto));
+    let new_cert = PathBuf::from(restored["items"][0]["ssl"]["cert"].as_str().unwrap());
+    assert_ne!(new_cert, manual_cert);
+    assert!(new_cert.is_file());
+    assert!(
+        fs::read_to_string(&xml)
+            .unwrap()
+            .contains(new_cert.to_str().unwrap())
+    );
+    assert_eq!(
+        [manual_cert, manual_key].map(|p| fs::read(p).unwrap()),
+        pair
+    );
+    println!("rejected missing key; automatic -> manual -> automatic, manual pair unchanged");
+    let sentinel = new_cert.with_file_name("user.txt");
     fs::write(&sentinel, b"user").unwrap();
-    let retired = call(&app, save, change("del", &reused, &auto));
-    assert!(!cert.exists() && !cert.with_file_name("site.key").exists());
+    let retired = call(&app, save, change("del", &restored, &auto));
+    assert!(!new_cert.exists() && !new_cert.with_file_name("site.key").exists());
     let issued = call(&app, save, change("add", &retired, &auto));
     let live_key = PathBuf::from(issued["items"][0]["ssl"]["key"].as_str().unwrap());
     drop(sockets);
@@ -331,5 +370,37 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     );
     let rows_after: Vec<Value> = serde_json::from_slice(&fs::read(registry).unwrap()).unwrap();
     assert_eq!(rows_after[1], rows[0]);
+    app.shutdown().unwrap();
+}
+
+#[test]
+fn tomcat_export_preserves_managed_files_and_rejects_collisions() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let data = root.join("data");
+    let app = AppContext::open(data.clone()).unwrap();
+    let conf = data.join("tomcat/profiles/tomcat10/conf");
+    fs::create_dir_all(&conf).unwrap();
+    let source = conf.join("server.xml");
+    fs::write(&source, "managed").unwrap();
+    let draft = "<Server><!-- 测试 --></Server>";
+    for path in [&source, &conf.join("export.xml")] {
+        assert!(app.export_config_snapshot(path, draft).is_err());
+    }
+    assert_eq!(fs::read_dir(&conf).unwrap().count(), 1);
+    let dest = root.join("chosen");
+    fs::create_dir(&dest).unwrap();
+    let out = dest.join("custom.xml");
+    let alias = dest.join("target.xml");
+    symlink(&source, &alias).unwrap();
+    assert!(app.export_config_snapshot(&alias, draft).is_err());
+    assert!(app.export_config_snapshot(&dest, draft).is_err());
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 1);
+    app.export_config_snapshot(&out, draft).unwrap();
+    app.export_config_snapshot(&out, "<Server />").unwrap();
+    assert_eq!(fs::read_to_string(out).unwrap(), "<Server />");
+    assert_eq!(fs::read_to_string(alias).unwrap(), "managed");
+    assert_eq!(fs::read_dir(dest).unwrap().count(), 2);
     app.shutdown().unwrap();
 }

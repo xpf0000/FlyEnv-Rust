@@ -8,4 +8,18 @@ tomcat-independent-post（/root/post）对 tomcat.config 的 macOS arm64 结论�
 
 仅签本项，Windows、Linux 及整目标不在结论内。
 
-PARITY module.tomcat tomcat.config tomcat-independent-post APPROVED a47a318f256fbe823fa881198e4e2c5a89c198dcf304e2197c0d04476bd2f61a
+PARITY module.tomcat tomcat.config tomcat-independent-post APPROVED 434c3068e0fd9396dd38e98f782685f40c28e200810e483fbd5465dc40b7e2aa
+
+## 目标场景复核
+
+tomcat-independent-post 核对 4fc2309d 后增量及目标索引，结论限本项 macOS 行为。
+
+config.persist TC24 两页分别读取对应默认文件和导入稿。另存未改源文件，未改保存时间戳不变，外改或切目录后旧修订写入被拒。
+
+config.effective TC25 retryConfig 连续保存后冲突端口 63193 未使旧进程掉线。释放再保存，68804 按新值响应，旧监听释放。
+
+files.write TC30 exportCheck 通过正式导出方法验证受管 conf 同文件及新文件都拒写，外部草稿可覆盖读回，原 XML 未变。
+
+files.collision TC31 collision3 原生同名取消保留 protected，确认后逐字节匹配导入稿。目录和软链拒写由 exportCheck 补验，未留临时文件。
+
+panels.native TC32 对照两次取消、原生导入与另存，分别在成功后立即重开到原目录。跨操作目录不作保证。Finder 另核对实选日志。

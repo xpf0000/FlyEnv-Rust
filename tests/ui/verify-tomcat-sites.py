@@ -27,6 +27,9 @@ def main():
     parser.add_argument("--distribution", type=Path, required=True)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--qr-panel", action="store_true", help="Only exercise native site QR export")
+    parser.add_argument("--overlay", action="store_true")
+    parser.add_argument("--tree", action="store_true")
+    parser.add_argument("--drawer", action="store_true")
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
     out = args.screenshots_dir.resolve()
@@ -62,11 +65,83 @@ def main():
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = str(s.getsockname()[1])
-        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not (args.qr_panel or args.quick),
+        with live_window("App.tsx", home, env=env, startup_timeout=900, background=not (args.qr_panel or args.quick or args.overlay),
                          reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step(click("nav-tomcat") + click("tab-service") + f'await app.waitFor("id:select-{key}")\n'
                  + 'await app.waitFor("id:tomcat-base-directory")\n'
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts"))
+            if args.tree:
+                step('await app.waitFor("text:No sites")')
+                rows = [dict(type="tomcat", name=name, id=i, mark="Comment-" + name,
+                             root=str(folder), port=dict(tomcat=int(port), tomcat_ssl=443))
+                        for i, name in enumerate(["base.test", "child.base.test", "peer.test"], 1)]
+                registry.write_text(json.dumps(rows))
+                step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
+                     'await app.waitFor("id:tc-menu-2")\n' + shot("tree")
+                     + click("tc-tree-1") + 'await app.waitUntil(()=>!app.count("id:tc-menu-2"))\n'
+                     'expect(app.count("id:tc-menu-3")).toBe(1)\n' + shot("fold")
+                     + click("tc-tree-1") + 'await app.waitFor("id:tc-menu-2")\n'
+                     'await app.hover("id:tc-mark-1")\nawait app.wait(1200)\n' + shot("remark")
+                     + click("tc-menu-3") + click("tc-sort-3") + click("tc-sticky")
+                     + 'await app.wait(450)\n' + shot("sort")
+                     + click("tc-popup-close") + 'await app.wait(800)\n'
+                     'expect(app.layout("id:tc-menu-3").y<app.layout("id:tc-menu-1").y).toBe(true)\n'
+                     + shot("sticky"))
+                result = json.loads(registry.read_text())
+                assert result[0]["id"] == 3 and result[0]["isTop"]
+                print("PASS subdomain fold, restore and sticky order")
+                return
+            if args.overlay:
+                from nginx_window import host_pid
+                driver = base / "backdrop"
+                code = Path(__file__).with_name("nginx-double-click.swift").read_text()
+                (base / "click.swift").write_text(code.replace("for count in 1...2", "for count in 1...1"))
+                subprocess.run(["swiftc", base / "click.swift", "-o", driver], check=True)
+                before = registry.read_bytes() if registry.exists() else None
+                step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
+                     + 'await app.waitFor("id:tc-add")\nawait app.wait(450)\n'
+                     + 'const row=app.layout("id:nav-startup-group")\n'
+                     + f'await app.screenshot({json.dumps(str(base / "row-"))}+Math.round(row.x+row.width/2)+"-"+Math.round(row.y+row.height/2)+".png")\n'
+                     + click("tc-add") + 'await app.waitFor("id:tc-close")\n' + shot("opening")
+                     + fill("domain", "unsaved.test") + 'app.onDialog(()=>"Cancel")')
+                location, = base.glob("row-*.png")
+                subprocess.run([driver, host_pid(), *location.stem.split("-")[1:]], check=True)
+                step('await app.wait(500)\nexpect(app.count("id:group-add")).toBe(0)\n'
+                     'expect(app.count("id:tc-close")).toBe(1)\n'
+                     'app.onDialog(()=>"Confirm")\n' + click("tc-close") + shot("closing")
+                     + 'await app.waitUntil(()=>!app.count("id:tc-close"))\n'
+                     'expect(app.count("id:group-add")).toBe(0)\n'
+                     + click("tc-add") + 'await app.waitFor("id:tc-save")\n' + click("tc-close"))
+                assert (registry.read_bytes() if registry.exists() else None) == before
+                print("PASS physical backdrop over startup group, no navigation, discard and reopen")
+                return
+            if args.drawer:
+                before = registry.read_bytes() if registry.exists() else None
+                with socket.socket() as tls:
+                    tls.bind(("127.0.0.1", 0))
+                    secure = str(tls.getsockname()[1])
+                assert secure != port
+                step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
+                     + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
+                     + fill("http", port) + click("tc-ssl") + fill("https", secure)
+                     + click("tc-save")
+                     + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("Missing Tomcat certificate or key")))\n'
+                     + shot("missing-key")
+                     + 'expect(app.count("id:hosts-mergedFile")).toBe(0)\n'
+                     + click("tc-auto") + 'await app.waitUntil(()=>!app.count("id:tc-cert"))\n'
+                     + 'await app.setViewport(800,600)\nawait app.wait(500)\n'
+                     + click("tc-rewrite") + 'await app.waitFor("id:tc-rules")\n'
+                     + click("tc-context") + 'await app.wait(400)\n' + shot("expanded")
+                     + 'app.onDialog(()=>"Cancel")\n' + click("tc-close")
+                     + 'await app.wait(400)\nexpect(app.count("id:tc-save")).toBe(1)\n'
+                     + 'app.onDialog(()=>"Confirm")\n' + click("tc-close")
+                     + 'await app.waitUntil(()=>!app.count("id:tc-save"))\n'
+                     + click("tc-add") + 'expect(app.count("id:tc-rules")).toBe(0)\n'
+                     + 'expect(app.count("id:tc-cert")).toBe(0)\n' + shot("reopened")
+                     + click("tc-close"))
+                assert (registry.read_bytes() if registry.exists() else None) == before
+                print("PASS missing manual pair, automatic, narrow drawer, discard, reopen, registry unchanged")
+                return
             if args.quick:
                 step('await app.waitFor("text:No sites")')
                 registry.write_text(json.dumps([{"type": "php", "id": 3, "name": "other.test"}]))
@@ -92,7 +167,9 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                 shot_path, = base.glob("cell-*.png")
                 subprocess.run([driver, host_pid(), *shot_path.stem.split("-")[1:]], check=True)
                 step(f'await app.waitFor("id:tc-quick-name-{ident}")\n'
-                     + fill("quick-name-" + ident, "other.test")
+                     + click("tc-quick-name-" + ident) + click("tc-quick-mark-" + ident)
+                     + 'await app.wait(350)\n'
+                     + fill("quick-name-" + ident, "other.test") + shot("duplicate")
                      + 'await app.keyboard.press("Enter")\n'
                      + f'await app.waitFor("label:{url}")\nawait app.wait(550)\n'
                      + 'expect(app.count("id:hosts-mergedFile")).toBe(0)')

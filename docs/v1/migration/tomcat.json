@@ -33,7 +33,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
-      "docs/v1/evidence/macos/tomcat-readiness.md"
+      "docs/v1/evidence/macos/tomcat-readiness.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "platformRuns": {
       "macos": {
@@ -66,7 +67,10 @@
     },
     "assertions": {
       "tomcat.installed-foreground-jvm.forward": "PASSED",
-      "tomcat.installed-foreground-jvm.reverse": "PASSED"
+      "tomcat.installed-foreground-jvm.reverse": "PASSED",
+      "TC07": "PASSED",
+      "TC08": "PASSED",
+      "TC11": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -118,7 +122,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
-      "docs/v1/evidence/macos/tomcat-navigation.md"
+      "docs/v1/evidence/macos/tomcat-navigation.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "注册号 4，按显示集合排序，服务页显示 base，无安装进入版本页，五个页签原序，版本仅静态和 Homebrew",
@@ -148,7 +153,12 @@
     },
     "assertions": {
       "tomcat.navigation.forward": "PASSED",
-      "tomcat.navigation.reverse": "PASSED"
+      "tomcat.navigation.reverse": "PASSED",
+      "TC01": "PASSED",
+      "TC04": "PASSED",
+      "TC05": "PASSED",
+      "TC06": "PASSED",
+      "TC15": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -195,7 +205,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
-      "docs/v1/evidence/macos/tomcat-discovery.md"
+      "docs/v1/evidence/macos/tomcat-discovery.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "PATH 两版本与受管目录首选，真实 Java 类探测。旧 startup.sh 不转首选及备注，真实子进程验证缓存失效",
@@ -228,7 +239,12 @@
     },
     "assertions": {
       "tomcat.discovery.forward": "PASSED",
-      "tomcat.discovery.reverse": "PASSED"
+      "tomcat.discovery.reverse": "PASSED",
+      "TC02": "PASSED",
+      "TC12": "PASSED",
+      "TC13": "PASSED",
+      "TC14": "PASSED",
+      "TC36": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -279,7 +295,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
-      "docs/v1/evidence/macos/tomcat-static.md"
+      "docs/v1/evidence/macos/tomcat-static.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "实际目录、下载、跨页和确认卸载。仅保留可信行，缺启动文件拒绝自动重下，手动重试通过",
@@ -312,7 +329,12 @@
     },
     "assertions": {
       "tomcat.static.forward": "PASSED",
-      "tomcat.static.reverse": "PASSED"
+      "tomcat.static.reverse": "PASSED",
+      "TC17": "PASSED",
+      "TC18": "PASSED",
+      "TC19": "PASSED",
+      "TC20": "PASSED",
+      "TC27": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -367,7 +389,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
-      "docs/v1/evidence/macos/tomcat-brew.md"
+      "docs/v1/evidence/macos/tomcat-brew.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "Brew 列表、实机安装、跨页回连、取消及确认卸载，无 MacPorts",
@@ -400,7 +423,12 @@
     },
     "assertions": {
       "tomcat.brew.forward": "PASSED",
-      "tomcat.brew.reverse": "PASSED"
+      "tomcat.brew.reverse": "PASSED",
+      "TC16": "PASSED",
+      "TC21": "PASSED",
+      "TC22": "PASSED",
+      "TC23": "PASSED",
+      "TC35": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -448,7 +476,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
-      "docs/v1/evidence/macos/tomcat-base.md"
+      "docs/v1/evidence/macos/tomcat-base.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "按 bin 持久化目录身份、切换和替换拒绝",
@@ -481,7 +510,8 @@
     },
     "assertions": {
       "tomcat.base.forward": "PASSED",
-      "tomcat.base.reverse": "PASSED"
+      "tomcat.base.reverse": "PASSED",
+      "TC03": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -528,7 +558,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md",
-      "docs/v1/evidence/macos/tomcat-config.md"
+      "docs/v1/evidence/macos/tomcat-config.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "两个 XML、按目标读取 .default、拒绝旧 revision",
@@ -561,7 +592,12 @@
     },
     "assertions": {
       "tomcat.config.forward": "PASSED",
-      "tomcat.config.reverse": "PASSED"
+      "tomcat.config.reverse": "PASSED",
+      "TC24": "PASSED",
+      "TC25": "PASSED",
+      "TC30": "PASSED",
+      "TC31": "PASSED",
+      "TC32": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -611,7 +647,8 @@
       "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "单页读取当前 base 的 catalina.out，保留定位、刷新、清空确认和文件身份保护，权限恢复后自动重读",
@@ -644,7 +681,9 @@
     },
     "assertions": {
       "tomcat.catalina-log.forward": "PASSED",
-      "tomcat.catalina-log.reverse": "PASSED"
+      "tomcat.catalina-log.reverse": "PASSED",
+      "TC10": "PASSED",
+      "TC26": "PASSED"
     },
     "reviewDecisions": {
       "pre": {
@@ -681,7 +720,7 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "Host / Tomcat",
     "implementation": [
       "crates/modules/tomcat/src/server_xml.rs",
@@ -713,17 +752,17 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-site-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-site.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "提交站点和受管配置后进入 hosts 合并预览，仅 sync 成功继续原代次重启；回环 HTTPS、WAR、Context、Rewrite、证书延迟清理",
-      "open": [
-        "自定义 Valve 日志前后缀、站点抽屉边界、证书切换、真实 hosts 未授权写入"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "proof": {
         "tomcat.site.forward": {
@@ -736,6 +775,10 @@
           "revision": "043082b443b4ebbdd58c55cfd2ef6242616393f6",
           "quote": "手写 mapped.xml 冲突保留旧服务及记录，其他 ID 和畸形日期日志没有替代本次 WAR 请求"
         }
+      },
+      "authority": {
+        "path": "docs/v1/approvals/module.tomcat-log-pattern.json",
+        "quote": "仅识别默认日期轮转和原版无日期文件，保留自定义配置"
       }
     },
     "platformRuns": {
@@ -747,8 +790,29 @@
     },
     "assertions": {
       "tomcat.site.forward": "PASSED",
-      "tomcat.site.reverse": "PASSED"
-    }
+      "tomcat.site.reverse": "PASSED",
+      "TC28": "PASSED",
+      "TC29": "PASSED",
+      "TC34": "PASSED",
+      "TC37": "PASSED"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "站点目录、证书、日志轮转和 hosts 提交顺序",
+        "resolution": "ID 隔离，保留用户 Valve 设置，默认日期及原无日期路径。仅回环 HTTPS，依用户决定走 hosts 预览确认，取消或失败不重启。"
+      }
+    ]
   },
   {
     "id": "tomcat.consumers",
@@ -757,7 +821,7 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "AppShell / MCP / startupTargets",
     "implementation": [
       "src/modules/Tomcat/Module.tsx",
@@ -773,18 +837,18 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-consumers-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-consumers.md",
+      "docs/v1/evidence/macos/tomcat-gate.md"
     ],
     "parity": {
       "actual": "MCP HTTP 按安装定位七配置和 Catalina，启动组支持绑定版本的冷启动及换版",
-      "open": [
-        "Onboarding、组控异常回收、托盘启动和 MCP 多安装消歧"
-      ],
-      "origin": "UNRESOLVED",
-      "change": "MODIFY",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
       "proof": {
         "tomcat.consumers.forward": {
           "artifact": "docs/v1/evidence/macos/tomcat.md",
@@ -796,7 +860,8 @@
           "revision": "45e8aaa58f57d3ab2e77de15ff4bb633619c808a",
           "quote": "单独列举没有初始化 base，关闭后监听地址可以重新绑定"
         }
-      }
+      },
+      "equivalence": "共享受管 JVM 操作承接侧栏、托盘和组控，明确版本的 MCP 查询走注册 provider，站点联动受已批准的 hosts 预览结果约束。"
     },
     "platformRuns": {
       "macos": {
@@ -807,7 +872,26 @@
     },
     "assertions": {
       "tomcat.consumers.forward": "PASSED",
-      "tomcat.consumers.reverse": "PASSED"
-    }
+      "tomcat.consumers.reverse": "PASSED",
+      "TC09": "PASSED",
+      "TC33": "PASSED"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "启动组冷启选版与切换、托盘和 MCP 实际目标",
+        "resolution": "冷启动同步首选、运行中切换按行，实测托盘及组控恢复、MCP 显式两版本。"
+      }
+    ]
   }
 ]

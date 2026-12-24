@@ -67,7 +67,10 @@ def main():
                  + 'expect(app.count("id:notice-error")+app.count("id:message-error")).toBe(0)\n'
                  + 'const positions=["apache","caddy","nginx","tomcat"].map(k=>app.layout("id:nav-"+k).y)\n'
                  'console.log("web order", JSON.stringify(positions))\n'
-                 'expect(positions.every((y,i)=>!i||y>positions[i-1])).toBe(true)')
+                 'expect(positions.every((y,i)=>!i||y>positions[i-1])).toBe(true)\n'
+                 'await app.waitFor("id:tab-static")\nawait app.press("id:tab-service")\n'
+                 'await app.waitFor("text:No Data")\n'
+                 'expect(app.count("text:Browse versions")).toBe(0)\n' + shot("empty"))
         print("PASS ordered Web Server entries")
 
 

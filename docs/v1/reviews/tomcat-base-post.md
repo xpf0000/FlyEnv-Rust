@@ -16,7 +16,7 @@
 
 tomcat.base 的映射与中断问题已解决，APPROVED。结论限本项，不计为安装迁移、运行时全部故障或整目标通过。
 
-PARITY module.tomcat tomcat.base tomcat-independent-post APPROVED 0991a5d01efd462f7727ed50776fc2e790c1f474f45c4142e85acdabc44b4f09
+PARITY module.tomcat tomcat.base tomcat-independent-post APPROVED 4725ea517a2c3dd987d5e59310e45f8309904c73ccedc7e4c838c3aaaa9f4f6e
 
 ### 2026-12-24 · 服务监测接入的影响复核
 
@@ -25,3 +25,9 @@ tomcat-independent-post（/root/post）复核 cc14ae39 后的 Module.tsx。owned
 2026-12-24，tomcat-independent-post 复核 documents.rs 的 access_log_date。仅 site: 分支调用，四位年份和两位日期解析失败时返回 false，月份与闰年规则未改。目录凭据、初始化及 bin 映射未变，沿用 picker2 和 baseT。本项续签，前次摘要前缀 9856f7311c29，未重跑业务。
 
 2026-12-24，tomcat-independent-post 复核 ddadf01a 后的 Module.tsx。仅服务表状态副本隐藏 Tomcat exited 诊断，未改后台状态。目录选择、按 bin 登记和初始化不读取该表格错误字段，原目录证据有效。本项续签，旧摘要前缀 05d2fa552a53。未重跑业务或签收退出交互。
+
+## 目标场景复核
+
+tomcat-independent-post 核对 4fc2309d 后增量及目标索引，结论限本项 macOS 行为。
+
+core.scope TC03 picker2 与 baseT 中选定目录绑定安装，初始化受阻后旧选择仍在。重试保留手写文件，目录归属未推广到其他模块。

@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.site",
+  "scope": "Host/Tomcat 表单与列表、日志链接、证书、启动时同步及重启",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户在明确多安装可能自定义不同 AccessLogValve 前后缀后选择的站点日志范围，沿用已有站点 ID 隔离。",
+  "decision": "MODIFY",
+  "statement": "仅识别默认日期轮转和原版无日期文件，保留自定义配置"
+}

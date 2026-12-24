@@ -1,4 +1,4 @@
-import { Scroll, signal, Text, View, windowSize, type JSX } from "nsh"
+import { Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh"
 import { Sheet, Input } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -80,7 +80,10 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
     busy.set(true)
     try { snapshot.set(await client.specific("positionSite", { revision: base.revision, id, isTop, index })) }
     catch (e) { report(e) }
-    finally { busy.set(false) }
+    finally {
+      sorting.set(undefined)
+      busy.set(false)
+    }
   }
   const finish = async (synced: boolean) => {
     const result = pending()
@@ -100,9 +103,21 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
     dirty.set(true)
     draft.set({ ...draft()!, ...patch })
   }
+  const folded = signal<number[]>([])
+  const sorting = signal<{ id: number; top: boolean; index: number } | undefined>(undefined)
   const items = () => {
     const filter = query().trim()
-    const rows = (snapshot()?.items ?? []).filter(row => row.name.includes(filter) || row.mark.includes(filter))
+    const ordered = [...(snapshot()?.items ?? [])]
+    const preview = sorting()
+    if (preview) {
+      const from = ordered.findIndex(site => site.id === preview.id)
+      if (from >= 0) {
+        const [site] = ordered.splice(from, 1)
+        const first = preview.top ? 0 : ordered.filter(item => item.isTop).length
+        ordered.splice(first + preview.index, 0, site)
+      }
+    }
+    const rows = ordered.filter(row => row.name.includes(filter) || row.mark.includes(filter))
     const names = new Set(rows.map(row => row.name))
     const children = new Map<string, Site[]>()
     for (const row of rows) {
@@ -113,13 +128,13 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       group.push(row)
       children.set(parent, group)
     }
-    const result: { site: Site; depth: number }[] = []
+    const result: { site: Site; depth: number; branch: boolean }[] = []
     function append(name: string, depth: number) {
       const group = children.get(name) ?? []
       children.delete(name)
       for (const site of group) {
-        result.push({ site, depth })
-        append(site.name, depth + 1)
+        result.push({ site, depth, branch: children.has(site.name) })
+        if (!folded().includes(site.id)) append(site.name, depth + 1)
       }
     }
     append("", 0)
@@ -181,16 +196,19 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
             <Row dir file id={"base-" + c().id} title="docBase" value={c().docBase} change={docBase => update(c().id, { docBase })} />
             <Action label={text("remove")} disabled={busy()} onPress={() => replace(contexts().filter(row => row.id !== c().id))} />
           </View>}</Each>
-          <Toggle id="tc-rewrite" label="Rewrite" checked={config().rewrite.enabled} disabled={busy()}
-            onChange={() => rewrite({ enabled: !config().rewrite.enabled })} />
+          <View class="flex-row items-center gap-3"><Text class={font}>Rewrite</Text>
+            <Toggle id="tc-rewrite" label="Rewrite" checked={config().rewrite.enabled} disabled={busy()}
+            onChange={() => rewrite({ enabled: !config().rewrite.enabled })} /></View>
           <If when={config().rewrite.enabled}><Input testID="tc-rules" multiline autoCorrect={false} readonly={busy()}
             class="h-32 rounded border border-border p-2 text-sm text-foreground" value={config().rewrite.content}
             onChange={({ value }) => rewrite({ content: value })} /></If>
           <Row id="http" title={"HTTP " + text("port")} value={String(site().port.tomcat || "")}
             change={v => edit({ port: { ...site().port, tomcat: Number(v) } })} />
-          <Toggle id="tc-ssl" label="SSL" checked={site().useSSL} disabled={busy()} onChange={() => edit({ useSSL: !site().useSSL })} />
+          <View class="flex-row items-center gap-3"><Text class={font}>SSL</Text>
+            <Toggle id="tc-ssl" label="SSL" checked={site().useSSL} disabled={busy()} onChange={() => edit({ useSSL: !site().useSSL })} /></View>
           <If when={site().useSSL}>
-            <Toggle id="tc-auto" label={text("auto")} checked={site().autoSSL} disabled={busy()} onChange={() => edit({ autoSSL: !site().autoSSL })} />
+            <View class="flex-row items-center gap-3"><Text class={font}>{text("auto")}</Text>
+            <Toggle id="tc-auto" label={text("auto")} checked={site().autoSSL} disabled={busy()} onChange={() => edit({ autoSSL: !site().autoSSL })} /></View>
             <If when={!site().autoSSL}>
               <Row file id="cert" title={text("cert")} value={site().ssl.cert} change={cert => edit({ ssl: { ...site().ssl, cert } })} />
               <Row file id="key" title={text("key")} value={site().ssl.key} change={key => edit({ ssl: { ...site().ssl, key } })} />
@@ -203,6 +221,13 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
     </Sheet>
   }
   function Page(p: { selector: () => JSX.Element; preview(done: (synced: boolean) => void): JSX.Element }) {
+    let table!: ScrollRef
+    let height = 0
+    const preview = (id: number, top: boolean, index: number) => {
+      sorting.set({ id, top, index })
+      const at = items().findIndex(row => row.site.id === id)
+      if (at >= 0) table.scrollTo({ y: Math.max(0, 40 + (at + 0.5) * 59 - height / 2), animated: true })
+    }
     const Preview = () => p.preview(synced => void finish(synced))
     return <View class={panel}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
@@ -212,7 +237,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
         <Action id="tc-add" label={text("add")} disabled={busy() || !snapshot()} onPress={() => open()} />
       </View>
       <Errors />
-      <Scroll class="min-h-0 flex-1">
+      <Scroll ref={table} onLayout={({ bounds }) => { height = bounds.size.height }} class="min-h-0 flex-1">
         <If when={!busy() && !items().length}><Text class={font + " p-4"}>{text("empty")}</Text></If>
         <View class="flex-row items-center gap-3 border-b border-border px-3 py-2">
           <Text class={font + " flex-1"}>{t("tcRow.site")}</Text>
@@ -221,6 +246,13 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
         </View>
         <Each of={items()} key={row => row.site.id}>{row =>
           <SiteRow client={client} site={row().site} depth={row().depth} catalog={snapshot()!} busy={busy()}
+            branch={row().branch} collapsed={folded().includes(row().site.id)}
+            toggle={() => {
+              const id = row().site.id
+              folded.update(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])
+            }}
+            preview={(top, index) => preview(row().site.id, top, index)}
+            endPreview={() => sorting.set(undefined)}
             edit={() => open(row().site)} remove={() => void save("del", row().site)}
             move={(top, index) => void move(row().site.id, top, index)} quick={row => void save("edit", row)} />
         }</Each>

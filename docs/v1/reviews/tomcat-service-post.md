@@ -15,4 +15,14 @@
 
 APPROVED。结论只适用于已核查的 macOS 前台服务行为，不覆盖其他平台及整目标。
 
-PARITY module.tomcat tomcat.installed-foreground-jvm tomcat-independent-post APPROVED 62caae2493e2fd5ee7455bbd0e3f144b42cd1aa11f2c06913bfb61675d7c0b9d
+PARITY module.tomcat tomcat.installed-foreground-jvm tomcat-independent-post APPROVED b7cd14b1c857d87d483fd8057c51aa6a5c929afa597c8be1d52006b53ce17f8d
+
+## 目标场景复核
+
+tomcat-independent-post 核对 4fc2309d 后增量及目标索引，结论限本项 macOS 行为。
+
+service.direct TC07 对照前台启动参数和 9、10 的独立监听、JSP、停止与重开。状态对应真实服务，显式停止释放端口。
+
+service.transition TC08 暂停 JVM 后停止超时仍保留所有权，过渡期间拒绝重入，恢复后显式重试成功。未增加运行底栏。
+
+messages.lifetime TC11 端口冲突释放后重试成功，外部退出只更新状态。保存成功通知曾覆盖 web.xml，首次点击未切页，关闭后可切换，保留此观察。

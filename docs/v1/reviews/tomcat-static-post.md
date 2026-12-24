@@ -11,4 +11,18 @@
 
 APPROVED，仅签署 tomcat.static。保留前轮失败及实测边界，不扩展到其他平台、包管理器或整目标。
 
-PARITY module.tomcat tomcat.static tomcat-independent-post APPROVED c267b5765bb5dd9ab23b5172a5f368ab9d82e403b4920ef5f9658299b85e59b6
+PARITY module.tomcat tomcat.static tomcat-independent-post APPROVED 22b79cc2a7783c5245daf70c0ee59d12fc7f017750a7f6dadf990933e4933b3d
+
+## 目标场景复核
+
+tomcat-independent-post 核对 4fc2309d 后增量及目标索引，结论限本项 macOS 行为。
+
+versions.change TC17 真实归档发布后脚本确认 10.1.63，取消和错误短语均保留目录，确认卸载保留配置。系统安卸另据已授权的 @10 回执。
+
+static.initial TC18 对照 unknown、received 共享窗口帧，未知总量及已收 1 KiB 时轨道 326 px，填充均为零。未据夹具推断实际下载速度。
+
+static.partial TC19 正式窗口回连后 45/410 px 约 11%，与 2× 截图换算相符。25% 组件帧单独核对，不替代真实传输。
+
+static.cancel TC20 原任务跨页回连，其余行禁用。取消后无暂存或已发布目录，恢复后可以重新发起。
+
+tasks.owner TC27 真实任务回连与 downloadNew 7/7 分开核对。单模块排斥重复申请，取消释放暂存，termOwner 核对同键不同提供方和关闭回收。

@@ -21,14 +21,39 @@ def window_driver(base):
     # AXRows and AXContents duplicate the same large directory tree.
     src = src.replace('let contents = ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXColumns", "AXVisibleChildren"]',
                       'let contents = ["AXChildren", "AXSheets"]')
-    driver.write_text(src.replace("flyenv-nginx-panel-", "flyenv-tomcat-documents-")
-                      .replace("Nginx-Input.conf", "Legacy.xml").replace("Nginx-Export", "Tomcat-Export"))
+    source = (src.replace("flyenv-nginx-panel-", "flyenv-tomcat-documents-")
+              .replace("Nginx-Input.conf", "Legacy.xml").replace("Nginx-Export", "Tomcat-Export")
+              .replace('"export-private-config" where file.lastPathComponent == "Tomcat-Export":',
+                       '"export-private-config" where file.lastPathComponent == "Tomcat-Export", '
+                       '"export-tomcat-Cancel" where file.lastPathComponent == "Tomcat-Export", '
+                       '"export-tomcat-Replace" where file.lastPathComponent == "Tomcat-Export":'))
+    # Keep the verifier restricted to this process, directory and expected filenames.
+    anchor = 'guard AXUIElementPerformAction(cancel, "AXPress" as CFString)'
+    assert source.count(anchor) == 1
+    source = (source.replace(anchor, """
+        if ProcessInfo.processInfo.environment["TOMCAT_CHECK_FOLDER"] == "1" {
+            let root = URL(fileURLWithPath: identifier, isDirectory: true)
+            let folder = action == "cancel-save-panel" ? root.appendingPathComponent("Tomcat-Export") : root
+            guard waitFor({ panelShowsFolder(panel, folder) }) else { exit(42) }
+            print("Reopened in", folder.lastPathComponent)
+        }
+        """ + anchor)
+              .replace('let identifier = base64Picker ?', 'let identifier = action.hasPrefix("export-tomcat-") ? String(action.dropFirst("export-tomcat-".count)) : base64Picker ?')
+              .replace('"nginx-custom.conf"', '"apache-custom.conf"')
+              .replace('if action == "decide-config-overwrite"', """
+if action.hasPrefix("export-tomcat-") && qdrantFixture != nil {
+    let result = exportPrivateConfig()
+    if result == 0 { exit(decideConfigOverwrite()) }
+    exit(result)
+}
+if action == "decide-config-overwrite" """))
+    driver.write_text(source)
     helper = base / "driver"
     subprocess.run(["swiftc", driver, "-o", helper], check=True, timeout=120)
     return [helper, pid, host]
 
 
-def config_panels(step, base, conf, shot, kind="server", resume=False):
+def config_panels(step, base, conf, shot, kind="server", resume=False, collision=False):
     driver = window_driver(base)
     peer = "web" if kind == "server" else "server"
     target = conf / (kind + ".xml")
@@ -52,7 +77,11 @@ def config_panels(step, base, conf, shot, kind="server", resume=False):
 
     def panel(action, command, path):
         step(f'await app.press("id:config-{action}")')
-        subprocess.run(driver + [command, path], timeout=90, check=True)
+        result = subprocess.run(driver + [command, path], timeout=90)
+        if result.returncode == 18 and command == "import-private-config":
+            # No input has been sent when the foreground check fails.
+            result = subprocess.run(driver + [command, path], timeout=90)
+        result.check_returncode()
         step('await app.waitUntil(()=>app.enabled("id:config-import"))\nawait app.wait(350)')
         assert target.read_bytes() == saved and target.stat().st_mtime_ns == stamp
         assert sibling.read_bytes() == other and source.read_bytes() == draft
@@ -62,9 +91,33 @@ def config_panels(step, base, conf, shot, kind="server", resume=False):
             panel(action, "cancel-" + dialog + "-panel", base)
             assert not list(dest.iterdir())
         print(action, "cancelled twice", flush=True)
+    def reopen(action, kind):
+        step(f'await app.press("id:config-{action}")')
+        subprocess.run(driver + [f"cancel-{kind}-panel", base], timeout=90, check=True,
+                       env=dict(os.environ, TOMCAT_CHECK_FOLDER="1"))
+        step('await app.waitUntil(()=>app.enabled("id:config-import"))')
+
     panel("import", "import-private-config", source)
+    if collision:
+        reopen("import", "open")
     panel("export", "export-private-config", dest)
     assert (dest / "apache-custom.conf").read_bytes() == draft, list(dest.iterdir())
+    if collision:
+        reopen("export", "save")
+        exported = dest / "apache-custom.conf"
+        exported.write_bytes(b"protected")
+        for decision in ("Cancel", "Replace"):
+            step('await app.press("id:config-export")')
+            subprocess.run(driver + ["export-tomcat-" + decision, dest], timeout=90, check=True)
+            if decision == "Cancel":
+                subprocess.run(driver + ["cancel-save-panel", base], timeout=55, check=True)
+            step('await app.waitUntil(()=>app.enabled("id:config-import"))\nawait app.wait(400)')
+            assert exported.read_bytes() == (b"protected" if decision == "Cancel" else draft)
+            assert target.read_bytes() == saved and target.stat().st_mtime_ns == stamp
+            assert sibling.read_bytes() == other and source.read_bytes() == draft
+            assert list(dest.iterdir()) == [exported]
+        print("PASS reopen both folders, cancel and replace, private files unchanged")
+        return
     step('await app.press("id:config-default")\nawait app.wait(500)' + "\n" + shot("default" if kind == "server" else "web-default"))
     (dest / "apache-custom.conf").rename(dest / "draft.xml")
     panel("export", "export-private-config", dest)
@@ -79,7 +132,9 @@ def main():
     parser.add_argument("--locale", choices=["en", "zh-CN"], default="en")
     parser.add_argument("--panels", action="store_true")
     parser.add_argument("--resume-import", action="store_true", help="Skip previously verified web.xml panel cancellations")
+    parser.add_argument("--collision", action="store_true")
     parser.add_argument("--web-panels", action="store_true")
+    parser.add_argument("--commands", action="store_true")
     parser.add_argument("--frames", action="store_true")
     args = parser.parse_args()
     out = args.screenshots_dir.resolve()
@@ -109,7 +164,7 @@ def main():
         logs = home / "tomcat/profiles/tomcat10/logs"
         console = logs / "catalina.out"
         access = logs / "localhost_access_log.2026-12-24.txt"
-        if args.panels or args.web_panels:
+        if args.panels or args.web_panels or args.commands:
             user = base / "user"
             user.mkdir()
             env.update(HOME=str(user), CFFIXED_USER_HOME=str(user), ZDOTDIR=str(user))
@@ -120,8 +175,30 @@ def main():
                  + f'await app.waitUntil(()=>app.accessibility("id:select-{keys[1]}")?.selected===true)\n'
                  + ''.join(f'await app.waitFor("id:select-{key}")\n' for key in keys)
                  )
+            if args.commands:
+                key = keys[1]
+                binary = dirs[1] / "bin/catalina.sh"
+                step('app.onDialog(()=>"Confirm")\n'
+                     + f'await app.press("id:environment-{key}")\nawait app.wait(1300)')
+                managed = home / "command-env"
+                profiles = managed / "profiles"
+                assert "FlyEnv managed commands" in (profiles / ".zshrc").read_text()
+                step(f'await app.press("id:details-{key}")\nawait app.waitFor("id:command-alias-{key}")\n'
+                     f'await app.press("id:command-alias-{key}")\nawait app.press("id:alias-add")\n'
+                     'await app.type("id:alias-name","localcat")\nawait app.press("id:alias-save")\n'
+                     'await app.waitUntil(()=>!app.count("id:alias-editor"))\n' + shot("alias"))
+                result = subprocess.check_output(
+                    ["/bin/zsh", "-lic", "whence -p catalina.sh; whence -p localcat; localcat version"],
+                    cwd=home, env={"HOME": str(home), "ZDOTDIR": str(profiles), "PATH": "/usr/bin:/bin",
+                                   "JAVA_HOME": env["JAVA_HOME"]}, text=True, timeout=25)
+                selected, alias, *banner = result.strip().splitlines()
+                assert Path(selected).resolve(strict=True) == binary, selected
+                assert Path(alias) == managed / "alias/localcat", alias
+                assert "Tomcat/10.1.63" in " ".join(banner)
+                print("PASS private zsh, catalina.sh and localcat version 10.1.63")
+                return
             if args.web_panels:
-                config_panels(step, base, logs.parent / "conf", shot, "web", args.resume_import)
+                config_panels(step, base, logs.parent / "conf", shot, "web", args.resume_import, args.collision)
                 return
             if args.frames:
                 step('if(app.layout("id:sidebar")?.width===45) await app.press("id:sidebar-fold")\n'

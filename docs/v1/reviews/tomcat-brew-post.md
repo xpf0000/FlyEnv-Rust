@@ -9,4 +9,18 @@ tomcat-independent-post（/root/post）对 tomcat.brew 的 macOS arm64 结论为
 
 仅签该行为，未签其他平台及整目标。
 
-PARITY module.tomcat tomcat.brew tomcat-independent-post APPROVED 001917b037b5cec7d4e4bc3bdb27c6980ce28e1a68ea7dd6ad84f0872c0fae03
+PARITY module.tomcat tomcat.brew tomcat-independent-post APPROVED b6830f0e3bc4e6010bde741d52dff8d2f700883140c7397c541114089b241767
+
+## 目标场景复核
+
+tomcat-independent-post 核对 4fc2309d 后增量及目标索引，结论限本项 macOS 行为。
+
+versions.catalog TC16 核对 searchOfficial 三个配方、brewErrorFrozen 无详情查询、混合结果逐项回查。静态目录按模块约束过滤并排序，缺元数据不能安装。
+
+packages.partial TC21 brewNewMixed 先批量失败再按名查询，缺失 @9 无可用安装动作，裸名和 @10 仍可操作，重扫恢复。
+
+packages.trust TC22 注册未声明第三方 tap。已授权的 @10 安装切页保留 PTY，取消卸载文件仍在，确认后原行恢复 Install。
+
+upgrade.preview TC23 同版本仅修订变化出现升级，取消无写入。隔离端点拒绝退出 7，重试生成 10.1.63_1 回执并撤下升级入口。
+
+terminal.session TC35 ptyNew 4/4 与 termOwner 1/1 验证会话所有者、同键分离、退出和关闭回收。系统安装回连与隔离升级各有终态证据。

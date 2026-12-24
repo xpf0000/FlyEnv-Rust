@@ -1,8 +1,8 @@
 import { TomcatPanel } from "flyenv-native"
 import { UrlQr } from "../../components/UI/UrlQr"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
-import { Image, Clipboard, openUrl, signal, Text, View, windowSize } from "nsh"
-import { Button, Dialog, Input, Popover, Sheet, Slider } from "nsh/base"
+import { cleanup, Image, Clipboard, openUrl, signal, Text, View, windowSize } from "nsh"
+import { Button, Dialog, HoverCard, Input, Popover, Sheet, Slider } from "nsh/base"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { LogView } from "../../components/Log"
@@ -13,6 +13,7 @@ import type { Catalog, Operations, Site } from "./Wire"
 
 registerMessages("tcRow", {
   links: ["Links", "链接"], sort: ["Sort", "排序"], top: ["Sticky", "置顶"],
+  expand: ["Expand subdomains", "展开子域名"], collapse: ["Collapse subdomains", "折叠子域名"],
   action: ["Action", "操作"], site: ["Site", "站点"], open: ["Open", "打开"], copy: ["Copy", "复制"],
 })
 const label = (key: string) => t("tcRow." + key)
@@ -27,6 +28,11 @@ function siteUrl(row: Site) {
 export function SiteRow(p: {
   client: ModuleClient<Installation, Operations>
   depth: number
+  branch: boolean
+  collapsed: boolean
+  toggle(): void
+  preview(top: boolean, index: number): void
+  endPreview(): void
   site: Site
   catalog: Catalog
   busy: boolean
@@ -45,17 +51,27 @@ export function SiteRow(p: {
   const max = () => p.catalog.items.filter(row => row.id !== p.site.id && row.isTop === top()).length
   const original = () => p.catalog.items.filter(row => row.isTop === p.site.isTop).findIndex(row => row.id === p.site.id)
   const close = () => {
-    if (popup() === "sort" && (top() !== p.site.isTop || index() !== original())) p.move(top(), index())
+    if (popup() === "sort") {
+      if (top() !== p.site.isTop || index() !== original()) p.move(top(), index())
+      else p.endPreview()
+    }
     popup.set("")
+  }
+  let blur: ReturnType<typeof setTimeout> | undefined
+  const focus = () => clearTimeout(blur)
+  cleanup(focus)
+  const duplicate = (name: string) => p.catalog.otherNames.includes(name) ||
+    p.catalog.items.some(item => item.id !== p.site.id && item.name === name)
+  const position = (at: number) => {
+    index.set(at)
+    p.preview(top(), at)
   }
   const commit = () => {
     const row = quick()
     if (!row) return
     quick.set(undefined)
     const name = row.name.trim()
-    const duplicate = p.catalog.otherNames.includes(name) ||
-      p.catalog.items.some(item => item.id !== row.id && item.name === name)
-    row.name = !name || duplicate ? p.site.name : name
+    row.name = !name || duplicate(name) ? p.site.name : name
     if (row.name !== p.site.name || row.mark !== p.site.mark) p.quick(row)
   }
   function Cell(c: { field: "name" | "mark" }) {
@@ -66,15 +82,23 @@ export function SiteRow(p: {
           <UrlQr url={url()} openUrl={() => void openUrl(url()).catch(fail)}
             loadImage={() => p.client.specific("siteQr", { id: p.site.id, revision: p.catalog.revision, export: false })}
             saveImage={() => TomcatPanel.saveSiteQr(id, p.catalog.revision, url())}>
-            <View class="flex-row items-center gap-2" style={{ marginLeft: p.depth * 16 }}>
+            <View class="flex-row items-center gap-2" style={{ marginLeft: p.depth * 16 + (p.branch ? 0 : 20) }}>
               <Image src={linkIcon} class="size-[18px] tint-foreground" />
               <Text class={font + " shrink"} style={{ numberOfLines: 1 }}>{url()}</Text>
             </View>
           </UrlQr>
-        }</Each> : <Text class={font} style={{ numberOfLines: 1 }}>{p.site.mark}</Text>}>
+        }</Each> : <HoverCard openDelay={800} placement="top"
+          popupClass="rounded border border-border bg-popover p-3 shadow-md"
+          trigger={<View testID={"tc-mark-" + id}><Text class={font} style={{ numberOfLines: 1 }}>{p.site.mark}</Text></View>}>
+          <Text class={font + " select-text"}>{p.site.mark}</Text>
+        </HoverCard>}>
         <Input testID={"tc-quick-" + c.field + "-" + id} value={quick()?.[c.field] ?? ""}
-          class="h-8 rounded border border-input px-2 text-sm text-foreground"
-          onChange={({ value }) => quick.set({ ...quick()!, [c.field]: value })} onSubmit={commit} onFocusOut={commit} />
+          class={"h-8 rounded border px-2 text-sm text-foreground " +
+            (c.field === "name" && duplicate(quick()?.name ?? "") ? "border-destructive" : "border-input")}
+          onChange={({ value }) => quick.set({ ...quick()!, [c.field]: value })} onSubmit={commit} onFocusIn={focus} onFocusOut={() => {
+            if (quick()?.[c.field] !== p.site[c.field]) commit()
+            else blur = setTimeout(commit, 0)
+          }} />
       </If>
     </View>
   }
@@ -100,8 +124,17 @@ export function SiteRow(p: {
       </View>
     </Sheet>
   }
-  return <View class="min-h-[59px] flex-row items-center gap-3 border-b border-border px-3 py-2">
-    <Cell field="name" />
+  return <View class={"min-h-[59px] flex-row items-center gap-3 border-b border-border px-3 py-2 " +
+    (popup() === "sort" ? "bg-accent" : p.site.isTop ? "bg-muted" : "")}>
+    <View class="flex-1 min-w-0 flex-row items-center">
+      <If when={p.branch}>
+        <Button testID={"tc-tree-" + id} accessibilityLabel={label(p.collapsed ? "expand" : "collapse")}
+          class="size-5 items-center justify-center" onPress={p.toggle}>
+          <Text class={font}>{p.collapsed ? "▸" : "▾"}</Text>
+        </Button>
+      </If>
+      <Cell field="name" />
+    </View>
     <Cell field="mark" />
     <Popover placement="bottom" align="end" offset={8} open={menu()} onOpenChange={e => menu.set(e.open)}
       popupClass="rounded bg-popover py-1 border border-border shadow-md"
@@ -134,11 +167,14 @@ export function SiteRow(p: {
             </View>
           </If>
           <If when={popup() === "sort"}>
-            <Toggle id="tc-sticky" label={label("top")} checked={top()} onChange={() => { top.set(!top()); index.set(0) }} />
+            <View class="flex-row items-center gap-3">
+              <Text class={font}>{label("top")}</Text>
+              <Toggle id="tc-sticky" label={label("top")} checked={top()} onChange={() => { top.set(!top()); position(0) }} />
+            </View>
             <Slider accessibilityLabel={label("sort")} min={0} max={Math.max(1,max())} step={1} disabled={!max()}
               value={max() - index()} trackClass="h-8 justify-center" indicatorClass="h-1.5 rounded-full bg-border"
               rangeClass="rounded-full bg-primary" thumbClass="size-5 rounded-full border-2 border-primary bg-card"
-              onChange={({ value }) => { if (typeof value === "number") index.set(max() - value) }} />
+              onChange={({ value }) => { if (typeof value === "number") position(max() - value) }} />
           </If>
         </View>
       </Dialog>

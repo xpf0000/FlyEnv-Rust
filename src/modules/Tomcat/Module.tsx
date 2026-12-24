@@ -22,6 +22,7 @@ import { registerMessages, t } from "../../lang"
 import type { Documents, Operations } from "./Wire"
 
 registerMessages("tomcat", {
+  empty: ["No Data", "暂无数据"],
   log: ["Log", "日志"],
   console: ["Catalina Output", "Catalina 输出"],
   choose: ["Choose CATALINA_BASE", "选择 CATALINA_BASE"],
@@ -66,7 +67,7 @@ function BasePath(p: { bin: string; load(bin: string): Promise<Documents> }) {
 export function createTomcatModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "tomcat", moduleType: "webServer", label: { en: "Tomcat", zh: "Tomcat" },
-    icon: "tomcat", asideIndex: 4, isService: true, isTray: true, platforms: ["macOS", "Linux"],
+    icon: "tomcat", asideIcon: { size: 20, contain: true }, asideIndex: 4, isService: true, isTray: true, platforms: ["macOS", "Linux"],
     capabilities: ["installations", "versions", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("tomcat")
@@ -76,6 +77,9 @@ export function createTomcatModule(sessions: TerminalSessions) {
     })
     const { list, provider } = table
     provider.keepColumns = true
+    // Tomcat uses the two standard EXT commands and supplies no extra actions.
+    provider.commandsFirst = true
+    provider.rowActions = () => []
     // ServiceStart removes the early-exit handler after startup. Keep the
     // supervisor diagnostic available to callers, but omit it from the table.
     if (provider.service) {
@@ -125,7 +129,11 @@ export function createTomcatModule(sessions: TerminalSessions) {
     const server = makeDocuments("server"), web = makeDocuments("web")
     const tabs = [
       {id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} tools={() =>
+        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose}
+          emptyState={() => <View class="h-[60px] items-center justify-center">
+            <Text class="text-sm text-muted-foreground">{t("tomcat.empty")}</Text>
+          </View>}
+          tools={() =>
           <If when={!!list.current()} else={<View class="flex-row items-center gap-1 pl-4">
             <Text class={font}>CATALINA_BASE: {t("notSelected")}</Text>
             <IconButton name="edit" id="tomcat-choose" label={t("tomcat.choose")}

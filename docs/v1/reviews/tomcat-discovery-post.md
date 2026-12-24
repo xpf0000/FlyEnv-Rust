@@ -8,4 +8,18 @@ tomcat-independent-post（/root/post）对 tomcat.discovery 的 macOS arm64 结�
 
 限定上述行为。未验 Windows 或 Linux，未签整目标。
 
-PARITY module.tomcat tomcat.discovery tomcat-independent-post APPROVED e743487b7fcb8caf9fe2fbb3827876ec9a7bbfe379a614f6926845b7d2e07024
+PARITY module.tomcat tomcat.discovery tomcat-independent-post APPROVED 456f83f6dff7097dd9fdb005a2764b9d02e909a610d09b783b7216b4cd013a8b
+
+## 目标场景复核
+
+tomcat-independent-post 核对 4fc2309d 后增量及目标索引，结论限本项 macOS 行为。
+
+core.failure TC02 损坏 catalina.jar 后只显示可定位的错误行，恢复可重探。discUI8 无有效版本时开关禁用，和 Java 初始化错误可重试不同。
+
+installations.first TC12 discUI9 首次未点行已选 10，改选登录路径中的 9，重开保持，移走后回到 10。仅故障行不能启动。
+
+installations.coexist TC13 对照双发行真实探测及双 JSP 回执。替换第二份 jar 后只失效该项，两个同版本路径未被合并。
+
+installations.path TC14 核对登录路径、别名去重及不转换旧 startup.sh 的授权。commands 在隔离 zsh 中解析到选中脚本，localcat 返回 10.1.63，未写系统 PATH。
+
+cache.restart TC36 loginCache 四次命中、未命中、失效为 0/3/0、3/0/0、2/1/1、3/0/0。仅第二份 jar 更换后重新探测。

@@ -150,7 +150,7 @@ tomcat-independent-post（/root/post）核实[用户决定](../approvals/module.
 
 复核单页版本绑定及共享日志组件。读取失败时记录错误并禁用清空，轮询恢复后重读，同一错误不重复通知。沿用[双版本实测和回归](../evidence/macos/tomcat.md)及上文 documentsZh3、documentsEn4、logResume 的逐项复核。两版 JSP 后直接显示 Catalina，访问日志仍独立记录，缺失、轮转、Finder 定位、清空取消、旧游标和跨版本保护、权限失败与恢复均有对应证据。本轮未重跑，macOS 本项 VERIFIED。其他平台及整目标未签结。
 
-PARITY module.tomcat tomcat.catalina-log tomcat-independent-post APPROVED 4d492ab8fe0f3bf6754fd7b2ae819e3c6bcf61d44a2a93e00fbd2bcfe8c993a9
+PARITY module.tomcat tomcat.catalina-log tomcat-independent-post APPROVED 326f58bdc6a9d161ec47ff39f3479746edcd60f933cffda5d06883abe98fcc4b
 
 ### 2026-12-24 · 服务监测接入的影响复核
 
@@ -159,3 +159,11 @@ tomcat-independent-post（/root/post）复核 cc14ae39 后的 Module.tsx。owned
 2026-12-24，tomcat-independent-post 复核 documents.rs 的 access_log_date。仅 site: 分支调用，四位年份和两位日期解析失败时返回 false，月份与闰年规则未改。console 标识仍指向 catalina.out，沿用 documentsZh3、documentsEn4 和 logResume。本项续签，前次摘要前缀 d40585ce42d6，未重跑业务。
 
 2026-12-24，tomcat-independent-post 复核 ddadf01a 后的 Module.tsx。仅服务表状态副本隐藏 Tomcat exited 诊断，未改后台状态。日志读写错误仍由 LogView 单独通知，文件身份、轮询及清空保护不变，原单页证据有效。本项续签，旧摘要前缀 742778b25d81。未重跑业务或签收退出交互。
+
+## 目标场景复核
+
+tomcat-independent-post 核对 4fc2309d 后增量及目标索引，结论限本项 macOS 行为。
+
+messages.error TC10 中文拒读截图仅一处顶部错误，清空禁用，关闭后两轮未重弹。恢复读取后可再操作。
+
+logs.rotate TC26 核对缺失、追加、截断和改名重建后的读取及 Finder 定位。logNew 的 100 MiB 和 UTF-8 边界属共享日志测试。
