@@ -26,7 +26,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -45,7 +46,22 @@
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.installed-foreground-jvm.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "foreground 两发行真 JVM 9488、9886 在 55249、55250 运行独立 JSP"
+        },
+        "tomcat.installed-foreground-jvm.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "错误 Server 类导致晚失败后旧 JSP 恢复，候选端口被占用时旧 PID 保持"
+        }
+      }
+    },
+    "assertions": {
+      "tomcat.installed-foreground-jvm.forward": "PASSED",
+      "tomcat.installed-foreground-jvm.reverse": "PASSED"
     }
   },
   {
@@ -69,7 +85,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -77,11 +94,22 @@
     "parity": {
       "actual": "服务表首开和五页签，额外底栏已隐藏",
       "open": [
-        "同状态原版窗口、托盘开关、语言主题、窄宽与键鼠"
+        "实窗中英、深浅主题、窄宽与键鼠，同状态其他标签"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.navigation.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "英文浅色 1200 窗从侧栏进入 Tomcat，服务、版本、两配置及日志五标签与原版顺序一致"
+        },
+        "tomcat.navigation.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "无手动选版时 10.1.63 行已选中且目录选择按钮可用"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -89,6 +117,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.navigation.forward": "PASSED",
+      "tomcat.navigation.reverse": "PASSED"
     }
   },
   {
@@ -113,7 +145,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -125,7 +158,18 @@
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.discovery.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "同一临时 PATH 的 9.0.120、10.1.63 分别发现并可选择"
+        },
+        "tomcat.discovery.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "两行以各自 catalina.sh 为键，重开后两份 JSP 分别返回所选精确版本"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -133,6 +177,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.discovery.forward": "PASSED",
+      "tomcat.discovery.reverse": "PASSED"
     }
   },
   {
@@ -158,7 +206,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -170,7 +219,18 @@
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.static.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "7cc514a34e2eeae84f9afb1a098852a528800730",
+          "quote": "空根获取静态目录，下载 10.1.63，跨页返回后 catalina.sh version 成功"
+        },
+        "tomcat.static.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "7cc514a34e2eeae84f9afb1a098852a528800730",
+          "quote": "取消删除仍在，错误短语不能提交，确认卸载后 server.xml 原文保留"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -178,6 +238,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.static.forward": "PASSED",
+      "tomcat.static.reverse": "PASSED"
     }
   },
   {
@@ -202,7 +266,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -214,7 +279,18 @@
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.brew.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "12839597a6b20116287a4f87ecc5ba6231e7ee63",
+          "quote": "Homebrew 真实安装 tomcat@10，libexec/bin/catalina.sh 返回 Apache Tomcat/10.1.63"
+        },
+        "tomcat.brew.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "12839597a6b20116287a4f87ecc5ba6231e7ee63",
+          "quote": "取消卸载后文件存在，确认卸载后文件消失且列表恢复 Install，未展示 MacPorts"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -222,6 +298,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.brew.forward": "PASSED",
+      "tomcat.brew.reverse": "PASSED"
     }
   },
   {
@@ -247,7 +327,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -259,7 +340,18 @@
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.base.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "原生选目录后按 bin 持久化，重开读回并用该目录提供 Selected base"
+        },
+        "tomcat.base.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "两次取消没有写入，原目录被同名目录替换时拒绝写入替换目录"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -267,6 +359,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.base.forward": "PASSED",
+      "tomcat.base.reverse": "PASSED"
     }
   },
   {
@@ -291,7 +387,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -303,7 +400,18 @@
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.config.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "实窗保存 server.xml 并查看 web.xml，server.xml.default 从缺失到存在按选中目录返回原文"
+        },
+        "tomcat.config.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
+          "quote": "切换外部目录后旧 revision 不能写入新目录"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -311,6 +419,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.config.forward": "PASSED",
+      "tomcat.config.reverse": "PASSED"
     }
   },
   {
@@ -335,7 +447,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -347,7 +460,18 @@
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.catalina-log.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "a7f64681f323f25063c3d8b71fc90122607460e1",
+          "quote": "两版 JSP 后直接打开 Catalina 日志，看到 org.apache.catalina"
+        },
+        "tomcat.catalina-log.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "a7f64681f323f25063c3d8b71fc90122607460e1",
+          "quote": "无访问日志分段和访问编辑器，磁盘上的访问日志仍记录 GET"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -355,6 +479,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.catalina-log.forward": "PASSED",
+      "tomcat.catalina-log.reverse": "PASSED"
     }
   },
   {
@@ -394,7 +522,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -402,11 +531,22 @@
     "parity": {
       "actual": "提交站点和受管配置后进入 hosts 合并预览，仅 sync 成功继续原代次重启；回环 HTTPS、WAR、Context、Rewrite、证书延迟清理",
       "open": [
-        "真实系统 hosts 写入分支、Finder、快捷编辑与原版 projectPort 缺失链接"
+        "原版与 ID 隔离轮转日志差异，快捷编辑、跨类型重名、Finder、保存面板、系统 hosts 实写"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.site.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "043082b443b4ebbdd58c55cfd2ef6242616393f6",
+          "quote": "同一 HTTPS 端口按 SNI 验证两域各自证书，WAR、Context 及 Rewrite 返回 External"
+        },
+        "tomcat.site.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "043082b443b4ebbdd58c55cfd2ef6242616393f6",
+          "quote": "手写 mapped.xml 冲突保留旧服务及记录，其他 ID 和畸形日期日志没有替代本次 WAR 请求"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -414,6 +554,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.site.forward": "PASSED",
+      "tomcat.site.reverse": "PASSED"
     }
   },
   {
@@ -438,7 +582,8 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/tomcat-pre.md"
+      "pre": "docs/v1/reviews/tomcat-pre.md",
+      "post": "docs/v1/reviews/tomcat-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/tomcat.md"
@@ -446,11 +591,22 @@
     "parity": {
       "actual": "MCP HTTP 按安装定位七配置和 Catalina，启动组支持绑定版本的冷启动及换版",
       "open": [
-        "侧栏、托盘、组控切换、异常回收及最终冻结验证"
+        "托盘、Onboarding、组控异常回收及 MCP 多安装消歧"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",
-      "proof": {}
+      "proof": {
+        "tomcat.consumers.forward": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "45e8aaa58f57d3ab2e77de15ff4bb633619c808a",
+          "quote": "HTTP MCP 按 bin 枚举七份配置和 catalina.out，configRead 后七文件均存在"
+        },
+        "tomcat.consumers.reverse": {
+          "artifact": "docs/v1/evidence/macos/tomcat.md",
+          "revision": "45e8aaa58f57d3ab2e77de15ff4bb633619c808a",
+          "quote": "单独列举没有初始化 base，关闭后监听地址可以重新绑定"
+        }
+      }
     },
     "platformRuns": {
       "macos": {
@@ -458,6 +614,10 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/tomcat.md"
       }
+    },
+    "assertions": {
+      "tomcat.consumers.forward": "PASSED",
+      "tomcat.consumers.reverse": "PASSED"
     }
   }
 ]

@@ -64,3 +64,28 @@ python3 tests/ui/verify-tomcat.py --archive TOMCAT9_ARCHIVE TOMCAT10_ARCHIVE \
 - L2 同步分支补测。nsh test tests/ui/TomcatHosts.test.tsx --target macos 1/1，模拟写入器分别取消、拒绝、警告时回调为零，仅确认成功为一。SystemHosts.test.tsx 2/2。未修改系统 hosts。wire --write --self-test 匹配 82 DTO/枚举、613 方法，架构 runtime、self-test、严格 Clippy 和 nsh check 通过。
 - 后审发现重建受管访问日志节点可能丢失自定义属性。改为仅替换目录并扩充幂等单测，cargo test --locked -p flyenv-tomcat --lib 10/10。共享扩展改动触及六项无独立计划的旧工具，已撤销该改动，沿用 exportBase64File，默认迁移门禁恢复。保留 300 像素导出但建议名为 base64.bin，未验实际面板保存。第 11 轮宿主证据不覆盖上述后两处修订。
 - 第 12 轮因受管目录写入和导出接口变化，重跑 nsh check、严格 Clippy 通过。AppContext tomcat_sites 在 10.1.63 复跑 1/1，7.82 秒。新增解码 PNG 核对 IHDR 两维分别为 240 和 300，原站点的重复同步、访问日志和旧站点隔离通过。面板建议名及实际文件保存仍待验证。
+
+## 双向实测索引
+
+每行仅断言列出的观测。修订指该实现的本地提交，复测条件及命令见上文。未覆盖范围见清单 open，各项仍待完整后审。
+
+PARITY module.tomcat tomcat.installed-foreground-jvm tomcat.installed-foreground-jvm.forward 0962e780b1e519e984be14c73f32d5c0c7c69018 foreground 两发行真 JVM 9488、9886 在 55249、55250 运行独立 JSP
+PARITY module.tomcat tomcat.installed-foreground-jvm tomcat.installed-foreground-jvm.reverse 0962e780b1e519e984be14c73f32d5c0c7c69018 错误 Server 类导致晚失败后旧 JSP 恢复，候选端口被占用时旧 PID 保持
+PARITY module.tomcat tomcat.navigation tomcat.navigation.forward 0962e780b1e519e984be14c73f32d5c0c7c69018 英文浅色 1200 窗从侧栏进入 Tomcat，服务、版本、两配置及日志五标签与原版顺序一致
+PARITY module.tomcat tomcat.navigation tomcat.navigation.reverse 0962e780b1e519e984be14c73f32d5c0c7c69018 无手动选版时 10.1.63 行已选中且目录选择按钮可用
+PARITY module.tomcat tomcat.discovery tomcat.discovery.forward 0962e780b1e519e984be14c73f32d5c0c7c69018 同一临时 PATH 的 9.0.120、10.1.63 分别发现并可选择
+PARITY module.tomcat tomcat.discovery tomcat.discovery.reverse 0962e780b1e519e984be14c73f32d5c0c7c69018 两行以各自 catalina.sh 为键，重开后两份 JSP 分别返回所选精确版本
+PARITY module.tomcat tomcat.static tomcat.static.forward 7cc514a34e2eeae84f9afb1a098852a528800730 空根获取静态目录，下载 10.1.63，跨页返回后 catalina.sh version 成功
+PARITY module.tomcat tomcat.static tomcat.static.reverse 7cc514a34e2eeae84f9afb1a098852a528800730 取消删除仍在，错误短语不能提交，确认卸载后 server.xml 原文保留
+PARITY module.tomcat tomcat.brew tomcat.brew.forward 12839597a6b20116287a4f87ecc5ba6231e7ee63 Homebrew 真实安装 tomcat@10，libexec/bin/catalina.sh 返回 Apache Tomcat/10.1.63
+PARITY module.tomcat tomcat.brew tomcat.brew.reverse 12839597a6b20116287a4f87ecc5ba6231e7ee63 取消卸载后文件存在，确认卸载后文件消失且列表恢复 Install，未展示 MacPorts
+PARITY module.tomcat tomcat.base tomcat.base.forward 0962e780b1e519e984be14c73f32d5c0c7c69018 原生选目录后按 bin 持久化，重开读回并用该目录提供 Selected base
+PARITY module.tomcat tomcat.base tomcat.base.reverse 0962e780b1e519e984be14c73f32d5c0c7c69018 两次取消没有写入，原目录被同名目录替换时拒绝写入替换目录
+PARITY module.tomcat tomcat.config tomcat.config.forward 0962e780b1e519e984be14c73f32d5c0c7c69018 实窗保存 server.xml 并查看 web.xml，server.xml.default 从缺失到存在按选中目录返回原文
+PARITY module.tomcat tomcat.config tomcat.config.reverse 0962e780b1e519e984be14c73f32d5c0c7c69018 切换外部目录后旧 revision 不能写入新目录
+PARITY module.tomcat tomcat.catalina-log tomcat.catalina-log.forward a7f64681f323f25063c3d8b71fc90122607460e1 两版 JSP 后直接打开 Catalina 日志，看到 org.apache.catalina
+PARITY module.tomcat tomcat.catalina-log tomcat.catalina-log.reverse a7f64681f323f25063c3d8b71fc90122607460e1 无访问日志分段和访问编辑器，磁盘上的访问日志仍记录 GET
+PARITY module.tomcat tomcat.site tomcat.site.forward 043082b443b4ebbdd58c55cfd2ef6242616393f6 同一 HTTPS 端口按 SNI 验证两域各自证书，WAR、Context 及 Rewrite 返回 External
+PARITY module.tomcat tomcat.site tomcat.site.reverse 043082b443b4ebbdd58c55cfd2ef6242616393f6 手写 mapped.xml 冲突保留旧服务及记录，其他 ID 和畸形日期日志没有替代本次 WAR 请求
+PARITY module.tomcat tomcat.consumers tomcat.consumers.forward 45e8aaa58f57d3ab2e77de15ff4bb633619c808a HTTP MCP 按 bin 枚举七份配置和 catalina.out，configRead 后七文件均存在
+PARITY module.tomcat tomcat.consumers tomcat.consumers.reverse 45e8aaa58f57d3ab2e77de15ff4bb633619c808a 单独列举没有初始化 base，关闭后监听地址可以重新绑定
