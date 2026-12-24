@@ -1,4 +1,4 @@
-import { platform, signal, View } from "nsh"
+import { platform, signal, untracked, View } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { Configuration } from "../../components/Conf"
 import { LogView } from "../../components/Log"
@@ -77,6 +77,20 @@ export function createFrankenPhpModule(sessions: TerminalSessions) {
       read: client.readConfig, save: list.saveWithRestart(client.saveConfig), fail,
       discard: () => confirm(t("reload"), t("discard")), saved: file => notify("saved", file.path),
     })
+    function Config() {
+      // The main file owns first-time initialization. Check its default copy
+      // only after the read, including when returning to a clean editor.
+      const opened = untracked(() => document.dirty() ? undefined : document.load())
+      const tools = {
+        ...client.configTools,
+        defaults: async () => {
+          await opened
+          return client.configTools.defaults()
+        },
+        reloadDefault: client.configTools.defaults,
+      }
+      return <Configuration editorId="frankenphp-config-editor" language="conf" document={document} tools={tools} />
+    }
     const channels = () => <View class="h-[61px] shrink-0 px-3 justify-center border-b border-border">
       <Segments id="frankenphp-log-channels" joined onCard value={stream()} onChange={stream.set} items={[
         { value: "out", title: t("frankenphp.log") }, { value: "error", title: t("errorLog") },
@@ -94,8 +108,7 @@ export function createFrankenPhpModule(sessions: TerminalSessions) {
       { id: "service", title: () => t("service"), page: () =>
         <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} /> },
       { id: "versions", title: () => t("versions"), page: () => <><VersionManager provider={versions} /><Removal /></> },
-      { id: "config", title: () => t("config"), page: () =>
-        <Configuration editorId="frankenphp-config-editor" language="conf" document={document} tools={{ ...client.configTools, reloadDefault: client.configTools.defaults }} /> },
+      { id: "config", title: () => t("config"), page: Config },
       { id: "logs", title: () => t("frankenphp.log"), page: () => <>
         <Each of={[stream()]} key={value => value}>{channel =>
           logs(channel() === "error" ? "error" : "out")

@@ -131,7 +131,11 @@ impl ConfigProvider for CaddyModule {
 
     fn default_text(&self) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
-        self.ensure_config()?;
+        // Loading a FrankenPHP draft must never regenerate a deleted main
+        // or replace the very default file the editor is trying to read.
+        if self.engine == Engine::Caddy {
+            self.ensure_config()?;
+        }
         let path = self.owner.path.join("Caddyfile.default");
         if !path.is_symlink() && !path.try_exists()? {
             return Ok(None);

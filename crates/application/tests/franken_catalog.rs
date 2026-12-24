@@ -277,3 +277,45 @@ fn export_frankenphp_drafts_preserves_sources_and_cleans_failed_destinations() {
     }
     assert_eq!(fs::read_to_string(source).unwrap(), draft);
 }
+
+#[test]
+fn default_reads_are_passive_and_only_a_missing_main_initializes_the_pair() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap().join("Native 数据");
+    let app = AppContext::open(root.clone()).unwrap();
+    let call =
+        |method: &str| serde_json::from_str::<Value>(&app.request(method, "{}").unwrap()).unwrap();
+    let dir = root.join("frankenphp");
+    let main = dir.join("Caddyfile");
+    let backup = dir.join("Caddyfile.default");
+    assert!(call("frankenphp.configDefault").is_null());
+    assert!(!main.exists() && !backup.exists());
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(&backup, "# saved copy").unwrap();
+    assert_eq!(call("frankenphp.configDefault"), "# saved copy");
+    assert!(!main.exists());
+    let expected = include_str!("../../modules/caddy/src/frankenphp.Caddyfile")
+        .replace("##LOG_FILE##", dir.join("frankenphp.log").to_str().unwrap())
+        .replace(
+            "##VHOST-DIR##",
+            root.join("vhost/frankenphp").to_str().unwrap(),
+        );
+    assert_eq!(call("frankenphp.configRead")["text"], expected);
+    assert_eq!(fs::read_to_string(&main).unwrap(), expected);
+    assert_eq!(fs::read_to_string(&backup).unwrap(), expected);
+    assert!(
+        !expected
+            .lines()
+            .any(|line| line.trim_start().starts_with("num_threads "))
+    );
+    fs::write(&main, "").unwrap();
+    fs::remove_file(&backup).unwrap();
+    assert_eq!(call("frankenphp.configRead")["text"], "");
+    assert!(call("frankenphp.configDefault").is_null());
+    assert!(!backup.exists());
+    fs::write(&backup, "# replacement").unwrap();
+    fs::remove_file(&main).unwrap();
+    assert_eq!(call("frankenphp.configDefault"), "# replacement");
+    assert!(!main.exists());
+    assert_eq!(fs::read_to_string(backup).unwrap(), "# replacement");
+}

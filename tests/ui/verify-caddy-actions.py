@@ -187,6 +187,42 @@ if action == "decide-config-overwrite" """))
     assert config.read_bytes() == incoming.read_bytes()
 
 
+def franken_defaults(step):
+    config = owner / "Caddyfile"
+    backup = owner / "Caddyfile.default"
+    step(enter + wait("select-" + quote(str(binary), safe="")))
+    assert not config.exists() and not backup.exists()
+    step(press("tab-config") + enabled("config-default") + shot("first-open"))
+    template = (Path(__file__).resolve().parents[2] / "crates/modules/caddy/src/frankenphp.Caddyfile").read_text()
+    original = template.replace("##LOG_FILE##", str(owner/"frankenphp.log")).replace(
+        "##VHOST-DIR##", str(home/"vhost/frankenphp"))
+    assert config.read_text() == backup.read_text() == original
+    step(press("tab-service"))
+    config.write_text("# external-main\n" + original)
+    step(press("tab-config") + enabled("config-default")
+         + 'await app.waitUntil(()=>app.texts().join("").includes("external-main"))\n')
+    backup.write_text("# latest-default\n" + original)
+    step(press("config-default") + 'await app.waitUntil(()=>app.texts().join("").includes("latest-default"))\n'
+         + shot("draft") + press("tab-service") + press("tab-config") + enabled("config-save")
+         + 'await app.waitUntil(()=>app.texts().join("").includes("latest-default"))\n')
+    assert config.read_text() == "# external-main\n" + original
+    stamp = backup.stat().st_mtime_ns
+    step(press("config-save") + wait("notice-success") + press("notice-close") + press("tab-service"))
+    assert config.read_text() == backup.read_text() == "# latest-default\n" + original
+    assert stamp == backup.stat().st_mtime_ns
+    backup.unlink()
+    step(press("tab-config") + enabled("config-export") + 'await app.wait(400)\n'
+         + 'expect(app.enabled("id:config-default")).toBe(false)\n' + shot("missing-copy") + press("tab-service"))
+    assert not backup.exists()
+    backup.write_text("# preserved-copy\n")
+    step(press("tab-config") + enabled("config-default"))
+    config.unlink()
+    step(press("config-default") + 'await app.waitUntil(()=>app.texts().join("").includes("preserved-copy"))\n'
+         + shot("passive-default"))
+    assert not config.exists() and backup.read_text() == "# preserved-copy\n"
+    print("initialization, clean reopen, dirty draft, fresh copy, save, missing and passive defaults passed")
+
+
 def brew(step):
     formula = "dunglas/frankenphp/frankenphp" if args.frankenphp else "homebrew/core/caddy"
     target = "change-brew-" + (quote(formula, safe="") if args.frankenphp else "caddy")
@@ -230,7 +266,7 @@ parser.add_argument("--frankenphp", type=Path, help="Run shared Caddyfile, Homeb
 args = parser.parse_args()
 engine = "frankenphp" if args.frankenphp else "caddy"
 if args.frankenphp:
-    if args.mode not in ("files", "reveal", "commands", "dark", "brew", "upgrade"):
+    if args.mode not in ("files", "reveal", "commands", "dark", "brew", "upgrade", "defaults"):
         parser.error("Unsupported FrankenPHP mode")
     enter = enter.replace("caddy", engine)
 shots = args.shots.resolve()
@@ -294,7 +330,7 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
         owner.mkdir()
         (owner/"initialized").touch()
         (owner/"preferences.json").write_text(json.dumps(dict(selected=str(base/"gone"),notes={},dirs=[str(binary.parent)])))
-    if args.mode == "defaults":
+    if args.mode == "defaults" and not args.frankenphp:
         env["PATH"] = os.environ["PATH"]
         visible = shutil.which("caddy")
         assert visible
@@ -314,6 +350,8 @@ with tempfile.TemporaryDirectory(prefix="caddy-ui-",dir="/tmp") as tmp:
             step('app.onDialog(()=>"Cancel")\n' + press("change-port-caddy") + 'await app.wait(700)')
             print(calls.read_text())
             assert "port install " not in calls.read_text()
+        elif args.mode == "defaults" and args.frankenphp:
+            franken_defaults(step)
         elif args.mode == "defaults":
             config = owner / "Caddyfile"
             backup = owner / "Caddyfile.default"
