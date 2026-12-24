@@ -311,7 +311,7 @@
     ],
     "acceptance": "docs/v1/modules/tomcat.md",
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "owner": "TomcatModule / native picker",
     "implementation": [
       "crates/modules/tomcat/src/base.rs",
@@ -328,17 +328,16 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/tomcat-pre.md",
-      "post": "docs/v1/reviews/tomcat-post.md"
+      "post": "docs/v1/reviews/tomcat-base-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/tomcat.md"
+      "docs/v1/evidence/macos/tomcat.md",
+      "docs/v1/evidence/macos/tomcat-base.md"
     ],
     "parity": {
       "actual": "按 bin 持久化目录身份、切换和替换拒绝",
-      "open": [
-        "原版 localForage 选择导入、初始化中断与恢复"
-      ],
-      "origin": "UNRESOLVED",
+      "open": [],
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "proof": {
         "tomcat.base.forward": {
@@ -351,6 +350,10 @@
           "revision": "0962e780b1e519e984be14c73f32d5c0c7c69018",
           "quote": "两次取消没有写入，原目录被同名目录替换时拒绝写入替换目录"
         }
+      },
+      "authority": {
+        "path": "docs/v1/approvals/module.tomcat-base-mapping.json",
+        "quote": "沿用现有选择器，每套安装重新选一次，保留旧文件"
       }
     },
     "platformRuns": {
@@ -363,7 +366,24 @@
     "assertions": {
       "tomcat.base.forward": "PASSED",
       "tomcat.base.reverse": "PASSED"
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "tomcat-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "tomcat-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "issue": "外部目录需明确归属，旧选择无凭据，失败不得替换旧映射",
+        "resolution": "沿用用户已批准的原生选择器，按目录身份记录选择，真实中断和重开后重试测试通过。"
+      }
+    ]
   },
   {
     "id": "tomcat.config",

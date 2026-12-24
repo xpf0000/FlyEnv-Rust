@@ -489,3 +489,65 @@ fn discovery_rechecks_changed_jar_and_deduplicates_path() {
             .any(|row| row.install_dir == copy && row.version.starts_with("9."))
     );
 }
+
+#[test]
+#[ignore = "requires official Tomcat 10.1.63 and a JDK"]
+fn interrupted_base_keeps_previous_choice_until_retry() {
+    let home = env::split_paths(&env::var_os("FLYENV_TEST_TOMCAT").unwrap())
+        .last()
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let bin = home.join("bin/catalina.sh");
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let previous = root.join("old base");
+    let next = root.join("new base");
+    let conf = next.join("conf");
+    let blocked = conf.join("web.xml");
+    let server = conf.join("server.xml");
+    let context = conf.join("context.xml");
+    fs::create_dir(&previous).unwrap();
+    fs::create_dir_all(&blocked).unwrap();
+    fs::write(&context, "<Context><!--existing--></Context>").unwrap();
+    let module = open(&root);
+    module.scan(std::slice::from_ref(&home)).unwrap();
+    select(&module, &bin);
+    module
+        .picked_service_data_directory(&bin, &previous)
+        .unwrap();
+    let old = module.read().unwrap();
+    assert_eq!(old.path, previous.join("conf/server.xml"));
+    let receipt = root.join("tomcat/bases.json");
+    let saved = fs::read(&receipt).unwrap();
+    assert!(module.picked_service_data_directory(&bin, &next).is_err());
+    assert_eq!(fs::read(&receipt).unwrap(), saved);
+    assert!(!server.exists());
+    assert_eq!(module.read().unwrap().revision, old.revision);
+    let partial = conf.join("catalina.properties");
+    let stamp = fs::metadata(&partial).unwrap().modified().unwrap();
+    drop(module);
+    let reopened = open(&root);
+    reopened.scan(std::slice::from_ref(&home)).unwrap();
+    assert_eq!(reopened.read().unwrap().path, old.path);
+    fs::remove_dir(&blocked).unwrap();
+    reopened.picked_service_data_directory(&bin, &next).unwrap();
+    assert_eq!(reopened.read().unwrap().path, server);
+    assert_eq!(
+        fs::read_to_string(&context).unwrap(),
+        "<Context><!--existing--></Context>"
+    );
+    assert_eq!(fs::metadata(&partial).unwrap().modified().unwrap(), stamp);
+    assert_eq!(
+        fs::read(&blocked).unwrap(),
+        fs::read(home.join("conf/web.xml")).unwrap()
+    );
+    assert_eq!(fs::read_to_string(&old.path).unwrap(), old.text);
+    assert!(reopened.save(&old.text, &old.revision).is_err());
+    // An existing server.xml is the original completion marker. Do not refill
+    // the rest of a user's hand-maintained tree when the directory is picked again.
+    fs::remove_file(&blocked).unwrap();
+    reopened.picked_service_data_directory(&bin, &next).unwrap();
+    assert!(!blocked.exists());
+    assert_eq!(reopened.read().unwrap().path, server);
+}

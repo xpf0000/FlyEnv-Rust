@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.base",
+  "scope": "服务工具栏、启动行、配置、日志与站点",
+  "approvedBy": "user",
+  "source": "2026-12-24 用户知悉旧版 flyenv-tomcat-server-root 存在于 Electron 的 IndexedDB，且旧映射没有 Rust 归属凭据后，对每套安装重新选择或另做旧映射导入预览的答复。既有明确选定目录归属与回环 HTTPS 授权仍有效。",
+  "decision": "MODIFY",
+  "statement": "沿用现有选择器，每套安装重新选一次，保留旧文件"
+}
