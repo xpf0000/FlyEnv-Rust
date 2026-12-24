@@ -1,21 +1,16 @@
-# NOW · module.tomcat · macOS arm64 · IN_PROGRESS
+# NOW · module.tomcat · COMPLETE — Tomcat macOS V1
 
-范围仅 Tomcat。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 75bc79e825d7acd012b64262f401c29daf0287f3。上一阶段生产代码 6e92ee02，测试和证据 103c23c2。本轮自 6608f812 接续。起点四份规则及任务文件字节核对未变。仅本地提交，未推送。其他平台 NOT_RUN。
+仅 Tomcat。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 75bc79e825d7acd012b64262f401c29daf0287f3，代码及验收提交 0149d594a42727ae883eb194a8d399050f6b3aa2。其后只同步本页和全局状态。四份起点规则与任务文件未纳入提交。仅本地，未推送。环境为 macOS arm64、AppKit 开发宿主、Apache Tomcat 9.0.120 与 10.1.63、JDK 21 与 25。其他平台 NOT_RUN。
 
-## 进度
+## 范围与结论
 
-[前审](../reviews/tomcat-pre.md)冻结 10 条。[后审](../reviews/tomcat-post.md)分段复核，尚未整体签结。CLOSED 0。DELTA 7 为 navigation、discovery、installed-foreground-jvm、brew、config、catalina-log、consumers。NEW 3 为 static、base、site。[行为清单](../migration/tomcat.json)中 IN_PROGRESS 8，VERIFIED 2。20 项限定范围的方向断言 PASSED，日志和数据目录分别在 45ab3531 和 cc14ae39 签结，其余待独立后审。复用九组公共探针和起点已测双发行服务的有效部分。共享宿主只增加 Tomcat 面板声明与注册，另见[七项 L2 复核](../evidence/macos/tomcat-native-impact.md)。
+[独立前审](../reviews/tomcat-pre.md)冻结 CLOSED 0、DELTA 7（导航、发现、前台 JVM、Homebrew、配置、Catalina 日志、直接消费者）、NEW 3（静态包、数据目录、站点）。[行为清单](../migration/tomcat.json)逐条链接独立后审，10 项 VERIFIED，20 条双向断言和 [37 条目标场景](../acceptance/module.tomcat.json) 通过。六组不适用及理由随索引保留。[证据与重测依据](../evidence/macos/tomcat-gate.md)记录冻结宿主、最终 TSX 文件标识和各次验证范围。
 
-[实机证据和重测触发](../evidence/macos/tomcat.md)含双版本、站点、JSP、WAR、SNI、MCP、组控、静态和 Homebrew 安卸。新增旧缓存损坏与取消、发行软链及重探、日志轮转及权限、二维码与配置原生面板、跨类型重名、窄窗固定列、隐藏窗口托盘停服、意外退出及运行中保存重启。末轮 AppKit 宿主 SHA-256 3aef5957cf7056bd9e2da2e58ec6d6903f8e51056ea73d942eacac8b634bbd0b。更早两次调试宿主启动崩溃复测通过，根因未定。
-
-[版本选择](../evidence/macos/tomcat-discovery.md)、[静态包](../evidence/macos/tomcat-static.md) 和 [启动及停机](../evidence/macos/tomcat-readiness.md) 单独记录。旧 startup.sh 首选及备注不转换，外部目录每套安装重新选定，旧文件保留。Catalina 读失败保留错误、禁用清空，恢复后重读。启动核实进程和全部监听，不请求站点。可解压缺文件的缓存手动重试，截断包自动重下一次。
-
-## 未闭合
-
-- 默认迁移检查、架构 runtime 与 self-test、wire、Clippy、nsh check 已通过。目标检查 python3 scripts/check-migration.py --target module.tomcat --self-test 退出 1，缺 docs/v1/acceptance/module.tomcat.json。--plan 有 28 项基础检查，另需核对 interaction、files、panels、dependency、drawer、terminal、cache、wire 等条件。未用占位结果填报。
-- 仍需处理无有效行和登录 PATH、正式窗口下载进度及停机超时、Brew 升级和授权失败、连续保存失败重试、意外退出提示语义、组控异常及 Onboarding、站点自定义日志命名与证书切换、跨版本 MCP 和其余视觉边界。详见各行为 open。进度四帧来自共享控件夹具，真实下载另证。
-- 已授权明确选定外部目录建立归属、回环 HTTPS 和本站最新实际日志。站点保存后预览 hosts，失败保留记录且不重启。真机仅预览关闭，写入结果用隔离写入器。未改系统 hosts、PATH、证书或系统服务。Homebrew 授权已执行，Tomcat 与新增 JDK 已卸载，五项获准依赖升级保留，不重复安卸。
+- L1 实测双版本 JSP、WAR、Rewrite、回环 HTTPS 与 SNI、配置重启与失败恢复、目录归属、日志轮转与权限、静态包与 Homebrew 安卸、组控、托盘及 MCP。后审修复图标裁切、空态与多余菜单、站点开关文字、子域折叠、备注、快编重名与排序。末轮补测隔离 zsh 的 PATH 及别名。
+- L2 复用九组有效组件探针，补 TerminalProviders。核对[七项原生面板影响](../evidence/macos/tomcat-native-impact.md)、[共享下载](../reviews/tomcat-download-impact.md)和[配方查询](../evidence/macos/tomcat-brew-impact.md)。新增六个 Tomcat 专属操作，保留 documentTarget。wire 82 个类型及 613 个模块方法，架构 runtime 和 self-test、nsh check、Clippy、默认迁移检查及 `python3 scripts/check-migration.py --target module.tomcat --self-test` 通过（43 项自检）。末次 ohmyrust audit 为 0 错误、217 警告。
+- [用户决定及实测边界](../evidence/macos/tomcat.md)包括每套安装重新指定外部目录，旧文件保留，startup.sh 偏好和备注不转换。启动只核实归属与监听，意外退出只同步状态。站点日志只识别本站默认日期轮转和原版无日期文件，保留自定义配置。站点保存后预览 hosts，失败保留记录且跳过重启。实机未写系统 hosts、PATH、证书信任或系统服务。写入失败和配方升级使用隔离夹具。授权安装的 tomcat@10 与新增 openjdk 已卸载，glib、xorgproto、libx11、libxrender、harfbuzz 升级保留。
+- 已知现象包括早期调试宿主启动崩溃，定向重试通过，原因未定。[Java 预设重开](../evidence/macos/tomcat-navigation.md)在进入 Tomcat 前已有 Fail，隐藏 Tomcat 仍出现。关闭后进入无新增提示。保存提示覆盖 web.xml 标签，关闭后可切换。共用另存面板默认名 apache-custom.conf。[站点排序](../evidence/macos/tomcat-site.md)实测三行，未量长表滚动距离。
 
 ## 唯一下一动作
 
-先核对 tests/ui/verify-tomcat-discovery.py 的登录环境、旧选择回退及无有效行，再交独立后审。当前构建与 UI 输出在 /tmp/tomcat-goal.ArlO5c，按 uiResults 区分失败和有效结果。
+本目标关闭，停止。没有自动开始的下一目标。
