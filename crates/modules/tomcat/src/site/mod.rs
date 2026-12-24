@@ -2,7 +2,9 @@
 mod candidates;
 mod controller;
 mod files;
+mod publication;
 mod xml;
+use publication::Publication;
 
 use super::*;
 use flyenv_shared::Error;
@@ -204,7 +206,7 @@ impl Site {
     }
 }
 
-pub(super) fn prepare(base: &Path, run: &Path, logs: &Path, sites: &[Site]) -> Result<()> {
+pub(super) fn prepare(base: &Path, run: &Path, logs: &Path, sites: &[Site]) -> Result<Publication> {
     let mut hosts = BTreeMap::new();
     for site in sites {
         site.validate(false)?;
@@ -216,9 +218,23 @@ pub(super) fn prepare(base: &Path, run: &Path, logs: &Path, sites: &[Site]) -> R
     let original = std::fs::read_to_string(&server)?;
     let rendered = xml::render(&original, &hosts, logs)?;
     server_xml::listeners(&rendered)?;
-    files::prepare(base, run, &hosts)?;
+    let mut changes = files::prepare(base, run, &hosts)?;
     if original != rendered {
-        std::fs::write(server, rendered)?;
+        std::fs::write(server, &rendered)?;
+        changes.change(base.join("conf/server.xml"), Some(original), Some(rendered))?;
     }
-    Ok(())
+    Ok(changes)
+}
+
+// Keep keys alive for as long as a running or fallback launch can use them.
+pub(super) struct RetiredLeaf {
+    source: Source,
+    site: Site,
+}
+impl Drop for RetiredLeaf {
+    fn drop(&mut self) {
+        if let Ok(current) = self.source.read() {
+            let _ = self.source.release(&current.revision, &self.site);
+        }
+    }
 }

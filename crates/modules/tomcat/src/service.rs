@@ -14,6 +14,7 @@ use std::{
 };
 
 pub(super) struct Launch {
+    pub(super) retired: Mutex<Vec<site::RetiredLeaf>>,
     bin: PathBuf,
     install: discovery::Distribution,
     java: discovery::Java,
@@ -88,21 +89,31 @@ impl Launch {
 }
 
 impl TomcatModule {
-    fn plan(&self, bin: &Path) -> Result<Launch> {
+    fn plan(&self, bin: &Path, publish: bool) -> Result<Launch> {
         let install = self.distribution(bin)?;
         let profile = self.base(&install)?;
+        let identity = base::Identity::capture(&profile)?;
         let scan = ScanControl::default();
         let java = self.java(&scan.start()?, &Default::default())?;
         let runtime = Runtime::create(&profile.join("temp"))?;
         let run = runtime.verified()?;
         self.snapshot_config(&profile, run)?;
         if let Some(source) = &self.sites {
-            let sites = source.read()?.items;
+            let catalog = source.read()?;
+            let sites = catalog.items;
             let logs = self.owner.path.join("site-logs");
             if !sites.is_empty() {
                 self.owner.create_subdirectory(Path::new("site-logs"))?;
             }
-            site::prepare(&profile, run, &logs, &sites)?;
+            let mut changes = site::prepare(&profile, run, &logs, &sites)?;
+            identity.verify()?;
+            if publish
+                && catalog.revision != "missing"
+                && let Err(error) = changes.apply(&profile)
+            {
+                changes.rollback(&profile)?;
+                return Err(error);
+            }
         }
         for name in ["bin", "temp", "work"] {
             fs::create_dir(run.join(name))?;
@@ -119,10 +130,11 @@ impl TomcatModule {
         let ports = server_xml::listeners(&fs::read_to_string(run.join("conf/server.xml"))?)?;
         server_xml::validate_web_xml(&fs::read_to_string(run.join("conf/web.xml"))?)?;
         Ok(Launch {
+            retired: Default::default(),
             bin: bin.into(),
             install,
             java,
-            identity: base::Identity::capture(&profile)?,
+            identity,
             profile,
             runtime,
             ports,
@@ -276,7 +288,7 @@ fn reserve(
 impl CheckProvider for TomcatModule {
     fn check(&self, bin: &Path) -> Result<String> {
         let _files = lock(&self.files)?;
-        let plan = self.plan(bin)?;
+        let plan = self.plan(bin, false)?;
         Ok(format!(
             "Apache Tomcat {} · Java {} · {}",
             plan.install.version,
@@ -331,7 +343,7 @@ impl ServiceProvider for TomcatModule {
         }
         let plan = {
             let _files = lock(&self.files)?;
-            Arc::new(self.plan(bin)?)
+            Arc::new(self.plan(bin, true)?)
         };
         let reserved = reserve(plan.ports(), previous.as_deref().zip(old.pid))?;
         service_output::Capture::preflight(&plan.profile, &[&plan.log()])?;

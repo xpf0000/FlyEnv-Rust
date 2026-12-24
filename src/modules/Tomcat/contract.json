@@ -11,7 +11,8 @@
   "Rewrite": {"enabled":"boolean","content":"string"},
   "Deployments": {"contexts":"Context[]","rewrite":"Rewrite"},
   "Site": {"id":"uint53","name":"string","root":"string","port":"Ports","useSSL":"boolean","autoSSL":"boolean","ssl":"Certificate","tomcat":"Deployments","mark":"string","url":"string","envFile":"string"},
-  "Catalog": {"revision":"string","items":"Site[]","warning":"string?"},
+  "Restart": {"bin":"string","generation":"uint53"},
+  "Catalog": {"restart":"Restart?","revision":"string","items":"Site[]","warning":"string?"},
   "Change": {"revision":"string","action":"Action","site":"Site"},
   "operations": {
     "documentTarget": {"args":"Selected","result":"Documents"},

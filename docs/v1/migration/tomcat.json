@@ -380,7 +380,9 @@
       "crates/application/src/composition/tomcat.rs",
       "crates/modules/hosts/src/store/tomcat.rs",
       "src/modules/Tomcat/Sites.tsx",
-      "src/modules/Hosts/Module.tsx"
+      "src/modules/Hosts/Module.tsx",
+      "crates/modules/tomcat/src/site/publication.rs",
+      "src/modules/Hosts/SystemHosts.tsx"
     ],
     "depends": [
       "Host/Tomcat 表单与列表、日志链接、证书、启动时同步及重启"
@@ -397,9 +399,9 @@
       "docs/v1/evidence/macos/tomcat.md"
     ],
     "parity": {
-      "actual": "站点表单和 revision 事务、回环双域名 SNI、WAR、Context、Rewrite、自动证书及运行中重启",
+      "actual": "提交站点和受管配置后进入 hosts 合并预览，仅 sync 成功继续原代次重启；回环 HTTPS、WAR、Context、Rewrite、证书延迟清理",
       "open": [
-        "原版文件持久化与回滚、系统 hosts 边界、日志与链接、排序及快速编辑"
+        "确认写成功和失败分支、日志与链接、排序及快速编辑"
       ],
       "origin": "UNRESOLVED",
       "change": "MODIFY",

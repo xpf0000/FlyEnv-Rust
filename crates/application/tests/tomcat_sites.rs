@@ -137,8 +137,17 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
         app.request(save, &change("del", &initial, &site).to_string())
             .is_err()
     );
+    let xml = PathBuf::from(config["path"].as_str().unwrap());
+    let descriptors = xml.parent().unwrap().join("Catalina/alpha.test");
+    assert!(fs::read_to_string(&xml).unwrap().contains("alpha.test"));
+    assert!(descriptors.join("mapped.xml").is_file());
+    assert!(descriptors.join("rewrite.config").is_file());
+    assert!(!descriptors.join("ROOT.xml").exists());
     let removed = call(&app, save, change("del", &added, &site));
     assert_eq!(removed["items"], initial["items"]);
+    assert!(!fs::read_to_string(&xml).unwrap().contains("alpha.test"));
+    assert!(!descriptors.join("mapped.xml").exists());
+    assert!(!descriptors.join("rewrite.config").exists());
     let mut auto = site.clone();
     auto["autoSSL"] = json!(true);
     let issued = call(&app, save, change("add", &removed, &auto));
@@ -150,6 +159,15 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     fs::write(&sentinel, b"user").unwrap();
     let retired = call(&app, save, change("del", &reused, &auto));
     assert!(!cert.exists() && !cert.with_file_name("site.key").exists());
+    let issued = call(&app, save, change("add", &retired, &auto));
+    let live_key = PathBuf::from(issued["items"][0]["ssl"]["key"].as_str().unwrap());
+    drop(sockets);
+    call(&app, "tomcat.start", json!({"bin":bin}));
+    let retired = call(&app, save, change("del", &issued, &auto));
+    assert!(live_key.is_file());
+    assert_eq!(request("alpha.test", http, "index.jsp", None), "alpha.test");
+    call(&app, "tomcat.stop", json!({}));
+    assert!(!live_key.exists());
     assert_eq!(fs::read(sentinel).unwrap(), b"user");
     let saved = call(&app, save, change("add", &retired, &site));
     let war = outside.join("sample.war");
@@ -164,14 +182,22 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
             .unwrap()
             .success()
     );
-    drop(sockets);
-    call(&app, "tomcat.start", json!({"bin":bin}));
+    assert!(saved["restart"].is_null());
+    let running = call(&app, "tomcat.start", json!({"bin":bin}));
     site["tomcat"]["contexts"]
         .as_array_mut()
         .unwrap()
         .push(json!({"id":"C","path":"/war","docBase":war}));
     let edited = call(&app, save, change("edit", &saved, &site));
     assert!(edited["warning"].is_null(), "{edited}");
+    assert_eq!(edited["restart"]["generation"], running["generation"]);
+    assert_eq!(edited["restart"]["bin"], json!(bin));
+    assert_eq!(
+        call(&app, "tomcat.status", json!({}))["pid"],
+        running["pid"]
+    );
+    // Exercise the continuation independently. No system hosts write here.
+    call(&app, "tomcat.restartSaved", edited["restart"].clone());
     assert_eq!(
         request("alpha.test", http, "war/index.jsp", None),
         "External"

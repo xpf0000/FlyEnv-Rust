@@ -44,3 +44,9 @@ python3 tests/ui/verify-tomcat.py --archive TOMCAT9_ARCHIVE TOMCAT10_ARCHIVE \
 - `python3 tests/ui/verify-tomcat-brew.py --screenshots-dir OUTPUT --approved-install --version 10.1.63`。只在本轮用户明确同意安装、卸载和 7 项可能升级后运行。Homebrew 实际[目录](tomcat/tomcat-brew-before.png)无 MacPorts，安装期间切页回连。遇到交互询问，通过该隔离窗口的 nsh test --attach 选中 brew-task-terminal，核对依赖后按 y 和 Enter。终端成功，libexec/bin/catalina.sh version 返回 Apache Tomcat/10.1.63。[取消卸载](tomcat/tomcat-brew-cancel.png)保留文件，确认后[恢复 Install](tomcat/tomcat-brew-after.png)，文件消失。未重跑系统写入。脚本在有交互确认时需要操作者逐项核对并输入。
 - `brew uses --installed openjdk` 无结果后卸载新增 openjdk 27.0.1.1。按 brew list --formula --versions 前后差集，tomcat@10 与 openjdk 均已移除，openjdk@25 不变。持久升级 glib 2.90.3、xorgproto 2026.1、libx11 1.8.14、libxrender 0.9.13 和 harfbuzz 15.2.0，原 keg 保留。预演还列出 pcre2 和 jpeg-turbo，实际未变。卸载保留的 /opt/homebrew/etc/tomcat@10 目录和 10 个普通文件均为安装时创建，逐一核对无链接、创建时间及 bottle 内原始字节后仅移除这些文件和空目录。其他 Tomcat 目录未改。
 - `python3 scripts/check-wire.py --write --self-test` 82 DTO/枚举、610 方法；`nsh check`、`python3 scripts/check-architecture.py --runtime` 和 `--self-test`、`cargo clippy --locked -p flyenv-tomcat --all-targets -- -D warnings` 通过。单测 7/7，包含手写 TLS 属性与子节点、重复渲染以及 appBase 中 ROOT、目录优先和大写 WAR。默认迁移检查首次因共享组合根摘要变化失败，独立审查按影响复核。首次目标自检报缺少 module.tomcat.json 验收索引。
+
+## 12839597 后的文件发布和确认
+
+- 原版写回 base，故在站点 bridge 集成测试加入 server.xml、mapped.xml、rewrite.config 的真实增删与原生 ROOT 无重复描述符断言。首次编译因发布方法可见性不足，改为 crate 内可见。单测 8/8，集成 1/1。
+- 用户要求保存后走已有 hosts 预览确认。实窗测试增加检查合并页已选中，关闭而不写入系统 hosts。新增、切回 PHP、编辑、JSP、确认删除共五段通过。AppContext 测试改验 saveSite 返回原 bin 和 generation，保存后 PID 不变，另行调用 restartSaved 实际加载新 WAR。该调用仅证明后续动作，未冒充系统文件提交成功。协议自检仍为 610 方法。
+- 独立后审发现目录替换、CRLF 和过早清理证书。发布增加原 base、父目录及文件身份核验、按既有换行计算待写结果、1 MiB 可重读上限。cargo test --locked -p flyenv-tomcat --lib 10/10，覆盖发布晚冲突、换同名目录或同文文件、CRLF 回退及过大结果。运行中删除自动站点后，证书保留到持有旧快照的最后一个 Launch 释放。tomcat_sites 增加删除后旧站点仍响应、停止后私钥消失，1/1，7.11 秒。严格 Clippy 通过。

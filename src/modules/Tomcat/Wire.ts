@@ -48,7 +48,12 @@ export interface Site {
   url: string
   envFile: string
 }
+export interface Restart {
+  bin: string
+  generation: number
+}
 export interface Catalog {
+  restart: Restart | null
   revision: string
   items: Site[]
   warning: string | null

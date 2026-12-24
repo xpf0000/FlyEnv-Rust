@@ -33,6 +33,8 @@ def main():
     def shot(name):
         return f'await app.screenshot({json.dumps(str(out / ("tomcat-site-" + name + ".png")))})\n'
 
+    dismiss = ('await app.waitFor("id:hosts-mergedFile")\n'
+               'expect(app.enabled("id:hosts-mergedFile")).toBe(false)\n' + click("hosts-close"))
     with tempfile.TemporaryDirectory(prefix="flyenv-tomcat-site-") as temp:
         base = Path(temp).resolve()
         home = base / "app"
@@ -59,7 +61,7 @@ def main():
                  + 'await app.waitFor("id:tomcat-base-directory")\n'
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts") + click("site-project") + 'await app.press("text:Tomcat Projects")\n'
                  + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
-                 + fill("http", port) + shot("drawer") + click("tc-save") + 'await app.wait(1300)\n' + shot("saved"))
+                 + fill("http", port) + shot("drawer") + click("tc-save") + dismiss + shot("saved"))
             row = json.loads(registry.read_text())[0]
             assert row["type"] == "tomcat" and row["name"] == "drawer.test"
             ident = str(row["id"])
@@ -68,7 +70,7 @@ def main():
                  + 'expect(app.count("text:drawer.test")).toBe(0)\n'
                  + click("site-project") + 'await app.press("text:Tomcat Projects")\n')
             assert json.loads(registry.read_text()) == [row]
-            step(click("tc-edit-" + ident) + fill("mark", "edited") + click("tc-save")
+            step(click("tc-edit-" + ident) + fill("mark", "edited") + click("tc-save") + dismiss
                  + 'await app.waitFor("text:edited")\n' + 'await app.scroll("id:sidebar",520)\nawait app.wait(350)\n' + click("nav-tomcat") + click("tab-service")
                  + click("service-start-" + key) + f'await app.waitFor("id:service-stop-{key}",{{timeout:45000}})')
             assert subprocess.check_output(["curl", "--noproxy", "*", "-fsS", "--max-time", "12",
@@ -78,7 +80,7 @@ def main():
                  + 'await app.press("text:Tomcat Projects") }\napp.onDialog(()=>"Cancel")\n' + click("tc-delete-" + ident))
             assert json.loads(registry.read_text())[0]["mark"] == "edited"
             step('app.onDialog(()=>"Confirm")\n' + click("tc-delete-" + ident)
-                 + 'await app.waitFor("text:No sites")\n' + shot("removed"))
+                 + dismiss + 'await app.waitFor("text:No sites")\n' + shot("removed"))
             assert json.loads(registry.read_text()) == []
             print("Tomcat add, edit, JSP, cancel and delete verified")
 

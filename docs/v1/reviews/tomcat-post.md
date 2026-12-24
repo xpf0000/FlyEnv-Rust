@@ -57,3 +57,27 @@ siteTest 中 registered_hosts_share_http_and_sni_without_changing_manual_files �
 本次独立复核人 /root/post（tomcat-independent-post）。对照 75bc79e8 至 0962e780 加工作区。仅检查 crates/application/src/composition.rs、src/app/Composition.ts、src/modules/Hosts/Module.tsx、crates/modules/hosts/src/store.rs 引发的摘要失效。两端组合根保留原实例注册与顺序。Rust 新增共享存储和许可引用，store.rs 引入独立子模块。TS 在 macOS 的 Hosts 中提供附加页面工厂，原 PHP 为初始项，切回刷新，草稿和忙碌状态参与切换保护。
 
 逐项核对七个既有行为的原后审、正反向引用及实际调用。14 条摘录和提交均可定位，证据与起点逐字相同。用起点的四个文件内容代入计算，七个原摘要逐一复现，当前摘要按默认脚本提示核对。原 reviewer 字段标识历史审查来源，本次影响判断由本段复核人承担。逐项说明在 [Caddy、RustFS、pgAdmin 与图片压缩](ohmyrust-post.md)、[ClickHouse](clickhouse-post.md)、[MariaDB](frankenphp-composition-post.md)、[MySQL](mysql-post.md)。没有重新验收这些目标，也未据此签结 Tomcat。
+
+## 12839597 后增量 · 站点发布和 Hosts 确认
+
+2026-12-24，tomcat-independent-post。核对[用户决定](../approvals/module.tomcat-site.json)、工作区及主审提供的 unit6、site6、site7、wire7、uisite7。本轮未操作系统 hosts，未签结 tomcat.site。
+
+- **站点文件**。site/files.rs 收集并检查手写冲突，按首行标记计划修改或清理描述符，最后发布 server.xml。保存时在站点修订检查后、host.json 落盘前执行。启动读取存在的站点表时也发布，检查入口跳过持久化。unit6 的 8 项通过，覆盖先创建 ROOT.xml 再遇到 server.xml 内容冲突，逆序移除新文件并保留手改文本。site6、site7 各 1/1，新增和删除 alpha.test 改变所选 base 的 server.xml、mapped.xml、rewrite.config，原生 ROOT 无额外描述符。
+- **确认与重启**。site7 验证运行时保存返回对应 bin 和 generation，PID 未变，随后测试直接调用 restartSaved。uisite7 端口 57354 五段实窗通过，新增、编辑和确认删除都进入合并预览后关闭，切回 PHP 取消新增不改表，JSP 返回 Site 5。SystemHosts 只在 sync 提交无警告时回调，Sites.tsx 再查站点 revision 并传入保存时的运行代次。关闭、取消确认、写失败、手动替换和清空不触发此回调。wire7 匹配 82 个 DTO 或枚举、610 个方法。尚无真实受权写入、写失败或运行中关闭预览再验证旧 JVM 的实测。
+- **Caddy 影响**。独立比对 caddy.consumers，仅 Hosts/Module.tsx 触及摘要。替回 12839597 的字节可复现原摘要。见[增量复核](ohmyrust-post.md)。更新原摘要后 python3 scripts/check-migration.py 通过。
+
+### 本次代码审查发现，待复测
+
+1. publication.rs 的 apply 到发布时才捕获 base 身份。rollback 仅核路径及文本，created 仅存路径。若已写入的目录移走，同路径新目录放置相同文本，回滚会删除替代文件和空目录。若旧项已删除，回滚可能把旧内容写进替代目录。需绑定准备阶段的目录身份及实际发布文件，逐项验证，保留异主数据并报告冲突。
+2. save_private_config 按原文件换行格式重排，Publication 保存的是计划文本。旧 CRLF rewrite.config 更新为 LF 计划后，若 server.xml 再冲突，回滚读取 CRLF 将误判外部改动。还需验证生成的 rewrite.config 超过 documents::read_source 的 1 MiB 上限时，发布前能否避免生成不可再读和不可回滚的文件。
+3. controller.rs 在返回重启计划前就释放被删站点的自动证书。若原 JVM 正在运行，关闭预览、写入失败或后续重启失败仍需原计划，证书已删可能使旧 HTTPS 无法恢复。前轮验证只覆盖停机时删除。需在原计划退役后再核验回收，并验证失败时保留。
+
+### 上述三项修复复核 · 2026-12-24
+
+tomcat-independent-post 复核 12839597 后工作区更新及主审 unit8、site8、lint8 日志。unit8 10/10，site8 1/1，lint8 中 flyenv-tomcat 检查完成。下述结论限已覆盖反例。
+
+1. 保存与启动在准备前捕获 base 身份并在发布前验证。Publication 记录父目录和文件的设备、inode，更新实际创建目录及发布后文件的身份。回滚先核对身份，逐项拒绝替换。rollback_refuses_replaced_parent_or_same_content_file 覆盖移走父目录、单独移走文件后放入同文副本，两次回滚均报错并保留副本。原晚冲突回归也通过。检查与文件操作仍分开，未覆盖检查间隙的并发替换。
+2. change 按原 CRLF 格式规范化预期文本，按规范化后字节数限制为 1 MiB。rollback_crlf_and_reject_oversized_output 实测 LF 更新后回滚得到原 CRLF 文本，超过上限一个字节的计划被拒绝。测试使用 server.xml 路径，没有覆盖混合换行或大 Rewrite 经过完整站点保存的情况。
+3. controller.rs 把删除的自动证书登记到旧 Launch 的 retired 列表。service.rs 在切换和恢复期间持有旧计划引用，RetiredLeaf 在最后引用释放时重读站点表并调用归属检查。site8 运行中删除后私钥仍在，旧 alpha.test 的 HTTP 请求返回原站点，停止后私钥移除，用户哨兵保留。旧计划在重启失败后实际恢复 HTTPS 仍待验。Drop 忽略重读与清理错误，异常时可能留下文件。
+
+未重复执行系统写入，未据此关闭完整站点验收。

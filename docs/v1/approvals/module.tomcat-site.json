@@ -1,0 +1,9 @@
+{
+  "target": "module.tomcat",
+  "behavior": "tomcat.site",
+  "scope": "macOS 站点提交后保留系统 hosts 逐次确认，成功后按原代次重启",
+  "approvedBy": "user",
+  "source": "2026-12-24 Tomcat 单模块任务中对系统 hosts 写入顺序保护冲突的直接答复",
+  "decision": "MODIFY",
+  "statement": "站点保存后进入已有 hosts 预览确认，写入失败时保留记录并跳过重启"
+}

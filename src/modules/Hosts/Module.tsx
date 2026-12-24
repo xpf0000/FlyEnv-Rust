@@ -7,6 +7,7 @@ import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Operations, Site, SiteDraft, SiteList } from "./Wire"
 import { Editor, Page, type Draft } from "./Page"
+import { SystemHosts } from "./SystemHosts"
 import { siteText } from "./lang"
 
 const emptySite = (): SiteDraft =>
@@ -19,7 +20,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
   refresh(): void
   firstCaddySite?(revision: string): Promise<void>
 }, projects?: () => Projects, alternate?: () => {
-  Page(p: { selector: () => JSX.Element }): JSX.Element
+  Page(p: { selector: () => JSX.Element; preview(done: (synced: boolean) => void): JSX.Element }): JSX.Element
   load(): Promise<void>
   dirty(): boolean
   busy(): boolean
@@ -184,6 +185,16 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const Picker = picker?.sitePicker
     const sites = alternate?.()
     const Alternate = sites?.Page
+    const preview = (done: (synced: boolean) => void) =>
+      <SystemHosts read={() => client.specific("systemHostsPreview", {})}
+        close={() => done(false)} onSynced={() => done(true)}
+        writer={{
+          stateChanged: (changed, working) => { hostsDirty.set(changed); hostsBusy.set(working) },
+          status: () => client.specific("systemHostsWriterStatus", {}),
+          prepare: args => client.specific("prepareSystemHosts", args),
+          commit: id => client.specific("commitSystemHosts", { id }),
+          cancel: id => client.specific("cancelSystemHosts", { id }),
+        }} />
     const project = signal("php")
     const selector = () => <ChoiceField id="site-project" label={siteText("title")} value={project()}
       items={[{ value: "php", title: siteText("phpProjects") }, { value: "tomcat", title: siteText("tomcatProjects") }]}
@@ -207,7 +218,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     </If>
     return {
       page: () => <>
-        <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} /> : null}</If>
+        <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} preview={preview} /> : null}</If>
         <If when={project() === "php"}><Page selector={sites ? selector : undefined} createProject={picker?.fromSite} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         legacyImport={platform.os === "macos" ? {
           preview: path => client.specific("previewLegacySites", { path }),

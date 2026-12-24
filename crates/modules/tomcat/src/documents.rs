@@ -23,7 +23,7 @@ const CONFIG_FILES: [&str; 10] = [
     "server.xml",
 ];
 const CATALINA_OUT: &str = "catalina.out";
-const MAX_FILE: u64 = 1024 * 1024;
+pub(super) const MAX_FILE: u64 = 1024 * 1024;
 
 pub(super) fn read_source(path: &Path, root: &Path) -> Result<String> {
     let file = files::checked_private_file(path, root)?;

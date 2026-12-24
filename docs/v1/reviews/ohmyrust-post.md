@@ -179,7 +179,7 @@ PARITY module.rustfs RFS6 post-ohmyrust-independent APPROVED d3a69b489bd2656cd4b
 
 PARITY module.apache apache.foreground-service post-ohmyrust-independent APPROVED df350d7d5fda416093f45a84f6233e804c67ff1481eaef792080aa69ec9e8b4a
 
-PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED 731946701f254eb210100fff2aa9f25e3870b7bac706bd5573183bdbfbecfba7
+PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED 40604f01212a87e54d4b1b1ca2d363b67cfee02527ddcf56b9f94f87d1499a02
 
 PARITY tool.ImageCompress image-compress.batch post-ohmyrust-independent APPROVED 8a0c1cd24e054941e9201051bd5dbbdf77decba056a7bb68b10c5ce177369a8a
 
@@ -268,3 +268,7 @@ post-ohmyrust-independent 复核 Caddy、ClickHouse、Mailpit、MinIO、Neo4j、
 - RFS6。fcbf11b2。RustFS 注册、指定版本组控、托盘、MCP 及拒绝伪造写入的专属参数解码均未调整。旧协议方法数仅对应原实测版本。
 
 - image-compress.batch。7aff9358。Rust 组合根对 Tomcat 的注入不进入压缩工具的授权与目录处理。缩图、坏项隔离和覆盖备份的原断言有效。
+
+### caddy.consumers · Tomcat 站点保存后的 Hosts 预览
+
+2026-12-24，/root/post（tomcat-independent-post）独立复核 12839597 后的共享文件差异。原 reviewer 字段保留历史归属，本次影响判断由本段复核人负责。仅 src/modules/Hosts/Module.tsx 触及本项摘要，替回起点字节可重现旧摘要。新增 preview 只传给 Tomcat 分支，SystemHosts 的可选回调只对该分支启用。PHP 初始选择、保存条件、首站启动和 Caddy 实例未变。uisite7 的五段实窗通过，含从 Tomcat 切回 PHP 打开并取消新增后站点记录不变。复核 adb6b1d7、e857368d 的引用与原文，保留首站 HTTP、组控和按 ID 隔离日志结论。本轮未重跑 Caddy 或写入系统 hosts。

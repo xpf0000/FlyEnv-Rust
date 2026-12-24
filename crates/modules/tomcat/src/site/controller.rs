@@ -2,7 +2,14 @@ use super::*;
 use flyenv_module_api::service::Phase;
 
 #[derive(Deserialize, Serialize)]
+pub struct Restart {
+    pub bin: PathBuf,
+    pub generation: u64,
+}
+
+#[derive(Deserialize, Serialize)]
 pub struct Catalog {
+    pub restart: Option<Restart>,
     pub revision: String,
     pub items: Vec<Site>,
     pub warning: Option<String>,
@@ -27,7 +34,8 @@ pub struct Change {
 pub trait Registry: Send + Sync {
     fn release(&self, revision: &str, site: &Site) -> Result<()>;
     fn read(&self) -> Result<Catalog>;
-    fn save(&self, change: Change, check: &dyn Fn(&[Site]) -> Result<()>) -> Result<Catalog>;
+    fn save(&self, change: Change, check: &mut dyn FnMut(&[Site]) -> Result<()>)
+    -> Result<Catalog>;
 }
 
 impl TomcatModule {
@@ -54,15 +62,20 @@ impl TomcatModule {
             if !matches!(change.action, Action::Del) {
                 change.site.validate(true)?;
             }
-            let check = |rows: &[Site]| {
+            let identity = base::Identity::capture(&base)?;
+            let active = lock(&self.active)?.clone();
+            let mut changes = Publication::default();
+            let mut check = |rows: &[Site]| {
                 let stage = tempfile::tempdir_in(&self.owner.path)?;
                 self.snapshot_config(&base, stage.path())?;
-                prepare(
+                changes = prepare(
                     &base,
                     stage.path(),
                     &self.owner.path.join("site-logs"),
                     rows,
-                )
+                )?;
+                identity.verify()?;
+                changes.apply(&base)
             };
             let retired = if matches!(change.action, Action::Del) {
                 let old = self.registry()?.read()?;
@@ -75,14 +88,28 @@ impl TomcatModule {
             } else {
                 None
             };
-            let saved = self.registry()?.save(change, &check)?;
+            let saved = self.registry()?.save(change, &mut check).map_err(|error| {
+                if let Err(rollback) = changes.rollback(&base) {
+                    return Error::new(
+                        "tomcatRollback",
+                        format!("{}; {}", error.message, rollback.message),
+                    );
+                }
+                error
+            })?;
+            let retired = if let (Some(launch), Some(source)) = (active, self.sites.clone()) {
+                if let Some(site) = retired {
+                    lock(&launch.retired)?.push(RetiredLeaf { source, site });
+                }
+                None
+            } else {
+                retired
+            };
             (saved, bin, live.then_some(status.generation), retired)
         };
-        if let Some(generation) = live
-            && let Err(error) = self.control(ServiceAction::RestartSaved { generation }, Some(&bin))
-        {
-            saved.warning = Some(error.message);
-        }
+        // The Hosts preview owns confirmation. Only its successful sync
+        // may continue with this exact running generation.
+        saved.restart = live.map(|generation| Restart { bin, generation });
         if saved.warning.is_none()
             && let Some(site) = retired
             && let Err(error) = self.registry()?.release(&saved.revision, &site)

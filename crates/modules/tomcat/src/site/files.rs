@@ -48,9 +48,16 @@ fn desired(hosts: &BTreeMap<String, &Site>) -> Result<BTreeMap<PathBuf, String>>
 
 // Copy manual descriptors into the immutable plan. A stale FlyEnv marker
 // never authorizes replacing a different, unmarked descriptor.
-pub(super) fn prepare(base: &Path, run: &Path, hosts: &BTreeMap<String, &Site>) -> Result<()> {
+pub(super) fn prepare(
+    base: &Path,
+    run: &Path,
+    hosts: &BTreeMap<String, &Site>,
+) -> Result<Publication> {
     let root = base.join("conf/Catalina");
     let mut files = desired(hosts)?;
+    let mut managed = files.clone();
+    let mut changes = Publication::default();
+    changes.bind(base)?;
     if root.is_symlink() {
         return Err(invalid("Tomcat descriptor directory changed"));
     }
@@ -71,10 +78,11 @@ pub(super) fn prepare(base: &Path, run: &Path, hosts: &BTreeMap<String, &Site>) 
                     continue;
                 }
                 let content = documents::read_source(&path, base)?;
+                let key = PathBuf::from(dir.file_name()).join(entry.file_name());
                 if marker(&content, rewrite) {
+                    changes.change(path, Some(content), managed.remove(&key))?;
                     continue;
                 }
-                let key = PathBuf::from(dir.file_name()).join(entry.file_name());
                 if files.insert(key, content).is_some() {
                     return Err(invalid(
                         "Conflicting user-managed Context or rewrite.config",
@@ -92,5 +100,8 @@ pub(super) fn prepare(base: &Path, run: &Path, hosts: &BTreeMap<String, &Site>) 
         )?;
         documents::write(&path, &content)?;
     }
-    Ok(())
+    for (key, text) in managed {
+        changes.change(root.join(key), None, Some(text))?;
+    }
+    Ok(changes)
 }

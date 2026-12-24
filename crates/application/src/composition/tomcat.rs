@@ -31,6 +31,7 @@ impl Registry for TomcatSites {
                 revision: "missing".into(),
                 items: Vec::new(),
                 warning: None,
+                restart: None,
             });
         }
         let (revision, rows) = open_sites(&self.sites, &self.root)?.tomcat_rows()?;
@@ -38,10 +39,15 @@ impl Registry for TomcatSites {
             revision,
             items: decode(rows)?,
             warning: None,
+            restart: None,
         })
     }
 
-    fn save(&self, change: Change, check: &dyn Fn(&[Site]) -> Result<()>) -> Result<Catalog> {
+    fn save(
+        &self,
+        change: Change,
+        check: &mut dyn FnMut(&[Site]) -> Result<()>,
+    ) -> Result<Catalog> {
         let mut items = Vec::new();
         let action = match change.action {
             Action::Add => "add",
@@ -63,6 +69,7 @@ impl Registry for TomcatSites {
             revision,
             items,
             warning: None,
+            restart: None,
         })
     }
 }

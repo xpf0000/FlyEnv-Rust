@@ -14,6 +14,7 @@ registerMessages("tomcatSite", {
   root: ["Application base (appBase)", "应用根目录 (appBase)"], auto: ["Automatic SSL", "自动 SSL"],
   addContext: ["Add Context", "添加 Context"], file: ["File", "文件"], directory: ["Directory", "目录"],
   cert: ["Certificate", "证书"], key: ["Private key", "私钥"], port: ["Port", "端口"],
+  skipped: ["Site saved. Hosts was not synced. Tomcat was not restarted.", "站点已保存，未同步 hosts，Tomcat 未重启。"],
   empty: ["No sites", "暂无站点"],
 })
 const text = (key: string) => t("tomcatSite." + key)
@@ -29,6 +30,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
   const query = signal("")
   const draft = signal<Site | undefined>(undefined)
   const busy = signal(false)
+  const pending = signal<Catalog | undefined>(undefined)
   const dirty = signal(false)
   const error = signal("")
   let action: Operation = "add"
@@ -67,9 +69,22 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       dirty.set(false)
       draft.set(undefined)
       error.set(result.warning ?? "")
-      refresh()
+      pending.set(result)
     } catch (e) { report(e) }
     finally { busy.set(false) }
+  }
+  const finish = async (synced: boolean) => {
+    const result = pending()
+    pending.set(undefined)
+    if (!result?.restart) return
+    if (!synced) { error.set(text("skipped")); return }
+    busy.set(true)
+    try {
+      const latest = await client.specific("sites", {})
+      if (latest.revision !== result.revision) { error.set(t("modified")); return }
+      await client.restartSaved(result.restart.bin, result.restart.generation)
+    } catch (e) { report(e) }
+    finally { busy.set(false); refresh() }
   }
   const edit = (patch: Partial<Site>) => {
     if (!draft() || busy()) return
@@ -155,7 +170,8 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       </View>
     </Sheet>
   }
-  function Page(p: { selector: () => JSX.Element }) {
+  function Page(p: { selector: () => JSX.Element; preview(done: (synced: boolean) => void): JSX.Element }) {
+    const Preview = () => p.preview(synced => void finish(synced))
     return <View class={panel}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
         {p.selector()}
@@ -176,7 +192,8 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
         </View>}</Each>
       </Scroll>
       <If when={!!draft()}><Editor /></If>
+      <If when={!!pending()}><Preview /></If>
     </View>
   }
-  return { Page, busy, dirty, load }
+  return { Page, busy: () => busy() || !!pending(), dirty, load }
 }

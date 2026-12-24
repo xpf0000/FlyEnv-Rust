@@ -18,8 +18,8 @@ export interface HostsWriter {
 }
 type Tab = "currentFile" | "plannedEntries" | "mergedFile"
 
-export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: HostsWriter; close(): void }) {
-  const tab = signal<Tab>("currentFile")
+export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: HostsWriter; close(): void; onSynced?(): void }) {
+  const tab = signal<Tab>(p.onSynced ? "mergedFile" : "currentFile")
   const data = signal<SystemHostsPreview | undefined>(undefined)
   const status = signal<HostsWriterStatus | undefined>(undefined)
   const draft = signal("")
@@ -84,6 +84,10 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: H
       const applied = await writer.commit(plan.id)
       if (!active) return
       message.set(applied.warning || text(applied.changed ? "hostsSaved" : "hostsUnchanged"))
+      if (action === "sync" && !applied.warning && p.onSynced) {
+        p.onSynced()
+        return
+      }
       const updated = await p.read()
       if (!active) return
       if (draft() === submitted) {
