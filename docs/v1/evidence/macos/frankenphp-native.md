@@ -129,3 +129,10 @@ PARITY module.frankenphp frankenphp.logs frankenphp.logs.reverse 5bb47c5a3abdbc7
 PARITY module.frankenphp frankenphp.entry frankenphp.entry.forward e8b51260d64b915b9d24e6eae3a38e231195e2b7 无安装时自动显示 Static，日志两通道均显示 No Logs，三项工具禁用，不创建启动日志和 Caddyfile
 
 PARITY module.frankenphp frankenphp.logs frankenphp.logs.forward e8b51260d64b915b9d24e6eae3a38e231195e2b7 中文实窗普通日志从零字节追加后自动显示，切换只见对应通道，轮转后取消保留、确认仅清空当前 out
+
+### 1.12.2 真实输出对照
+
+更正上次截图来源推断。09:41 再次只读核实时，运行中的原版进程 36903 的 fd 1 指向 1.12.2-start-out 日志，已有 4096 字节，fd 2 为对应 error，0 字节。此前文件大小只代表当时状态。原版 ServiceStart.ts 以追加方式接两路文件，Rust service.rs 同样分开追加。未使用 frankenphp.log、其他版本或伪造输出填空。
+
+- 固定原版模板仅另设 admin off 和隔离路径，以相同二进制及追加文件描述符测试。Caddyfile 直接启动和 adapt JSON 加私有 INI 搜索目录启动两组，分别只变更线程指令。两线程均为 0 字节，默认均为 4096 字节，含 32 处 session.sid_，stderr 均为空。此前 PIPE 采集不代替文件实测。不推断 PHP 内部缓冲机制或线程与崩溃的因果。
+- `python3 -Bu tests/ui/verify-franken-native.py --mode startup-logs --screenshots-dir OUTPUT --frankenphp "$HOME"/Library/PhpWebStudy/app/frankenphp/{1.10.1,1.12.2}/frankenphp` 通过。前提为该机 PHP 会产生可见的启动提示。AppKit 临时根重建 7315700b 旧 Native 模板，使用回环临时端口，不预填日志。[两线程](franken-native/startup-logs/two.png)是 0 字节，[仅注释该行](franken-native/startup-logs/default.png)是 4096 字节并呈现两条弃用提示。补入默认组必须新增输出及逐条核对提示的断言后重测一致。两组停止均释放端口，文件内容保持各自设定。新装中英文模板均已沿用原版注释，不替用户重写存量模板。

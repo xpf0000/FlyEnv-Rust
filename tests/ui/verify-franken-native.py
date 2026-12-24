@@ -141,6 +141,60 @@ def rotate(version, cancel="Cancel", confirm="Confirm"):
     print("rotation, cancel, clear and old bytes verified", flush=True)
 
 
+def startup_logs():
+    """Observe real PHP startup output, without populating either stream in the driver."""
+    version = profiles[0][0]
+    out = module / f"frankenphp-{version}-start-out.log"
+    err = module / f"frankenphp-{version}-start-error.log"
+    # Recreate the old Native template on a private port. Keep all other settings fixed.
+    template = f"""{{
+ admin off
+ auto_https off
+ skip_install_trust
+ frankenphp {{
+  num_threads 2
+  # php_ini memory_limit 256M
+  # max_requests 500
+ }}
+ storage file_system {{
+  root "{module}/storage"
+ }}
+ log {{
+  output file "{module}/frankenphp.log" {{
+   roll_size 100mb
+   roll_keep 5
+   roll_keep_for 720h
+  }}
+ }}
+}}
+http://127.0.0.1:{port} {{
+ bind 127.0.0.1
+ root * "{www}"
+ php_server
+ log
+}}
+"""
+    assert not config.exists() and not out.exists() and not err.exists()
+    for case, content in [("two", template), ("default", template.replace("  num_threads 2", "  # num_threads 2"))]:
+        config.write_text(content)
+        before = out.read_bytes() if out.exists() else b""
+        step(press("service-start-" + first) + running(first) + selected(first)
+             + 'await app.setViewport(1448,948)\n' + press("tab-logs") + wait("frankenphp-out-log")
+             + 'await app.waitUntil(()=>app.enabled("id:log-clear"))\n')
+        data = out.read_bytes()
+        assert data.startswith(before) and err.is_file() and listener()
+        print(case, version, "out", len(data), "err", err.stat().st_size,
+              "session warnings", data.count(b"session.sid_"), flush=True)
+        # Only assert messages actually enabled by this binary's PHP configuration.
+        for directive in ("session.sid_length", "session.sid_bits_per_character"):
+            if directive.encode() in data:
+                step(f'await app.waitUntil(()=>app.texts().join("").includes("{directive}"))\n')
+        if case == "default" and not data[len(before):]:
+            raise AssertionError("No new stdout to verify. Use a PHP build and INI with startup output.")
+        step(shot(case) + press("tab-service") + press("service-stop-" + first) + wait("service-start-" + first))
+        assert not listener() and config.read_text() == content
+
+
 def log_card():
     out = module / f"frankenphp-{profiles[0][0]}-start-out.log"
     error = module / f"frankenphp-{profiles[0][0]}-start-error.log"
@@ -306,7 +360,7 @@ def service():
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", type=Path, required=True)
 parser.add_argument("--frankenphp", nargs=2, type=Path, required=True)
-parser.add_argument("--mode", choices=("service", "group", "tray", "static", "download", "default", "narrow", "logs", "restart"), default="service")
+parser.add_argument("--mode", choices=("service", "group", "tray", "static", "download", "default", "narrow", "startup-logs", "logs", "restart"), default="service")
 parser.add_argument("--alternate", action="store_true", help="Use the second version for the default empty-site flow")
 args = parser.parse_args()
 shots = args.screenshots_dir.resolve()
@@ -317,7 +371,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-franken-native-") as tmp, socket
     base = Path(tmp).resolve()
     home = base / "app"
     home.mkdir()
-    if args.mode == "logs":
+    if args.mode in ("logs", "startup-logs"):
         (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN", theme="light", accent="#409eff",
             editorConfig=dict(theme="auto", fontSize=16, lineHeight=2))))
     show_node_navigation(home)
@@ -362,7 +416,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-franken-native-") as tmp, socket
             if args.mode == "service":
                 step("".join(f'await app.setViewport({width},800)\n' + shot(f"service-{width}")
                              for width in (1200, 1440, 800)) + 'await app.setViewport(1200,800)\n')
-            if args.mode == "logs":
+            if args.mode == "startup-logs":
+                reserved.close()
+                startup_logs()
+            elif args.mode == "logs":
                 reserved.close()
                 log_card()
             elif args.mode == "narrow":
