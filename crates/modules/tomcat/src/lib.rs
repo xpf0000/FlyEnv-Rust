@@ -3,6 +3,7 @@
 
 mod discovery;
 mod documents;
+mod packages;
 mod server_xml;
 mod service;
 pub use documents::Documents;
@@ -11,7 +12,7 @@ use flyenv_core::{service::OwnedService, service_output, version_preferences};
 use flyenv_module_api::{
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
-        ModuleOperation, ServiceProvider, SoftwareModule,
+        ModuleOperation, ServiceProvider, SoftwareModule, VersionProvider,
     },
     package_catalog::CatalogSpec,
     preferences::{VersionPreferences, VersionPreferencesProvider},
@@ -32,6 +33,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     capabilities: &[
         "installations",
         "packageCatalog",
+        "versions",
         "service",
         "check",
         "config",
@@ -40,6 +42,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct TomcatModule {
+    packages: packages::Packages,
     owner: ManagedDirectory,
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
@@ -61,6 +64,7 @@ impl TomcatModule {
         let owner = ManagedDirectory::open(root, "tomcat")?;
         owner.mark_initialized()?;
         Ok(Self {
+            packages: Default::default(),
             owner,
             environment,
             cache,
@@ -158,9 +162,17 @@ impl SoftwareModule for TomcatModule {
         })]
     }
 
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(self)
+    }
+
     fn shutdown(&self) -> Result<()> {
+        let transfer = self
+            .packages
+            .transfer
+            .shutdown(std::time::Duration::from_secs(5));
         let _operation = lock(&self.operation)?;
-        self.stop(ServiceAction::Stop).map(|_| ())
+        self.stop(ServiceAction::Stop).and(transfer)
     }
 }
 

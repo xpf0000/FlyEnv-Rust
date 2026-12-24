@@ -11,3 +11,5 @@
 原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 75bc79e825d7acd012b64262f401c29daf0287f3，main 已有规则及任务书修改保留。原服务证据按断言复用。新 FULL 计划见 [前审](../reviews/tomcat-pre.md)。旧服务和页面为 DELTA，静态源、目录选择与站点接入为 NEW。
 
 当前 tomcat.catalina-log。Logs.vue 虽接收 access_log，Unix 唯一目标为所选 base/logs/catalina.out。起点普通窗口 9.0.120 JSP 成功后直接进 Log，5 秒内无 tomcat-console-log，出现 Access Log 和 Catalina Output。改用公共 VersionDocuments 单日志页。挂载时按安装项绑定，卸载释放订阅，切换版本丢弃旧目标，Rust 按当前选择和 cursor 校验清空。保留后端访问日志，不新增请求、权限或文件操作。复测命令见[证据](../evidence/macos/tomcat.md)。
+
+日志入口正反断言已在实窗通过。下一包 tomcat.static 与表格。原版 Base._fetchOnlineVersion 和 Tomcat/index.ts 指定 POST 和下载。实查 mac/arm 返回 dlcdn.apache.org 11.0.30、10.1.63、9.0.125。复用 catalog_for（按版本校验 URL，沿用一小时缓存，其他源形状待核），仅 macOS 启用。Packages 持有独立根、运行中传输、收据及目录快照，StaticController 跨页跟踪，卸载前按身份复核，同安装运行时先停，失败不删，其他安装与 profiles 独立。取消与退出由 Transfer 收尾，重扫从已发布目录读取；公共下载与原版取消入口差异待验。行与配置按前审复用公共选项。

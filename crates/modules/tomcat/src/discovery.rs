@@ -9,7 +9,7 @@ use flyenv_shared::{Error, directory_batch::DirectoryBatch};
 use serde::{Deserialize, Serialize};
 use std::{env, process::Command, time::Duration};
 
-const INSTALLATION_FILES: [&str; 5] = [
+pub(super) const INSTALLATION_FILES: [&str; 5] = [
     "bin/catalina.sh",
     "bin/setclasspath.sh",
     "bin/version.sh",
@@ -242,8 +242,18 @@ impl InstallationProvider for TomcatModule {
             alternatives: &["libexec/bin/catalina.sh"],
             system_roots: &[],
         };
-        let candidates =
-            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let packages = self.owner.path.join("packages");
+        let mut candidates = discover_with_layout(
+            layout,
+            Some(&packages),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
+        candidates.retain(|item| {
+            item.source != "PoC" || packages::Packages::owned_bin(&packages, &item.bin)
+        });
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         if !candidates.is_empty() {

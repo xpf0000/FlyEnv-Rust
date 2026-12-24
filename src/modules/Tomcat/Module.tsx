@@ -11,6 +11,7 @@ import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { button, confirm, Tip } from "../../components/UI"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager from "../../components/VersionManager/Index"
+import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
 import { versionTabs } from "../../components/VersionManager/Navigation"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import { lazyService } from "../../core/Module/LazyService"
@@ -49,18 +50,25 @@ export function createTomcatModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "tomcat", moduleType: "webServer", label: { en: "Tomcat", zh: "Tomcat" },
     icon: "tomcat", asideIndex: 4, isService: true, isTray: true, platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
+    capabilities: ["installations", "versions", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("tomcat")
-    const { list, provider } = serviceInstallationTable("tomcat", "Tomcat", client, current, {
+    const table = serviceInstallationTable("tomcat", "Tomcat", client, current, {
+      selectFirst: true, bindRowStop: true, retryRestart: true,
       switchVersion: bin => client.control("start", bin),
     })
-    const catalogs = new PackageSources(platform.os, false, client, ["brew"])
+    const { list, provider } = table
+    const { source, removal } = managedArchiveSource("tomcat", "Tomcat", client, table, {
+      current, executable: "bin/catalina.sh",
+    })
+    const Removal = removal.view
+    const mac = platform.os === "macos"
+    const catalogs = new PackageSources(platform.os, mac, client, ["brew"])
     const navigation = versionTabs(catalogs.options.length > 0)
     const operations = new CatalogOperations(sessions, catalogs, {
-      module: "tomcat", label: "Tomcat", installed: list.refreshAfterChange,
+      module: "tomcat", label: "Tomcat", inlineBrew: true, installed: list.refreshAfterChange,
     })
-    const versions = { catalogs, operations, homepage: { label: "Apache Tomcat", url: "https://tomcat.apache.org/" } }
+    const versions = { catalogs, operations, static: mac ? source : undefined, homepage: { label: "Apache Tomcat", url: "https://tomcat.apache.org/" } }
     const load = (bin: string) => client.specific("documentTarget", {bin})
     const makeDocuments = (kind: "server" | "web") => new VersionDocuments({
       current: list.current,
@@ -79,8 +87,8 @@ export function createTomcatModule(sessions: TerminalSessions) {
       },
       reveal: client.revealLog,
       discard: () => confirm(t("reload"), t("discard")),
-      check: {disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check")},
-    }, {configId: `tomcat-${kind}-xml`, monacoLogLayout: true,
+      refreshOnOpen: true,
+    }, {configId: `tomcat-${kind}-xml`, fileCard: true, monacoLogLayout: true,
       logId: "tomcat-console-log", logName: "console", logLabel: () => t("tomcat.console"), language: "xml"})
     const server = makeDocuments("server"), web = makeDocuments("web")
     const tabs = [
@@ -88,9 +96,9 @@ export function createTomcatModule(sessions: TerminalSessions) {
         <Each of={list.current() ? [list.current()!] : []} key={row => row.bin}>
           {row => <BasePath bin={row().bin} load={load} />}
         </Each>
-        <ServiceManager provider={provider} onNavigate={navigation.choose} />
+        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose} />
       </View>},
-      {id: "versions", title: () => t("versions"), page: () => <VersionManager provider={versions} />},
+      {id: "versions", title: () => t("versions"), page: () => <><VersionManager provider={versions} /><Removal /></>},
       {id: "server", title: () => "server.xml", page: server.config},
       {id: "web", title: () => "web.xml", page: web.config},
       {id: "logs", title: () => t("tomcat.log"), page: server.log},
@@ -112,11 +120,12 @@ export function createTomcatModule(sessions: TerminalSessions) {
       groupControl: list.groupControl,
       startupTargets: serviceTargets(list, scan),
       monitor: list.serviceInUse,
-      inUse: () => list.serviceInUse() || server.busy() || web.busy() || operations.pending() || sessions.owns("tomcat"),
+      inUse: () => list.serviceInUse() || server.busy() || web.busy() || source.active() || source.busy() ||
+        operations.pending() || sessions.owns("tomcat"),
       dirty: () => server.dirty() || web.dirty(),
       tick: () => { void list.refreshStatus() },
       refreshInstalled: () => { void list.refreshAfterChange() },
-      dispose: () => { operations.dispose(); catalogs.dispose(); list.invalidate() },
+      dispose: () => { removal.close(); source.dispose(); operations.dispose(); catalogs.dispose(); list.invalidate() },
     }
   })
 }
