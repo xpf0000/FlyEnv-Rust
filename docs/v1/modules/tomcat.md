@@ -1,20 +1,20 @@
 # NOW · module.tomcat · macOS arm64 · BUDGET_LIMITED
 
-仅 Tomcat。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 75bc79e825d7acd012b64262f401c29daf0287f3，代码 043082b443b4ebbdd58c55cfd2ef6242616393f6。保留原有规则、任务书和未跟踪双向任务文件。未推送。其他平台 NOT_RUN。
+范围仅 Tomcat。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 75bc79e825d7acd012b64262f401c29daf0287f3。生产代码 6e92ee02fe78fedff7b793957d397deb2a2a8e18，测试和证据 103c23c2ed9506e0a0fc585a3f99001f9cb5d83d。起点四份规则及任务文件字节核对未变。仅本地提交，未推送。其他平台 NOT_RUN。
 
-## 当前阶段
+## 进度
 
-独立[前审](../reviews/tomcat-pre.md)固定 10 条，[增量后审](../reviews/tomcat-post.md)未签结。CLOSED 0。DELTA 7 条为 navigation、discovery、installed-foreground-jvm、brew、config、catalina-log、consumers。NEW 3 条为 static、base、site。[行为清单](../migration/tomcat.json)登记 20 项范围有限的正反向实测通过，完整行为 VERIFIED 0/10。原服务实测和九组共享探针仅复用已覆盖部分。未将批准的局部差异扩大到整条行为。10 项来源仍未完整核定。
+[前审](../reviews/tomcat-pre.md)冻结 10 条。[后审](../reviews/tomcat-post.md)分段复核，尚未整体签结。CLOSED 0。DELTA 7 为 navigation、discovery、installed-foreground-jvm、brew、config、catalina-log、consumers。NEW 3 为 static、base、site。[行为清单](../migration/tomcat.json)中 IMPLEMENTED 1，IN_PROGRESS 9，VERIFIED 0。20 项限定范围的方向断言 PASSED，10 项来源及未决列表仍待签结。复用九组公共探针和起点已测双发行服务的有效部分。共享宿主只增加 Tomcat 面板声明与注册，另见[七项 L2 复核](../evidence/macos/tomcat-native-impact.md)。
 
-[实机证据](../evidence/macos/tomcat.md)含运行命令、重测触发及冻结标识。第 11 轮宿主 SHA-256 0c4a77d0c04e2fe2e21a0641939492c2eafc4d394de5104cf5c6d5b8c57e8f03，站点 7 段、启动组和侧栏 10 段。其后只改受管日志目录属性和二维码导出路径，单元与真实站点集成已补验，最终保存面板和目标冻结未验。调试宿主有两次启动崩溃，独立复测通过但根因未定。未复用作废的热重载窗口。
+[实机证据和重测触发](../evidence/macos/tomcat.md)含双版本、站点、JSP、WAR、SNI、MCP、组控、静态和 Homebrew 安卸。新增旧缓存损坏与取消、发行软链及重探、日志轮转及权限、二维码与配置原生面板、跨类型重名、窄窗固定列、隐藏窗口托盘停服、意外退出及运行中保存重启。末轮 AppKit 宿主 SHA-256 3aef5957cf7056bd9e2da2e58ec6d6903f8e51056ea73d942eacac8b634bbd0b。更早两次调试宿主启动崩溃复测通过，根因未定。跨多轮上下文压缩，本轮在文件和行操作工作包后保存恢复点。清理重建缓存后 df -H 约 51 GB 可用，保留宿主与源码。下一次构建会重建依赖。
 
 ## 未闭合
 
-- 目标命令 python3 scripts/check-migration.py --target module.tomcat --self-test 退出 1，缺 docs/v1/acceptance/module.tomcat.json。默认检查通过。--plan 显示 28 项基础检查，另需按入口核对 interaction、files、panels、dependency、drawer、terminal、cache、wire 等条件。不得将部分实测作为整组签收。
-- 静态缓存名和损坏回退、真实下载取消、Brew 升级与授权失败、扫描失败行和冷热性能、旧目录偏好、配置冲突与面板、日志轮转清空、组切换失败、托盘、Onboarding、中英和窄宽主题均有缺口。逐项见清单 open 和后审。
-- 目录归属和回环高端口保护保留。站点保存后预览 hosts，仅同步成功再重启。真机仅验预览关闭，失败、警告和成功用隔离写入器。未获真实 hosts 写入授权。Homebrew 本次授权已执行，不应重复。访问日志按 ID 隔离并读取最新日期文件，原版无日期路径的差异未签收。手写 prefix、suffix 可能不匹配。原版缺 projectPort 的链接仍不可用。二维码 PNG 建议文件名与原版不同。
-- 上下文已多轮压缩，磁盘剩约 420 MiB，未再扩大构建或清理范围。为释放空间曾清理 15 个可重建 Cargo 测试二进制，后续另清理本轮 5 个过期或已跑完的测试二进制。未修改用户源文件、系统 hosts、系统 PATH、系统证书或系统服务。
+- 默认迁移检查、架构 runtime 与 self-test、wire、Clippy、nsh check 已通过。目标检查 python3 scripts/check-migration.py --target module.tomcat --self-test 退出 1，缺 docs/v1/acceptance/module.tomcat.json。--plan 有 28 项基础检查，另需核对 interaction、files、panels、dependency、drawer、terminal、cache、wire 等条件。未用占位结果填报。
+- tomcat.catalina-log 的 owner 为 LogView / LogProvider。原版 Log/setup.ts → Fn.ts:310 的 macOS 非 hosts 读取失败仅重试普通读取，仍失败显示空值。此前提问误将函数名当成提权行为，已更正。Rust 起点明确报错、禁用清空并在权限恢复后自动重读。保留其确认及身份保护，尚未将显示差异认定为用户签收。不要新增提权请求。
+- 仍需处理旧选择与目录偏好、无有效行和登录 PATH、跨进程缓存、静态来源与缺 bin 包、Brew 升级和授权失败、连续保存失败重试、意外退出提示语义、组控异常及 Onboarding、站点自定义日志命名与证书切换、跨版本 MCP 和其余视觉边界。详见各行为 open。进度四帧来自共享控件夹具，真实下载另证。
+- 已授权明确选定外部目录建立归属、回环 HTTPS 和本站最新实际日志。站点保存后预览 hosts，失败保留记录且不重启。真机仅预览关闭，写入结果用隔离写入器。未改系统 hosts、PATH、证书或系统服务。Homebrew 授权已执行，Tomcat 与新增 JDK 已卸载，五项获准依赖升级保留，不重复安卸。
 
 ## 唯一下一动作
 
-tomcat.site，owner 为 Tomcat 站点行和原生保存面板。恢复构建空间后先在隔离 AppKit 窗口补验并解决二维码保存建议名，核对取消、目标 PNG 及源文件保护。以 tests/ui/verify-tomcat-sites.py 的 url-qr-image 为进入点，按 verify-tomcat-picker.py 限定测试 PID 和临时根。运行 JAVA_HOME=$(/usr/libexec/java_home) python3 tests/ui/verify-tomcat-sites.py --distribution TOMCAT10 --screenshots-dir OUTPUT，TOMCAT10 为校验过的 10.1.63 解包目录。延续当前基线，只补受影响的断言。
+先由主 Agent 收口 tomcat.catalina-log 的读失败展示差异。在相同原版提交核实普通读取失败后的空值行为与 Rust 起点保护边界，依据用户决定或适用强制条款落实来源并交独立后审。既有英文和中文拒读、恢复、轮转与清空断言不因恢复而重跑。只有行为变更后才针对受影响分支运行 `JAVA_HOME=$(/usr/libexec/java_home) python3 -B tests/ui/verify-tomcat-documents.py --distributions TOMCAT9 TOMCAT10 --locale zh-CN --screenshots-dir OUTPUT`。两目录为已校验的 9.0.120 与 10.1.63，见实机证据。
