@@ -210,7 +210,7 @@ impl PhpModule {
         let (command, workspace) = req.command(&package)?;
         let reservation = creator
             .terminals
-            .reserve_managed(options, &owner, command)
+            .reserve_interactive(options, &owner, command)
             .map_err(terminal)?;
         let destination = folder.clone();
         let framework = req.framework.to_ascii_lowercase();

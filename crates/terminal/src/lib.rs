@@ -132,6 +132,7 @@ pub struct Reservation<'a> {
     prepared: session::Prepared,
     options: SessionOptions,
     owner: String,
+    lifetime: Lifetime,
 }
 
 #[cfg(target_os = "macos")]
@@ -164,7 +165,7 @@ impl Reservation<'_> {
         self.claim.manager.open_with(
             self.options,
             &self.owner,
-            Lifetime::Managed,
+            self.lifetime,
             Launch::Reserved(self.claim.id, Box::new(self.prepared)),
             before_start,
         )
@@ -178,6 +179,29 @@ impl TerminalManager {
         options: SessionOptions,
         owner: &str,
         command: CommandSpec,
+    ) -> Result<Reservation<'_>, String> {
+        self.reserve_with(options, owner, command, Lifetime::Managed)
+    }
+
+    /// Reserve a PTY for a foreground task. The session does not inspect
+    /// descendant identities or signal them by PID.
+    #[cfg(target_os = "macos")]
+    pub fn reserve_interactive(
+        &self,
+        options: SessionOptions,
+        owner: &str,
+        command: CommandSpec,
+    ) -> Result<Reservation<'_>, String> {
+        self.reserve_with(options, owner, command, Lifetime::Interactive)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn reserve_with(
+        &self,
+        options: SessionOptions,
+        owner: &str,
+        command: CommandSpec,
+        lifetime: Lifetime,
     ) -> Result<Reservation<'_>, String> {
         let _lifecycle = lock(&self.lifecycle);
         let mut state = lock(&self.state);
@@ -195,6 +219,7 @@ impl TerminalManager {
             prepared,
             options,
             owner: owner.into(),
+            lifetime,
         })
     }
 

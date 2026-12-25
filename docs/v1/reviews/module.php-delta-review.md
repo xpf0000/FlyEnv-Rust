@@ -72,6 +72,6 @@
 独立审查 /root/php_pid_pre 复审通过 macOS PHP 普通权限 Terminal 项目内 PID 文件的派发根与可证明后代。按意见修正私有目录权限、登记冲突时保留停止入口、操作失败刷新及停服中轮询丢失重试句柄。复审后增加停止中轮询断言和第二次真实启动、侧栏退出取证。超时或身份失败时仍可能有已派发的命令，由界面提示检查 Terminal。root 文件属主保护、信号拒绝、失联后代和 sudo 运行中编辑仍开放。
 
 
-## PHPN3/4 EPERM 增量前审
+## PHPN3/4 Composer PTY 修正后审
 
-独立审查确认隔离探针在 root-owned 短命 Composer 子进程上复现 proc_pidinfo 的 EPERM。当前 watcher 将该查询异常直接传出，不能把 EPERM 当作退出或放宽信号权限。修复应区分已验证 birth identity 与新发现 PID，在有界窗口保留旧快照并重试，身份仍不可验证时明确失败。PHPN3/4 继续 PARTIAL，本轮不改 managed.rs。
+独立 reviewer `/root/php_pid_pre` 复核当前 diff 后通过。PHP Composer 创建改用 `reserve_interactive`，消除对 macOS 子进程身份查询的依赖。交互会话仍保留输出、取消和成功后发布。关闭运行中会话时先登记取消，关闭已退出且正在发布的会话时等待发布收尾。回归覆盖成功、Ctrl-C 与关闭抑制发布，以及关闭等待发布完成。其他模块的受管终端路径不在这次改动内。

@@ -8,7 +8,12 @@ use std::{
 
 const TIMEOUT: Duration = Duration::from_secs(8);
 
-fn launch(manager: &TerminalManager, script: &str, work: AfterSuccess) -> Result<u64, String> {
+fn launch(
+    manager: &TerminalManager,
+    script: &str,
+    work: AfterSuccess,
+    managed: bool,
+) -> Result<u64, String> {
     let command = CommandSpec {
         program: Program::Executable {
             path: "/bin/sh".into(),
@@ -16,8 +21,11 @@ fn launch(manager: &TerminalManager, script: &str, work: AfterSuccess) -> Result
         },
         ..Default::default()
     };
-    let reservation =
-        manager.reserve_managed(SessionOptions::new("fixture"), "package", command)?;
+    let reservation = if managed {
+        manager.reserve_managed(SessionOptions::new("fixture"), "package", command)?
+    } else {
+        manager.reserve_interactive(SessionOptions::new("fixture"), "package", command)?
+    };
     Ok(reservation.after_success(work).launch(|| Ok(()))?.id)
 }
 
@@ -51,6 +59,7 @@ fn successful_command_retains_ownership_until_copy_ends() -> Result<(), String> 
             start.send(()).map_err(|e| e.to_string())?;
             gate.recv_timeout(TIMEOUT).map_err(|e| e.to_string())
         }),
+        true,
     )?;
     // No polling client is attached. The background watcher must still run the work.
     started.recv_timeout(TIMEOUT).map_err(|e| e.to_string())?;
@@ -84,7 +93,12 @@ fn successful_command_retains_ownership_until_copy_ends() -> Result<(), String> 
 #[test]
 fn failed_copy_preserves_successful_exit_and_separate_receipt() -> Result<(), String> {
     let manager = TerminalManager::default();
-    let id = launch(&manager, "exit 0", Box::new(|| Err("copy failed".into())))?;
+    let id = launch(
+        &manager,
+        "exit 0",
+        Box::new(|| Err("copy failed".into())),
+        true,
+    )?;
     let done = wait_for(&manager, id, |batch| batch.finished)?;
     for batch in [done, manager.read(id, 0)?, manager.close(id)?] {
         assert_eq!(batch.code, Some(0));
@@ -107,6 +121,7 @@ fn failed_or_canceled_commands_never_run_the_success_callback() -> Result<(), St
             &manager,
             script,
             Box::new(move || send.send(()).map_err(|e| e.to_string())),
+            true,
         )?;
         if code == 0 {
             wait_for(&manager, id, |batch| batch.data.contains("ready"))?;
@@ -135,6 +150,7 @@ fn close_and_shutdown_wait_for_work_after_success() -> Result<(), String> {
                 start.send(()).map_err(|e| e.to_string())?;
                 gate.recv_timeout(TIMEOUT).map_err(|e| e.to_string())
             }),
+            true,
         )?;
         started.recv_timeout(TIMEOUT).map_err(|e| e.to_string())?;
         thread::scope(|threads| -> Result<(), String> {
@@ -157,6 +173,98 @@ fn close_and_shutdown_wait_for_work_after_success() -> Result<(), String> {
             assert!(manager.read(id, 0)?.code.is_none());
             release.send(()).map_err(|e| e.to_string())?;
             closing.join().map_err(|_| "close panicked".to_string())?
+        })?;
+        assert_eq!(manager.running(id)?, None);
+    }
+    Ok(())
+}
+
+#[test]
+fn interactive_reservation_runs_success_work_and_cancellation_suppresses_it() -> Result<(), String>
+{
+    let manager = TerminalManager::default();
+    let (send, recv) = mpsc::channel();
+    let id = launch(
+        &manager,
+        "printf 'created'",
+        Box::new(move || send.send(()).map_err(|e| e.to_string())),
+        false,
+    )?;
+    let done = wait_for(&manager, id, |batch| batch.finished)?;
+    assert_eq!(done.code, Some(0));
+    assert!(recv.try_recv().is_ok());
+    manager.close(id)?;
+
+    let (send, recv) = mpsc::channel();
+    let id = launch(
+        &manager,
+        "trap 'exit 0' INT; echo ready; while :; do sleep 1; done",
+        Box::new(move || send.send(()).map_err(|e| e.to_string())),
+        false,
+    )?;
+    wait_for(&manager, id, |batch| batch.data.contains("ready"))?;
+    manager.write(id, "\x03")?;
+    let done = wait_for(&manager, id, |batch| batch.finished)?;
+    assert!(done.canceled);
+    assert!(recv.try_recv().is_err());
+    manager.close(id)?;
+    Ok(())
+}
+
+#[test]
+fn closing_running_interactive_sessions_never_runs_success_work() -> Result<(), String> {
+    for shutdown in [false, true] {
+        let manager = TerminalManager::default();
+        let (send, recv) = mpsc::channel();
+        let id = launch(
+            &manager,
+            "trap 'exit 0' HUP TERM INT; echo ready; while :; do sleep 1; done",
+            Box::new(move || send.send(()).map_err(|e| e.to_string())),
+            false,
+        )?;
+        wait_for(&manager, id, |batch| batch.data.contains("ready"))?;
+        if shutdown {
+            manager.close_all()?;
+        } else {
+            manager.close(id)?;
+        }
+        assert_eq!(recv.try_recv(), Err(mpsc::TryRecvError::Disconnected));
+    }
+    Ok(())
+}
+
+#[test]
+fn close_and_shutdown_wait_for_interactive_success_work() -> Result<(), String> {
+    for shutdown in [false, true] {
+        let manager = TerminalManager::default();
+        let (start, started) = mpsc::channel();
+        let (release, gate) = mpsc::channel();
+        let id = launch(
+            &manager,
+            "exit 0",
+            Box::new(move || {
+                start.send(()).map_err(|e| e.to_string())?;
+                gate.recv_timeout(TIMEOUT).map_err(|e| e.to_string())
+            }),
+            false,
+        )?;
+        started.recv_timeout(TIMEOUT).map_err(|e| e.to_string())?;
+        thread::scope(|threads| -> Result<(), String> {
+            let closing = threads.spawn(|| {
+                if shutdown {
+                    manager.close_all()?;
+                } else {
+                    let done = manager.close(id)?;
+                    assert!(!done.canceled && done.postprocess_error.is_none());
+                    assert_eq!(done.code, Some(0));
+                }
+                Ok::<_, String>(())
+            });
+            thread::sleep(Duration::from_millis(50));
+            assert!(!closing.is_finished());
+            release.send(()).map_err(|e| e.to_string())?;
+            closing.join().map_err(|_| "close panicked".to_string())??;
+            Ok(())
         })?;
         assert_eq!(manager.running(id)?, None);
     }

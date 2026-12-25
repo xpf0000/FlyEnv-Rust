@@ -52,6 +52,8 @@ struct Process {
     child: Box<dyn Child + Send + Sync>,
     exit: Option<(u32, Option<String>)>,
     error: Option<String>,
+    #[cfg(target_os = "macos")]
+    cancel_requested: bool,
 }
 
 impl Process {
@@ -60,6 +62,10 @@ impl Process {
     }
 
     fn update(&mut self, _request: Request) -> Result<bool, String> {
+        #[cfg(target_os = "macos")]
+        if self.exit.is_none() && matches!(_request, Request::Cancel) {
+            self.cancel_requested = true;
+        }
         if self.exit.is_some() {
             #[cfg(target_os = "macos")]
             if let Some(worker) = self.finishing.take() {
@@ -92,7 +98,8 @@ impl Process {
             #[cfg(target_os = "macos")]
             if let Some(work) = self.after_success.take()
                 && status.success()
-                && self.managed.as_ref().is_some_and(|tree| !tree.canceled())
+                && !self.cancel_requested
+                && self.managed.as_ref().is_none_or(|tree| !tree.canceled())
             {
                 match thread::Builder::new()
                     .name("terminal-after-success".into())
@@ -186,6 +193,8 @@ impl Session {
             child,
             exit: None,
             error: None,
+            #[cfg(target_os = "macos")]
+            cancel_requested: false,
         }));
         let output = Arc::new(Mutex::new(Output::default()));
         let shared_output = Arc::clone(&output);
@@ -238,13 +247,18 @@ impl Session {
         let signal = exit.and_then(|s| s.1.as_deref());
         let batch = lock(&self.output).read(after, code, signal);
         #[cfg(target_os = "macos")]
-        if let Some(tree) = &proc.managed {
-            return Ok(TerminalBatch {
-                canceled: tree.canceled(),
+        {
+            Ok(TerminalBatch {
+                canceled: proc.cancel_requested
+                    || proc
+                        .managed
+                        .as_ref()
+                        .is_some_and(crate::managed::Managed::canceled),
                 postprocess_error: proc.postprocess_error.clone(),
                 ..batch
-            });
+            })
         }
+        #[cfg(not(target_os = "macos"))]
         Ok(batch)
     }
 
@@ -255,6 +269,9 @@ impl Session {
         #[cfg(target_os = "macos")]
         if data == "\x03" {
             let mut proc = lock(&self.process);
+            if proc.exit.is_none() {
+                proc.cancel_requested = true;
+            }
             if proc.managed.is_some() {
                 return proc.update(Request::Cancel).map(|_| ());
             }
@@ -285,6 +302,19 @@ impl Session {
         }
         if proc.poll()? {
             return Ok(());
+        }
+        #[cfg(target_os = "macos")]
+        if proc.exit.is_some() {
+            while !proc.poll()? {
+                drop(proc);
+                thread::sleep(Duration::from_millis(50));
+                proc = lock(&self.process);
+            }
+            return Ok(());
+        }
+        #[cfg(target_os = "macos")]
+        if proc.managed.is_none() {
+            proc.cancel_requested = true;
         }
         #[cfg(unix)]
         self.close_foreground()?;

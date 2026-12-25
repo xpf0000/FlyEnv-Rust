@@ -94,11 +94,17 @@ sudo 用于一次性命令回执。外部 PID 文件、宿主登录启动和系�
 | 指定 8.4.23 | 指定副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
 | PATH 8.3.32 | 指定副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
 | 指定 8.4.23 | PATH 副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
-| PATH 8.3.32 | PATH 副本 | 首次带摘要的矩阵自更新时报 EPERM。独立短命子进程探针确认 root-owned Composer 子进程的 proc_pidinfo 查询返回 Operation not permitted，当前保留为 PARTIAL。原参数单项复跑退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
+| PATH 8.3.32 | PATH 副本 | 旧受管 PTY 路径曾在摘要矩阵自更新时对 root-owned Composer 子进程身份查询返回 EPERM。改用交互式 PTY 后，四组合均成功，Laravel Framework 12.78.0，站点草稿通过。 |
 
 用临时 PHP ini 记录实际 PHP_BINARY、命令、PHAR 路径和摘要。每组依次为 self-update、create-project，两个阶段使用同一解释器与文件，第二阶段摘要为 `564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de`。指定安装的原件摘要保持。发布后检查 public/index.php、vendor/autoload.php、composer.lock、laravel/laravel、暂存目录移除和 artisan 版本。Create Host 进入 public 根及 Laravel rewrite，项目和站点登记无新增。见[选择](online-form.png)、[真实终端](online-result.png)、[站点草稿](online-site.png)。
 
-首次增加 PHP 追踪时也遇到一次 EPERM。另一组四组合均通过，增加摘要后前三组通过，第四组失败后单独通过。短期加入 PTY 诊断行并在最后一次单项前移除，未捕获明确来源。两次错误保留为待定位的间歇故障。界面等待改为明确布尔判断，错误截图在断言前保存。离线 Composer 2.8.7 回归先遇站点行在滚动区外，随后遇宿主已安装的较高 PHP 抢占站点默认值。补齐回滚侧栏和手动选定临时 PHP 后完整退出 0，覆盖两个入口、取消、重开、站点保存及静态确认。本次手选仅证明选定运行时的保存，宿主多版本下的默认值另验。
+此前另一组四组合均通过，带摘要矩阵中的间歇 EPERM 经隔离探针定位到 root-owned Composer 子进程身份查询。PHP Composer 创建现使用普通交互式 PTY，不依赖进程身份扫描。修正后以当前 Rust 代码和官方 Composer 2.9.5 PHAR（SHA-256 `c86ce603fe836bf0861a38c93ac566c8f1e69ac44b2445d9b7a6a17ea2e9972a`）重跑 `python3 -B tests/ui/verify-php-create.py --online --fpm "$HOME/Library/PhpWebStudy/app/static-php-8.4.23/sbin/php-fpm" --path-php "$HOME/Library/PhpWebStudy/app/static-php-8.3.32/bin/php" --phar /tmp/flyenv-php-interactive/composer-2.9.5.phar --screenshots-dir /tmp/flyenv-php-interactive/final-current-source`，四个参数组合均退出 0，AppKit 原生面板选择真实目录，Laravel Framework 12.78.0 和站点草稿发布通过。离线 Composer 2.8.7 回归先遇站点行在滚动区外，随后遇宿主已安装的较高 PHP 抢占站点默认值。补齐回滚侧栏和手动选定临时 PHP 后完整退出 0，覆盖两个入口、取消、重开、站点保存及静态确认。本次手选仅证明选定运行时的保存，宿主多版本下的默认值另验。
+
+## PHP Composer 交互式 PTY 修正
+
+2026-12-25，PHP 创建路径从 `reserve_managed` 改为 `reserve_interactive`。前者会调用 macOS 进程信息 API 读取子进程身份并据此监管进程树。这是 Rust 迁移实现新增的终端监管逻辑，不是 Terminal.app 或 PTY 默认带来的行为。Composer 创建只保留前台 PTY 的输出与交互、Ctrl-C 取消和成功后的项目发布，不再扫描子进程身份或按 PID 信号控制。普通服务的其他受管终端调用未改。
+
+`cargo test --offline --locked -p flyenv-terminal --lib -q` 12 项通过。`cargo test --offline --locked -p flyenv-application --test php_create -q` 1 项通过。PHP 创建测试覆盖成功发布、取消抑制发布和关闭期间的发布竞态。Clippy 使用 Rust 1.100.1 对 `flyenv-terminal` 和 `flyenv-php` 检查通过。当前系统的仓库 stable 工具链报告 Rust 1.86.0，无法读取锁定依赖要求的最低 Rust 版本，因此测试和 Clippy 显式指向已安装的 1.100.1。
 
 ## PHP 与 PHP-FPM 侧栏图标
 
