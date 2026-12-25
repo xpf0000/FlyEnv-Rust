@@ -16,6 +16,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshots-dir", type=Path, required=True)
 parser.add_argument("--archives", type=Path, help="Official arm64 8.4.23 fpm.tar.gz and cli.tar.gz")
 parser.add_argument("--catalog", type=Path, help="Unmodified PHP arm API response")
+parser.add_argument("--brew-write-fixture", action="store_true", help="Exercise formula writes in the private manager")
 args = parser.parse_args()
 out = args.screenshots_dir.resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -53,6 +54,59 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-versions-") as t
         (keg / "INSTALL_RECEIPT.json").write_text(json.dumps(dict(source=dict(tap=tap))))
     owner = home / "php"
     cache = owner / "cache"
+    change = "change-brew-php%408.4"
+    conflict = "brew-conflict-php%408.4"
+    enter = press("nav-php") + wait("php-tabs") + press("tab-versions") + wait("static-catalog")
+    if args.brew_write_fixture:
+        shutil.rmtree(managers / "Cellar/php@8.4/8.4.22")
+        (managers / "formula-writes").touch()
+        mutations = managers / "mutations"
+        keg = managers / "Cellar/php@8.4/8.4.23"
+        expected = []
+
+        def offer(action, answer):
+            command = f"{action} --formula --verbose homebrew/core/php@8.4"
+            return (f'app.onDialog(d=>JSON.stringify(d).includes({json.dumps(command)})?"{answer}":"Cancel")\n'
+                    + press(change))
+
+        def returned(action):
+            return (f'await app.waitUntil(()=>app.accessibility("id:{change}")?.label==="{action}"'
+                    + ',{timeout:60000})\n')
+
+        def exited(code):
+            return (wait("terminal-surface")
+                    + f'await app.waitUntil(()=>app.texts().includes("Exited ({code})"),{{timeout:60000}})\n'
+                    + press("terminal-hide") + gone("terminal-surface"))
+
+        with live_window("App.tsx", home, env=env, startup_timeout=520) as steps:
+            steps(enter)
+            owner.mkdir(exist_ok=True)
+            (owner / "brew-initiated.json").write_text("true")
+            steps(press("tab-brew") + wait(change) + returned("Install"))
+            (managers / "fail").touch()
+            steps(offer("install", "Confirm") + exited(7) + returned("Install") + shot("formula-failed"))
+            expected.append("brew install --formula --verbose homebrew/core/php@8.4")
+            assert mutations.read_text().splitlines() == expected
+            assert not keg.exists()
+
+            (managers / "fail").unlink()
+            steps(offer("install", "Confirm") + exited(0) + returned("Uninstall") + shot("formula-installed"))
+            expected.append("brew install --formula --verbose homebrew/core/php@8.4")
+            assert mutations.read_text().splitlines() == expected
+            assert (keg / "sbin/php-fpm").is_file()
+
+            steps(offer("uninstall", "Cancel") + 'await app.wait(350)\n' + returned("Uninstall"))
+            assert mutations.read_text().splitlines() == expected
+            assert keg.is_dir()
+
+            steps(offer("uninstall", "Confirm") + exited(0) + returned("Install") + shot("formula-removed"))
+            expected.append("brew uninstall --formula --verbose homebrew/core/php@8.4")
+            assert mutations.read_text().splitlines() == expected
+            assert not keg.exists()
+            shutil.copyfile(mutations, out / "formula-mutations.log")
+        print("PHP Core formula failure, retry, canceled removal and confirmed removal passed in a private PTY.", flush=True)
+        raise SystemExit(0)
+
     with live_window("App.tsx", home, env=env, startup_timeout=520) as steps:
         try:
             steps(press("nav-php") + wait("php-tabs") + press("tab-service") + wait("service-refresh"))
@@ -64,8 +118,6 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-versions-") as t
                   + 'await app.hover("id:copy-catalog-port-php56-5.6.40")\nawait app.wait(750)\n' + shot("port-tooltip"))
             steps(press("nav-php-fpm") + wait("service-refresh") + 'expect(app.count("id:tab-composer")).toBe(0)\n'
                   + press("tab-versions") + wait("change-port-php56") + shot("fpm-port"))
-            conflict = "brew-conflict-php%408.4"
-            change = "change-brew-php%408.4"
             steps(press("tab-brew") + wait(conflict) + wait("upgrade-brew-php")
                   + f'expect(app.enabled("id:{change}")).toBe(false)\n' + shot("fpm-brew"))
             steps(press("nav-php") + wait(conflict) + wait("upgrade-brew-php") + shot("brew")
@@ -109,7 +161,6 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-versions-") as t
     (managers / "tap").unlink()
     marker = owner / "brew-initiated.json"
     marker.unlink(missing_ok=True)
-    enter = press("nav-php") + wait("php-tabs") + press("tab-versions") + wait("static-catalog")
     offer = 'app.onDialog(()=>"Cancel")\n' + press("tab-brew") + wait("catalog-add-tap")
     with live_window("App.tsx", home, env=env, startup_timeout=520) as steps:
         steps(enter + offer + wait(conflict)

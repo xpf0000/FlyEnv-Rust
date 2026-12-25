@@ -32,6 +32,7 @@ jobs:
         run: |
           test "$(uname -m)" = aarch64
           test "$(id -u)" -ne 0
+          rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --no-self-update
           rustup show active-toolchain
           export FLYENV_POC_HOME="$(mktemp -d "$RUNNER_TEMP/flyenv-linux.XXXXXX")"
           export FLYENV_DATA_ROOT="$(mktemp -d "$RUNNER_TEMP/flyenv-linux-legacy.XXXXXX")"
@@ -52,6 +53,7 @@ jobs:
           node-version: '24'
       - name: Prepare build tools and isolated data
         run: |
+          rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --no-self-update
           rustup show active-toolchain
           rustup component add clippy rustfmt
           curl --fail --silent --show-error --location https://github.com/longbridge/nsh/releases/download/v0.8.1/install.sh -o "$RUNNER_TEMP/nsh-install.sh"

@@ -1,0 +1,237 @@
+Uninstalling /opt/homebrew/Cellar/php@8.4/8.4.29... (529 files, 108.2MB)
+rm /opt/homebrew/bin/pear
+rm /opt/homebrew/bin/peardev
+rm /opt/homebrew/bin/pecl
+rm /opt/homebrew/bin/phar
+rm /opt/homebrew/bin/phar.phar
+rm /opt/homebrew/bin/php
+rm /opt/homebrew/bin/php-cgi
+rm /opt/homebrew/bin/php-config
+rm /opt/homebrew/bin/phpdbg
+rm /opt/homebrew/bin/phpize
+rm /opt/homebrew/include/php/TSRM
+rm /opt/homebrew/include/php/Zend
+rm /opt/homebrew/include/php/ext/curl
+rm /opt/homebrew/include/php/ext/date
+rm /opt/homebrew/include/php/ext/dom
+rm /opt/homebrew/include/php/ext/filter
+rm /opt/homebrew/include/php/ext/gd
+rm /opt/homebrew/include/php/ext/gmp
+rm /opt/homebrew/include/php/ext/hash
+rm /opt/homebrew/include/php/ext/iconv
+rm /opt/homebrew/include/php/ext/json
+rm /opt/homebrew/include/php/ext/libxml
+rm /opt/homebrew/include/php/ext/mbstring
+rm /opt/homebrew/include/php/ext/mysqli
+rm /opt/homebrew/include/php/ext/mysqlnd
+rm /opt/homebrew/include/php/ext/pcre
+rm /opt/homebrew/include/php/ext/pdo
+rm /opt/homebrew/include/php/ext/phar
+rm /opt/homebrew/include/php/ext/random
+rm /opt/homebrew/include/php/ext/session
+rm /opt/homebrew/include/php/ext/simplexml
+rm /opt/homebrew/include/php/ext/sockets
+rm /opt/homebrew/include/php/ext/sodium
+rm /opt/homebrew/include/php/ext/spl
+rm /opt/homebrew/include/php/ext/standard
+rm /opt/homebrew/include/php/ext/xml
+rm /opt/homebrew/include/php/main
+rm /opt/homebrew/include/php/sapi
+rm /opt/homebrew/lib/httpd/modules/libphp.so
+rm /opt/homebrew/lib/php/20240924
+rm /opt/homebrew/lib/php/build
+rm /opt/homebrew/sbin/php-fpm
+rm /opt/homebrew/share/man/man1/phar.1
+rm /opt/homebrew/share/man/man1/phar.phar.1
+rm /opt/homebrew/share/man/man1/php-cgi.1
+rm /opt/homebrew/share/man/man1/php-config.1
+rm /opt/homebrew/share/man/man1/php.1
+rm /opt/homebrew/share/man/man1/phpdbg.1
+rm /opt/homebrew/share/man/man1/phpize.1
+rm /opt/homebrew/share/man/man8/php-fpm.8
+rm /opt/homebrew/share/php
+rm /opt/homebrew/share/php@8.4
+==> Autoremoving 10 unneeded formulae:
+argon2
+curl
+gd
+gmp
+libpq
+libpsl
+net-snmp
+oniguruma
+openldap
+tidy-html5
+Uninstalling /opt/homebrew/Cellar/gmp/6.3.0... (22 files, 3.4MB)
+rm /opt/homebrew/include/gmp.h
+rm /opt/homebrew/include/gmpxx.h
+rm /opt/homebrew/lib/libgmp.10.dylib
+rm /opt/homebrew/lib/libgmp.a
+rm /opt/homebrew/lib/libgmp.dylib
+rm /opt/homebrew/lib/libgmpxx.4.dylib
+rm /opt/homebrew/lib/libgmpxx.a
+rm /opt/homebrew/lib/libgmpxx.dylib
+rm /opt/homebrew/lib/pkgconfig/gmp.pc
+rm /opt/homebrew/lib/pkgconfig/gmpxx.pc
+uninfo /opt/homebrew/share/info/gmp.info
+rm /opt/homebrew/share/info/gmp.info
+rm /opt/homebrew/share/info/gmp.info-1
+rm /opt/homebrew/share/info/gmp.info-2
+Uninstalling /opt/homebrew/Cellar/argon2/20190702_1... (13 files, 684.2KB)
+rm /opt/homebrew/bin/argon2
+rm /opt/homebrew/include/argon2.h
+rm /opt/homebrew/lib/libargon2.1.dylib
+rm /opt/homebrew/lib/libargon2.a
+rm /opt/homebrew/lib/libargon2.dylib
+rm /opt/homebrew/lib/pkgconfig/libargon2.pc
+rm /opt/homebrew/share/doc/argon2
+Uninstalling /opt/homebrew/Cellar/net-snmp/5.9.5.2_2... (556 files, 15.3MB)
+net-snmp 5.9.5.2 is still installed.
+To remove all versions, run:
+  brew uninstall --force net-snmp
+Uninstalling /opt/homebrew/Cellar/curl/8.24.0... (558 files, 5MB)
+curl 8.21.0 is still installed.
+To remove all versions, run:
+  brew uninstall --force curl
+Uninstalling /opt/homebrew/Cellar/libpq/19.0... (2,463 files, 36MB)
+libpq 18.6 is still installed.
+To remove all versions, run:
+  brew uninstall --force libpq
+Uninstalling /opt/homebrew/Cellar/tidy-html5/5.8.0... (15 files, 3.2MB)
+rm /opt/homebrew/bin/tidy
+rm /opt/homebrew/include/tidy.h
+rm /opt/homebrew/include/tidybuffio.h
+rm /opt/homebrew/include/tidyenum.h
+rm /opt/homebrew/include/tidyplatform.h
+rm /opt/homebrew/lib/libtidy.5.8.0.dylib
+rm /opt/homebrew/lib/libtidy.58.dylib
+rm /opt/homebrew/lib/libtidy.a
+rm /opt/homebrew/lib/libtidy.dylib
+rm /opt/homebrew/lib/pkgconfig/tidy.pc
+rm /opt/homebrew/share/man/man1/tidy.1
+Uninstalling /opt/homebrew/Cellar/oniguruma/6.9.10... (15 files, 1.5MB)
+rm /opt/homebrew/bin/onig-config
+rm /opt/homebrew/include/oniggnu.h
+rm /opt/homebrew/include/oniguruma.h
+rm /opt/homebrew/lib/libonig.5.dylib
+rm /opt/homebrew/lib/libonig.a
+rm /opt/homebrew/lib/libonig.dylib
+rm /opt/homebrew/lib/pkgconfig/oniguruma.pc
+Uninstalling /opt/homebrew/Cellar/gd/2.3.3_6... (34 files, 1.4MB)
+rm /opt/homebrew/bin/annotate
+rm /opt/homebrew/bin/bdftogd
+rm /opt/homebrew/bin/gd2copypal
+rm /opt/homebrew/bin/gd2togif
+rm /opt/homebrew/bin/gd2topng
+rm /opt/homebrew/bin/gdcmpgif
+rm /opt/homebrew/bin/gdparttopng
+rm /opt/homebrew/bin/gdtopng
+rm /opt/homebrew/bin/giftogd2
+rm /opt/homebrew/bin/pngtogd
+rm /opt/homebrew/bin/pngtogd2
+rm /opt/homebrew/bin/webpng
+rm /opt/homebrew/include/gd.h
+rm /opt/homebrew/include/gd_color_map.h
+rm /opt/homebrew/include/gd_errors.h
+rm /opt/homebrew/include/gd_io.h
+rm /opt/homebrew/include/gdcache.h
+rm /opt/homebrew/include/gdfontg.h
+rm /opt/homebrew/include/gdfontl.h
+rm /opt/homebrew/include/gdfontmb.h
+rm /opt/homebrew/include/gdfonts.h
+rm /opt/homebrew/include/gdfontt.h
+rm /opt/homebrew/include/gdfx.h
+rm /opt/homebrew/include/gdpp.h
+rm /opt/homebrew/lib/libgd.3.dylib
+rm /opt/homebrew/lib/libgd.a
+rm /opt/homebrew/lib/libgd.dylib
+rm /opt/homebrew/lib/pkgconfig/gdlib.pc
+Uninstalling /opt/homebrew/Cellar/openldap/2.7.2... (339 files, 9MB)
+openldap 2.7.0 and 2.6.13 are still installed.
+To remove all versions, run:
+  brew uninstall --force openldap
+
+Uninstalling /opt/homebrew/Cellar/libpsl/0.23.3... (18 files, 286.4KB)
+rm /opt/homebrew/bin/psl
+rm /opt/homebrew/bin/psl-make-dafsa
+rm /opt/homebrew/include/libpsl.h
+rm /opt/homebrew/lib/libpsl.5.dylib
+rm /opt/homebrew/lib/libpsl.a
+rm /opt/homebrew/lib/libpsl.dylib
+rm /opt/homebrew/lib/pkgconfig/libpsl.pc
+rm /opt/homebrew/share/man/man1/psl-make-dafsa.1
+rm /opt/homebrew/share/man/man1/psl.1
+Warning: The following openldap configuration files have not been removed!
+If desired, remove them manually with `rm -rf`:
+  /opt/homebrew/etc/openldap
+  /opt/homebrew/etc/openldap/ldap.conf
+  /opt/homebrew/etc/openldap/ldap.conf.default
+  /opt/homebrew/etc/openldap/schema
+  /opt/homebrew/etc/openldap/schema/README
+  /opt/homebrew/etc/openldap/schema/README.default
+  /opt/homebrew/etc/openldap/schema/collective.ldif
+  /opt/homebrew/etc/openldap/schema/collective.ldif.default
+  /opt/homebrew/etc/openldap/schema/collective.schema
+  /opt/homebrew/etc/openldap/schema/collective.schema.default
+  /opt/homebrew/etc/openldap/schema/corba.ldif
+  /opt/homebrew/etc/openldap/schema/corba.ldif.default
+  /opt/homebrew/etc/openldap/schema/corba.schema
+  /opt/homebrew/etc/openldap/schema/corba.schema.default
+  /opt/homebrew/etc/openldap/schema/core.ldif
+  /opt/homebrew/etc/openldap/schema/core.ldif.default
+  /opt/homebrew/etc/openldap/schema/core.schema
+  /opt/homebrew/etc/openldap/schema/core.schema.default
+  /opt/homebrew/etc/openldap/schema/cosine.ldif
+  /opt/homebrew/etc/openldap/schema/cosine.ldif.default
+  /opt/homebrew/etc/openldap/schema/cosine.schema
+  /opt/homebrew/etc/openldap/schema/cosine.schema.default
+  /opt/homebrew/etc/openldap/schema/dsee.ldif
+  /opt/homebrew/etc/openldap/schema/dsee.ldif.default
+  /opt/homebrew/etc/openldap/schema/dsee.schema
+  /opt/homebrew/etc/openldap/schema/dsee.schema.default
+  /opt/homebrew/etc/openldap/schema/duaconf.ldif
+  /opt/homebrew/etc/openldap/schema/duaconf.ldif.default
+  /opt/homebrew/etc/openldap/schema/duaconf.schema
+  /opt/homebrew/etc/openldap/schema/duaconf.schema.default
+  /opt/homebrew/etc/openldap/schema/dyngroup.ldif
+  /opt/homebrew/etc/openldap/schema/dyngroup.ldif.default
+  /opt/homebrew/etc/openldap/schema/dyngroup.schema
+  /opt/homebrew/etc/openldap/schema/dyngroup.schema.default
+  /opt/homebrew/etc/openldap/schema/inetorgperson.ldif
+  /opt/homebrew/etc/openldap/schema/inetorgperson.ldif.default
+  /opt/homebrew/etc/openldap/schema/inetorgperson.schema
+  /opt/homebrew/etc/openldap/schema/inetorgperson.schema.default
+  /opt/homebrew/etc/openldap/schema/java.ldif
+  /opt/homebrew/etc/openldap/schema/java.ldif.default
+  /opt/homebrew/etc/openldap/schema/java.schema
+  /opt/homebrew/etc/openldap/schema/java.schema.default
+  /opt/homebrew/etc/openldap/schema/misc.ldif
+  /opt/homebrew/etc/openldap/schema/misc.ldif.default
+  /opt/homebrew/etc/openldap/schema/misc.schema
+  /opt/homebrew/etc/openldap/schema/misc.schema.default
+  /opt/homebrew/etc/openldap/schema/msuser.ldif
+  /opt/homebrew/etc/openldap/schema/msuser.ldif.default
+  /opt/homebrew/etc/openldap/schema/msuser.schema
+  /opt/homebrew/etc/openldap/schema/msuser.schema.default
+  /opt/homebrew/etc/openldap/schema/namedobject.ldif
+  /opt/homebrew/etc/openldap/schema/namedobject.ldif.default
+  /opt/homebrew/etc/openldap/schema/namedobject.schema
+  /opt/homebrew/etc/openldap/schema/namedobject.schema.default
+  /opt/homebrew/etc/openldap/schema/nis.ldif
+  /opt/homebrew/etc/openldap/schema/nis.ldif.default
+  /opt/homebrew/etc/openldap/schema/nis.schema
+  /opt/homebrew/etc/openldap/schema/nis.schema.default
+  /opt/homebrew/etc/openldap/schema/openldap.ldif
+  /opt/homebrew/etc/openldap/schema/openldap.ldif.default
+  /opt/homebrew/etc/openldap/schema/openldap.schema
+  /opt/homebrew/etc/openldap/schema/openldap.schema.default
+  /opt/homebrew/etc/openldap/schema/pmi.ldif
+  /opt/homebrew/etc/openldap/schema/pmi.ldif.default
+  /opt/homebrew/etc/openldap/schema/pmi.schema
+  /opt/homebrew/etc/openldap/schema/pmi.schema.default
+  /opt/homebrew/etc/openldap/slapd.conf
+  /opt/homebrew/etc/openldap/slapd.conf.default
+  /opt/homebrew/etc/openldap/slapd.conf.default.default
+  /opt/homebrew/etc/openldap/slapd.ldif
+  /opt/homebrew/etc/openldap/slapd.ldif.default
+  /opt/homebrew/etc/openldap/slapd.ldif.default.default

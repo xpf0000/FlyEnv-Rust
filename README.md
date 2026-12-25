@@ -12,7 +12,9 @@ FlyEnv 基础界面与 Nginx 模块的原生迁移验证。桌面 UI 使用 Nati
 
 ```sh
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
-rustup toolchain install stable --profile minimal --component clippy --component rustfmt --no-self-update
+export RUSTC="$HOME/.cargo/bin/rustc"
+rustup toolchain install 1.100.1 --profile minimal --component clippy --component rustfmt --no-self-update
+rustc --version
 curl -fsSLo /tmp/nsh-install.sh https://nsh.dev/install.sh
 NSH_VERSION=v0.8.1 sh /tmp/nsh-install.sh
 nsh check
@@ -22,7 +24,7 @@ FLYENV_PLUGIN_WORKER_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/flyenv-plugin-w
 
 调试时用 `FLYENV_PLUGIN_WORKER_BIN` 指向本地构建的插件进程，路径必须为绝对路径。修改进程代码后重新运行上面的 Cargo 构建命令。该变量仅在启用 Rust 调试断言时生效。发行应用从包内的 `Contents/Helpers/flyenv-plugin-worker` 启动专属进程。
 
-目录内的 rust-toolchain.toml 选用 rustup stable。PATH 中若有 MacPorts 等来源的旧 rustc，应把 rustup 放在前面。生成的 .nsh/ 包含类型声明与 runner workspace。仓库同时提交业务 Cargo.lock 与 .nsh/rust/Cargo.lock，以复用验证过的依赖版本。可在资源有限的机器上设置 CARGO_BUILD_JOBS=2，或用绝对路径 CARGO_TARGET_DIR 在同一 checkout 的构建之间复用缓存。无需配置全局 RUSTC_WRAPPER。
+目录内的 rust-toolchain.toml 固定使用 Rust 1.100.1，以匹配已验证的锁文件依赖和 Native Shell Rust crate 要求。PATH 中若有 MacPorts 等来源的 rustc，应把 rustup 放在前面。生成的 .nsh/ 包含类型声明与 runner workspace。仓库同时提交业务 Cargo.lock 与 .nsh/rust/Cargo.lock，以复用验证过的依赖版本。可在资源有限的机器上设置 CARGO_BUILD_JOBS=2，或用绝对路径 CARGO_TARGET_DIR 在同一 checkout 的构建之间复用缓存。无需配置全局 RUSTC_WRAPPER。
 
 ```sh
 nsh package --target macos -o dist

@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 
 manager = Path(sys.argv[0])
@@ -39,6 +40,7 @@ extension_tap = "shivammathur/extensions"
 extensions = base / "extensions-tap"
 core = "homebrew/core"
 rows = {}
+formula_test = (base / "formula-writes").is_file()
 for source, rack, stable, installed in [
     (core, "php", "8.5.12", ["8.4.1", "8.4.2"]),
     (tap, "php", "8.5.11", []),
@@ -46,6 +48,11 @@ for source, rack, stable, installed in [
     (tap, "php@8.4", "8.4.23", ["8.4.22"]),
 ]:
     name = source + "/" + rack
+    if formula_test and rack == "php@8.4":
+        installed = []
+        for keg in (base / "Cellar" / rack).glob("*/INSTALL_RECEIPT.json"):
+            if json.loads(keg.read_text())["source"]["tap"] == source:
+                installed.append(keg.parent.name)
     rows[name] = dict(name=rack, full_name=rack if source == core else name,
                       versions=dict(stable=stable), installed=[dict(version=v) for v in installed],
                       linked_keg=installed[-1] if installed else None, tap=source, dependencies=[],
@@ -124,7 +131,9 @@ elif args[0] == "info" and args[-2:] == ["--json", "--formula"]:
     assert active.exists() or all(arg.startswith(core + "/") for arg in args[1:-2])
     print(json.dumps([rows[name] for name in args[1:-2]]))
 elif args == ["info", "--json=v2", "--installed", "--formula"]:
-    installed = [rows[core + "/php"], rows[tap + "/php@8.4"]]
+    installed = [rows[core + "/php"]]
+    installed.extend(rows[name] for name in (core + "/php@8.4", tap + "/php@8.4")
+                     if rows[name]["installed"])
     installed.extend(rows[name] for name in extension_rows if rows[name]["installed"])
     print(json.dumps(dict(formulae=installed)))
 elif args[:3] == ["info", "--json=v2", "--formula"]:
@@ -135,6 +144,21 @@ elif args[:3] == ["outdated", "--json=v2", "--formula"]:
     sys.exit(1 if outdated else 0)
 elif args[0] in ("install", "upgrade", "cleanup") and args[-1] in extension_rows:
     change_extension(args[-1])
+elif formula_test and args[0] in ("install", "uninstall"):
+    action = args[0]
+    assert args == [action, "--formula", "--verbose", core + "/php@8.4"]
+    assert os.getenv("HOMEBREW_NO_AUTO_UPDATE") == "1"
+    change()
+    keg = base / "Cellar/php@8.4/8.4.23"
+    if action == "install":
+        keg.mkdir(parents=True)
+        (keg / "INSTALL_RECEIPT.json").write_text(json.dumps({"source": {"tap": core}}))
+        fpm = keg / "sbin/php-fpm"
+        fpm.parent.mkdir()
+        fpm.write_text("#!/bin/sh\nprintf 'PHP 8.4.23 (fpm-fcgi)\\n'\n")
+        fpm.chmod(0o700)
+    else:
+        shutil.rmtree(keg)
 elif args[0] in ("install", "uninstall"):
     change()
 else:

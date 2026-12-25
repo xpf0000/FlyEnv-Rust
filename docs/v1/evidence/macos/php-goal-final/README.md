@@ -106,6 +106,19 @@ sudo 用于一次性命令回执。外部 PID 文件、宿主登录启动和系�
 
 `cargo test --offline --locked -p flyenv-terminal --lib -q` 12 项通过。`cargo test --offline --locked -p flyenv-application --test php_create -q` 1 项通过。PHP 创建测试覆盖成功发布、取消抑制发布和关闭期间的发布竞态。Clippy 使用 Rust 1.100.1 对 `flyenv-terminal` 和 `flyenv-php` 检查通过。当前系统的仓库 stable 工具链报告 Rust 1.86.0，无法读取锁定依赖要求的最低 Rust 版本，因此测试和 Clippy 显式指向已安装的 1.100.1。
 
+## Rust 工具链选择
+
+仓库此前的 `rust-toolchain.toml` 选择 rustup 的 `stable`，本机 stable 为 Rust 1.86.0。系统 PATH 中的 `/opt/local/bin/rustc` 排在 rustup shim 之前，因此只调用 rustup 管理的 Cargo 仍会启动 1.86.0，并因锁定依赖最低版本而失败。现已把仓库工具链固定为 1.100.1，并在 README 的本地环境准备命令中把 `RUSTC` 指向 `$HOME/.cargo/bin/rustc`。CI Linux arm64 与 macOS job 同样安装固定版本及 clippy、rustfmt。
+
+在 macOS arm64 本机以 `PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH" RUSTC="$HOME/.cargo/bin/rustc"` 执行，`rustc --version` 返回 1.100.1。以下锁文件命令通过。
+
+| 命令 | 结果 |
+|---|---|
+| `cargo test --offline --locked -p flyenv-terminal --lib -q` | 12 项通过。 |
+| `cargo test --offline --locked -p flyenv-application --test php_create -q` | 1 项通过。 |
+| `cargo test --offline --locked -p flyenv-application --test php_packages -q` | 1 项通过，包含 PHP 来源切换、Homebrew 冲突阻断和真实受控 PTY 的 fixtures。 |
+| `cargo clippy --offline --locked -p flyenv-terminal -p flyenv-php --lib --tests --no-deps -- -D warnings` | 通过。 |
+
 ## PHP 与 PHP-FPM 侧栏图标
 
 macOS arm64，2×，代码起点 69710320。原版 `python3 -B tests/parity/original-renderer/php-service-probe.py --sidebar --screenshots-dir REF` 在隔离 Electron 的真实滚动容器挂载原版两个 aside.vue，使用停止夹具。原版展开槽 38pt，图框 30pt，四周内边距 4pt，折叠槽 45pt。迁移前 [AppKit 服务窗](php-service.png) 的展开图标在 2× 下只有 36×36，椭圆被裁切。
@@ -135,3 +148,11 @@ macOS arm64，2×，代码起点 69710320。原版 `python3 -B tests/parity/orig
 [terminal-running](terminal-running.png) SHA-256 `e8e9ed2f6f16a98a3e5de4f55e8e9121f5d29b22afb8b86691dcf38ec85392b3`
 
 [terminal-stopped](terminal-stopped.png) SHA-256 `ac35f000d594e5898f8754fc4e7b12f19f60907248d02abe338f69602826ac8a`
+
+## Homebrew PHP 公式真实安装与清理
+
+2026-12-25 macOS arm64，用户批准信任单个配方后运行 `/opt/homebrew/bin/brew trust --formula shivammathur/php/php-zts`，Homebrew 返回 `Trusted formula: shivammathur/php/php-zts`。随后通过正式 PHP → 版本 → Homebrew 行执行 `/opt/homebrew/bin/brew install --formula --verbose homebrew/core/php@8.4`。Homebrew 在内嵌终端列出当前依赖计划，用户确认后完成 PHP 8.4.29 bottle 安装，正式 PHP CLI `-n -v` 返回 PHP 8.4.29，应用终端显示 `Exited (0)`。本次授权包含 libnghttp3、libngtcp2、curl、jpeg-turbo、libpq、net-snmp、openldap、pcre2 八项升级计划。
+
+安装后的版本行刷新没有在 NSH 的单步超时内出现，测试仍通过 Homebrew CLI 清理器执行 `brew uninstall --formula --verbose homebrew/core/php@8.4`，清理日志为 `php-homebrew-cleanup.log`。最终 `/opt/homebrew/bin/brew list --formula` 不含 `php@8.4`，`/opt/homebrew/opt/php@8.4` 不存在。测试备份并恢复 `/opt/homebrew/etc/php/8.4` 和 `/opt/homebrew/share/pear@8.4`。`/opt/homebrew/lib/php/pecl` 的文件内容、权限和所有权保持，`/opt/homebrew/var/log/php-fpm.log` 仍为空。完整回执保存在 `php-homebrew-write-result.json`。
+
+这证明了正式 PHP Homebrew 安装命令的系统包写入、PHP 8.4.29 版本回读和清理路径。版本行自动刷新与 UI 内确认卸载仍需单独补验，当前不把它们记为通过。

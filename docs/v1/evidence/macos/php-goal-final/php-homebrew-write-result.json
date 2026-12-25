@@ -1,0 +1,10 @@
+{
+  "formula": "php@8.4",
+  "version": "8.4.29",
+  "install": "PASSED",
+  "uninstall": "PASSED",
+  "existing_external_paths_preserved": [
+    "/opt/homebrew/etc/php/8.4",
+    "/opt/homebrew/share/pear@8.4"
+  ]
+}
