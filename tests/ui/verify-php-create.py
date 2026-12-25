@@ -15,9 +15,18 @@ ui = runpy.run_path(str(Path(__file__).with_name("verify-ruby-perl.py")))
 wait, press, field, label = (ui[k] for k in ("wait", "press", "field", "label"))
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--fpm", type=Path, required=True)
-parser.add_argument("--phar", type=Path, required=True, help="Signed Composer 2.8.7")
+parser.add_argument("--phar", type=Path, required=True, help="Official Composer 2.8.7, or 2.9.5 for --online")
 parser.add_argument("--screenshots-dir", type=Path, required=True)
+parser.add_argument("--online", action="store_true",
+                    help="Create a real Laravel project and open its Site editor")
+parser.add_argument("--path-php", type=Path, help="A distinct PHP CLI to put on the isolated PATH")
+parser.add_argument("--system-php", action="store_true", help="Use the isolated PHP on PATH")
+parser.add_argument("--system-composer", action="store_true", help="Use an isolated Composer copy on PATH")
 args = parser.parse_args()
+if not args.online and (args.system_php or args.system_composer):
+    parser.error("System runtime options require --online")
+if args.online and not args.path_php:
+    parser.error("--online requires --path-php from a different installation")
 out = args.screenshots_dir.resolve()
 out.mkdir(parents=True, exist_ok=True)
 
@@ -32,14 +41,26 @@ def choose(key, text):
             + f'await app.waitUntil(()=>app.value("id:{box}")==={json.dumps(text)})\n')
 
 
-with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as tmp:
+prefix = "flyenv-php-project-picker-" if args.online else "flyenv-php-create-app-"
+with tempfile.TemporaryDirectory(dir="/tmp", prefix=prefix) as tmp:
     base = Path(tmp).resolve()
     home, env = ui["sandbox"](base, dict(module="php", brew=[]))
     visible = home / "module-visibility.json"
     prefs = json.loads(visible.read_text())
     prefs["showItem"].update(hosts=True)
     visible.write_text(json.dumps(prefs))
-    env.update(PHPRC="/dev/null", PHP_INI_SCAN_DIR="", COMPOSER_DISABLE_NETWORK="1")
+    env.update(PHPRC="/dev/null", PHP_INI_SCAN_DIR="")
+    if args.online:
+        for key in tuple(env):
+            if key == "DATABASE_URL" or key.startswith(
+                ("COMPOSER_", "APP_", "DB_", "CACHE_", "SESSION_", "QUEUE_", "REDIS_")
+            ):
+                del env[key]
+        env.update(CFFIXED_USER_HOME=env["HOME"], COMPOSER_HOME=str(base / "composer-home"),
+                   COMPOSER_CACHE_DIR=str(base / "cache"), COMPOSER_NO_INTERACTION="1",
+                   APP_ENV="local", DB_CONNECTION="sqlite")
+    else:
+        env["COMPOSER_DISABLE_NETWORK"] = "1"
     src = args.fpm.resolve(strict=True)
     v = subprocess.check_output([src, "-n", "-v"], env=env, text=True).split()[1]
     legacy = base / "legacy/app"
@@ -48,13 +69,97 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as
         target = php / entry
         target.parent.mkdir(parents=True)
         subprocess.run(["/bin/cp", "-c", src.parent.parent / entry, target], check=True)
-    assert hashlib.sha256(args.phar.read_bytes()).hexdigest() == "2528507840901565fe6cecd19c7e9f8983b8d91b5eb4bab1599b14254401e675"
-    phar = legacy / "composer-2.8.7/composer"
+    version, digest = (
+        ("2.9.5", "c86ce603fe836bf0861a38c93ac566c8f1e69ac44b2445d9b7a6a17ea2e9972a") if args.online
+        else ("2.8.7", "2528507840901565fe6cecd19c7e9f8983b8d91b5eb4bab1599b14254401e675")
+    )
+    assert hashlib.sha256(args.phar.read_bytes()).hexdigest() == digest
+    phar = legacy / f"composer-{version}/composer"
     phar.parent.mkdir()
     shutil.copyfile(args.phar, phar)
     phar.chmod(0o700)
     env["PATH"] = f"{php / 'sbin'}:{phar.parent}:{env['PATH']}"
     search = "php-create-search"
+    if args.online:
+        path_php = base / "system-php/php"
+        path_php.parent.mkdir()
+        subprocess.run(["/bin/cp", "-c", args.path_php.resolve(strict=True), path_php], check=True)
+        path_php_version = subprocess.check_output([path_php, "-n", "-v"], env=env, text=True).split()[1]
+        assert path_php_version != v, "Use different PHP versions to verify interpreter selection"
+        system_composer = base / "system-composer/composer"
+        system_composer.parent.mkdir()
+        shutil.copyfile(phar, system_composer)
+        system_composer.chmod(0o700)
+        env["PATH"] = f"{path_php.parent}:{system_composer.parent}:{env['PATH']}"
+        trace = base / "composer-invocations.jsonl"
+        prepend = base / "record-composer.php"
+        prepend.write_text('''<?php
+if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
+    file_put_contents(getenv('FLYENV_TEST_COMPOSER_TRACE'),
+        json_encode([PHP_BINARY, $argv[0], $argv[1], hash_file('sha256', $argv[0])]) . PHP_EOL,
+        FILE_APPEND | LOCK_EX);
+}
+''')
+        scan = base / "php-ini"
+        scan.mkdir()
+        (scan / "trace.ini").write_text(f'auto_prepend_file="{prepend}"\n')
+        env.update(PHP_INI_SCAN_DIR=str(scan), FLYENV_TEST_COMPOSER_TRACE=str(trace))
+        here = Path(__file__).resolve().parent
+        panel = runpy.run_path(str(here / "verify-tools-json.py"))
+        helper = base / "drive-panel"
+        subprocess.run(["/usr/bin/swiftc", here / "packaged-application.swift", "-o", helper],
+                       check=True, timeout=120)
+        project = base / "FlyEnv-Positive-PHP Project"
+        project.mkdir()
+        with live_window("App.tsx", home, env=env, background=False, startup_timeout=900) as steps:
+            steps(press("nav-php") + wait("php-tabs") + press("tab-create")
+                  + press("php-create-card-Laravel") + wait("php-create-choose"))
+            php_choice = "" if args.system_php else choose("php", f"{v}-{php / 'bin/php'}")
+            composer_choice = "" if args.system_composer else choose("composer", f"{version}-{phar}")
+            steps(php_choice + composer_choice + choose("version", "laravel 12") + press("php-create-choose"))
+            subprocess.run([helper, panel["host_pid"](), panel["HOST"], "choose-private-folder", project],
+                           check=True, timeout=45)
+            steps(f'await app.waitUntil(()=>app.texts().includes({json.dumps(str(project))}))\n'
+                  + shot("online-form") + press("php-create-confirm"))
+            started = ('await app.waitUntil(()=>app.count("id:php-create-dismiss-error") > 0'
+                       ' || app.texts().includes("Create Host"),{timeout:80000})\n')
+            steps(started + shot("online-result")
+                  + 'expect(app.count("id:php-create-dismiss-error")).toBe(0)\n' + label("Create Host"))
+            invocations = [json.loads(row) for row in trace.read_text().splitlines()]
+            assert [entry[2] for entry in invocations] == ["self-update", "create-project"], invocations
+            assert invocations[0][3] == digest, invocations
+            expected_php = path_php if args.system_php else php / "bin/php"
+            for binary, composer_file, _, _ in invocations:
+                assert Path(binary).resolve() == expected_php, invocations
+                if args.system_composer:
+                    assert Path(composer_file).resolve() == system_composer, invocations
+                else:
+                    assert Path(composer_file).name == "composer.phar" and Path(composer_file) != phar, invocations
+            assert invocations[0][1] == invocations[1][1], invocations
+            assert (project / "public/index.php").is_file()
+            assert (project / "vendor/autoload.php").is_file()
+            assert (project / "composer.lock").is_file()
+            assert not (project / "flyenv-create-project").exists()
+            manifest = json.loads((project / "composer.json").read_text())
+            assert manifest["name"] == "laravel/laravel"
+            artisan = subprocess.run([expected_php, "-n", "artisan", "--version"],
+                                     cwd=project, env=env, check=True, capture_output=True, text=True)
+            assert artisan.stdout.startswith("Laravel Framework 12."), artisan.stdout
+            assert hashlib.sha256(phar.read_bytes()).hexdigest() == digest
+            steps(press("php-create-confirm") + wait("site-root")
+                  + f'expect(app.value("id:site-root")).toBe({json.dumps(str(project / "public"))})\n'
+                  + wait("site-rewrite")
+                  + 'expect(app.texts().some(x=>x.includes("$is_args$query_string"))).toBe(true)\n'
+                  + shot("online-site"))
+            for store in (home / "php/projects.json", home / "hosts/host.json"):
+                assert not store.exists() or not json.loads(store.read_text())
+            (out / "composer-invocations.jsonl").write_text(trace.read_text())
+            php_source = "PATH" if args.system_php else "selected"
+            composer_source = "PATH" if args.system_composer else "selected"
+            php_version = path_php_version if args.system_php else v
+            print(f"AppKit {php_source} PHP {php_version}, {composer_source} Composer {version} (before self-update), "
+                  f"{artisan.stdout.strip()}, Site draft passed")
+        raise SystemExit(0)
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(press("nav-php") + wait("php-tabs") + press("tab-create") + wait(search) + shot("app-gallery")
               + field(search, "laravel 12") + wait("php-create-suggestion-Laravel")
@@ -63,7 +168,8 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as
         steps(choose("php", f"{v}-{php / 'bin/php'}") + choose("composer", "2.8.7-" + str(phar))
               + choose("version", "laravel 12") + shot("app-selected")
               + 'expect(app.enabled("id:php-create-confirm")).toBe(false)\n' + press("php-create-close"))
-        steps(press("nav-hosts") + label("No sites") + press("site-more")
+        steps('await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n'
+              + press("nav-hosts") + label("No sites") + press("site-more")
               + wait("site-create-project") + 'await app.hover("id:site-create-project")\nawait app.wait(720)\n'
               + shot("app-more") + press("site-create-project") + wait("site-new-project") + wait(search)
               + 'expect(app.value("id:php-create-search")).toBe("Laravel")\n'
@@ -87,10 +193,14 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-create-app-") as
     with live_window("tests/ui/PhpCreateHostProbe.tsx", home, env=env, startup_timeout=900) as steps:
         def open_editor(from_site=False):
             source = wait("site-new-project") if from_site else ""
+            runtime = json.dumps(f"{v} · {php / 'sbin/php-fpm'}")
             steps(press("done") + source + label("Create Host") + press("php-create-confirm") + wait("site-root")
                   + 'expect(app.count("id:site-new-project")).toBe(0)\n'
                   + f'expect(app.value("id:site-root")).toBe({json.dumps(str(project / "public"))})\n'
-                  + wait("site-rewrite") + label(f"{v} · {php / 'sbin/php-fpm'}")
+                  + wait("site-rewrite") + wait("site-runtime")
+                  + f'if (!app.texts().includes({runtime})) {{ await app.press("id:site-runtime"); '
+                  + f'await app.press("text:" + {runtime}) }}\n'
+                  + label(f"{v} · {php / 'sbin/php-fpm'}")
                   + 'expect(app.layout("id:site-runtime").width).toBeGreaterThan(400)\n'
                   + 'expect(app.texts().some(x=>x.includes("$is_args$query_string"))).toBe(true)\n')
 

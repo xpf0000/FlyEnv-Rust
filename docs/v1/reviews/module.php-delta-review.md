@@ -50,3 +50,11 @@
 独立 reviewer `/root/php_pid_pre` 复审准入范围为 macOS 的 PHP 普通受管服务、项目内 PID 文件、同组进程。按初审意见增加运行中编辑预检，排除项目环境、脚本、解释器、配置、日志及同一文件的别名。按后审意见在十秒截止时再读一次，增加旧文件原位恢复、恢复冲突保留新内容与报告旧备份路径。后台启动脚本退出后由监管进程继续等待。macOS 复现组内只余僵尸时 EPERM，改为宿主在组长存活期间清理，宿主退出由管道观察进程兜底。独立复核批准上述增量。
 
 原版按登记进程树发 TERM、INT 并逐个确认退出。Rust 复用私有进程组，TERM 后两秒清理整组。外部 PID 仅用作就绪和存活判断。保留进程归属和文件保护，拒绝活动外组、非数字旧内容、项目外路径和链接。相对路径跟随项目 cwd。Terminal、脱组服务、空旧文件及启动错误的 stderr 呈现仍有差异。宿主暂停超过三秒时观察进程可能先清组，EPERM 仍待覆盖。派生进程创建失败或停服本身失败时，析构恢复冲突的提示也待补验。
+
+## PHP 新建项目在线补审
+
+独立 reviewer `/root/php_pid_pre` 确认正式向导与 AppKit 原生目录、实际 Composer 创建、站点草稿和未自动登记的成功路径。按补审意见，临时配置清理常见 Laravel 外部连接覆盖项，另用不同 PHP 版本与 PATH 下的 Composer 副本，追踪两条命令的解释器、程序路径和自更新前摘要。四组合逐一有成功退出，间歇 EPERM 和应用内代理保留开放。[实测](../evidence/macos/php-goal-final/README.md#php-新建项目在线运行时矩阵)
+
+## PHPJ4 Terminal 前审
+
+独立 reviewer `/root/php_pid_pre` 对照固定原版 fork/module/LanguageProject、MacTerminal、ServiceProcessIdentity 与停止分支。Terminal 无 PID 文件时只有派发回执。配置后清旧文件，立即读并以 500 ms 间隔再读至十秒，记录 PID 的启动时间和关联进程。停止按应用权限发信号，root 拒绝时需保留运行登记。Rust 普通服务依赖受管组与子进程，Terminal 由系统应用创建独立会话。需要验证本次派发来源和服务进程的关联，覆盖超时、替换及拒绝信号，单次 UID 回执只支持派发结论。

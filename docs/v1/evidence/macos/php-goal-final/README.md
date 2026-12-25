@@ -84,3 +84,18 @@ sudo 用于一次性命令回执。外部 PID 文件、宿主登录启动和系�
 - `cargo test --locked --offline -p flyenv-platform -p flyenv-core -p flyenv-php -p flyenv-nginx --lib --quiet` 合计 179 通过，4 跳过。项目 Terminal 和 Node 项目集成共 10 通过。四包 Clippy --lib --no-deps、修改文件 rustfmt、架构 runtime/self-test、wire 自检均通过。默认 rustc 1.86 低于依赖要求，wire 切换至 本轮 Rust 工具链后匹配 82 个类型与 613 个模块方法。ohmyrust audit 首次指出 PID 文件 expect 与上轮 Nginx PHP 模板 unwrap，改用显式分支后 0 错误，219 警告。
 - 目标计划列出 20 类和 10 项探针。目标自检仍缺 `docs/v1/acceptance/module.php.json`，默认检查首项为既有 Caddy 消费者后审过期。
 - `python3 -B tests/ui/verify-php-projects.py --pid-file --fpm FPM_A FPM_B --screenshots-dir /tmp/flyenv-php-pid-appkit` 退出 0。正式项目编辑器保存绝对路径，侧栏启动后文件、HTTP、lsof 同为 28699。进入 PHP-FPM 再返回仍为同一 PID。停服重开后 8.4.23 为 28917，快编到 8.3.32 后同端口 51684 对应 28999。中途一次重编遇到监督器闭包签名错误，修正后从新目录完整重测。首次窗口验证发生于后台子进程修正前。
+
+## PHP 新建项目在线运行时矩阵
+
+2026-12-25，macOS arm64，增量起点 7cefcaa7。正式 App.tsx 的 PHP → New Project → Laravel 12。运行 `python3 -B tests/ui/verify-php-create.py --online --fpm FPM_A --path-php CLI_B --phar COMPOSER --screenshots-dir OUTPUT`，依次用默认参数、`--system-php`、`--system-composer`、两开关同时开启。每次独立目录，PATH 只前置隔离副本。自更新前的 Composer 2.9.5 官方 PHAR SHA-256 为 `c86ce603fe836bf0861a38c93ac566c8f1e69ac44b2445d9b7a6a17ea2e9972a`。HOME、Composer 缓存、SQLite 数据库、原生面板选择的含空格目录均在临时根。保留网络代理环境，本项未操作应用代理设置。
+
+| PHP | Composer | 实测结果 |
+| --- | --- | --- |
+| 指定 8.4.23 | 指定副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
+| PATH 8.3.32 | 指定副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
+| 指定 8.4.23 | PATH 副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
+| PATH 8.3.32 | PATH 副本 | 首次带摘要的矩阵自更新时报 EPERM。原参数单项复跑退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
+
+用临时 PHP ini 记录实际 PHP_BINARY、命令、PHAR 路径和摘要。每组依次为 self-update、create-project，两个阶段使用同一解释器与文件，第二阶段摘要为 `564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de`。指定安装的原件摘要保持。发布后检查 public/index.php、vendor/autoload.php、composer.lock、laravel/laravel、暂存目录移除和 artisan 版本。Create Host 进入 public 根及 Laravel rewrite，项目和站点登记无新增。见[选择](online-form.png)、[真实终端](online-result.png)、[站点草稿](online-site.png)。
+
+首次增加 PHP 追踪时也遇到一次 EPERM。另一组四组合均通过，增加摘要后前三组通过，第四组失败后单独通过。短期加入 PTY 诊断行并在最后一次单项前移除，未捕获明确来源。两次错误保留为待定位的间歇故障。界面等待改为明确布尔判断，错误截图在断言前保存。离线 Composer 2.8.7 回归先遇站点行在滚动区外，随后遇宿主已安装的较高 PHP 抢占站点默认值。补齐回滚侧栏和手动选定临时 PHP 后完整退出 0，覆盖两个入口、取消、重开、站点保存及静态确认。本次手选仅证明选定运行时的保存，宿主多版本下的默认值另验。
