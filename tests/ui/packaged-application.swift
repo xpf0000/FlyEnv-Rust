@@ -98,6 +98,9 @@ let phpInstallFinder = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-
     && CommandLine.arguments[3] == "watch-finder-installation"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
         .deletingLastPathComponent(), prefix: "flyenv-php-invalid-")
+let phpClassicTray = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && CommandLine.arguments[3] == "choose-classic-tray-command"
+    && CommandLine.arguments[4] == "PHP"
 let llamaPicker = ["choose-private-folder", "import-private-config"].contains(CommandLine.arguments[3])
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -222,7 +225,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || phpClassicTray || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -956,7 +959,7 @@ func flyEnvStatusItem() -> AXUIElement? {
 }
 
 func chooseClassicTrayCommand() -> Int32 {
-    guard ["Show Main Window", "显示主界面", "Redis", "Release Redis Archive Group"].contains(identifier),
+    guard phpClassicTray || ["Show Main Window", "显示主界面", "Redis", "Release Redis Archive Group"].contains(identifier),
           !hasVisibleMainWindow() else { return 6 }
     guard let item = flyEnvStatusItem() else {
         fputs("FlyEnv's status item was absent from the private app's AX extras menu bar.\n", stderr)

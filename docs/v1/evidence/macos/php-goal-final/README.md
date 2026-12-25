@@ -36,7 +36,7 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 | `python3 -B scripts/check-wire.py --write --self-test` | 通过。保持现有 `groupProjects {}` 兼容，生成 PHP 新消费者的可选请求及回执字段。 |
 | `python3 -B tests/ui/verify-php-terminal-sudo.py --sidebar` | 首次实窗点击后等待 UID 超时。第二次加观测，正式窗口显示“已从终端执行，无法获取执行结果”，UID 文件仍未出现。两次退出 1。该证据确认侧栏派发回执，实际提权留待有交互时复测。 |
 
-两种托盘 PHP 项共用模块开关，实机的带 sudo 组合要分别记录。未完成项和后续入口见 [PHP 目标记录](../../../modules/module.php.md)。
+两种托盘 PHP 项共用模块开关，实机补验见下文。[PHP 目标记录](../../../modules/module.php.md)
 
 ## PHP-FPM 通用 Nginx include 实测
 
@@ -62,3 +62,16 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 以 `00a1dbe7` 为代码起点，`python3 -B tests/ui/verify-php-invalid-installation.py` 在 macOS 15.0.1 arm64 正式开发宿主退出 0。隔离的 `php-fpm` 测试程序实际执行版本探测并以 9 退出。失败行保留目录按钮，无启动及详情入口。点击后受限的 Finder 观察器确认打开目标目录并关闭新窗口。临时程序从原路径移除后，再次点击得到要求刷新列表的错误。此项使用真实 AppKit、Finder 和探测失败夹具。签名产物及其他 Finder 文件入口未在该项覆盖。
 
 独立复核指出 PHP 服务页对所有安装都隐藏启动控件。补测切换到 PHP-FPM 页，确认同一失效行的 Unrecognized 控件可见且禁用，重跑退出 0。
+
+## PHP 经典托盘与 Terminal sudo
+
+增量起点 `1027a48e`，macOS 15.0.1 arm64，NSH 开发宿主。使用隔离 PHP 项目和应用数据，每种入口新建一份项目夹具。
+
+| 命令 | 结果 |
+| --- | --- |
+| `python3 -B tests/ui/verify-php-classic-tray.py --php PHP_CLI` | 退出 0。主窗隐藏时两次从经典菜单点 PHP，真实 CLI 8.3.32 在临时目录监听回环 HTTP。响应回读程序、工作目录和 PID，并与监听者匹配。第二次点击释放同一 PID 与端口，宿主保持运行。 |
+| `python3 -B tests/ui/verify-php-terminal-sudo.py --sidebar` | 退出 0。正式侧栏显示派发回执，Terminal 写出 `0`，文件属主 UID 为 0。前两次仅有派发回执，本次补齐系统效果。 |
+| `python3 -B tests/ui/verify-php-terminal-sudo.py --tray classic` | 退出 0。主窗隐藏后点真实经典托盘 PHP 项，Terminal 写出 `0`，文件属主 UID 为 0。 |
+| `python3 -B tests/ui/verify-php-terminal-sudo.py --tray modern` | 退出 0。主窗隐藏后点真实现代托盘 PHP 项，Terminal 写出 `0`，文件属主 UID 为 0。 |
+
+sudo 用于一次性命令回执。外部 PID 文件、宿主登录启动和系统包写入保留为独立断言。

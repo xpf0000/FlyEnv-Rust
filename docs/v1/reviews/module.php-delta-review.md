@@ -34,3 +34,7 @@
 ## PHP 失效安装行补审
 
 `/root/php_nginx_pre` 对照原版 PHP/List.vue 的路径点击与 Rust 的扫描记录、规范化路径及 Finder 入口。目录验收通过。按审查意见在 PHP-FPM 页独立验证失效行的禁用操作，补测通过。[实测](../evidence/macos/php-goal-final/README.md#php-失效安装行)
+
+## PHP 托盘和侧栏补审
+
+`/root/php_nginx_pre` 核对两个托盘入口与 PHP 开关、真实 HTTP 进程身份及退出回收。侧栏与两种托盘分别触发隔离项目的 Terminal 派发，回执内容和文件属主共同证明实际 UID。两种托盘在隐藏主窗口后操作，原宿主仍在。此次审查通过普通单项目经典托盘启停与三个入口的一次性 sudo 命令。[实测](../evidence/macos/php-goal-final/README.md#php-经典托盘与-terminal-sudo)
