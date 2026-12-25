@@ -233,7 +233,22 @@ impl PhpModule {
                 return Err(e);
             }
         }
-        owner.status()
+        let status = owner.status()?;
+        #[cfg(target_os = "macos")]
+        if status.state == Phase::Running
+            && let Some(publish) = &self.publish_nginx_include
+        {
+            publish(&p.socket).map_err(|error| {
+                Error::new(
+                    error.code,
+                    format!(
+                        "PHP-FPM started, but the Nginx PHP include could not be updated: {}",
+                        error.message
+                    ),
+                )
+            })?;
+        }
+        Ok(status)
     }
 }
 impl CheckProvider for PhpModule {

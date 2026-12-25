@@ -36,3 +36,9 @@ python3 tests/parity/verify-original-php-fpm.py \
 - Rust 起点沿用 `OwnedProcess`、程序指纹、私有配置修订和 0700 socket 目录。保存产生的重启受实例代次约束。实测仍需区分文件写入、进程归属、服务就绪和下游请求成功，覆盖无效配置、失效修订、迟到停止、恶意或陈旧 PID/socket 及同系列冲突。原版启动成功后还刷新 Nginx 的通用 `common/conf/enable-php.conf`。Rust 受管站点解析当前安装的私有 socket，手写站点对旧公共模板或 socket 的依赖仍是可观察差异，保持保护并单列依据与验证。
 
 PARITY {"target":"module.php","behavior":"php.fpm-owner","platform":"macos","reviewer":"/root/php_pre","categories":["CACHE","CONFIG","DATA","DEPENDENCY","FAILURE","FILESYSTEM","LIFECYCLE","PERFORMANCE","PERMISSION","PLATFORM","PROCESS","UI","WORKFLOW"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/fork/module/Php/index.ts","expected":"共享安装表按真实 FPM 文件探测并保留版本及 CLI 配对，所点安装使用对应私有 ini 和版本 pool 前台运行，按实例身份停止，原版成功启动后刷新 Nginx 通用 PHP 配置","scope":"macOS PHP 服务行及所点配置日志，PHP-FPM 共用发现和进程归属，直接 FastCGI 站点绑定与 Nginx 通用模板副作用，及 PHP 项目进程隔离","forward":"php.fpm-owner.forward","reverse":"php.fpm-owner.reverse","start":"e022165d4d9f7b7a7f7141b7c4220cb66206e7ff","dirty":{}}
+
+### 通用 include 发布方案
+
+`/root/php_nginx_pre` 对照固定原版与增量起点 `642c69919ef5e3b4036f4aef0141deb8dc8ed653`。原版在 FPM 就绪后等待模板写入，再返回启动结果。写入失败会上报，已启动的进程继续存在。原版 Nginx 正式站点改用专用文件，通用文件供手写配置使用。启动操作不重载 Nginx，停止不移除文件。
+
+PHP 保有实例锁并在就绪后通过应用组合调用 Nginx 配置所有者。Nginx 只发布其受管目录内的通用文件，使用该安装的私有 socket。缺失时无覆盖地创建；原版或新模板的完整生成内容方可替换。已有编辑保留，路径归属冲突使发布返回错误，已就绪的 PHP 继续由原实例管理。不改动已有站点、版本专用配置、系统文件和 Nginx 进程。验证两版 HTTP、重启重选、老模板替换、拒绝外链和普通自定义文件保留，以及启动和发布失败各自的效果。

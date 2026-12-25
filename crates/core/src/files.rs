@@ -304,9 +304,15 @@ pub fn read_config(path: &Path, root: &Path) -> Result<ConfigFile> {
     Ok(ConfigFile {
         path: path.to_owned(),
         text,
-        revision: digest(&bytes),
+        revision: config_revision(&bytes),
     })
 }
+
+/// The revision of the exact on-disk bytes, including any encoding marker.
+pub fn config_revision(bytes: &[u8]) -> String {
+    digest(bytes)
+}
+
 pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Result<ConfigFile> {
     save_checked_config(path, root, text, revision, checked_file, || Ok(()), false)
 }

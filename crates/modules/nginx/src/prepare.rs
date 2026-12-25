@@ -2,6 +2,7 @@
 //! the file. Ambiguous syntax stays with nginx's own parser.
 use super::*;
 use flyenv_core::files;
+use std::{io::Read, os::unix::fs::OpenOptionsExt};
 
 const TEMPS: [&str; 5] = ["client_body", "proxy", "fastcgi", "uwsgi", "scgi"];
 
@@ -290,7 +291,123 @@ fn restore_finds_only_direct_site_includes() {
     }
 }
 
+const PHP_INCLUDE: &str = include_str!("macos/enable-php.conf");
+const PRE_PATHINFO_PHP_INCLUDE: &str = include_str!("macos/enable-php-before-pathinfo.conf");
+const LEGACY_PHP_SOCKET: &str = "/tmp/phpwebstudy-php-cgi-##VERSION##.sock";
+
+fn private_php_socket(path: &str) -> bool {
+    let Some((directory, file)) = path
+        .strip_prefix("/tmp/flyenv-fpm-")
+        .or_else(|| path.strip_prefix("/private/tmp/flyenv-fpm-"))
+        .and_then(|path| path.split_once('/'))
+    else {
+        return false;
+    };
+    directory.len() == 6
+        && directory.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && file.strip_suffix(".sock").is_some_and(|stem| {
+            stem.len() == 16 && stem.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
+}
+
+fn generated_php_include(text: &str, template: &str) -> bool {
+    let (prefix, suffix) = template.split_once(LEGACY_PHP_SOCKET).unwrap();
+    text.strip_prefix(prefix)
+        .and_then(|text| text.strip_suffix(suffix))
+        .is_some_and(|endpoint| {
+            private_php_socket(endpoint)
+                || endpoint
+                    .strip_prefix("/tmp/phpwebstudy-php-cgi-")
+                    .and_then(|path| path.strip_suffix(".sock"))
+                    .is_some_and(|minor| {
+                        !minor.is_empty() && minor.bytes().all(|byte| byte.is_ascii_digit())
+                    })
+        })
+}
+
+fn php_endpoint(socket: &Path) -> Result<&str> {
+    socket
+        .to_str()
+        .filter(|path| private_php_socket(path))
+        .ok_or_else(|| Error::new("ownership", "Unknown PHP-FPM socket path"))
+}
+
+fn publish_php_include_at(dir: &Path, endpoint: &str) -> Result<()> {
+    if dir.canonicalize()? != dir {
+        return Err(Error::new("ownership", dir.display()));
+    }
+    let target = dir.join("enable-php.conf");
+    match target.symlink_metadata() {
+        Ok(info) => {
+            files::checked_private_file(&target, dir)?;
+            let file = File::options()
+                .read(true)
+                .custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK)
+                .open(&target)?;
+            let identity = files::file_id(&info)?;
+            if files::file_id(&file.metadata()?)? != identity {
+                return Err(Error::new("conflict", "PHP include was replaced"));
+            }
+            let mut bytes = Vec::new();
+            // Leave files larger than either shipped template unexamined.
+            let limit = PHP_INCLUDE.len() + 128;
+            file.take(limit as u64).read_to_end(&mut bytes)?;
+            if bytes.len() == limit {
+                return Ok(());
+            }
+            let Ok(previous) = std::str::from_utf8(&bytes) else {
+                return Ok(());
+            };
+            let Some(template) = [PHP_INCLUDE, PRE_PATHINFO_PHP_INCLUDE]
+                .into_iter()
+                .find(|template| generated_php_include(previous, template))
+            else {
+                return Ok(());
+            };
+            let text = template.replace(LEGACY_PHP_SOCKET, endpoint);
+            crate::files::install_php_support(dir)?;
+            if previous != text {
+                let revision = files::config_revision(&bytes);
+                files::save_private_config_bound(&target, dir, &text, &revision, &identity)?;
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            crate::files::install_php_support(dir)?;
+            let mut file = tempfile::NamedTempFile::new_in(dir)?;
+            let text = PHP_INCLUDE.replace(LEGACY_PHP_SOCKET, endpoint);
+            file.write_all(text.as_bytes())?;
+            file.as_file().sync_all()?;
+            if dir.canonicalize()? != dir {
+                return Err(Error::new("ownership", dir.display()));
+            }
+            file.persist_noclobber(target)
+                .map_err(|error| error.error)?;
+        }
+        Err(error) => return Err(error.into()),
+    }
+    Ok(())
+}
+
 impl NginxModule {
+    /// Publish the generic include after PHP-FPM reports its owned pool ready.
+    pub fn publish_php_include(&self, socket: &Path) -> Result<()> {
+        let _write = lock(&self.file_write)?;
+        publish_php_include_at(&self.prefix().join("conf"), php_endpoint(socket)?)
+    }
+
+    /// Use the same managed prefix without activating the Nginx module.
+    pub fn publish_php_include_in_profile(profile: &Path, socket: &Path) -> Result<()> {
+        let endpoint = php_endpoint(socket)?;
+        let shared = flyenv_platform::paths::ServerPaths::for_profile(profile)?;
+        let owner = ManagedDirectory::open(profile, "nginx")?;
+        let runtime = ManagedDirectory {
+            path: server_directory(&owner, shared)?,
+            lease: owner.lease,
+        };
+        let dir = runtime.create_subdirectory(Path::new("common/conf"))?;
+        publish_php_include_at(&dir, endpoint)
+    }
+
     pub(super) fn prepare_php(&self, versions: &[u32]) -> Result<()> {
         let mut seen = BTreeSet::new();
         let dir = self.prefix().join("conf");
@@ -306,8 +423,7 @@ impl NginxModule {
                 return Err(Error::new("ownership", dir.display()));
             }
             // Legacy user includes only. Managed sites use the PHP owner's socket.
-            let content =
-                include_str!("macos/enable-php.conf").replace("##VERSION##", &version.to_string());
+            let content = PHP_INCLUDE.replace("##VERSION##", &version.to_string());
             let mut file = tempfile::NamedTempFile::new_in(&dir)?;
             file.write_all(content.as_bytes())?;
             file.persist_noclobber(target).map_err(|err| err.error)?;

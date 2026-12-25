@@ -51,6 +51,23 @@ pub struct NginxModule {
     live_site_ports: Mutex<BTreeSet<u16>>,
 }
 
+fn server_directory(
+    owned: &ManagedDirectory,
+    shared: Option<&flyenv_platform::paths::ServerPaths>,
+) -> Result<PathBuf> {
+    match shared {
+        Some(paths) => {
+            fs::create_dir_all(&paths.run)?;
+            let run = ManagedDirectory {
+                path: paths.run.canonicalize()?,
+                lease: owned.lease.clone(),
+            };
+            run.create_subdirectory(Path::new("server/nginx"))
+        }
+        None => Ok(owned.path.clone()),
+    }
+}
+
 impl NginxModule {
     pub fn open(root: PathBuf) -> Result<Self> {
         let cache = std::sync::Arc::new(VersionCache::new(root.to_owned()));
@@ -70,18 +87,15 @@ impl NginxModule {
         let owned = ManagedDirectory::open(&root, "nginx")?;
         let state = owned.path.clone();
         let private_packages = owned.create_subdirectory(Path::new("packages"))?;
-        let (root, packages) = if let Some(paths) = shared {
-            fs::create_dir_all(&paths.run)?;
+        let root = server_directory(&owned, shared)?;
+        let packages = if let Some(paths) = shared {
             let run = ManagedDirectory {
                 path: paths.run.canonicalize()?,
                 lease: owned.lease.clone(),
             };
-            (
-                run.create_subdirectory(Path::new("server/nginx"))?,
-                run.create_subdirectory(Path::new("app"))?,
-            )
+            run.create_subdirectory(Path::new("app"))?
         } else {
-            (state.clone(), private_packages.clone())
+            private_packages.clone()
         };
         let runtime = ManagedDirectory {
             path: root.clone(),

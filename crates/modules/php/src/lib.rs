@@ -68,12 +68,17 @@ const BASE_MANIFEST: ModuleManifest = ModuleManifest {
     capabilities: &["installations", "service", "check", "config", "logs"],
 };
 
+#[cfg(target_os = "macos")]
+type PublishNginxInclude = dyn Fn(&Path) -> Result<()> + Send + Sync;
+
 pub struct PhpModule {
     owner: Arc<ManagedDirectory>,
     #[cfg(target_os = "macos")]
     packages: releases::Packages,
     #[cfg(target_os = "macos")]
     creator: Option<create::Creator>,
+    #[cfg(target_os = "macos")]
+    publish_nginx_include: Option<Box<PublishNginxInclude>>,
     #[cfg(target_os = "macos")]
     projects: flyenv_core::language_projects::LanguageProjects,
     #[cfg(target_os = "macos")]
@@ -117,6 +122,8 @@ impl PhpModule {
         Ok(Self {
             #[cfg(target_os = "macos")]
             creator: None,
+            #[cfg(target_os = "macos")]
+            publish_nginx_include: None,
             // Project records, settings and pool files share a directory lease,
             // but have independent document locks and process registries.
             #[cfg(target_os = "macos")]
@@ -140,6 +147,15 @@ impl PhpModule {
             files: Default::default(),
             instances: Default::default(),
         })
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn with_nginx_include(
+        mut self,
+        publish: impl Fn(&Path) -> Result<()> + Send + Sync + 'static,
+    ) -> Self {
+        self.publish_nginx_include = Some(Box::new(publish));
+        self
     }
 }
 impl VersionPreferencesProvider for PhpModule {

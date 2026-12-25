@@ -36,33 +36,46 @@ impl NginxModule {
     }
 }
 
+fn publish(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut tmp = tempfile::NamedTempFile::new_in(
+        path.parent()
+            .ok_or_else(|| Error::new("path", "Missing configuration directory"))?,
+    )?;
+    tmp.write_all(bytes)?;
+    tmp.persist_noclobber(path).map_err(|error| error.error)?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn support(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
+    let path = dir.join(name);
+    if path.is_symlink() || path.try_exists()? {
+        files::checked_private_file(&path, dir)?;
+        return Ok(());
+    }
+    publish(&path, bytes)
+}
+
+#[cfg(target_os = "macos")]
+const FASTCGI: &[u8] = include_bytes!("macos/fastcgi.conf");
+#[cfg(target_os = "macos")]
+const PATHINFO: &[u8] = include_bytes!("macos/pathinfo.conf");
+
+#[cfg(target_os = "macos")]
+pub(super) fn install_php_support(dir: &Path) -> Result<()> {
+    support(dir, "fastcgi.conf", FASTCGI)?;
+    support(dir, "pathinfo.conf", PATHINFO)
+}
+
 // Publish the main document last. A partial first launch may already have
 // installed some of the support files. Never replace those on retry.
 pub(super) fn install_factory(main: &Path, root: &Path) -> Result<()> {
     let factory = factory_text(root)?;
-    fn publish(path: &Path, bytes: &[u8]) -> Result<()> {
-        let mut tmp = tempfile::NamedTempFile::new_in(
-            path.parent()
-                .ok_or_else(|| Error::new("path", "Missing configuration directory"))?,
-        )?;
-        tmp.write_all(bytes)?;
-        tmp.persist_noclobber(path).map_err(|error| error.error)?;
-        Ok(())
-    }
     #[cfg(target_os = "macos")]
     {
-        let support = |name: &str, bytes: &[u8]| -> Result<()> {
-            let path = main.with_file_name(name);
-            if path.is_symlink() || path.try_exists()? {
-                flyenv_core::files::checked_private_file(
-                    &path,
-                    main.parent()
-                        .ok_or_else(|| Error::new("path", "Missing configuration directory"))?,
-                )?;
-                return Ok(());
-            }
-            publish(&path, bytes)
-        };
+        let dir = main
+            .parent()
+            .ok_or_else(|| Error::new("path", "Missing configuration directory"))?;
         // static/zip/macOS/nginx-common.zip contains identical .default copies.
         macro_rules! asset {
             ($name:literal) => {
@@ -70,24 +83,24 @@ pub(super) fn install_factory(main: &Path, root: &Path) -> Result<()> {
             };
         }
         for (name, bytes) in [
-            asset!("fastcgi.conf"),
+            ("fastcgi.conf", FASTCGI),
             asset!("fastcgi_params"),
             asset!("mime.types"),
             asset!("scgi_params"),
             asset!("uwsgi_params"),
         ] {
-            support(name, bytes)?;
-            support(&format!("{name}.default"), bytes)?;
+            support(dir, name, bytes)?;
+            support(dir, &format!("{name}.default"), bytes)?;
         }
         for (name, bytes) in [
             asset!("koi-utf"),
             asset!("koi-win"),
             asset!("win-utf"),
-            asset!("pathinfo.conf"),
+            ("pathinfo.conf", PATHINFO),
         ] {
-            support(name, bytes)?;
+            support(dir, name, bytes)?;
         }
-        support("nginx.conf.default", factory.as_bytes())?;
+        support(dir, "nginx.conf.default", factory.as_bytes())?;
     }
     publish(main, factory.as_bytes())
 }

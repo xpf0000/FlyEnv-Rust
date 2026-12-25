@@ -10,6 +10,7 @@
     "implementation": [
       "crates/modules/php/src/service.rs",
       "crates/modules/php/src/document.rs",
+      "crates/modules/nginx/src/prepare.rs",
       "src/modules/PHP/Module.tsx",
       "src/components/ServiceManager/Index.tsx"
     ],
@@ -36,11 +37,10 @@
       "docs/v1/evidence/macos/php-goal-final/README.md"
     ],
     "parity": {
-      "actual": "共享安装表按实际程序发现。Rust 以各安装绑定的 ini、pool 和私有 FastCGI 套接字运行，并按实例代次管理重启和停止。Rust 受管站点解析对应私有端点。",
+      "actual": "共享安装表按实际程序发现。Rust 以各安装绑定的 ini、pool 和私有 FastCGI 套接字运行，并按实例代次管理重启和停止。受管站点解析对应私有端点。PHP-FPM 就绪后发布供手写 Nginx 站点使用的通用 enable-php.conf，只替换完整匹配模板中的端点，保留自定义配置。",
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
-        "原版成功启动后刷新 Nginx 通用 enable-php.conf，手写站点对旧文件和旧套接字的依赖仍待确定兼容语义。",
         "补录双向实测证据并独立复核相关缓存、失败和进程归属场景。"
       ],
       "proof": {}

@@ -42,4 +42,13 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 
 `python3 -B tests/ui/verify-php-fpm.py --legacy-nginx /opt/homebrew/bin/nginx --fpm FPM_A FPM_B` 退出 0。正式 PHP-FPM 窗口启动 PHP 8.3.32 和 8.4.23，两套池均通过 FastCGI，应用数据根下的 `nginx/common/conf/enable-php.conf` 缺失。单独的手写回环站点引用通用文件，缺文件时 `nginx -t` 报错。夹具从固定原版提交读取 macOS 模板，分别填入两套真实池的私有 socket。两次配置检查通过，HTTP 回读对应版本、`fpm-fcgi`、私有 ini 路径和查询参数。两套 PHP-FPM 从正式窗口停止，socket 均已释放。
 
-改写模板的动作只在临时夹具中发生。此结果确认通用 include 的兼容缺口，并证明私有 socket 可作为其 FastCGI 目标。自动发布与覆盖保护仍待实现及验收。
+上述首次复现使用临时模板。自动发布增量起点为 `642c69919ef5e3b4036f4aef0141deb8dc8ed653`。以下复测使用 macOS 15.0.1 arm64、Rust 1.100.1、NSH 开发宿主、两条实际 PHP-FPM 8.3.32/8.4.23 和 Homebrew Nginx/OpenSSL。各次运行使用隔离目录与回环地址。
+
+| 命令 | 结果 |
+| --- | --- |
+| `python3 -B tests/ui/verify-php-fpm.py --legacy-nginx /opt/homebrew/bin/nginx --fpm FPM_A FPM_B` | 退出 0。正式窗依次启动两版，Nginx 对应用生成的通用 include 分别通过 `-t` 和实际 HTTP，回读对应版本、私有 ini 和查询参数。停止后文件字节保留，两条 FastCGI 套接字释放。 |
+| `cargo test --locked --offline -p flyenv-application --test php_fpm -- --include-ignored` | 6 项通过。通过 `FLYENV_TEST_FPMS`、`FLYENV_TEST_NGINX`、`FLYENV_TEST_OPENSSL` 传入实际可执行文件。冷 PHP 启动仅准备通用配置及依赖。验证已加载 Nginx 恢复缺失依赖、旧模板只更新端点、版本专用及自定义文件保留、外链拒绝及失败时 PHP 可继续处理 HTTP/TLS。 |
+| `cargo test --locked --offline -p flyenv-nginx -p flyenv-core --lib` | Nginx 15 项及 core 102 项通过。 |
+| `python3 -B scripts/check-architecture.py --runtime --self-test` | 通过。 |
+
+该增量覆盖开发宿主和 AppContext，签名产物需要最终目标验收时重建。[独立后审](../../../reviews/php-fpm-post.md#通用-nginx-include-增量后审)

@@ -150,6 +150,38 @@ fn independent_pools_serve_their_private_ini_over_http_and_tls() {
     });
     assert_ne!(states[0]["pid"], states[1]["pid"]);
     assert_eq!(api(&app, "php.status", json!({}))["pid"], states[1]["pid"]);
+    #[cfg(target_os = "macos")]
+    let include = data.join("nginx/common/conf/enable-php.conf");
+    #[cfg(target_os = "macos")]
+    let minor_include = include.with_file_name("enable-php-83.conf");
+    #[cfg(target_os = "macos")]
+    {
+        let text = fs::read_to_string(&include).unwrap();
+        assert!(endpoints.iter().any(|socket| text.contains(socket)));
+        let nginx = data.join("nginx");
+        for path in [
+            "packages",
+            "common/logs",
+            "common/run",
+            "common/conf/nginx.conf",
+        ] {
+            assert!(
+                !nginx.join(path).exists(),
+                "unexpected Nginx initialization: {path}"
+            );
+        }
+        for name in ["fastcgi.conf", "pathinfo.conf"] {
+            assert!(include.with_file_name(name).is_file());
+        }
+        let template =
+            include_str!("../../modules/nginx/src/macos/enable-php-before-pathinfo.conf");
+        let original = template.replace("##VERSION##", "83");
+        fs::write(&include, &original).unwrap();
+        fs::write(&minor_include, original).unwrap();
+        // Activate Nginx afterwards to exercise both publication paths.
+        api(&app, "nginx.configRead", json!({}));
+        fs::remove_file(include.with_file_name("pathinfo.conf")).unwrap();
+    }
     let all = api(&app, "php.ext.serviceStatuses", json!({}));
     assert_eq!(
         all.as_array()
@@ -262,6 +294,24 @@ fn independent_pools_serve_their_private_ini_over_http_and_tls() {
         json!({"bin":bins[0],"generation":states[0]["generation"]}),
     );
     assert_ne!(restarted["pid"], states[0]["pid"]);
+    #[cfg(target_os = "macos")]
+    let current_include = fs::read(&include).unwrap();
+    #[cfg(target_os = "macos")]
+    {
+        let template =
+            include_str!("../../modules/nginx/src/macos/enable-php-before-pathinfo.conf");
+        assert_eq!(
+            current_include,
+            template
+                .replace("/tmp/phpwebstudy-php-cgi-##VERSION##.sock", &endpoints[0])
+                .into_bytes()
+        );
+        assert_eq!(
+            fs::read(&minor_include).unwrap(),
+            template.replace("##VERSION##", "83").into_bytes()
+        );
+        assert!(include.with_file_name("pathinfo.conf").is_file());
+    }
     assert_eq!(api(&app, "php.status", json!({}))["pid"], states[1]["pid"]);
     api(&app, "php.stopVersion", json!({"bin":bins[0]}));
     assert!(!Path::new(&endpoints[0]).exists());
@@ -273,6 +323,42 @@ fn independent_pools_serve_their_private_ini_over_http_and_tls() {
             .is_err()
     );
     assert_eq!(fs::read(&endpoints[0]).unwrap(), b"unrelated");
+    #[cfg(target_os = "macos")]
+    {
+        assert_eq!(fs::read(&include).unwrap(), current_include);
+        // A failed FPM launch and stop above left the last successful include.
+        // Existing user content is preserved on a successful new start.
+        fs::remove_file(&endpoints[0]).unwrap();
+        let custom = b"# Custom PHP include \xff\n";
+        fs::write(&include, custom).unwrap();
+        let support = include.with_file_name("pathinfo.conf");
+        let saved_support = support.with_extension("saved");
+        fs::rename(&support, &saved_support).unwrap();
+        std::os::unix::fs::symlink(&saved_support, &support).unwrap();
+        api(&app, "php.startVersion", json!({"bin":bins[0]}));
+        assert_eq!(fs::read(&include).unwrap(), custom);
+        assert_eq!(fs::read_link(&support).unwrap(), saved_support);
+        fs::rename(saved_support, support).unwrap();
+        api(&app, "php.stopVersion", json!({"bin":bins[0]}));
+        fs::write(&endpoints[0], b"unrelated").unwrap();
+
+        // A blocked Nginx publication reports the dependency failure. Only
+        // the verified PHP instance owns the successfully started child.
+        fs::remove_file(&include).unwrap();
+        let outside = work.join("outside-include");
+        fs::write(&outside, custom).unwrap();
+        std::os::unix::fs::symlink(&outside, &include).unwrap();
+        let err = app
+            .request("php.restart", &json!({"bin":bins[1]}).to_string())
+            .unwrap_err();
+        assert!(err.to_string().contains("PHP-FPM started"));
+        assert_eq!(fs::read_link(&include).unwrap(), outside);
+        assert_eq!(fs::read(&outside).unwrap(), custom);
+        let status = api(&app, "php.status", json!({}));
+        assert_eq!(status["state"], "running");
+        assert_ne!(status["pid"], states[1]["pid"]);
+        request(1);
+    }
     select(&app, &bins[0], &dirs);
     api(&app, "php.configRead", json!({"target":ini["kind"]}));
     app.shutdown().unwrap();

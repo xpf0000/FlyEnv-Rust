@@ -73,10 +73,14 @@ pub(crate) fn register(
     let nginx_cache = Arc::clone(&cache);
     let site_store = Arc::new(Mutex::new(None));
     let nginx_instance = Arc::new(Mutex::new(None::<Weak<NginxModule>>));
+    #[cfg(target_os = "macos")]
+    let php_nginx = nginx_instance.clone();
     let source_store = site_store.clone();
     let source_registry = shared.clone();
     let slot = nginx_instance.clone();
     registry.register(MANIFEST, move || {
+        // A cold PHP include write may temporarily own the same directory lease.
+        let mut slot = lock(&slot)?;
         let root = directory.clone();
         let sites = source_store.clone();
         let registry = source_registry.clone();
@@ -106,7 +110,7 @@ pub(crate) fn register(
                 }))
             })),
         );
-        *lock(&slot)? = Some(Arc::downgrade(&module));
+        *slot = Some(Arc::downgrade(&module));
         Ok(module)
     })?;
     #[cfg(unix)]
@@ -609,13 +613,23 @@ pub(crate) fn register(
             #[cfg(target_os = "macos")]
             let module = {
                 let registry = Arc::clone(&composer_registry);
-                module.with_creation(Arc::clone(&php_terminals), move |bin| {
-                    let registry = registry
-                        .get()
-                        .and_then(Weak::upgrade)
-                        .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
-                    registry.command_item("composer", bin).map(|_| ())
-                })
+                let nginx = php_nginx.clone();
+                let profile = php_root.clone();
+                module
+                    .with_nginx_include(move |socket| {
+                        let server = lock(&nginx)?;
+                        match server.as_ref().and_then(Weak::upgrade) {
+                            Some(server) => server.publish_php_include(socket),
+                            None => NginxModule::publish_php_include_in_profile(&profile, socket),
+                        }
+                    })
+                    .with_creation(Arc::clone(&php_terminals), move |bin| {
+                        let registry = registry
+                            .get()
+                            .and_then(Weak::upgrade)
+                            .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                        registry.command_item("composer", bin).map(|_| ())
+                    })
             };
             Ok(Arc::new(module))
         })?;
