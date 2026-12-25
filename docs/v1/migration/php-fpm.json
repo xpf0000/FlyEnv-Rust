@@ -21,7 +21,7 @@
       "bound ini and pool documents"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
@@ -32,36 +32,192 @@
       "post": "docs/v1/reviews/php-fpm-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/php-fpm-window.md",
       "docs/v1/evidence/macos/php-fpm-services.md",
-      "docs/v1/evidence/macos/php-goal-final/README.md"
+      "docs/v1/evidence/macos/php-fpm-window.md",
+      "docs/v1/evidence/macos/php-goal-final/README.md",
+      "docs/v1/evidence/macos/php-goal-gate.md"
     ],
     "parity": {
       "actual": "共享安装表按实际程序发现。Rust 以各安装绑定的 ini、pool 和私有 FastCGI 套接字运行，并按实例代次管理重启和停止。受管站点解析对应私有端点。PHP-FPM 就绪后发布供手写 Nginx 站点使用的通用 enable-php.conf，只替换完整匹配模板中的端点，保留自定义配置。",
-      "origin": "UNRESOLVED",
+      "origin": "PROJECT_REQUIRED",
       "change": "MODIFY",
-      "open": [
-        "当前记录仍混合 PHP-FPM 发现、服务生命周期、Nginx include 和 PHP 项目作用域。需拆分行为或补齐对应独立记录。",
-        "缓存命中、失败后重探、完整 PHP 入口 UI、Nginx include 独立后审和 PHP 项目生命周期不能由本条 proof 关闭。"
-      ],
+      "open": [],
       "proof": {
         "php.fpm-owner.forward": {
           "artifact": "docs/v1/evidence/macos/php-fpm-services.md",
           "quote": "每次启动先做 FPM 原生语法检查，然后用本次监督收据、FPM PID 和私有 Unix socket 的 FastCGI ping 确认就绪。",
-          "revision": "1a077799",
+          "revision": "1a077799eaaf1f56303ad24b84dfeac41206a64c",
           "result": "PASSED"
         },
         "php.fpm-owner.reverse": {
           "artifact": "docs/v1/evidence/macos/php-fpm-window.md",
           "quote": "按实际代次重启 8.4.23 后，其新 PID 返回 125M。8.3.32 保留原 PID 和选择。独立停止 8.3.32 后，其 socket 消失，8.4.23 仍服务。应用确认退出后，两个初始 PID、重启后的 PID 和两个私有 socket 均回收。",
-          "revision": "1a077799",
+          "revision": "1a077799eaaf1f56303ad24b84dfeac41206a64c",
           "result": "PASSED"
         }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "**Behavior Parity First。** 对纳入迁移的能力，先继承原版实际业务行为、历史修复、回归断言及已验证的性能优化，再改变实现。"
       }
     },
     "assertions": [
-      {"id": "php.fpm-owner.forward", "result": "PASSED"},
-      {"id": "php.fpm-owner.reverse", "result": "PASSED"}
+      {
+        "id": "php.fpm-owner.forward",
+        "result": "PASSED"
+      },
+      {
+        "id": "php.fpm-owner.reverse",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-01",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-02",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-03",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-04",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-05",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-06",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-07",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-08",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-09",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-10",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-11",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-12",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-13",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-14",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-15",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-16",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-17",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-18",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-19",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-20",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-21",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-22",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-23",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-24",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-25",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-26",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-27",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-28",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-29",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-30",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-31",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-32",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-33",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-34",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-35",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-36",
+        "result": "PASSED"
+      },
+      {
+        "id": "PHP-GATE-37",
+        "result": "PASSED"
+      }
     ],
     "platformRuns": {
       "macos": {
@@ -69,6 +225,28 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/php-fpm-window.md"
       }
-    }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/php_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "visual",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "固定原版与双向行为范围已完成核对。"
+      },
+      {
+        "stage": "post",
+        "status": "RESOLVED",
+        "resolution": "结构化 gate 已登记 forward/reverse proof，并以当前 PHP 目标证据复核。"
+      }
+    ]
   }
 ]

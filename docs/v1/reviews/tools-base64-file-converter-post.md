@@ -16,6 +16,6 @@
 - B64F4。对照 c39c72df 的保存与定位，16927b2a 的 52634 仅采信取消、写回 00 ff fe 80 和 Finder 选中，随后覆盖探针超时。52806 拒写保留 protected。失败不定位按 export_base64_file 的错误返回核对，base64.bin 为原有实现选择。
 - B64F5。16927b2a 的 52457 选择后读得 AP/+gA==，再取消不变。ec40b12d 的 52247 校验首项、错误保值和重试，投递真实路径，未复测物理拖放。两个生产修订的 import_base64_file 均与当前一致。
 
-PARITY tool.base64-file-converter B64F4 /root/post APPROVED d0f081ae290a83904b6d7c5b526e0307377b29a58ce328e3afbefa4e987d467b
+PARITY tool.base64-file-converter B64F4 /root/post APPROVED d3f97ab05e53e64fef7b54501591177c0259ff5a43833c776731f67d627ab87f
 
 PARITY tool.base64-file-converter B64F5 /root/post APPROVED 5d60c725e647a8b7f03e6710f0960596b8c9ce516fc3d015965648ad59dd4b57

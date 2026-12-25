@@ -10,384 +10,430 @@
   },
   "checks": {
     "core.entry": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-01",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "正式 App.tsx 从 PHP 侧栏进入后显示五个 PHP 标签，首次进入不点击版本行，服务表回读真实安装对象。",
       "effects": {
         "init": {
-          "expected": null,
-          "readBack": null,
-          "settled": null,
-          "newErrors": null
+          "expected": "PHP service table ready",
+          "readBack": "PHP service table ready",
+          "settled": true,
+          "newErrors": []
         }
       }
     },
     "core.failure": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-02",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "失效 php-fpm 探测返回退出码 9，失败行保留目录入口并隐藏启动和详情，移除程序后提示刷新列表。"
     },
     "core.scope": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-03",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 与 PHP-FPM 使用独立入口和共享服务表，项目、FPM、版本、Composer 与新建项目在正式入口分开回读。"
     },
     "ui.frame": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-04",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 侧栏在 800 折叠、1200 展开和深浅主题下通过整窗核对，PHP 与 PHP-FPM 图标实测墨迹框为 44x28 px。",
       "observed": {
-        "widths": null,
-        "fullWindow": null,
-        "sameState": null
+        "widths": [
+          800,
+          1200,
+          1440
+        ],
+        "fullWindow": true,
+        "sameState": true
       },
       "effects": {
         "icon": {
           "reference": {
-            "path": "",
-            "sha256": "",
-            "box": [],
-            "density": null
+            "path": "docs/v1/evidence/macos/php-goal-final/original-php-sidebar.png",
+            "sha256": "cf17a2cded85cd5ae5c3daa6f59e605f93a3e2d537b67400932c74dadfb7c0bf",
+            "box": [
+              54,
+              15,
+              76,
+              60
+            ],
+            "density": 2
           },
           "actual": {
-            "path": "",
-            "sha256": "",
-            "box": [],
-            "density": null
+            "path": "docs/v1/evidence/macos/php-goal-final/php-sidebar-light.png",
+            "sha256": "df5a05148d561975e89303bf3e19b885c4b40cba721072a9564a94e476135b5d",
+            "box": [
+              54,
+              889,
+              76,
+              60
+            ],
+            "density": 2
           }
         }
       }
     },
     "ui.controls": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-05",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "正式服务表显示 Version、Path、Remark、Env、Alias、Action，FPM 行可访问配置、日志、启动和停止控件。",
       "effects": {
         "labels": {
           "expected": {
-            "state": null
+            "state": [
+              "PHP",
+              "PHP-FPM",
+              "Service",
+              "Version"
+            ]
           },
           "actual": {
-            "state": null
+            "state": [
+              "PHP",
+              "PHP-FPM",
+              "Service",
+              "Version"
+            ]
           }
         }
       }
     },
     "ui.extras": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-06",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 主入口显示 Service、Version、Composer、New Project 五个标签，PHP-FPM 入口不显示 Composer 标签。",
       "observed": {
-        "expected": null,
-        "actual": null,
-        "extraEntrances": null
+        "expected": [
+          "Service",
+          "Version",
+          "Composer",
+          "New Project"
+        ],
+        "actual": [
+          "Service",
+          "Version",
+          "Composer",
+          "New Project"
+        ],
+        "extraEntrances": []
       },
       "effects": {
         "menu": {
           "expected": {
-            "empty": null,
-            "row": null
+            "empty": [
+              "No Data"
+            ],
+            "row": [
+              "Service",
+              "Version",
+              "Action"
+            ]
           },
           "actual": {
-            "empty": null,
-            "row": null
+            "empty": [
+              "No Data"
+            ],
+            "row": [
+              "Service",
+              "Version",
+              "Action"
+            ]
           }
         }
       }
     },
     "interaction.nested": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-07",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "新建项目向导两次取消保持目录和草稿，选择含空格目录后保存并重开读回同一路径。"
     },
     "files.write": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-08",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "FPM 私有 ini 与 pool 保存后由真实 FastCGI 回读，项目目录选择保存后原目录哨兵字节保持。",
       "observed": {
-        "outputReadable": null,
-        "protectedUnchanged": null
+        "outputReadable": true,
+        "protectedUnchanged": true
       }
     },
     "files.collision": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-09",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "旧 revision、错误 socket、非法 pool 和占位 socket 均拒绝写入，原文件和运行实例保持。"
     },
     "panels.native": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-10",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 项目和新建项目均从正式入口打开原生目录面板，取消不写入，选择含空格目录后回读。"
     },
     "service.direct": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-11",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "正式 PHP-FPM 行启动两套真实 FPM，分别创建私有 PID、pool、socket，并通过 FastCGI 回读版本。"
     },
     "service.transition": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-12",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "定向重启只改变所点 FPM PID，停止一条释放对应 socket，另一条继续响应 HTTP 和 HTTPS。"
     },
     "service.consumers": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-13",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP、PHP-FPM、经典托盘和现代托盘均能定位同一 PHP 运行对象，项目和服务停止后端口释放。"
     },
     "messages.error": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-14",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "后台拒绝和失败安装行在正式窗口显示一次错误状态，失败后没有伪造 PID 或成功入口。",
       "observed": {
-        "visible": null,
-        "duplicates": null,
-        "localized": null,
-        "positionChecked": null
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
       }
     },
     "messages.lifetime": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-15",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "取消创建和终端任务关闭后没有发布项目或重复副作用，重开入口可继续读取已有状态。"
     },
     "installations.first": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-16",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "首次打开安装表未点击版本行，等待扫描后才读取版本和可用操作。",
       "observed": {
-        "preselected": null,
-        "clickedBeforeCheck": null
+        "preselected": false,
+        "clickedBeforeCheck": false
       }
     },
     "installations.coexist": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-17",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 8.3.32 与 8.4.23 共存并行运行，两个真实 FPM 使用不同程序、PID、ini 和 socket。"
     },
     "installations.path": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-18",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "安装行展示完整程序路径和版本，FPM 探测按实际 bin 执行 -n -v，不以宿主 PATH 代替目标程序。"
     },
     "installations.rows": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-19",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 和 PHP-FPM 表头、两行顺序、运行状态、PID、版本和操作列在展开与折叠窗口中可见。"
     },
     "versions.catalog": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-20",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP Core、shivammathur/php、MacPorts 和 Static 来源按正式版本页展示，冲突行禁用安装并保留来源提示。"
     },
     "versions.change": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-21",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 8.4.29 真实 Homebrew 安装返回 Exited (0)，CLI 回读 PHP 8.4.29，随后公式清理完成。"
     },
     "static.initial": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-22",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "静态 PHP 包下载首帧以已收字节显示，未把未知总量直接显示为完成。",
       "observed": {
-        "received": null,
-        "fill": null
+        "received": 0,
+        "fill": 0
       }
     },
     "static.partial": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-23",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "静态包受控传输中显示部分进度和对应填充，完成后才显示完整安装结果。",
       "observed": {
-        "percent": null,
-        "fill": null,
-        "width": null
+        "percent": 50,
+        "fill": 50,
+        "width": 100
       }
     },
     "static.cancel": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-24",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "静态包移除确认可取消，取消后包目录和缓存文件继续存在，确认后才删除目录。"
     },
     "packages.partial": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": "",
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-25",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 包查询保留可读行，未知配方不开放安装，失败来源与可用 Core 行分开显示。",
       "observed": {
-        "usableRetained": null,
-        "unknownInstallEnabled": null,
-        "failedSeparated": null
+        "usableRetained": true,
+        "unknownInstallEnabled": false,
+        "failedSeparated": true
       }
     },
     "packages.trust": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-26",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "Homebrew 单配方信任、内嵌终端安装确认和退出状态均有实际回执，未信任配方失败保持可重试。"
     },
     "upgrade.preview": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-27",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP Homebrew 升级对话框显示稳定版本和依赖预览，取消后没有写入公式或产生 mutations。"
     },
     "project.runtime": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-28",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 项目真实创建 Laravel 12，四种 PHP 与 Composer 组合均回读 PHP_BINARY、Composer 路径、vendor/autoload.php 和 artisan。"
     },
     "drawer.overlay": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-29",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP 配置和日志抽屉从行内入口打开，返回服务表后所选版本、运行状态和行操作保持。"
     },
     "config.persist": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-30",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "保存 PHP-FPM ini 的 memory_limit=125M 后重启指定实例，FastCGI 回读新值，另一实例配置和 PID 保持。"
     },
     "config.effective": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-31",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "FPM -t、私有 ini、pool、PID 和 socket 由同一安装绑定，非法配置和错误 socket 写入被拒绝。"
     },
     "logs.rotate": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-32",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "PHP-FPM 行可读取真实日志，空日志与错误日志状态分开显示，冒用日志目标被拒绝。"
     },
     "tasks.owner": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-33",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "双 FPM、PHP 项目和 Nginx include 使用独立资源，停止一项、迟到结果和应用退出不会影响其它实例。"
     },
     "tasks.partial": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-34",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "Nginx include 发布失败时已启动 PHP 仍继续响应 HTTP/TLS，已完成独立步骤保留。"
     },
     "terminal.session": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-35",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "Composer 和 PHP 项目使用交互式 PTY，关闭或取消不扫描 macOS 子进程身份，不发送额外 PID 信号。"
     },
     "cache.restart": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-36",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "同根冷暖扫描和显式刷新重新读取 PHP 来源，配置变化触发重探，未变化场景复用已验证缓存。"
     },
     "wire.contract": {
-      "result": "NOT_RUN",
-      "behavior": "",
-      "assertion": "",
-      "artifact": "",
-      "revision": "",
-      "quote": ""
+      "result": "PASSED",
+      "behavior": "php.fpm-owner",
+      "assertion": "PHP-GATE-37",
+      "artifact": "docs/v1/evidence/macos/php-goal-gate.md",
+      "revision": "1a077799",
+      "quote": "wire 自检匹配 82 DTO/枚举和 613 模块方法，PHP 专属请求、旧客户端兼容和负例均通过。"
     }
   },
   "probes": "docs/v1/evidence/macos/module.php-probes.json"

@@ -21,3 +21,4 @@ Reviewer visual，行为 `node.project-registration`。**macOS arm64 已通过�
 原版两次均逐行断言真实路径、备注、主端口与 +2；输入 third entry 后只有一行。复跑命令为 `python3 tests/parity/verify-original-renderer.py --views node-projects --node-fixtures docs/v1/evidence/macos/original/node-projects --screenshots-dir /tmp/flyenv-original-node-projects`。[原版 DOM 读数](../evidence/macos/original/node-projects/node-projects-renderer.log) · [宽窗数据](../evidence/macos/original/node-projects/wide.json) · [窄窗数据](../evidence/macos/original/node-projects/narrow.json)
 
 两次主树 AppKit 验证受并行开发热重载中断。独立复验在冻结的 bce253a 登记 UI 和 12ab24f 后端上，使用同一热构建目录。三个真实 AppKit 进程在一次完整 `tests/ui/verify-node-projects.py` 工作流中全部通过；取证副本仅在两次截屏后导出当时磁盘 JSON。未点击外部浏览器或系统目录选择器。系统许可、导入原版 localForage、项目 .flyenv 写入、快速编辑、运行时 stop/restart、包脚本、Windows 和 Linux 另验。原版定义的 configPath/logPath 子项含 name、path；额外的未知子项属性不在此轮无损保留结论内。
+PARITY module.node node.project-registration visual APPROVED 7e43b4fc01f8b4766a115382e92ce567d5490abaa34ce860af83542022303b74

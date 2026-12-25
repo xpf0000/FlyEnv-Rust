@@ -15,7 +15,7 @@
 
 APPROVED。结论只适用于已核查的 macOS 前台服务行为，不覆盖其他平台及整目标。
 
-PARITY module.tomcat tomcat.installed-foreground-jvm tomcat-independent-post APPROVED b7cd14b1c857d87d483fd8057c51aa6a5c929afa597c8be1d52006b53ce17f8d
+PARITY module.tomcat tomcat.installed-foreground-jvm tomcat-independent-post APPROVED fa1abacf33c2e43ed9cd92f7c1b584782709c98818cda47614a1fd2bdc4f72e1
 
 ## 目标场景复核
 

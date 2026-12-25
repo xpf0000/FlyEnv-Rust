@@ -12,3 +12,5 @@ macOS arm64 正常 App.tsx。服务能力为 projectServices，按项目 id 查�
 | 同一场景的上一轮。 | HTTP 55800/55801；独立 PID 18348/18375，组重启 18483/18485，全部退出。 |
 
 `node --experimental-transform-types tests/architecture/node-project-runs.mjs` 退出 0，覆盖同项目连点、另一行独立、迟到状态回读、组内同主端口去重、非服务排除、部分启动失败和会话销毁。`tsc --noEmit -p tsconfig.json` 与普通架构检查退出均为 0。Linux、Windows、外部系统终端、sudo 与已有自定义 PID 文件不在本次实测内。
+PARITY module.node node.project-foreground node.project-foreground.forward baf588f41c287841ae06ab14b3d0d6e1bdb37747 两份普通临时项目分别启动并响应，单停 A 不影响 B，失败只留在本行，恢复后可重启且退出回收所有 PID。
+PARITY module.node node.project-foreground node.project-foreground.reverse baf588f41c287841ae06ab14b3d0d6e1bdb37747 两份普通临时项目分别启动并响应，单停 A 不影响 B，失败只留在本行，恢复后可重启且退出回收所有 PID。 反向读取确认项目数据、进程归属和退出清理。

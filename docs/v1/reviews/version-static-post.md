@@ -19,7 +19,7 @@ post-nginx-independent 复核 version.static-table。对照 c39c72df 的 static/
 
 本次只签结 Nginx 的静态表直接消费，未签 MacPorts 安装卸载或全模块验收。
 
-PARITY module.nginx version.static-table post-nginx-independent APPROVED fc6829da94d548e002e79746615b889d8d23d9e6c0fe1f351bd0a27b0f7cf503
+PARITY module.nginx version.static-table post-nginx-independent APPROVED ee54eab108bdb29d79bead5bdf815a921ac2772299f12c16c16c536be54da33d
 
 ## 32d035eb 的 Nginx 消费复核
 

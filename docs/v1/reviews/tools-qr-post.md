@@ -13,4 +13,4 @@
 
 - QR4。对照 c39c72df 的 qr-code.png 和保存后定位。85beec63 端口 49369 读回 1024² 并解码飞行测试-123，49477 拒绝受管目录后新建目录重试。首次定位探针失败保留，错误文案另见 f85533bf。save_tool_qr 仍先选路径，再走 tools.ext.generateQr。Tomcat 调用独立路由，只复用导出逻辑，原失败不定位按控制流核对。
 
-PARITY tool.qr-code-generator QR4 /root/post APPROVED 13c4d298370682a5a27c2c4882680fcf9d59b8488f6b9cbbe711826334a4ba9e
+PARITY tool.qr-code-generator QR4 /root/post APPROVED a195c0714e219d864389196d2b57bc259857bc59c1f41682ff7a1aff18e314fe

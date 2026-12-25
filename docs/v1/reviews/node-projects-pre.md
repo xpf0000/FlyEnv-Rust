@@ -12,3 +12,5 @@ Reviewer visual。行为编号 `node.project-registration`。**准入未运行�
 历史包括 bae40f9f 的附加端口及旧数据兼容、d8a5e65e/30c799ab 的启动组与真实状态收尾、96a8f0bf 的权限边界。用隔离加载器实际调用固定 Project.ts 的 addProject、action(edit)、delProject，只提供内存存储、可控确认/stop/setDirEnv 与模拟表单。独立实测环境前置失败不加行；三次添加顺序 c,b,a，第四次被拒；编辑停止失败保留旧备注，成功后才存；取消删除和停止失败都保留三行，确认并成功后为 c,a，存储键与结果一致。另运行原版 scripts/language-project-ports-test.ts，通过表单、旧数据、链接、快速编辑、PID 等断言。更宽的 renderer-operation-boundaries-test 在本 pin 已因与 Node 无关的侧栏 el-switch 断言失败，不作此工作包的通过证据。
 
 后审须有正常 App.tsx 的新根→新增→保存→退出重开→按搜索编辑→取消与确认删除，逐项核对磁盘、角色/权限边界，以及临时用户目录包括 .flyenv、package.json 和自定义配置/日志的原字节。跨平台、外部旧 localForage 导入与运行项目的 stop-and-restart 另验。
+
+PARITY {"target":"module.node","behavior":"node.project-registration","platform":"macos","reviewer":"visual","categories":["DATA","FILESYSTEM","FAILURE","WORKFLOW"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/render/components/LanguageProjects/Project.ts","expected":"项目登记、编辑、筛选、移除和失败恢复保留私有项目数据与并发冲突边界。","scope":"项目登记、编辑、筛选、移除和失败恢复保留私有项目数据与并发冲突边界。","forward":"node.project-registration.forward","reverse":"node.project-registration.reverse","start":"3cca37462e839e5d330dd2ed3ff314ec2deebfe0","dirty":{}}

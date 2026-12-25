@@ -10,3 +10,5 @@ macOS arm64，正常 App.tsx。原版依托 Project.ts、ProjectEdit.vue、Proje
 初验命令 `python3 tests/ui/verify-node-projects.py --screenshots-dir /tmp/flyenv-node-projects-proof` 退出 0，完成两个正常进程的增删改、绑定、端口、保护文件及截图。随后补上合法端口的显式回环链接并实际点击展开，确认主/附加按钮均有正确地址；为避免干扰桌面，未打开系统浏览器。两轮增量运行均在链接验证之后遇同仓 Rust 热重建导致测试宿主离开。损坏/修复分支以两个独立正常进程复跑退出 0。安装表改经“Service”页签后，`python3 tests/ui/verify-node-installed.py --screenshots-dir /tmp/flyenv-node-installed-after-projects` 退出 0。TS 类型、架构和调度回归均通过。
 
 独立 reviewer 随后以冻结的相同登记 UI、同一正常程序和热目标执行更新后的完整脚本，退出 0，三次正常进程一次通过。此次包括真实 Node 绑定、主链接和附加端口的 URL 断言、损坏文件恢复以及所有保护文件。文中两图已替换为这一轮的实际截图；分别来自其私有根的真实宽窗和窄窗列表。正常系统浏览器与目录原生面板仍单列待验。
+PARITY module.node node.project-registration node.project-registration.forward baf588f41c287841ae06ab14b3d0d6e1bdb37747 登记流程从空列表新增、编辑、筛选、移除并在外部更新时拒绝旧 revision，项目文件与未知字段保留。
+PARITY module.node node.project-registration node.project-registration.reverse baf588f41c287841ae06ab14b3d0d6e1bdb37747 登记流程从空列表新增、编辑、筛选、移除并在外部更新时拒绝旧 revision，项目文件与未知字段保留。 反向读取确认项目数据、进程归属和退出清理。

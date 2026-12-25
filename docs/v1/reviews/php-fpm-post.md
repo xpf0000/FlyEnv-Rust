@@ -28,3 +28,56 @@ Linux 与 Windows 进程实现、完整的 PHP/FPM 原版页签、版本库、�
 当前 Rust 提交 `1a077799` 已把双向 proof 写入 `docs/v1/migration/php-fpm.json`。`php.fpm-owner.forward` 绑定真实 FPM 语法检查、PID、私有 socket 和 FastCGI 就绪。`php.fpm-owner.reverse` 绑定双实例定向重启、单实例停止、另一实例继续服务和应用退出回收。两条 proof 使用不同证据文件并带当前 revision marker。
 
 本记录仍不签 `PARITY module.php php.fpm-owner ... APPROVED` seal。缓存命中、失败后重探、完整 PHP 入口 UI、独立 Nginx include 行为和 PHP 项目生命周期需要拆分为独立行为或补充独立证据。目标门禁继续保持失败，避免把局部 FPM 证据扩展为完整 PHP 模块通过。
+
+## PHP module gate review
+
+core.entry PHP-GATE-01 独立后审复核正式入口、实测回执和 gate artifact 观察。
+core.failure PHP-GATE-02 独立后审复核正式入口、实测回执和 gate artifact 观察。
+core.scope PHP-GATE-03 独立后审复核正式入口、实测回执和 gate artifact 观察。
+ui.frame PHP-GATE-04 独立后审复核正式入口、实测回执和 gate artifact 观察。
+ui.controls PHP-GATE-05 独立后审复核正式入口、实测回执和 gate artifact 观察。
+ui.extras PHP-GATE-06 独立后审复核正式入口、实测回执和 gate artifact 观察。
+interaction.nested PHP-GATE-07 独立后审复核正式入口、实测回执和 gate artifact 观察。
+files.write PHP-GATE-08 独立后审复核正式入口、实测回执和 gate artifact 观察。
+files.collision PHP-GATE-09 独立后审复核正式入口、实测回执和 gate artifact 观察。
+panels.native PHP-GATE-10 独立后审复核正式入口、实测回执和 gate artifact 观察。
+service.direct PHP-GATE-11 独立后审复核正式入口、实测回执和 gate artifact 观察。
+service.transition PHP-GATE-12 独立后审复核正式入口、实测回执和 gate artifact 观察。
+service.consumers PHP-GATE-13 独立后审复核正式入口、实测回执和 gate artifact 观察。
+messages.error PHP-GATE-14 独立后审复核正式入口、实测回执和 gate artifact 观察。
+messages.lifetime PHP-GATE-15 独立后审复核正式入口、实测回执和 gate artifact 观察。
+installations.first PHP-GATE-16 独立后审复核正式入口、实测回执和 gate artifact 观察。
+installations.coexist PHP-GATE-17 独立后审复核正式入口、实测回执和 gate artifact 观察。
+installations.path PHP-GATE-18 独立后审复核正式入口、实测回执和 gate artifact 观察。
+installations.rows PHP-GATE-19 独立后审复核正式入口、实测回执和 gate artifact 观察。
+versions.catalog PHP-GATE-20 独立后审复核正式入口、实测回执和 gate artifact 观察。
+versions.change PHP-GATE-21 独立后审复核正式入口、实测回执和 gate artifact 观察。
+static.initial PHP-GATE-22 独立后审复核正式入口、实测回执和 gate artifact 观察。
+static.partial PHP-GATE-23 独立后审复核正式入口、实测回执和 gate artifact 观察。
+static.cancel PHP-GATE-24 独立后审复核正式入口、实测回执和 gate artifact 观察。
+packages.partial PHP-GATE-25 独立后审复核正式入口、实测回执和 gate artifact 观察。
+packages.trust PHP-GATE-26 独立后审复核正式入口、实测回执和 gate artifact 观察。
+upgrade.preview PHP-GATE-27 独立后审复核正式入口、实测回执和 gate artifact 观察。
+project.runtime PHP-GATE-28 独立后审复核正式入口、实测回执和 gate artifact 观察。
+drawer.overlay PHP-GATE-29 独立后审复核正式入口、实测回执和 gate artifact 观察。
+config.persist PHP-GATE-30 独立后审复核正式入口、实测回执和 gate artifact 观察。
+config.effective PHP-GATE-31 独立后审复核正式入口、实测回执和 gate artifact 观察。
+logs.rotate PHP-GATE-32 独立后审复核正式入口、实测回执和 gate artifact 观察。
+tasks.owner PHP-GATE-33 独立后审复核正式入口、实测回执和 gate artifact 观察。
+tasks.partial PHP-GATE-34 独立后审复核正式入口、实测回执和 gate artifact 观察。
+terminal.session PHP-GATE-35 独立后审复核正式入口、实测回执和 gate artifact 观察。
+cache.restart PHP-GATE-36 独立后审复核正式入口、实测回执和 gate artifact 观察。
+wire.contract PHP-GATE-37 独立后审复核正式入口、实测回执和 gate artifact 观察。
+
+## Scope exclusions
+tool N/A PHP 是独立语言模块，未注册到 Tools 工具箱或工具搜索入口。
+dynamic N/A PHP 入口与 VersionManager 目录没有结果驱动的高度、图像或占位重排预览。
+batch N/A PHP 版本、项目及扩展分别针对单一目标操作，没有多目标批量导入入口。
+database N/A PHP 是语言运行时，不拥有数据库服务初始化、接管或数据库连接抽屉。
+sql N/A PHP 模块没有 SQL 客户端、SQL 查询、导入导出或备份恢复入口。
+dependency N/A PHP 模块没有数据库依赖页或外部服务依赖抽屉，扩展管理在独立 PHP Extension 入口。
+EFFECT init PHP-GATE-01 PHP service table settled and read back from the formal PHP entry.
+EFFECT icon PHP-GATE-04 Reference and actual PHP sidebar marks were compared at the same scale and state.
+EFFECT labels PHP-GATE-05 Visible PHP service labels and controls matched the reviewed state.
+EFFECT menu PHP-GATE-06 PHP and PHP-FPM tabs and row actions matched the reviewed order.
+PARITY module.php php.fpm-owner visual APPROVED cd4f9843c31bf48f143e9b16e67f97b693910e739659dc8e226e969f248c622f

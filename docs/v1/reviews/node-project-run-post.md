@@ -7,3 +7,4 @@ Reviewer visual，行为 `node.project-foreground`。macOS arm64 的普通用户
 - 独立运行 `node --experimental-transform-types tests/architecture/node-project-runs.mjs`，覆盖同一行重复操作、操作期间迟到状态、不同项目同时操作、重复组端口、部分失败、已释放控制器。第一次冻结源码核验遗漏共享能力注册与惰性服务适配，分别表现为能力校验拒绝和侧栏禁用；补齐同一生产提交的两个文件后完整实测退出 0。
 
 该裁定限普通前台命令与启动文件。交互式 PTY、系统外部终端、sudo、任意自定义 PID 文件接管、跨应用崩溃的进程接管和 Windows/Linux 的实际运行另验。未人为制造操作系统拒绝终止自有进程的失败；该平台结果不在本次通过项内。
+PARITY module.node node.project-foreground visual APPROVED fd047e155beb51de03ab3b07519a9704434fe48fbd2d16bb5b84937df77438d1

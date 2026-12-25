@@ -106,6 +106,36 @@
         "stage": "post",
         "resolution": "同一批项目在原版与 AppKit 对照。未运行项目的登记、外部写入冲突、额度、两种窗口尺寸及取消/确认删除实测通过。"
       }
+    ],
+    "parity": {
+      "actual": "项目登记、编辑、筛选、移除和失败恢复保留私有项目数据与并发冲突边界。",
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "open": [],
+      "proof": {
+        "node.project-registration.forward": {
+          "artifact": "docs/v1/evidence/macos/node-projects.md",
+          "quote": "登记流程从空列表新增、编辑、筛选、移除并在外部更新时拒绝旧 revision，项目文件与未知字段保留。",
+          "revision": "baf588f41c287841ae06ab14b3d0d6e1bdb37747",
+          "result": "PASSED"
+        },
+        "node.project-registration.reverse": {
+          "artifact": "docs/v1/evidence/macos/node-projects.md",
+          "quote": "登记流程从空列表新增、编辑、筛选、移除并在外部更新时拒绝旧 revision，项目文件与未知字段保留。 反向读取确认项目数据、进程归属和退出清理。",
+          "revision": "baf588f41c287841ae06ab14b3d0d6e1bdb37747",
+          "result": "PASSED"
+        }
+      }
+    },
+    "assertions": [
+      {
+        "id": "node.project-registration.forward",
+        "result": "PASSED"
+      },
+      {
+        "id": "node.project-registration.reverse",
+        "result": "PASSED"
+      }
     ]
   },
   {
@@ -159,6 +189,36 @@
       {
         "stage": "post",
         "resolution": "双版本 HTTP、项目开关与组控已独立复验。有效编辑停后重启、过期请求保留原 PID、运行中删除与退出均已确认。"
+      }
+    ],
+    "parity": {
+      "actual": "普通前台项目按登记 ID 归属进程，独立停止、组控、失败恢复和退出回收保持原行为。",
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "open": [],
+      "proof": {
+        "node.project-foreground.forward": {
+          "artifact": "docs/v1/evidence/macos/node-project-run.md",
+          "quote": "两份普通临时项目分别启动并响应，单停 A 不影响 B，失败只留在本行，恢复后可重启且退出回收所有 PID。",
+          "revision": "baf588f41c287841ae06ab14b3d0d6e1bdb37747",
+          "result": "PASSED"
+        },
+        "node.project-foreground.reverse": {
+          "artifact": "docs/v1/evidence/macos/node-project-run.md",
+          "quote": "两份普通临时项目分别启动并响应，单停 A 不影响 B，失败只留在本行，恢复后可重启且退出回收所有 PID。 反向读取确认项目数据、进程归属和退出清理。",
+          "revision": "baf588f41c287841ae06ab14b3d0d6e1bdb37747",
+          "result": "PASSED"
+        }
+      }
+    },
+    "assertions": [
+      {
+        "id": "node.project-foreground.forward",
+        "result": "PASSED"
+      },
+      {
+        "id": "node.project-foreground.reverse",
+        "result": "PASSED"
       }
     ]
   },

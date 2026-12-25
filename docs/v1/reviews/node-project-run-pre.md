@@ -10,3 +10,5 @@ Reviewer visual。行为编号 `node.project-foreground`。**允许实施 macOS 
 - 真实验收选两套不同 Node，私有项目 A 使用命令、B 使用真实启动文件；通过各自回环服务回读 cwd、process.execPath、项目环境、父/子进程身份。至少一次选择变更、坏文件启动、无权限/停止失败及另一个项目继续响应。运行中编辑/删除应拒绝或采用真实 stop 成功后再继续的策略并说明，不能删登记后遗留运行进程。被隐藏项目仍由它的 owner 监管。禁用 sudo、后台守护自行脱离控制范围、未实现的其他 shell 模式和其他 OS 应逐项记录。
 
 **独立执行。** 从固定原版 ServiceStart.ts 提取真实 buildUnixCustomerServiceStartScript 及其引用的两个引用函数。以两个临时无副作用脚本、隔离 HOME/ZDOTDIR、真实 Node 22.23.3 与 22.14.0 分别运行 command 与 file 分支。两者的真实 PID 和原版输出标签相等，实际可执行文件、cwd、合成环境与预期相同；两子进程自行结束。原版 scripts/language-project-ports-test.ts 已通过其 PID、停止和快速编辑回归。未使用个人项目、全局 npm、外部终端或提升权限。
+
+PARITY {"target":"module.node","behavior":"node.project-foreground","platform":"macos","reviewer":"visual","categories":["PROCESS","LIFECYCLE","WORKFLOW","FAILURE"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/fork/module/LanguageProject/index.ts","expected":"普通前台项目按登记 ID 归属进程，独立停止、组控、失败恢复和退出回收保持原行为。","scope":"普通前台项目按登记 ID 归属进程，独立停止、组控、失败恢复和退出回收保持原行为。","forward":"node.project-foreground.forward","reverse":"node.project-foreground.reverse","start":"3cca37462e839e5d330dd2ed3ff314ec2deebfe0","dirty":{}}

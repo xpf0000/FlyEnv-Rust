@@ -65,19 +65,19 @@ project N/A 消费站点配置，不提供项目运行时选择器
 dependency N/A 没有独立依赖页，PHP 站点联动单列核验
 drawer N/A 没有数据库连接详情抽屉，配置对话框由配置组覆盖
 
-PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 1acd26d0a5c52b62ca55df993387be0d60beeb7f794f854c3acd41fa9926f786
+PARITY module.nginx nginx.goal.aside post-nginx-independent APPROVED 62a03485be84eb46ccb3632307afaa87d50400e1040c85a50b69c9531c8a70d2
 
-PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED 6ebba690ba36b5d82d4d7d1dfb3800b96f0c29b325fc2fa294185d106c23b476
+PARITY module.nginx nginx.goal.brew post-nginx-independent APPROVED acbbf8c25d6ebb648581e5cb1fbcb78c4a30151b6439c0dbb04f69f1315e0316
 
-PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED 0f0a4163b5bf71816f2c256ab881dd1a4655c9a7894f5b281208a151b470a834
+PARITY module.nginx nginx.goal.catalog post-nginx-independent APPROVED 3af34dde802224c1a89ba20ac282b2182e33faba5d2c8018c61fda0a58dcce89
 
-PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED 9b346efa82a2c2e29454eb9c163819b0f5462780e188a391727cdd7525a735a5
+PARITY module.nginx nginx.goal.flight post-nginx-independent APPROVED adad4b7dd2bcf07049952c8e5254cbef15f6d4b023f5b5b4af5087d2347413b6
 
-PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED 365fdf5f1ac5968fe7f3ff195886e71c29cb74c8ad9e26c7d0ba4a984fd13daa
+PARITY module.nginx nginx.goal.spawn post-nginx-independent APPROVED b3db03f3d4ce6739f96613ff24f9b81abfa23aa65aac29bd1c567b39be175eb3
 
-PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED f81042d5271900cdce1a999ba2d9d4e2787f5416a13a3fe13ea6f49b93002067
+PARITY module.nginx nginx.goal.tabs post-nginx-independent APPROVED 9edd01642053f6f1e5976c944a0153fe01554e8466c0daace7111ec2ce59d264
 
-PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED e95e7cb129298abdd55f0064b0acf3b9cd1a83c7210f09688558c935a25e3bce
+PARITY module.nginx nginx.goal.verify post-nginx-independent APPROVED 30d7e65c72bef8efc564e5b1aa0573a4d25cd275f95e9bc05f1def056d3c6b0a
 
 ## 旧版数据目录增量
 
