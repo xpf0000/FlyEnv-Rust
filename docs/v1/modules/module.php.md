@@ -19,4 +19,4 @@
 
 恢复时从外部 PID 文件的原版持有和停止语义定位可验证的进程归属，保留 Rust 已有的进程保护。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
 
-默认全库迁移检查退出 1，既有 `node.project-registration` 缺已审核目标计划绑定。PHP 目标检查与该问题分别记录。
+截至 `0a06d2280fdd86635b3bb2b99d80fe3008f17aaa`，默认全库迁移检查退出 1，首个报告为 `module.caddy/caddy.consumers` 独立后审摘要失效。其记录引用本轮改动的共享 `composition.rs`，留作独立目标复核。此前已记录 `node.project-registration` 缺已审核目标计划绑定。PHP 目标检查单独报告验收索引缺失。
