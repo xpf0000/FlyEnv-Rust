@@ -78,7 +78,7 @@ export class ProcessRuns {
     return this.flight
   }
 
-  private refreshAfterAction() {
+  protected refreshAfterAction() {
     if (!this.flight) return this.refresh()
     return (this.followup ??= this.flight.then(() => {
       this.followup = undefined

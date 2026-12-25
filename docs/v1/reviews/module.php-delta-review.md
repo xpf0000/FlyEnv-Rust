@@ -62,3 +62,11 @@
 ## PHP 侧栏图标前后审
 
 独立 reviewer `/root/php_nginx_pre` 前审核对原版图框与内距，后审目视六张整窗的两行并核对 Electron 布局记录。22pt 等比缩放和展开时右侧留 8pt 符合原版，两个定义共同继承。按全行纵坐标，展开标志边界为 (8,31,44,28)，折叠为 (23,31,44,28)。批准停止态的形状与位置。原版深色、运行色与整栏同态继续开放。[度量](../evidence/macos/php-goal-final/README.md#php-与-php-fpm-侧栏图标)
+
+### Terminal PID 实现前反查
+
+增量起点 e0151be0。补前审 /root/php_pid_pre 指出 tty、前台组和时间窗口仍可能把登录 shell 或同一窗口的后续任务登记为项目。沿用原版 f84aed13、MacTerminal、LanguageProject 和 ServiceProcessIdentity 的交互执行、可选 PID、创建身份及普通权限停止。起点两次 check_launch 对有 PID 的 Terminal 一律拒绝。仅在 PHP 启用 PID 文件且本次选择 Terminal 时，使用系统 zsh 和私有一次性本地套接字取得派发进程的内核身份，确认后才执行用户命令。以 macOS 进程创建时间和核实的父子链约束 PID，复用项目内文件保护及已有进程查询。私有握手用于补足 Terminal 跨应用没有 OwnedProcess 的归属证明，不新增联网、持久化配置或提权入口。登记后停止只对原身份树发送 TERM 和 INT。拒绝无关联、脱组后无法证明来源或文件属主不符的 PID，保留权限失败和超时证据。其余语言使用原能力默认值。普通受管 PID 的编辑和回收、无文件派发及 PHP 行操作均需回归。
+
+## PHPJ4 Terminal PID 后审
+
+独立审查 /root/php_pid_pre 复审通过 macOS PHP 普通权限 Terminal 项目内 PID 文件的派发根与可证明后代。按意见修正私有目录权限、登记冲突时保留停止入口、操作失败刷新及停服中轮询丢失重试句柄。复审后增加停止中轮询断言和第二次真实启动、侧栏退出取证。超时或身份失败时仍可能有已派发的命令，由界面提示检查 Terminal。root 文件属主保护、信号拒绝、失联后代和 sudo 运行中编辑仍开放。

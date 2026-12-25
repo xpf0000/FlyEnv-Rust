@@ -18,25 +18,25 @@ const GRACE: Duration = Duration::from_secs(5);
 const SETTLE: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-struct Identity {
-    pid: i32,
+pub(super) struct Identity {
+    pub(super) pid: i32,
     start: (u64, u64),
 }
 
 impl Identity {
-    fn of(info: &libc::proc_bsdinfo) -> Self {
+    pub(super) fn of(info: &libc::proc_bsdinfo) -> Self {
         Self {
             pid: info.pbi_pid as i32,
             start: (info.pbi_start_tvsec, info.pbi_start_tvusec),
         }
     }
 
-    fn current(self) -> io::Result<bool> {
+    pub(super) fn current(self) -> io::Result<bool> {
         Ok(info(self.pid)?.is_some_and(|p| Self::of(&p) == self))
     }
 }
 
-fn info(pid: i32) -> io::Result<Option<libc::proc_bsdinfo>> {
+pub(super) fn info(pid: i32) -> io::Result<Option<libc::proc_bsdinfo>> {
     let mut data = MaybeUninit::<libc::proc_bsdinfo>::uninit();
     let len = size_of::<libc::proc_bsdinfo>() as i32;
     Errno::clear();
@@ -66,12 +66,12 @@ fn info(pid: i32) -> io::Result<Option<libc::proc_bsdinfo>> {
     Err(io::Error::other("Cannot verify terminal process identity"))
 }
 
-enum Members {
+pub(super) enum Members {
     Group,
     Children,
 }
 
-fn list(pid: i32, members: Members) -> io::Result<Vec<i32>> {
+pub(super) fn list(pid: i32, members: Members) -> io::Result<Vec<i32>> {
     let mut pids = vec![0; 16];
     loop {
         let bytes = size_of_val(pids.as_slice()) as i32;
@@ -117,7 +117,7 @@ fn exited(root: i32) -> io::Result<bool> {
     Ok(unsafe { status.assume_init().si_pid() } != 0)
 }
 
-fn signal(pid: i32, sig: Signal) -> io::Result<()> {
+pub(super) fn signal(pid: i32, sig: Signal) -> io::Result<()> {
     match kill(Pid::from_raw(pid), sig) {
         Ok(()) | Err(Errno::ESRCH) => Ok(()),
         Err(err) => Err(err.into()),

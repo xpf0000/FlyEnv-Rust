@@ -196,6 +196,12 @@
       "crates/modules/php/src/document.rs",
       "crates/modules/php/src/discovery.rs",
       "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/pid_file.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/terminal_pid.rs",
+      "crates/terminal/src/external.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
       "src/components/LanguageProjects/ProjectMenu.tsx"
     ],
     "acceptance": "docs/v1/modules/php-projects.md",
@@ -234,7 +240,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/php-projects.md"
+      "docs/v1/evidence/macos/php-projects.md",
+      "docs/v1/evidence/macos/php-goal-final/README.md"
     ],
     "platformRuns": {
       "macos": {

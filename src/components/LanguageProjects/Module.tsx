@@ -215,8 +215,10 @@ export function projectWorkspace(
   )
   const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
   const dispatchGroupProject = async (id: string, revision: string) => {
-    if (await runs.terminal(id, revision))
+    if (await runs.terminal(id, revision)) {
+      if (runs.owned(id)) return
       throw new Error(t("languageProjects.dispatched"))
+    }
     throw new Error(t("operationFailed"))
   }
   const terminalStart = (interactive: boolean) => {

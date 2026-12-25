@@ -1,7 +1,11 @@
 //! Native pseudo-terminal sessions. Views attach, detach, and resume by a provider's stable key.
 mod command;
 #[cfg(target_os = "macos")]
+mod external;
+#[cfg(target_os = "macos")]
 mod managed;
+#[cfg(target_os = "macos")]
+pub use external::TerminalJob;
 mod output;
 mod session;
 

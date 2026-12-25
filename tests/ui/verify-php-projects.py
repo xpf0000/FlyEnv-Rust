@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import signal
 import runpy
 import shutil
 import socket
@@ -21,7 +22,10 @@ parser.add_argument("--fpm", type=Path, nargs=2, required=True)
 parser.add_argument("--screenshots-dir", type=Path, required=True)
 parser.add_argument("--pid-file", action="store_true", help="Publish and verify the PHP server PID")
 parser.add_argument("--tray", action="store_true", help="Stop the PHP project from the actual macOS tray")
+parser.add_argument("--terminal", action="store_true", help="Use real macOS Terminal and stop via the project row")
 args = parser.parse_args()
+if args.terminal:
+    args.pid_file = True
 out = args.screenshots_dir.resolve()
 out.mkdir(parents=True, exist_ok=True)
 
@@ -41,7 +45,8 @@ def response(index):
     pid = subprocess.check_output(["/usr/sbin/lsof", "-anP", f"-tiTCP:{port}", "-sTCP:LISTEN"], text=True)
     assert int(pid.strip()) == info[0]
     if args.pid_file:
-        assert (folders[1] / "service.pid").read_text() == str(info[0])
+        text = (folders[1] / "service.pid").read_text()
+        assert (text.strip() if args.terminal else text) == str(info[0])
     print("PHP", info[1], port, info[0], flush=True)
     return info[0]
 
@@ -90,7 +95,7 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-project-") as tm
         command = 'printf "%s\\n" $$ > service.pid; ' + command
     doc = home / "php/projects.json"
     enter = press("nav-php") + wait("php-tabs") + wait("project-add")
-    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=not args.terminal) as steps:
         steps(enter + 'await app.waitUntil(()=>!app.enabled("id:switch-php"))\n'
               + 'await app.hover("id:switch-php")\nawait app.wait(650)\n' + shot("empty")
               + 'expect(app.texts().some(s=>s.includes("Add a PHP project"))).toBe(true)\n')
@@ -116,6 +121,38 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-project-") as tm
         assert entry["projectPort"] == port and entry["additionalProjectPorts"] == [extra]
         site, worker = [item["id"] for item in json.loads(doc.read_text())]
         run = "project-run-" + site
+        if args.terminal:
+            steps(press("project-more-" + site) + wait("project-terminal-" + site)
+                  + press("project-terminal-" + site) + action(run, "Stop"))
+            server = response(1)
+            receipt = folders[1] / "service.pid"
+            try:
+                steps('await app.hover("id:' + run + '")\nawait app.wait(700)\n'
+                      + label("Stop · PID " + str(server)) + shot("terminal-running"))
+                # PID file replacement must never redirect stop to another task.
+                with subprocess.Popen(["/bin/sleep", "25"]) as unrelated:
+                    try:
+                        receipt.write_text(str(unrelated.pid))
+                        steps(press(run) + action(run, "Start") + shot("terminal-stopped"))
+                        closed(port)
+                        assert receipt.read_text() == str(unrelated.pid)
+                        assert unrelated.poll() is None
+                    finally:
+                        unrelated.terminate()
+                receipt.unlink()
+                steps(press("project-more-" + site) + wait("project-terminal-" + site)
+                      + press("project-terminal-" + site) + action(run, "Stop"))
+                second = response(1)
+                assert second != server
+                server = second
+                steps('app.onDialog(()=>"Confirm")\n' + press("sidebar-exit"), expect_exit=True)
+                closed(port)
+            finally:
+                if subprocess.run(["/usr/sbin/lsof", "-anP", "-p", str(server), "-d", "cwd", "-Fn"],
+                                  capture_output=True, text=True).stdout.splitlines()[-1:] == ["n" + str(folders[1])]:
+                    os.kill(server, signal.SIGTERM)
+            print("Real PHP Terminal PID, HTTP, replacement isolation, row stop and app exit passed.")
+            raise SystemExit(0)
         steps(shot("list") + field("project-search", versions[1])
               + f'await app.waitUntil(()=>!app.count("id:project-row-{worker}"))\n'
               + 'await app.clear("id:project-search")\n' + wait("project-row-" + worker)

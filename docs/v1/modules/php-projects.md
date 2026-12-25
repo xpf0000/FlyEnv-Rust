@@ -17,3 +17,9 @@ PHT7 的独立验收。固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。�
 PHP 的 ProjectRuntime 启用项目内 PID 文件。项目操作锁负责启动、编辑和停止，等待期间按父目录身份和文件名互斥。启动脚本可先退出。就绪需要本次私有进程组内的有效 PID，停止按登记组执行。复用原有命令、文件、日志和别名资源。应用退出由监管管道 EOF 触发回收。
 
 [真实实例与 AppKit](../evidence/macos/php-goal-final/README.md#phpj4-普通服务-pid-文件) · [独立审查与差异](../reviews/module.php-delta-review.md#phpj4-普通服务后审)
+
+## PHPJ4 Terminal PID 文件
+
+显式 Terminal 启动有 PID 文件的 PHP 服务时，私有套接字先确认派发进程身份。核对 PID 文件与创建时间、父子链后登记，状态轮询与停止共用登记记录。停止期间保留重试入口。无 PID 文件继续显示派发回执。
+
+[Terminal 实窗及回归](../evidence/macos/php-goal-final/README.md#phpj4-terminal-pid) · [后审范围](../reviews/module.php-delta-review.md#phpj4-terminal-pid-后审)

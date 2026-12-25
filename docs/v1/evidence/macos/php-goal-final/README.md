@@ -116,3 +116,16 @@ macOS arm64，2×，代码起点 69710320。原版 `python3 -B tests/parity/orig
 | [php-sidebar-light](php-sidebar-light.png) | 874, 964 | `df5a05148d561975e89303bf3e19b885c4b40cba721072a9564a94e476135b5d` |
 
 `nsh check App.tsx` 改用 ~/.cargo/bin 工具链通过，默认工具链版本偏低。Registry macOS 测试、架构 runtime/self-test 通过。共享栏 L1 回归 `python3 -B tests/ui/verify-minio-wordmark.py` 通过，原有五段字标 60×8 px。
+
+## PHPJ4 Terminal PID
+
+2026-12-25 macOS arm64，开发宿主 App.tsx，起点 e0151be094acdfd0e712b276d4658671cafeb9be，代码与测试 Git tree c07e3654ccab6949bea631d5ade129fe10bf3a99。隔离 HOME 和项目目录，PHP 8.4.23。以下退出码均为 0。
+
+- PHPJ4.terminal.register / replace / exit · `python3 -B tests/ui/verify-php-projects.py --terminal --fpm "$HOME"/Library/PhpWebStudy/app/static-php-8.[34].*/sbin/php-fpm --screenshots-dir /tmp/flyenv-php-terminal-shutdown`。正式项目菜单经 Terminal.app 启动。行 PID 67774、项目文件、HTTP 返回和监听端口 56964 一致。将文件替换为独立 sleep 的 PID，项目行停止释放 PHP，sleep 存活且文件保留。清理测试文件后再次派发，PID 68083，侧栏退出释放监听。
+- PHPJ4.terminal.identity / poll · `cargo test --locked --offline -p flyenv-core --lib language_projects::run::terminal` 两项。模拟 osascript 派发，真实 zsh、私有套接字、旧 PID、外部 PID 拒绝、子进程自退。后审后在已退出与停止确认之间模拟状态轮询，确认登记保留，解除标记后才清除。新增断言后两项及 core Clippy -D warnings 通过。
+- 共享回归 · core、terminal、php 的库测试 103、9、36 通过，另有 4 忽略。application 的 php_projects 双版本真实测试 43.37 s，project_terminal 和 node_projects 共 10 项通过。三包 Clippy 修正测试子进程早退回收后通过。NSH check、PhpProjects 4 项和 Registry 1 项、architecture runtime/self-test、wire --write --self-test 通过。ohmyrust doctor、deps、audit 退出 0，审计 0 errors、219 warnings。
+- 范围为普通权限及项目内本人所属文件。sudo 一次性派发沿用上文 UID 证据，新增刷新分支另验。root 文件、真实拒绝信号及重试、失去父链的服务、签名应用仍开放。
+
+[terminal-running](terminal-running.png) SHA-256 `e8e9ed2f6f16a98a3e5de4f55e8e9121f5d29b22afb8b86691dcf38ec85392b3`
+
+[terminal-stopped](terminal-stopped.png) SHA-256 `ac35f000d594e5898f8754fc4e7b12f19f60907248d02abe338f69602826ac8a`

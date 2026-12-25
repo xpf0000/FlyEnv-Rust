@@ -13,13 +13,13 @@
 | CLOSED · 新建向导选目录 | 实际 AppKit 面板两次取消与选择含空格目录。站点入口回读同一 PHP 创建草稿。 |
 | CLOSED · 失效安装行 | 正式服务表读到真实探测失败行。点击打开 Finder 的精确安装目录，程序移除后点击显示刷新提示，失效行没有启动或详情入口。 |
 | CLOSED · 托盘与 Terminal | 经典托盘在主窗隐藏时启停真实 PHP HTTP 项目。侧栏、经典托盘及现代托盘均完成实际 Terminal sudo，三次回执的内容和属主 UID 均为 0。 |
-| PARTIAL · PHPJ4 | 普通受管 PHP 项目已验证项目内 PID 文件、后台子进程、错误 PID 隔离及启动失败恢复。Terminal、脱离监管组及项目外路径仍开放。 |
+| PARTIAL · PHPJ4 | 普通受管 PHP 项目已验证项目内 PID 文件、后台子进程、错误 PID 隔离及启动失败恢复。显式 Terminal 已验本人文件、替换隔离和侧栏退出。root 文件、脱离监管组及项目外路径仍开放。 |
 | PARTIAL · PHT8 | Laravel 12 在线创建四种解释器和 Composer 组合都有实际成功回执。两次 EPERM 待定位，应用代理待验。 |
 | CLOSED · 侧栏图标 | 展开和折叠下两行的停止态 PHP 椭圆均恢复至原版 44×28 px，位置一致。 |
 | 门禁 | `python3 -B scripts/check-migration.py --target module.php --self-test` 退出 1，缺目标验收索引。`php.fpm-owner` 双向证据仍需汇总及复核。 |
 
 [入口及八条行为记录](php-entry.md) · [项目行为](php-projects.md) · [原有 FPM 记录](php-fpm.md) · [本轮实测](../evidence/macos/php-goal-final/README.md) · [独立审查](../reviews/module.php-delta-review.md)
 
-下一步核对 Terminal 的 PID 回执与可验证的进程身份。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
+下一步定位在线创建的间歇 EPERM 并核对代理来源。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
 
 截至 `0a06d2280fdd86635b3bb2b99d80fe3008f17aaa`，默认全库迁移检查退出 1，首个报告为 `module.caddy/caddy.consumers` 独立后审摘要失效。其记录引用本轮改动的共享 `composition.rs`，留作独立目标复核。此前已记录 `node.project-registration` 缺已审核目标计划绑定。PHP 目标检查单独报告验收索引缺失。

@@ -200,6 +200,18 @@ impl OwnedService {
         self.child = Some(child);
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn external_error(&mut self, message: String) {
+        self.status.error = Some(message);
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn external_exit(&mut self) {
+        self.status.pid = None;
+        self.status.state = Phase::Stopped;
+        self.status.error = None;
+    }
+
     pub fn ready(&mut self, pid: u32) {
         self.status.state = Phase::Running;
         self.status.pid = Some(pid);

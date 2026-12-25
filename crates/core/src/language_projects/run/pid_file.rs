@@ -1,4 +1,4 @@
-//! An optional PHP readiness receipt. Only the supervised group owns stop rights.
+//! PHP readiness receipt. The launch identity owns stop rights independently of this file.
 use super::{LanguageProject, LanguageProjects};
 use flyenv_platform::process::OwnedProcess;
 use flyenv_shared::{Error, Result, lock};
@@ -43,15 +43,15 @@ impl ProjectPid {
     pub(super) fn preflight(
         projects: &LanguageProjects,
         project: &LanguageProject,
-        service: &crate::service::OwnedService,
+        owns: &dyn Fn(u32) -> bool,
     ) -> Result<()> {
-        Self::validate(projects, project, Some(service)).map(|_| ())
+        Self::validate(projects, project, Some(owns)).map(|_| ())
     }
 
     fn validate(
         projects: &LanguageProjects,
         project: &LanguageProject,
-        running: Option<&crate::service::OwnedService>,
+        running: Option<&dyn Fn(u32) -> bool>,
     ) -> Result<Option<Self>> {
         if project.pid_path.is_empty() {
             return Ok(None);
@@ -121,7 +121,7 @@ impl ProjectPid {
             }
             let old = parse(&text)?;
             // SAFETY: getpgid only queries a positive PID.
-            if !running.is_some_and(|service| service.owns_group_member(old))
+            if !running.is_some_and(|owns| owns(old))
                 && (unsafe { libc::getpgid(old as i32) } != -1
                     || io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH))
             {
@@ -172,6 +172,26 @@ impl ProjectPid {
                     ),
                 )
             })?;
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn commit_terminal(&mut self) -> Result<()> {
+        if let Err(error) = self.commit() {
+            // A newly registered service owns the current receipt. Never
+            // replace it with an old one or lose the path of a changed backup.
+            if let Some((name, _, _)) = self.backup.take() {
+                return Err(Error::new(
+                    "ownership",
+                    format!(
+                        "Terminal service is running. {}. Previous PID backup: {}",
+                        error.message,
+                        self.path.with_file_name(name).display()
+                    ),
+                ));
+            }
+            return Err(error);
         }
         Ok(())
     }
@@ -234,7 +254,7 @@ impl ProjectPid {
         Ok(Some((file, text)))
     }
 
-    pub(super) fn read_ready(&self, child: &OwnedProcess) -> Result<Option<u32>> {
+    fn candidate(&self) -> Result<Option<(File, String, u32)>> {
         let Some((file, text)) = self.read()? else {
             return Ok(None);
         };
@@ -242,6 +262,25 @@ impl ProjectPid {
             return Ok(None);
         }
         let pid = parse(&text)?;
+        Ok(Some((file, text, pid)))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn terminal_candidate(&self) -> Result<Option<u32>> {
+        let Some((file, text, pid)) = self.candidate()? else {
+            return Ok(None);
+        };
+        self.check_identity(&file, &self.name)?;
+        if !self.read()?.is_some_and(|(_, current)| current == text) {
+            return Err(invalid());
+        }
+        Ok(Some(pid))
+    }
+
+    pub(super) fn read_ready(&self, child: &OwnedProcess) -> Result<Option<u32>> {
+        let Some((file, text, pid)) = self.candidate()? else {
+            return Ok(None);
+        };
         if child.group_id() == Some(pid) || !child.owns_group_member(pid) {
             return Err(invalid());
         }

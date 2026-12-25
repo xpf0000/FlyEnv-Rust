@@ -1,4 +1,4 @@
-//! A one-shot macOS Terminal request has no managed process, PID, or captured output.
+//! macOS Terminal dispatch. A configured PHP PID file opts into registration.
 use super::super::{
     CommandType, LanguageProject, LanguageProjects, ProjectRuntime, RegisteredProject,
     valid_project_id,
@@ -23,7 +23,10 @@ impl LanguageProjects {
         if !valid_project_id(&project.id) {
             return Err(Error::new("projects", "Invalid stored project ID"));
         }
-        project.check_launch(runtime.interactive_sudo(), false)?;
+        project.check_launch(
+            runtime.interactive_sudo(),
+            cfg!(target_os = "macos") && runtime.project_pid_file(),
+        )?;
         let owner = self.runs.find(&project.id)?;
         // Never queue a second dispatch behind an in-flight start, stop, edit, or dispatch.
         let _operation = owner
@@ -31,7 +34,7 @@ impl LanguageProjects {
             .try_lock()
             .map_err(|_| Error::new("busy", "Project operation in progress"))?;
         owner.status(&project.id)?;
-        if lock(&owner.service)?.has_child() {
+        if owner.active()? {
             return Err(Error::new(
                 "running",
                 "Stop the project before running it in Terminal",
@@ -44,7 +47,15 @@ impl LanguageProjects {
         }
         drop(guard);
 
-        let (script, path) = terminal_script(&project, runtime)?;
+        #[cfg(target_os = "macos")]
+        let gate = (!project.pid_path.is_empty())
+            .then(super::terminal_pid::Gate::new)
+            .transpose()?;
+        #[cfg(target_os = "macos")]
+        let socket = gate.as_ref().map(|gate| gate.path.as_path());
+        #[cfg(not(target_os = "macos"))]
+        let socket = None;
+        let (script, path) = terminal_script(&project, runtime, socket)?;
         // Runtime verification may have taken time. Check the registration again before dispatch.
         {
             let _guard = lock(&self.project_lock)?;
@@ -54,7 +65,10 @@ impl LanguageProjects {
                 lock(&owner.launch)?.runtime =
                     runtime.inherited_runtime(path.as_deref().map(std::ffi::OsStr::new))?;
             }
-            project.check_launch(runtime.interactive_sudo(), false)?;
+            project.check_launch(
+                runtime.interactive_sudo(),
+                cfg!(target_os = "macos") && runtime.project_pid_file(),
+            )?;
         }
         flyenv_platform::command::check_active()?;
         let cache = self
@@ -66,9 +80,37 @@ impl LanguageProjects {
         file.write_all(script.as_bytes())?;
         let mut command = Command::new("/usr/bin/osascript");
         command.current_dir(cache).arg(file.path());
+        #[cfg(target_os = "macos")]
+        let mut receipt = super::pid_file::ProjectPid::prepare(self, &project)?;
         let result = dispatch(command);
         // Scrub the open file even if unlink fails. Cleanup must never trigger a replay.
         let _ = file.as_file().set_len(0);
+        #[cfg(target_os = "macos")]
+        if let (Some(gate), Some(pid)) = (gate, receipt.as_mut()) {
+            let (number, job) = match result.and_then(|_| gate.wait(pid)) {
+                Ok(verified) => verified,
+                Err(error) => {
+                    let detail = pid.restore().err().unwrap_or(error);
+                    return Err(Error::new(
+                        detail.code,
+                        format!(
+                            "{}. Check Terminal for a command that may still be running",
+                            detail.message
+                        ),
+                    ));
+                }
+            };
+            // Keep a verified stop handle even when retiring an old backup fails.
+            let cleanup = pid.commit_terminal();
+            let mut state = lock(&owner.service)?;
+            lock(&owner.launch)?.terminal = Some(job);
+            state.starting(Path::new("/usr/bin/osascript"));
+            state.ready(number);
+            if let Err(err) = &cleanup {
+                state.external_error(err.message.clone());
+            }
+            return cleanup;
+        }
         result
     }
 }
@@ -80,6 +122,7 @@ fn quoted(text: &str) -> String {
 fn terminal_script(
     project: &LanguageProject,
     runtime: &dyn ProjectRuntime,
+    socket: Option<&Path>,
 ) -> Result<(String, Option<String>)> {
     let run = match project.command_type {
         CommandType::Command if !project.run_command.trim().is_empty() => {
@@ -123,6 +166,20 @@ fn terminal_script(
     }
     let command = if project.is_sudo && runtime.interactive_sudo() {
         format!("/usr/bin/sudo -- /bin/zsh -lc {}", quoted(&command))
+    } else {
+        command
+    };
+    let command = if let Some(socket) = socket {
+        // The peer is an unprivileged zsh. A late or canceled Terminal request
+        // cannot execute the payload without the admitting host's reply.
+        let gate = "zmodload zsh/net/socket && zsocket \"$1\" && read -t 10 -u $REPLY reply && [[ $reply == go ]] || exit 1";
+        let script = format!("{gate}\nexec {{REPLY}}>&-\nexec /bin/zsh -fc \"$2\"");
+        format!(
+            "/bin/zsh -fc {} flyenv {} {}",
+            quoted(&script),
+            quoted(&socket.to_string_lossy()),
+            quoted(&command)
+        )
     } else {
         command
     };
@@ -260,7 +317,97 @@ fn recorded_terminal_scripts_keep_literal_data_and_guard_the_runtime() {
     row["isSudo"] = json!(true);
     let project: LanguageProject = serde_json::from_value(row).unwrap();
     assert!(project.check_launch(false, false).is_err());
-    let (script, _) = terminal_script(&project, &runtime).unwrap();
+    let (script, _) = terminal_script(&project, &runtime, None).unwrap();
     assert!(script.contains("/usr/bin/sudo -- /bin/zsh -lc "));
     assert!(script.contains("from runtime"));
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn terminal_gate_tracks_only_the_dispatched_service_and_never_rereads_pid_on_stop() -> Result<()> {
+    use flyenv_shared::managed::ManagedDirectory;
+    use serde_json::json;
+    use std::{fs, process::Stdio, sync::Mutex};
+    struct Runtime;
+    impl ProjectRuntime for Runtime {
+        fn project_pid_file(&self) -> bool {
+            true
+        }
+        fn known(&self, _: &Path) -> Result<(String, std::path::PathBuf)> {
+            unreachable!()
+        }
+        fn verify<'a>(&self, _: &'a LanguageProject) -> Result<&'a Path> {
+            unreachable!()
+        }
+    }
+
+    let tmp = tempfile::tempdir()?;
+    let data = tmp.path().canonicalize()?.join("data");
+    fs::create_dir(&data)?;
+    let projects = LanguageProjects::new(ManagedDirectory::open(&data, "fixture")?);
+    let dir = tmp.path().canonicalize()?.join("team's site");
+    fs::create_dir(&dir)?;
+    let path = projects.project_file()?;
+    let pid = dir.join("service.pid");
+    let mut row = json!({"id":"site","path":dir,"comment":"","binVersion":"","binBin":"","binPath":"",
+        "isService":true,"runCommand":"","runFile":"","commandType":"command","projectPort":3401,
+        "configPath":[],"logPath":[],"pidPath":pid,"envVarType":"none","envVar":"","envFile":"","runInTerminal":false,"isSudo":false});
+    let child = Mutex::new(None);
+    let mut launch = |command: &str| {
+        row["runCommand"] = json!(command);
+        fs::write(&path, json!([row]).to_string())?;
+        let request = RegisteredProject {
+            id: "site".into(),
+            revision: projects.project_snapshot(&path)?.revision,
+        };
+        projects.project_terminal(&Runtime, request, &|cmd| {
+            let script = fs::read_to_string(Path::new(cmd.get_args().next().unwrap()))?;
+            let line = script
+                .lines()
+                .find_map(|line| line.strip_prefix("  do script "))
+                .unwrap();
+            let payload: String = serde_json::from_str(line).unwrap();
+            *lock(&child)? = Some(
+                Command::new("/bin/zsh")
+                    .args(["-fc", &payload])
+                    .stdin(Stdio::null())
+                    .spawn()?,
+            );
+            Ok(())
+        })
+    };
+    fs::write(&pid, "2147483646")?;
+    launch("echo $$ > service.pid; exec /bin/sleep 12")?;
+    let launched = lock(&child)?.as_ref().unwrap().id();
+    let run = projects.runs.find("site")?;
+    assert_eq!(run.status("site")?.pid, Some(launched));
+    fs::write(&pid, std::process::id().to_string())?;
+    run.stop("site")?;
+    assert!(!lock(&child)?.take().unwrap().wait()?.success());
+    assert_eq!(run.status("site")?.pid, None);
+    fs::remove_file(&pid)?;
+    // A verified worker under a live launcher may exit on its own.
+    launch("/bin/sleep 1 & echo $! > service.pid; wait")?;
+    let worker = run.status("site")?.pid.unwrap();
+    let mut wrapper = lock(&child)?.take().unwrap();
+    let result = wrapper.wait()?;
+    assert_ne!(worker, wrapper.id());
+    assert!(result.success());
+    // Reproduce the window after the worker exits but before stop has
+    // confirmed its descendants. Polling must preserve the retry handle.
+    lock(&run.launch)?.stopping_terminal = true;
+    assert_eq!(run.status("site")?.pid, Some(worker));
+    assert!(run.active()?);
+    lock(&run.launch)?.stopping_terminal = false;
+    assert_eq!(run.status("site")?.pid, None);
+    fs::remove_file(&pid)?;
+    let foreign = std::process::id();
+    assert!(launch(&format!("echo {foreign} > service.pid; exec /bin/sleep 2")).is_err());
+    let mut other = lock(&child)?.take().unwrap();
+    let running = other.try_wait();
+    let _ = other.kill();
+    other.wait()?;
+    assert!(running?.is_none());
+    assert_eq!(run.status("site")?.pid, None);
+    Ok(())
 }

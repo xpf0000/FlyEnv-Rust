@@ -3,6 +3,8 @@
 #[cfg(unix)]
 mod pid_file;
 mod terminal;
+#[cfg(target_os = "macos")]
+mod terminal_pid;
 mod variables;
 #[cfg(unix)]
 use super::CommandType;
@@ -34,6 +36,10 @@ struct Instance {
 #[cfg(unix)]
 #[derive(Default)]
 struct LaunchResources {
+    #[cfg(target_os = "macos")]
+    terminal: Option<flyenv_terminal::TerminalJob>,
+    #[cfg(target_os = "macos")]
+    stopping_terminal: bool,
     aliases: Option<tempfile::TempDir>,
     runtime: Option<std::path::PathBuf>,
 }
@@ -48,8 +54,35 @@ pub(super) struct ProjectRunState {
 }
 
 impl Instance {
+    fn active(&self) -> Result<bool> {
+        if lock(&self.service)?.has_child() {
+            return Ok(true);
+        }
+        #[cfg(target_os = "macos")]
+        if lock(&self.launch)?.terminal.is_some() {
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     fn status(&self, id: &str) -> Result<ProjectRunState> {
         let mut service = lock(&self.service)?;
+        #[cfg(target_os = "macos")]
+        {
+            let mut launch = lock(&self.launch)?;
+            if !launch.stopping_terminal
+                && let Some(job) = &launch.terminal
+            {
+                match job.running() {
+                    Ok(false) => {
+                        launch.terminal = None;
+                        service.external_exit();
+                    }
+                    Ok(true) => {}
+                    Err(error) => service.external_error(error.to_string()),
+                }
+            }
+        }
         let ServiceStatus {
             state,
             pid,
@@ -70,6 +103,8 @@ impl Instance {
         })
     }
     fn stop(&self, id: &str) -> Result<ProjectRunState> {
+        #[cfg(target_os = "macos")]
+        self.stop_terminal()?;
         lock(&self.service)?.request_stop(|_| {
             Err(Error::new(
                 "platform",
@@ -136,7 +171,7 @@ impl LanguageProjects {
             };
             let _op = owner.operation.try_lock().map_err(|_| busy())?;
             owner.status(&id)?;
-            if lock(&owner.service)?.has_child() {
+            if owner.active()? {
                 return Err(busy());
             }
         }
@@ -214,7 +249,7 @@ impl LanguageProjects {
         if status.state == Phase::Running {
             return Ok(status);
         }
-        if lock(&owner.service)?.has_child() {
+        if owner.active()? {
             return Err(Error::new("busy", "Project process is still stopping"));
         }
         self.start_registered(runtime, &project, &owner)
@@ -294,13 +329,21 @@ impl LanguageProjects {
             candidate.launch_plan(runtime)?;
             if !candidate.pid_path.is_empty() {
                 let service = lock(&owner.service)?;
-                pid_file::ProjectPid::preflight(self, candidate, &service)?;
+                #[cfg(target_os = "macos")]
+                let terminal = lock(&owner.launch)?.terminal.clone();
+                pid_file::ProjectPid::preflight(self, candidate, &|pid| {
+                    #[cfg(target_os = "macos")]
+                    if let Some(job) = &terminal {
+                        return job.owns(pid);
+                    }
+                    service.owns_group_member(pid)
+                })?;
             }
             // A slow runtime probe leaves other writers free to replace this registration.
             // Check the revision again without keeping the document locked through stop.
             current_snapshot()?;
         }
-        if lock(&owner.service)?.has_child() {
+        if owner.active()? {
             owner.stop(id)?;
         }
         let saved = match persist() {

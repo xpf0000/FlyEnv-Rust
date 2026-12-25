@@ -70,15 +70,20 @@ export function ProjectRow(p: {
     const saved = p.page.store.snapshot()
     if (!saved || !p.item.isService || p.disabled || owned() || pending()) return
     try {
-      if (await runs.terminal(id, saved.revision)) notify("languageProjects.dispatched")
+      if (await runs.terminal(id, saved.revision)) notify(owned() ? "success" : "languageProjects.dispatched")
     } catch (error) {
       fail(error)
     }
   }
-  const run = (action: "start" | "stop" | "restart") =>
-    action === "start" && p.item.isSudo && (p.page.presets || p.page.interactiveSudo)
-      ? terminal()
-      : runs.runFromRow(id, action, p.item.path, () => notify("success"))
+  const run = async (action: "start" | "stop" | "restart") => {
+    if (action === "start" && p.item.isSudo && (p.page.presets || p.page.interactiveSudo))
+      return terminal()
+    if (action === "restart" && p.item.isSudo && p.page.interactiveSudo) {
+      if (!await runs.run(id, "stop", p.item.path)) return fail(runs.rowError(id) || p.item.path)
+      return terminal()
+    }
+    return runs.runFromRow(id, action, p.item.path, () => notify("success"))
+  }
   const role = () => t(owned() ? "stop" : "start")
   const pid = () => runs.state(id)?.pid
   const begin = () => {

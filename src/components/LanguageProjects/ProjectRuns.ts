@@ -36,12 +36,21 @@ export class ProjectRuns extends ProcessRuns {
     }, current)
   }
 
-  // Terminal.app owns the launched command. Only its dispatch is pending here.
+  // Terminal dispatch can also register a PHP service with a verified PID.
   async terminal(id: string, revision: string) {
     if (!this.dispatch || !this.current() || !this.ready() || this.busy(id) || this.owned(id)) return
     this.dispatching.update(all => new Set(all).add(id))
     try {
-      const sent = await this.dispatch(id, revision)
+      let sent
+      try {
+        sent = await this.dispatch(id, revision)
+      } catch (error) {
+        // A verified launch can still report a PID backup cleanup failure.
+        if (this.current()) await this.refreshAfterAction()
+        throw error
+      }
+      if (!sent || !this.current()) return
+      if (!await this.refreshAfterAction()) throw new Error(this.error())
       return this.current() && sent
     } finally {
       this.dispatching.update(all => {
