@@ -94,6 +94,10 @@ let phpProjectPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-
         return false
     }
 }()
+let phpInstallFinder = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && CommandLine.arguments[3] == "watch-finder-installation"
+    && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        .deletingLastPathComponent(), prefix: "flyenv-php-invalid-")
 let llamaPicker = ["choose-private-folder", "import-private-config"].contains(CommandLine.arguments[3])
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -218,7 +222,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -282,7 +286,8 @@ func findControl() -> AXUIElement? {
 func watchFinderInstallation() -> Int32 {
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     let fixture = folder.deletingLastPathComponent()
-    guard isPrivateFixture(fixture), folder.lastPathComponent == "FlyEnv-Positive-replacement-" + fixture.lastPathComponent,
+    guard (isPrivateFixture(fixture) || phpInstallFinder),
+          folder.lastPathComponent == "FlyEnv-Positive-replacement-" + fixture.lastPathComponent,
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
     let finderApp = AXUIElementCreateApplication(finder.processIdentifier)

@@ -7,14 +7,15 @@
 | CLOSED | 10 项公共探针命令与摘要可复用。双版本 FPM、按行 ini 重启、显隐隔离、项目 HTTP 和读回已有本轮实测。 |
 | CLOSED · 本轮补验 | 项目行真实 Terminal sudo 写出 UID 0。PHP 项目原生目录面板通过两次取消、选择和保存后重开。主窗隐藏后从现代托盘停止 PHP 项目，进程与端口释放且宿主持续运行。 |
 | CLOSED · 代码与回归 | PHP 侧栏、托盘共用开关、全局手动启停与命名组已接入 Terminal 派发。四项 AppKit 测试覆盖端口顺序、普通项目独立启停、后台拒绝、派发异常和命名组继续策略。 |
-| DELTA | 真实侧栏已显示派发回执，两次均未收到 UID 文件。经典托盘与真实 sudo 组合、失效版本行、系统包写入、在线新建、同态图标测量和宿主自动启动仍开放。 |
+| DELTA | 真实侧栏已显示派发回执，两次均未收到 UID 文件。经典托盘与真实 sudo 组合、系统包写入、在线新建、同态图标测量和宿主自动启动仍开放。 |
 | NEW / 延期 | 用户在 2026-12-25 决定保持 PHP 单目标，旧 PHP 项目与目录授权导入留给独立迁移。外部 PID 文件启动仍受项目进程所有权保护。 |
 | CLOSED · 通用 Nginx include | PHP-FPM 就绪后发布对应私有端点。正式窗和真 Nginx 完成两版回环 HTTP，AppContext 补验冷启动、历史模板、用户文件与失败归属。 |
 | CLOSED · 新建向导选目录 | 实际 AppKit 面板两次取消与选择含空格目录。站点入口回读同一 PHP 创建草稿。 |
+| CLOSED · 失效安装行 | 正式服务表读到真实探测失败行。点击打开 Finder 的精确安装目录，程序移除后点击显示刷新提示，失效行没有启动或详情入口。 |
 | 门禁 | `python3 -B scripts/check-migration.py --target module.php --self-test` 退出 1，缺目标验收索引。`php.fpm-owner` 双向证据仍需汇总及复核。 |
 
 [入口及八条行为记录](php-entry.md) · [项目行为](php-projects.md) · [原有 FPM 记录](php-fpm.md) · [本轮实测](../evidence/macos/php-goal-final/README.md) · [独立审查](../reviews/module.php-delta-review.md)
 
-恢复时先核验失效安装行的目录入口及运行保护。外部 PID 文件须证明进程归属。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
+恢复时先补经典托盘真实启停，再复测 Terminal 的可交互回执。外部 PID 文件须证明进程归属。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
 
 默认全库迁移检查退出 1，既有 `node.project-registration` 缺已审核目标计划绑定。PHP 目标检查与该问题分别记录。

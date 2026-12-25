@@ -29,4 +29,8 @@
 
 `/root/php_pre` 核对实际 diff 和测试入口。按后审意见恢复只去重正端口的现有 Rust 行为，旧记录中归一化为 0 的端口可继续分别操作。命名组的新回执字段限定到 PHP 后端，保留旧请求形状和保存修订复验。补测全局开关、命名组顺序及共享端口的两种排列后复审通过。真实侧栏回执只证实派发，UID 结果仍开放。[运行证据](../evidence/macos/php-goal-final/README.md#2026-12-25-php-分组派发)
 
-独立追踪确认，原版在 FPM 成功启动后从 macOS 模板覆盖 Nginx 通用 `enable-php.conf`。原版受管站点会改用版本专属 include，静态站点删掉该 include。Rust 受管站点直接用对应安装的私有套接字，Nginx 的版本专属兼容文件仅在缺失时创建。手写配置使用通用文件的差异仍开放，受管站点 HTTP 证据无法覆盖它。
+独立追踪确认，原版在 FPM 成功启动后从 macOS 模板覆盖 Nginx 通用 `enable-php.conf`。原版受管站点会改用版本专属 include，静态站点删掉该 include。Rust 受管站点直接用对应安装的私有套接字，Nginx 的版本专属兼容文件仅在缺失时创建。手写配置的通用文件已补验。[后审](php-fpm-post.md#通用-nginx-include-增量后审)
+
+## PHP 失效安装行补审
+
+`/root/php_nginx_pre` 对照原版 PHP/List.vue 的路径点击与 Rust 的扫描记录、规范化路径及 Finder 入口。目录验收通过。按审查意见在 PHP-FPM 页独立验证失效行的禁用操作，补测通过。[实测](../evidence/macos/php-goal-final/README.md#php-失效安装行)
