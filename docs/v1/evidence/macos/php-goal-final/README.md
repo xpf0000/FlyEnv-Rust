@@ -23,7 +23,7 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 | PHPJ.tray.stop | `python3 -B tests/ui/verify-php-projects.py --tray --fpm FPM_A FPM_B --screenshots-dir OUTPUT` 退出 0。主窗隐藏后，PHP 8.3.32 仍由 PID 43758 在 49969 端口响应。点击同一宿主的现代托盘 PHP 项，进程退出、端口释放，原 AppKit 宿主仍在运行。初次执行在异步停机完成前查询端口，后补终态等待。复跑发现设置夹具缺 accent，补齐后通过。 |
 | PHPJ.sudo.terminal | `python3 -B tests/ui/verify-php-terminal-sudo.py` 退出 0。经用户同意，从正式 PHP 项目行启用并启动 sudo，真实 Terminal 命令只在临时项目目录写入回执。内容为 `0`，文件属主 UID 为 0。后台拒绝由既有 Rust 回归覆盖。 |
 
-本轮托盘证据覆盖现代托盘的一条普通 PHP 项目停服。目录面板证据覆盖 PHP 项目编辑器选目录与取消。经典托盘、多项目组合、创建项目向导的目录面板和 Finder 仍待核。
+本轮托盘证据覆盖现代托盘的一条普通 PHP 项目停服。目录面板证据覆盖 PHP 项目编辑器选目录与取消。经典托盘、多项目组合和 Finder 仍待核。创建向导的补验见下文。
 
 ## 2026-12-25 PHP 分组派发
 
@@ -52,3 +52,7 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 | `python3 -B scripts/check-architecture.py --runtime --self-test` | 通过。 |
 
 该增量覆盖开发宿主和 AppContext，签名产物需要最终目标验收时重建。[独立后审](../../../reviews/php-fpm-post.md#通用-nginx-include-增量后审)
+
+## PHP 新建项目原生目录面板
+
+以 `ca75624b` 为代码起点，macOS 15.0.1 arm64 的正式 App.tsx 窗口运行 `python3 -B tests/ui/verify-php-project-picker.py --creation`，最终退出 0。PHP 标签内打开 Laravel 向导，第一次取消保持空目录和禁用确认，原生面板选择包含空格的临时目录，第二次取消保留已选值。关闭后从站点更多菜单重新打开 Laravel，读回同一草稿路径。取消向导后没有新增项目或站点记录，目标目录仅含原有见证文件。首次运行遇到实时重建中断，第二次运行未滚动侧栏找到站点入口，补滚动后通过。默认参数的项目编辑器选目录、保存和重开也重新通过。独立复核覆盖正式控件和文件见证。
