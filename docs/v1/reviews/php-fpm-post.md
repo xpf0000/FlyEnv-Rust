@@ -22,3 +22,9 @@ Linux 与 Windows 进程实现、完整的 PHP/FPM 原版页签、版本库、�
 `/root/php_nginx_pre` 独立核对从 `642c69919ef5e3b4036f4aef0141deb8dc8ed653` 开始的改动。首次实现会提前初始化整个 Nginx，并以解码后的文档识别模板。修订后冷、热入口复用一个发布函数，冷入口只取受管目录租约。确认要生成或刷新模板后才处理两个直接依赖的配置。旧模板与原版 `94ef509e` 的文件逐字节一致，保留有效的 `try_files`。
 
 后审复核了首次读取的原始字节修订、inode 校验、外链拒绝，以及实例锁与 Nginx 文件锁顺序。实测覆盖配置缺失、两版本切换、已加载模块恢复缺失的依赖、旧模板和版本专属文件、带非法 UTF-8 字节的自定义配置，以及发布失败后继续响应请求。后审关闭该兼容差异。[运行证据](../evidence/macos/php-goal-final/README.md#php-fpm-通用-nginx-include-实测)
+
+## 目标门禁结构化复核（部分）
+
+当前 Rust 提交 `1a077799` 已把双向 proof 写入 `docs/v1/migration/php-fpm.json`。`php.fpm-owner.forward` 绑定真实 FPM 语法检查、PID、私有 socket 和 FastCGI 就绪。`php.fpm-owner.reverse` 绑定双实例定向重启、单实例停止、另一实例继续服务和应用退出回收。两条 proof 使用不同证据文件并带当前 revision marker。
+
+本记录仍不签 `PARITY module.php php.fpm-owner ... APPROVED` seal。缓存命中、失败后重探、完整 PHP 入口 UI、独立 Nginx include 行为和 PHP 项目生命周期需要拆分为独立行为或补充独立证据。目标门禁继续保持失败，避免把局部 FPM 证据扩展为完整 PHP 模块通过。

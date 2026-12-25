@@ -20,3 +20,6 @@ cargo clippy --locked -p flyenv-php -p flyenv-application --all-targets -- -D wa
 ```
 
 应用为每个完整 FPM 可执行路径持有独立配置、错误日志、进程和应用会话内的短 socket 路径，避免原版两个同 minor 安装共用端点。FPM 文档当前支持原模板和受控 pool 设置，任意外部 listener/include 暂未接入。正常业务站点的 Host 绑定、Apache/Caddy、证书签发/信任、Composer、扩展管理、软件包安装及 Windows php-cgi 均需各自验收。此次 HTTP 与 TLS 属于独立 Nginx 的真实运行验证。Linux 原生运行、正常窗口和跨层 Wire 门禁由集成后继续核对。[原版前审](../../reviews/php-fpm-pre.md)
+
+PARITY module.php php.fpm-owner php.fpm-owner.forward 1a077799 每次启动先做 FPM 原生语法检查，然后用本次监督收据、FPM PID 和私有 Unix socket 的 FastCGI ping 确认就绪。
+PARITY module.php php.fpm-owner php.fpm-owner.reverse 1a077799 8.3 返回新 PID，8.4 延续原 PID；stopVersion 停止 8.3，原 socket 消失；8.4 继续为 HTTP 与 HTTPS 提供服务。

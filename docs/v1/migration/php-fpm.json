@@ -41,10 +41,28 @@
       "origin": "UNRESOLVED",
       "change": "MODIFY",
       "open": [
-        "补录双向实测证据并独立复核相关缓存、失败和进程归属场景。"
+        "当前记录仍混合 PHP-FPM 发现、服务生命周期、Nginx include 和 PHP 项目作用域。需拆分行为或补齐对应独立记录。",
+        "缓存命中、失败后重探、完整 PHP 入口 UI、Nginx include 独立后审和 PHP 项目生命周期不能由本条 proof 关闭。"
       ],
-      "proof": {}
+      "proof": {
+        "php.fpm-owner.forward": {
+          "artifact": "docs/v1/evidence/macos/php-fpm-services.md",
+          "quote": "每次启动先做 FPM 原生语法检查，然后用本次监督收据、FPM PID 和私有 Unix socket 的 FastCGI ping 确认就绪。",
+          "revision": "1a077799",
+          "result": "PASSED"
+        },
+        "php.fpm-owner.reverse": {
+          "artifact": "docs/v1/evidence/macos/php-fpm-window.md",
+          "quote": "按实际代次重启 8.4.23 后，其新 PID 返回 125M。8.3.32 保留原 PID 和选择。独立停止 8.3.32 后，其 socket 消失，8.4.23 仍服务。应用确认退出后，两个初始 PID、重启后的 PID 和两个私有 socket 均回收。",
+          "revision": "1a077799",
+          "result": "PASSED"
+        }
+      }
     },
+    "assertions": [
+      {"id": "php.fpm-owner.forward", "result": "PASSED"},
+      {"id": "php.fpm-owner.reverse", "result": "PASSED"}
+    ],
     "platformRuns": {
       "macos": {
         "command": "python3 tests/ui/verify-php-fpm.py --fpm FPM_A FPM_B --screenshots-dir OUTPUT",
