@@ -20,6 +20,6 @@
 
 [入口及八条行为记录](php-entry.md) · [项目行为](php-projects.md) · [原有 FPM 记录](php-fpm.md) · [本轮实测](../evidence/macos/php-goal-final/README.md) · [独立审查](../reviews/module.php-delta-review.md)
 
-下一步定位在线创建的间歇 EPERM 并核对代理来源。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
+在线创建间歇 EPERM 已缩小到 macOS managed.rs 对 UID 0 短命 Composer 子进程的 proc_pidinfo/proc_list 查询边界，仍需独立修复与回归。应用内代理来源仍未接入。系统包写入等待用户指定操作。旧项目导入的恢复入口见 [应用旧数据目标](legacy-data.md)。
 
 截至 `0a06d2280fdd86635b3bb2b99d80fe3008f17aaa`，默认全库迁移检查退出 1，首个报告为 `module.caddy/caddy.consumers` 独立后审摘要失效。其记录引用本轮改动的共享 `composition.rs`，留作独立目标复核。此前已记录 `node.project-registration` 缺已审核目标计划绑定。PHP 目标检查单独报告验收索引缺失。

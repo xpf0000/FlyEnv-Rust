@@ -94,7 +94,7 @@ sudo 用于一次性命令回执。外部 PID 文件、宿主登录启动和系�
 | 指定 8.4.23 | 指定副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
 | PATH 8.3.32 | 指定副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
 | 指定 8.4.23 | PATH 副本 | 退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
-| PATH 8.3.32 | PATH 副本 | 首次带摘要的矩阵自更新时报 EPERM。原参数单项复跑退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
+| PATH 8.3.32 | PATH 副本 | 首次带摘要的矩阵自更新时报 EPERM。独立短命子进程探针确认 root-owned Composer 子进程的 proc_pidinfo 查询返回 Operation not permitted，当前保留为 PARTIAL。原参数单项复跑退出 0，Laravel Framework 12.78.0，站点草稿通过。 |
 
 用临时 PHP ini 记录实际 PHP_BINARY、命令、PHAR 路径和摘要。每组依次为 self-update、create-project，两个阶段使用同一解释器与文件，第二阶段摘要为 `564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de`。指定安装的原件摘要保持。发布后检查 public/index.php、vendor/autoload.php、composer.lock、laravel/laravel、暂存目录移除和 artisan 版本。Create Host 进入 public 根及 Laravel rewrite，项目和站点登记无新增。见[选择](online-form.png)、[真实终端](online-result.png)、[站点草稿](online-site.png)。
 
