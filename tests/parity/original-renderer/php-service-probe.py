@@ -12,6 +12,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--sidebar", action="store_true", help="Mount both real PHP sidebar rows")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Requires macOS and the pinned checkout's Electron dependencies")
@@ -28,6 +29,34 @@ if __name__ == "__main__":
             (base / name).symlink_to(HERE / name)
         for suffix in ("page.mjs", "adapters.mjs", "captures.cjs", "boundaries.mjs"):
             (base / ("composer-" + suffix)).symlink_to(HERE / ("php-service-" + suffix))
+        if args.sidebar:
+            def stage(name, content):
+                (base / name).unlink()
+                (base / name).write_text(content)
+
+            boundaries = (HERE / "php-service-boundaries.mjs").read_text()
+            stage("composer-boundaries.mjs", boundaries.replace('find: "@/util/IPC"',
+                r'find: /^(?:@\/core\/ASide|@\/components\/LanguageProjects\/setup|@\/util\/(?:Element|IPC))$/'))
+            stage("composer-adapters.mjs", (HERE / "php-service-adapters.mjs").read_text().replace(
+                "run: i === 1,", "run: false,") + """
+export const AppServiceModule = {}
+export const AsideSetup = () => ({ showItem: true, currentPage: "/php", nav() {}, stopNav() {} })
+export const ProjectSetup = () => ({ project: [], fetching: false })
+export const MessageSuccess = () => {}
+export const MessageWarning = () => {}
+""")
+            renderer = (HERE / "service-renderer.mjs").read_text().replace(
+                'import ServicePage from', """import PhpAside from "./src/render/components/PHP/aside.vue"
+import FpmAside from "./src/render/components/PHPFPM/aside.vue"
+import { ElScrollbar } from "element-plus"
+import ServicePage from""")
+            stage("service-renderer.mjs", renderer.replace(
+                'class: compact ? "aside fold" : "aside expanded" }),',
+                """class: compact ? "aside fold" : "aside expanded" },
+    () => h("div", { class: "aside-inner" }, [
+      h(ElScrollbar, {}, () => h("ul", { class: "menu top-menu" }, [h(PhpAside), h(FpmAside)])),
+    ])),"""))
+            stage("composer-captures.cjs", (HERE / "php-sidebar-captures.cjs").read_text())
         composer.RESOURCES = base
         shots = base / "shots"
         composer.capture(args.original_checkout.resolve(), shots)

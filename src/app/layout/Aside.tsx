@@ -69,7 +69,10 @@ export default function Aside(p: {
         }
         class="h-full flex-1 min-w-0 flex-row items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <View class="h-full justify-center items-center" style={{ width: p.folded ? 45 : 38 }}>
+        <View class="h-full justify-center items-center" style={{
+          width: p.folded ? 45 : 38,
+          paddingRight: p.folded ? 0 : v().asideIcon?.expandedEndPadding ?? 0,
+        }}>
           <Image
             src={icon(v().icon ?? "module")}
             class={

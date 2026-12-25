@@ -99,3 +99,20 @@ sudo 用于一次性命令回执。外部 PID 文件、宿主登录启动和系�
 用临时 PHP ini 记录实际 PHP_BINARY、命令、PHAR 路径和摘要。每组依次为 self-update、create-project，两个阶段使用同一解释器与文件，第二阶段摘要为 `564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de`。指定安装的原件摘要保持。发布后检查 public/index.php、vendor/autoload.php、composer.lock、laravel/laravel、暂存目录移除和 artisan 版本。Create Host 进入 public 根及 Laravel rewrite，项目和站点登记无新增。见[选择](online-form.png)、[真实终端](online-result.png)、[站点草稿](online-site.png)。
 
 首次增加 PHP 追踪时也遇到一次 EPERM。另一组四组合均通过，增加摘要后前三组通过，第四组失败后单独通过。短期加入 PTY 诊断行并在最后一次单项前移除，未捕获明确来源。两次错误保留为待定位的间歇故障。界面等待改为明确布尔判断，错误截图在断言前保存。离线 Composer 2.8.7 回归先遇站点行在滚动区外，随后遇宿主已安装的较高 PHP 抢占站点默认值。补齐回滚侧栏和手动选定临时 PHP 后完整退出 0，覆盖两个入口、取消、重开、站点保存及静态确认。本次手选仅证明选定运行时的保存，宿主多版本下的默认值另验。
+
+## PHP 与 PHP-FPM 侧栏图标
+
+macOS arm64，2×，代码起点 69710320。原版 `python3 -B tests/parity/original-renderer/php-service-probe.py --sidebar --screenshots-dir REF` 在隔离 Electron 的真实滚动容器挂载原版两个 aside.vue，使用停止夹具。原版展开槽 38pt，图框 30pt，四周内边距 4pt，折叠槽 45pt。迁移前 [AppKit 服务窗](php-service.png) 的展开图标在 2× 下只有 36×36，椭圆被裁切。
+
+`python3 -B tests/ui/verify-php-sidebar.py --screenshots-dir OUTPUT` 通过正式 App.tsx 点击 PHP-FPM 再回 PHP，英文、停止、PHP 选中。浅色原版和 AppKit 均为 1200×800 展开、900×800 折叠。深色只取 AppKit。原版仅挂两行，AppKit 读宿主发现的安装，核对范围为两个标志的大小和位置。按通道差大于 55 度量。距每行顶部 15px 截取高 60px，展开 x=54 宽 76，折叠 x=15 宽 56 避开滚动条。各图两行局部结果均为 (8,16,44,28)。固定纵坐标初版因滚动位置变化失败，改用实时行坐标后四态通过。
+
+| 整窗 | 两行顶部 px | SHA-256 |
+| --- | --- | --- |
+| [original-php-sidebar-folded](original-php-sidebar-folded.png) | 0, 90 | `91fdad454a50fe0a576e63487da02bb90a181fa6ae8c5078950fd1b358a26995` |
+| [original-php-sidebar](original-php-sidebar.png) | 0, 90 | `cf17a2cded85cd5ae5c3daa6f59e605f93a3e2d537b67400932c74dadfb7c0bf` |
+| [php-sidebar-dark](php-sidebar-dark.png) | 964, 1054 | `ff3838fc0b814953debb21757aab75f4b9f5d93996b1cc06cda93ec67bd16817` |
+| [php-sidebar-folded-dark](php-sidebar-folded-dark.png) | 842, 932 | `e808f0440890a2755428a5d8635060f551154ab1cb1289219d14df66b17794ca` |
+| [php-sidebar-folded-light](php-sidebar-folded-light.png) | 752, 842 | `2ed60fb413f8435ef18ddf956b885a87a89ad2dad99bc4f5f42d0de77375bcef` |
+| [php-sidebar-light](php-sidebar-light.png) | 874, 964 | `df5a05148d561975e89303bf3e19b885c4b40cba721072a9564a94e476135b5d` |
+
+`nsh check App.tsx` 改用 ~/.cargo/bin 工具链通过，默认工具链版本偏低。Registry macOS 测试、架构 runtime/self-test 通过。共享栏 L1 回归 `python3 -B tests/ui/verify-minio-wordmark.py` 通过，原有五段字标 60×8 px。

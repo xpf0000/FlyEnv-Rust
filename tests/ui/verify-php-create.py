@@ -224,4 +224,4 @@ if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
         rows = json.loads(stored.read_text())
         second = next(row for row in rows if row["name"] == "static.test")
         assert len(rows) == 2 and second["nginx"]["rewrite"] == "" and not second["phpBin"]
-        print("Verified cold Site handoff, PHP default, rewrite, static decline and accept")
+        print("Verified cold Site handoff, PHP runtime selection, rewrite, static decline and accept")

@@ -64,6 +64,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     moduleType: "language",
     label: { en: "PHP", zh: "PHP" },
     icon: "php",
+    asideIcon: { size: 22, contain: true, expandedEndPadding: 8 },
     asideIndex: 5,
     isService: true,
     isTray: true,

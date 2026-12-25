@@ -58,3 +58,7 @@
 ## PHPJ4 Terminal 前审
 
 独立 reviewer `/root/php_pid_pre` 对照固定原版 fork/module/LanguageProject、MacTerminal、ServiceProcessIdentity 与停止分支。Terminal 无 PID 文件时只有派发回执。配置后清旧文件，立即读并以 500 ms 间隔再读至十秒，记录 PID 的启动时间和关联进程。停止按应用权限发信号，root 拒绝时需保留运行登记。Rust 普通服务依赖受管组与子进程，Terminal 由系统应用创建独立会话。需要验证本次派发来源和服务进程的关联，覆盖超时、替换及拒绝信号，单次 UID 回执只支持派发结论。
+
+## PHP 侧栏图标前后审
+
+独立 reviewer `/root/php_nginx_pre` 前审核对原版图框与内距，后审目视六张整窗的两行并核对 Electron 布局记录。22pt 等比缩放和展开时右侧留 8pt 符合原版，两个定义共同继承。按全行纵坐标，展开标志边界为 (8,31,44,28)，折叠为 (23,31,44,28)。批准停止态的形状与位置。原版深色、运行色与整栏同态继续开放。[度量](../evidence/macos/php-goal-final/README.md#php-与-php-fpm-侧栏图标)
