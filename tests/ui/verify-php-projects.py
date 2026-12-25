@@ -19,6 +19,7 @@ wait, press, field, label, action, ready, closed = (
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--fpm", type=Path, nargs=2, required=True)
 parser.add_argument("--screenshots-dir", type=Path, required=True)
+parser.add_argument("--pid-file", action="store_true", help="Publish and verify the PHP server PID")
 parser.add_argument("--tray", action="store_true", help="Stop the PHP project from the actual macOS tray")
 args = parser.parse_args()
 out = args.screenshots_dir.resolve()
@@ -39,6 +40,8 @@ def response(index):
     assert info[1:] == [versions[index], str(kegs[index] / "bin/php"), str(folders[1]), "private"], info
     pid = subprocess.check_output(["/usr/sbin/lsof", "-anP", f"-tiTCP:{port}", "-sTCP:LISTEN"], text=True)
     assert int(pid.strip()) == info[0]
+    if args.pid_file:
+        assert (folders[1] / "service.pid").read_text() == str(info[0])
     print("PHP", info[1], port, info[0], flush=True)
     return info[0]
 
@@ -83,6 +86,8 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-project-") as tm
             sock.bind(("127.0.0.1", 0))
         port, extra = (sock.getsockname()[1] for sock in (a, b))
     command = f"exec php -n -S 127.0.0.1:{port}"
+    if args.pid_file:
+        command = 'printf "%s\\n" $$ > service.pid; ' + command
     doc = home / "php/projects.json"
     enter = press("nav-php") + wait("php-tabs") + wait("project-add")
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
@@ -98,11 +103,16 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-project-") as tm
                       + 'await app.scroll("id:project-editor-fields",420)\nawait app.wait(300)\n'
                       + field("project-port", port) + press("project-port-add") + field("project-port-0", extra)
                       + press("project-env-mode-file") + field("project-env-file", "fixture.env"))
+                if args.pid_file:
+                    steps('await app.scroll("id:project-editor-fields",740)\nawait app.wait(300)\n'
+                          + field("project-pid", folder / "service.pid"))
             steps(shot("edit-" + str(i)) + press("project-save") + label(note))
             entry = json.loads(doc.read_text())[0]
             assert entry["comment"] == note and entry["isService"] == bool(i)
             assert entry["binBin"] == str(kegs[i] / "bin/php") and entry["binVersion"] == versions[i]
             assert f'#FlyEnv-ID-{entry["id"]}' in (folder / ".flyenv").read_text()
+        if args.pid_file:
+            assert entry["pidPath"] == str(folders[1] / "service.pid")
         assert entry["projectPort"] == port and entry["additionalProjectPorts"] == [extra]
         site, worker = [item["id"] for item in json.loads(doc.read_text())]
         run = "project-run-" + site

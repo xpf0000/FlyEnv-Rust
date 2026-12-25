@@ -93,6 +93,15 @@ pub fn local_peer_pid(stream: &std::os::unix::net::UnixStream) -> io::Result<u32
 pub struct OwnedProcess {
     child: Child,
     private_group: bool,
+    #[cfg(unix)]
+    external: Option<ExternalService>,
+}
+
+#[cfg(unix)]
+#[derive(Default)]
+struct ExternalService {
+    member: Option<u32>,
+    stopping: Option<std::time::Instant>,
 }
 
 /// Read the executable and argv of a local process. macOS stores environment
@@ -237,6 +246,8 @@ impl OwnedProcess {
             .map(|child| Self {
                 child,
                 private_group: false,
+                #[cfg(unix)]
+                external: None,
             })
     }
 
@@ -248,6 +259,18 @@ impl OwnedProcess {
         stdout: File,
         stderr: File,
         receipt: &Path,
+    ) -> io::Result<Self> {
+        Self::start_project_group(command, stdout, stderr, Some(receipt))
+    }
+
+    /// A launcher can exit before its service publishes a PID. Keep the group
+    /// leader alive until the control pipe closes or the registered member exits.
+    #[cfg(unix)]
+    pub fn start_project_group(
+        command: Command,
+        stdout: File,
+        stderr: File,
+        receipt: Option<&Path>,
     ) -> io::Result<Self> {
         use std::os::unix::process::CommandExt;
         check_active()?;
@@ -266,15 +289,21 @@ trap '' TERM
 ( IFS= read -r message <&3
   kill -TERM -$$
   /bin/sleep 2
+  # Leave the parent time to retire the live group. EOF also covers host death.
+  if [ -z "$receipt" ]; then /bin/sleep 1; fi
   kill -KILL -$$
 ) &
+if [ -z "$receipt" ]; then
+  wait "$!"
+  exit $?
+fi
 printf '%s\n' "$service" > "$receipt" || { kill -KILL -$$; exit 1; }
 wait "$service"
 exit $?
 "#,
                 "flyenv-project",
             ])
-            .arg(receipt)
+            .arg(receipt.unwrap_or_else(|| Path::new("")))
             .arg(command.get_program())
             .args(command.get_args());
         if let Some(dir) = command.get_current_dir() {
@@ -295,6 +324,7 @@ exit $?
             .map(|child| Self {
                 child,
                 private_group: true,
+                external: receipt.is_none().then(ExternalService::default),
             })
     }
 
@@ -307,7 +337,7 @@ exit $?
                 .is_ok_and(|id| unsafe { libc::getpgid(id) } == self.child.id() as libc::pid_t)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     pub fn group_id(&self) -> Option<u32> {
         self.private_group.then(|| self.child.id())
     }
@@ -339,7 +369,44 @@ exit $?
         Ok(())
     }
 
+    #[cfg(unix)]
+    pub fn track_group_member(&mut self, pid: u32) -> io::Result<()> {
+        if self.group_id() == Some(pid) || !self.owns_group_member(pid) {
+            return Err(io::Error::other(
+                "Service process is no longer in the owned group",
+            ));
+        }
+        self.external
+            .as_mut()
+            .ok_or_else(|| io::Error::other("Missing PID file supervisor"))?
+            .member = Some(pid);
+        Ok(())
+    }
+
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        #[cfg(unix)]
+        if self.child.stdin.is_some()
+            && self
+                .external
+                .as_ref()
+                .and_then(|service| service.member)
+                .is_some_and(|pid| !self.owns_group_member(pid))
+        {
+            self.request_stop::<io::Error>(|| Ok(()))?;
+        }
+        #[cfg(unix)]
+        if self.private_group
+            && self
+                .external
+                .as_ref()
+                .and_then(|service| service.stopping)
+                .is_some_and(|start| start.elapsed() >= std::time::Duration::from_secs(2))
+        {
+            // macOS can report EPERM for an already dead group containing only
+            // zombies. Signal while the supervisor still pins the live group.
+            crate::command::terminate(&mut self.child)?;
+            self.private_group = false;
+        }
         if self.private_group {
             if !crate::command::finished(&mut self.child)? {
                 return Ok(None);
@@ -359,6 +426,9 @@ exit $?
         #[cfg(unix)]
         {
             let _ = platform_stop;
+            if let Some(service) = &mut self.external {
+                service.stopping.get_or_insert_with(std::time::Instant::now);
+            }
             drop(self.child.stdin.take());
             Ok(())
         }

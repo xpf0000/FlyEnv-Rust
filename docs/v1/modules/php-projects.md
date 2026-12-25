@@ -11,3 +11,9 @@ PHT7 的独立验收。固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。�
 | PHPJ5 | PHP 侧栏仅项目，禁用时用 php.projectSwitchDisabledTip。侧栏和托盘共用 PHP 服务项目聚合开关，批量启动按主端口去重、跳过已运行项，停止可并行，报告首个失败。启动组按模块、ID、路径、服务标志及目录存在性解析单项目，串行正序启动、逆序停止，遵守 continueOnFailure。PHP-FPM 继续只管理池。切页、隐藏和退出监管不丢，项目进程不得因 FPM 控件被误停，反向同理。Homebrew 和静态移除拒绝覆盖使用中的运行时。核对 macos-custom-terminal-test 和 site-data-directory-test 历史回归。 |
 
 复用现有 LanguageProjects、ProjectRuns、文件版本和进程监管。项目 ID 与预期目录是操作身份，实际进程跟踪由 Rust 持有。通过模块契约接入。任何共享改动复测原有消费者。实机不可测项单列。
+
+## PHPJ4 普通服务 PID 文件
+
+PHP 的 ProjectRuntime 启用项目内 PID 文件。项目操作锁负责启动、编辑和停止，等待期间按父目录身份和文件名互斥。启动脚本可先退出。就绪需要本次私有进程组内的有效 PID，停止按登记组执行。复用原有命令、文件、日志和别名资源。应用退出由监管管道 EOF 触发回收。
+
+[真实实例与 AppKit](../evidence/macos/php-goal-final/README.md#phpj4-普通服务-pid-文件) · [独立审查与差异](../reviews/module.php-delta-review.md#phpj4-普通服务后审)

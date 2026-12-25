@@ -75,3 +75,12 @@ macOS arm64 15.0.1，NSH 开发宿主，生产代码基于 `865a751a78a7f0beffdc
 | `python3 -B tests/ui/verify-php-terminal-sudo.py --tray modern` | 退出 0。主窗隐藏后点真实现代托盘 PHP 项，Terminal 写出 `0`，文件属主 UID 为 0。 |
 
 sudo 用于一次性命令回执。外部 PID 文件、宿主登录启动和系统包写入保留为独立断言。
+
+## PHPJ4 普通服务 PID 文件
+
+2026-12-25，macOS arm64，增量起点 c622ed52。两个静态 PHP 安装只读克隆至临时目录，应用数据、HOME、项目、日志及回环端口均隔离。原版映射和实际差异见[独立审查](../../../reviews/module.php-delta-review.md#phpj4-普通服务后审)。
+
+- `FLYENV_TEST_FPMS=FPM_A:FPM_B cargo test --locked --offline -p flyenv-application --test php_projects -- --ignored --nocapture --test-threads=1` 退出 0，41.01 秒。起点拒绝 pidPath。修正前启动脚本退出即丢失子服务，第一次保活实现停止时报 EPERM。修正后后台脚本退出、9.8 秒才发布的 PHP PID 可与 HTTP 回读匹配，显式停止、外部终止后轮询清理均通过。另一项目仍能响应。空文件再填入、旧 PID 清理、换成另一服务 PID 再停机、外组启动失败、符号链接编辑保留原服务、环境文件别名、旧内容恢复及并发写入保留和备份路径均有断言。冲突夹具初次执行遗漏旧文件，补建后验证备份字节。
+- `cargo test --locked --offline -p flyenv-platform -p flyenv-core -p flyenv-php -p flyenv-nginx --lib --quiet` 合计 179 通过，4 跳过。项目 Terminal 和 Node 项目集成共 10 通过。四包 Clippy --lib --no-deps、修改文件 rustfmt、架构 runtime/self-test、wire 自检均通过。默认 rustc 1.86 低于依赖要求，wire 切换至 本轮 Rust 工具链后匹配 82 个类型与 613 个模块方法。ohmyrust audit 首次指出 PID 文件 expect 与上轮 Nginx PHP 模板 unwrap，改用显式分支后 0 错误，219 警告。
+- 目标计划列出 20 类和 10 项探针。目标自检仍缺 `docs/v1/acceptance/module.php.json`，默认检查首项为既有 Caddy 消费者后审过期。
+- `python3 -B tests/ui/verify-php-projects.py --pid-file --fpm FPM_A FPM_B --screenshots-dir /tmp/flyenv-php-pid-appkit` 退出 0。正式项目编辑器保存绝对路径，侧栏启动后文件、HTTP、lsof 同为 28699。进入 PHP-FPM 再返回仍为同一 PID。停服重开后 8.4.23 为 28917，快编到 8.3.32 后同端口 51684 对应 28999。中途一次重编遇到监督器闭包签名错误，修正后从新目录完整重测。首次窗口验证发生于后台子进程修正前。

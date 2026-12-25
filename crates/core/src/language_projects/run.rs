@@ -1,5 +1,7 @@
 //! One foreground service per project ID. A project operation never waits on another
 //! project's child. The shared registry owns the children when pages are unmounted.
+#[cfg(unix)]
+mod pid_file;
 mod terminal;
 mod variables;
 #[cfg(unix)]
@@ -290,6 +292,10 @@ impl LanguageProjects {
             // Do not create launchers, logs or project children. Actual launch validates
             // again because binaries and env files may change during the stop.
             candidate.launch_plan(runtime)?;
+            if !candidate.pid_path.is_empty() {
+                let service = lock(&owner.service)?;
+                pid_file::ProjectPid::preflight(self, candidate, &service)?;
+            }
             // A slow runtime probe leaves other writers free to replace this registration.
             // Check the revision again without keeping the document locked through stop.
             current_snapshot()?;
@@ -324,14 +330,16 @@ impl LanguageProjects {
 }
 
 impl LanguageProject {
-    fn check_launch(&self, allow_interactive_sudo: bool) -> Result<()> {
+    fn check_launch(&self, allow_interactive_sudo: bool, allow_pid_file: bool) -> Result<()> {
         if !self.is_service {
             return Err(Error::new(
                 "argument",
                 "Enable service mode for this project",
             ));
         }
-        if (self.is_sudo && !allow_interactive_sudo) || !self.pid_path.is_empty() {
+        if (self.is_sudo && !allow_interactive_sudo)
+            || (!allow_pid_file && !self.pid_path.is_empty())
+        {
             return Err(Error::new(
                 "unsupported_config",
                 "This runner supports ordinary projects without an external PID file",
@@ -363,7 +371,7 @@ impl LanguageProject {
     fn launch_plan(&self, runtime: &dyn ProjectRuntime) -> Result<LaunchPlan<'_>> {
         use rustix::fs::{Access, access};
         use std::{env, os::unix::fs::PermissionsExt, process::Command};
-        self.check_launch(false)?;
+        self.check_launch(false, runtime.project_pid_file())?;
         access(&self.path, Access::EXEC_OK)
             .map_err(|_| Error::new("permission", "Cannot enter the project directory"))?;
         let file = match self.command_type {
@@ -540,11 +548,32 @@ impl LanguageProjects {
             }
             Ok(File::options().create(true).append(true).open(path)?)
         };
-        let receipt = tempfile::NamedTempFile::new_in(&self.owner.path)?;
+        let receipt = project
+            .pid_path
+            .is_empty()
+            .then(|| tempfile::NamedTempFile::new_in(&self.owner.path))
+            .transpose()?;
+        let stdout = log("out")?;
+        let stderr = log("err")?;
+        let mut pid_file = pid_file::ProjectPid::prepare(self, project)?;
         let program = Path::new(command.get_program()).to_owned();
-        let mut child =
-            OwnedProcess::start_group(command, log("out")?, log("err")?, receipt.path())?;
+        let mut child = OwnedProcess::start_project_group(
+            command,
+            stdout,
+            stderr,
+            receipt.as_ref().map(|file| file.path()),
+        )?;
         let marker = Instant::now();
+        let timeout = if pid_file.is_some() {
+            Duration::from_secs(10)
+        } else {
+            Duration::from_secs(3)
+        };
+        let mut next_read = if pid_file.is_some() {
+            Duration::ZERO
+        } else {
+            Duration::from_millis(100)
+        };
         let ready = (|| {
             loop {
                 if let Some(exit) = child.try_wait()? {
@@ -553,15 +582,25 @@ impl LanguageProjects {
                         format!("Project command exited ({exit})"),
                     ));
                 }
-                if marker.elapsed() >= Duration::from_millis(100)
-                    && let Some(pid) = fs::read_to_string(receipt.path())
-                        .ok()
-                        .and_then(|s| s.trim().parse().ok())
-                    && child.owns_group_member(pid)
-                {
-                    return Ok(pid);
+                if marker.elapsed() >= next_read {
+                    if let Some(file) = &mut pid_file {
+                        next_read = (marker.elapsed() + Duration::from_millis(500)).min(timeout);
+                        if let Some(pid) = file.read_ready(&child)? {
+                            flyenv_platform::command::check_active()?;
+                            child.track_group_member(pid)?;
+                            file.commit()?;
+                            return Ok(pid);
+                        }
+                    } else if let Some(receipt) = &receipt
+                        && let Some(pid) = fs::read_to_string(receipt.path())
+                            .ok()
+                            .and_then(|s| s.trim().parse().ok())
+                        && child.owns_group_member(pid)
+                    {
+                        return Ok(pid);
+                    }
                 }
-                if marker.elapsed() > Duration::from_secs(3) {
+                if marker.elapsed() >= timeout {
                     return Err(Error::new(
                         "start",
                         "No matching process in the owned project group",
@@ -578,6 +617,13 @@ impl LanguageProjects {
         if let Err(error) = ready {
             drop(service);
             owner.stop(&project.id)?;
+            let error = match pid_file.as_mut().map(|file| file.restore()) {
+                Some(Err(restore)) => Error::new(
+                    error.code,
+                    format!("{}\n{}", error.message, restore.message),
+                ),
+                _ => error,
+            };
             lock(&owner.service)?.failed(error.message.clone());
             return Err(error);
         }

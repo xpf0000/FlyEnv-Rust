@@ -311,7 +311,9 @@ fn private_php_socket(path: &str) -> bool {
 }
 
 fn generated_php_include(text: &str, template: &str) -> bool {
-    let (prefix, suffix) = template.split_once(LEGACY_PHP_SOCKET).unwrap();
+    let Some((prefix, suffix)) = template.split_once(LEGACY_PHP_SOCKET) else {
+        return false;
+    };
     text.strip_prefix(prefix)
         .and_then(|text| text.strip_suffix(suffix))
         .is_some_and(|endpoint| {

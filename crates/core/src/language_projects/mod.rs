@@ -326,6 +326,10 @@ pub trait ProjectRuntime {
     fn interactive_sudo(&self) -> bool {
         false
     }
+    #[cfg(unix)]
+    fn project_pid_file(&self) -> bool {
+        false
+    }
     #[cfg(target_os = "macos")]
     fn interactive_sudo_in_groups(&self) -> bool {
         false

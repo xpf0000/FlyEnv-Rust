@@ -237,7 +237,7 @@ fn exercise(root: &Path) {
     let mut changed = list["items"][0].clone();
     assert_eq!(changed["id"], b.id);
     changed["comment"] = json!("note only");
-    let edited = call(
+    call(
         &app,
         "php.ext.saveProject",
         json!({"revision":list["revision"],"project":changed}),
@@ -255,6 +255,147 @@ fn exercise(root: &Path) {
     );
     call(&app, "php.stopVersion", json!({"bin":a.fpm}));
     b.check(&second);
+
+    // Only the current launch may supply the PID, even if a sibling is alive.
+    let pid_file = a.path.join("service.pid");
+    let edit_pid = |path: &Path, command: &str| {
+        let list = call(&app, "php.ext.projects", json!({}));
+        let mut row = list["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == a.id)
+            .unwrap()
+            .clone();
+        row["pidPath"] = json!(path);
+        row["runCommand"] = json!(command);
+        let change = json!({"revision":list["revision"],"project":row});
+        app.request("php.ext.saveProject", &change.to_string())
+    };
+    let set_pid_command = |command: &str| {
+        serde_json::from_str::<Value>(&edit_pid(&pid_file, command).unwrap()).unwrap()
+    };
+    let command = format!(
+        "test ! -e service.pid || exit 1\n: > service.pid\n/bin/sleep 0.2\nprintf '%s\\n' $$ > service.pid\n{SERVER}"
+    );
+    fs::write(&pid_file, "2147483647\n").unwrap();
+    set_pid_command(&command);
+    let started = call(&app, "php.ext.projectStart", a.target());
+    a.check(&started);
+    assert_eq!(
+        fs::read_to_string(&pid_file).unwrap(),
+        started["pid"].to_string()
+    );
+    let alias = a.path.join("other.pid");
+    std::os::unix::fs::symlink(&pid_file, &alias).unwrap();
+    assert!(edit_pid(&alias, &command).is_err());
+    a.check(&started);
+    fs::remove_file(&alias).unwrap();
+    fs::write(&pid_file, second["pid"].to_string()).unwrap();
+    call(&app, "php.ext.projectStop", a.target());
+    a.closed();
+    b.check(&second);
+    assert_eq!(
+        fs::read_to_string(&pid_file).unwrap(),
+        second["pid"].to_string()
+    );
+    fs::remove_file(&pid_file).unwrap();
+    set_pid_command(&format!(
+        "printf '%s' {} > service.pid\n{SERVER}",
+        second["pid"]
+    ));
+    assert_eq!(
+        app.request("php.ext.projectStart", &a.target().to_string())
+            .unwrap_err()
+            .code,
+        "ownership"
+    );
+    a.closed();
+    b.check(&second);
+    fs::remove_file(&pid_file).unwrap();
+    std::os::unix::fs::symlink(a.path.join("project.ini"), &pid_file).unwrap();
+    set_pid_command(&command);
+    assert!(
+        app.request("php.ext.projectStart", &a.target().to_string())
+            .is_err()
+    );
+    assert!(pid_file.is_symlink());
+    assert_eq!(
+        fs::read_to_string(a.path.join("project.ini")).unwrap(),
+        "project=saved\n"
+    );
+    fs::remove_file(&pid_file).unwrap();
+    // The script exits before the PHP child publishes its PID.
+    set_pid_command(&format!(
+        "{SERVER} &\nserver=$!\n( /bin/sleep 9.8; printf '%s\\n' $server > service.pid ) &"
+    ));
+    let started = call(&app, "php.ext.projectStart", a.target());
+    a.check(&started);
+    call(&app, "php.ext.projectStop", a.target());
+    a.closed();
+    b.check(&second);
+    fs::remove_file(&pid_file).unwrap();
+    let stale = "2147483647\n";
+    fs::write(&pid_file, stale).unwrap();
+    set_pid_command("exit 9");
+    assert!(
+        app.request("php.ext.projectStart", &a.target().to_string())
+            .is_err()
+    );
+    assert_eq!(fs::read_to_string(&pid_file).unwrap(), stale);
+    fs::remove_file(&pid_file).unwrap();
+    fs::write(&pid_file, stale).unwrap();
+    set_pid_command("printf 'unexpected' > service.pid; exit 9");
+    let conflict = app
+        .request("php.ext.projectStart", &a.target().to_string())
+        .unwrap_err();
+    assert_eq!(fs::read_to_string(&pid_file).unwrap(), "unexpected");
+    let backup = Path::new(conflict.message.split_once("Backup: ").unwrap().1);
+    assert_eq!(backup.parent(), Some(a.path.as_path()));
+    assert_eq!(fs::read_to_string(backup).unwrap(), stale);
+    fs::remove_file(backup).unwrap();
+    fs::remove_file(&pid_file).unwrap();
+    set_pid_command(&format!("{SERVER} &\nprintf '%s' $! > service.pid"));
+    let started = call(&app, "php.ext.projectStart", a.target());
+    a.check(&started);
+    let pid = started["pid"].as_u64().unwrap().to_string();
+    assert!(
+        Command::new("/bin/kill")
+            .args(["-TERM", &pid])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let statuses = call(&app, "php.ext.projectStatuses", json!({}));
+        if statuses
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|state| state["id"] == a.id && state["pid"].is_null())
+        {
+            break;
+        }
+        assert!(Instant::now() < deadline, "{statuses}");
+        thread::sleep(Duration::from_millis(25));
+    }
+    a.closed();
+    b.check(&second);
+    fs::remove_file(&pid_file).unwrap();
+    let input = a.path.join("server.env");
+    let vars = fs::read(&input).unwrap();
+    fs::write(&input, stale).unwrap();
+    edit_pid(&a.path.join("SERVER.ENV"), &command).unwrap();
+    if a.path.join("SERVER.ENV").exists() {
+        assert!(
+            app.request("php.ext.projectStart", &a.target().to_string())
+                .is_err()
+        );
+        assert_eq!(fs::read_to_string(&input).unwrap(), stale);
+    }
+    fs::write(&input, vars).unwrap();
+    let edited = set_pid_command(&command);
 
     // Replacing only the CLI must invalidate a binding, even if its FPM and path did not change.
     fs::rename(&a.cli, a.cli.with_extension("saved")).unwrap();

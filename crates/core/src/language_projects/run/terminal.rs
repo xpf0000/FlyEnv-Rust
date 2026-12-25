@@ -23,7 +23,7 @@ impl LanguageProjects {
         if !valid_project_id(&project.id) {
             return Err(Error::new("projects", "Invalid stored project ID"));
         }
-        project.check_launch(runtime.interactive_sudo())?;
+        project.check_launch(runtime.interactive_sudo(), false)?;
         let owner = self.runs.find(&project.id)?;
         // Never queue a second dispatch behind an in-flight start, stop, edit, or dispatch.
         let _operation = owner
@@ -54,7 +54,7 @@ impl LanguageProjects {
                 lock(&owner.launch)?.runtime =
                     runtime.inherited_runtime(path.as_deref().map(std::ffi::OsStr::new))?;
             }
-            project.check_launch(runtime.interactive_sudo())?;
+            project.check_launch(runtime.interactive_sudo(), false)?;
         }
         flyenv_platform::command::check_active()?;
         let cache = self
@@ -259,7 +259,7 @@ fn recorded_terminal_scripts_keep_literal_data_and_guard_the_runtime() {
     // Inspect the privileged command as text only. It must never enter the managed runner.
     row["isSudo"] = json!(true);
     let project: LanguageProject = serde_json::from_value(row).unwrap();
-    assert!(project.check_launch(false).is_err());
+    assert!(project.check_launch(false, false).is_err());
     let (script, _) = terminal_script(&project, &runtime).unwrap();
     assert!(script.contains("/usr/bin/sudo -- /bin/zsh -lc "));
     assert!(script.contains("from runtime"));

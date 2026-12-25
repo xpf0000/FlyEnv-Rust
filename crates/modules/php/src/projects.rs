@@ -106,6 +106,9 @@ impl ProjectRuntime for PhpModule {
     fn interactive_sudo(&self) -> bool {
         true
     }
+    fn project_pid_file(&self) -> bool {
+        true
+    }
     fn interactive_sudo_in_groups(&self) -> bool {
         true
     }
