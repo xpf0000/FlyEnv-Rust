@@ -384,11 +384,12 @@ def audit(root, catalog, items, artifact, target=None):
     for item in items:
         if "acceptanceTarget" in item and item["acceptanceTarget"] not in entries:
             raise ValueError(f"{item['id']}: unknown acceptanceTarget")
-    names = {k for k, e in entries.items() if e.get("status") == "VERIFIED" and k not in HISTORICAL}
-    names.update(p.stem for p in (root / DIRECTORY).glob("*.json"))
     selected = target_entry(catalog, target)["id"] if target is not None else None
     if selected:
-        names.add(selected)
+        names = {selected}
+    else:
+        names = {k for k, e in entries.items() if e.get("status") == "VERIFIED" and k not in HISTORICAL}
+        names.update(p.stem for p in (root / DIRECTORY).glob("*.json"))
     for name in sorted(names):
         check_target(root, entries[name], items, artifact, fresh=name == selected)
 

@@ -567,6 +567,98 @@ class AcceptanceTests(EffectChecks, unittest.TestCase):
 
 
 
+class TargetScopeRegressionTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.catalog = {"entries": [
+            {"id": "module.example", "status": "IN_PROGRESS"},
+            {"id": "module.other", "status": "VERIFIED"},
+        ]}
+        self.reports = {
+            "module.example": {"target": "module.example", "checks": {}, "excluded": {}},
+            "module.other": {"target": "module.other", "checks": {}, "excluded": {}},
+        }
+        for name, report in self.reports.items():
+            path = self.root / gate.acceptance.DIRECTORY / f"{name}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(report))
+
+    def test_acceptance_target_does_not_visit_sibling_indexes(self):
+        checked = []
+
+        def check_target(root, entry, items, artifact, fresh=False):
+            checked.append(entry["id"])
+            if entry["id"] == "module.other":
+                raise ValueError("stale sibling acceptance")
+
+        with mock.patch.object(gate.acceptance, "check_target", side_effect=check_target):
+            gate.acceptance.audit(self.root, self.catalog, [], gate.artifact, "module.example")
+        self.assertEqual(checked, ["module.example"])
+
+        def reject_selected(root, entry, items, artifact, fresh=False):
+            if entry["id"] == "module.example":
+                raise ValueError("selected acceptance failure")
+
+        with mock.patch.object(gate.acceptance, "check_target", side_effect=reject_selected):
+            with self.assertRaisesRegex(ValueError, "selected acceptance failure"):
+                gate.acceptance.audit(self.root, self.catalog, [], gate.artifact, "module.example")
+        with mock.patch.object(gate.acceptance, "check_target"):
+            gate.acceptance.audit(self.root, self.catalog, [], gate.artifact, "module.example")
+
+        with mock.patch.object(gate.acceptance, "check_target", side_effect=check_target):
+            with self.assertRaisesRegex(ValueError, "stale sibling acceptance"):
+                gate.acceptance.audit(self.root, self.catalog, [], gate.artifact)
+        self.assertEqual(checked, ["module.example", "module.example", "module.other"])
+
+    def test_parity_target_does_not_close_sibling_behaviors(self):
+        items = [
+            {"id": "example.behavior", "status": "VERIFIED", "parity": {},
+             "implementation": [], "evidence": [], "reviews": {}},
+            {"id": "other.behavior", "status": "VERIFIED", "parity": {},
+             "implementation": [], "evidence": [], "reviews": {}},
+        ]
+        by_target = {"module.example": items[0], "module.other": items[1]}
+        frozen = ({}, self.reports, {}, set())
+        closed = []
+
+        def related_items(entry, _items):
+            item = by_target[entry["id"]]
+            return {item["id"]: item}
+
+        def close_target(_root, entry, _items, _plans, _needed, _required, _artifact,
+                         *_context, **_options):
+            closed.append(entry["id"])
+            if entry["id"] == "module.other":
+                raise ValueError("stale sibling parity")
+
+        locations = {item["id"]: "docs/v1/migration/example.json" for item in items}
+        with (mock.patch.object(gate.parity, "snapshot", return_value=frozen),
+              mock.patch.object(gate.parity, "read_plans", return_value={}),
+              mock.patch.object(gate.acceptance, "related_items", side_effect=related_items),
+              mock.patch.object(gate.acceptance, "check_probes"),
+              mock.patch.object(gate.parity, "close", side_effect=close_target)):
+            gate.parity.evaluate(self.root, self.catalog, items, locations, gate.artifact, "module.example")
+            self.assertEqual(closed, ["module.example"])
+
+            def reject_selected(_root, entry, *_args, **_kwargs):
+                if entry["id"] == "module.example":
+                    raise ValueError("selected parity failure")
+
+            with mock.patch.object(gate.parity, "close", side_effect=reject_selected):
+                with self.assertRaisesRegex(ValueError, "selected parity failure"):
+                    gate.parity.evaluate(self.root, self.catalog, items, locations, gate.artifact,
+                                         "module.example")
+            with mock.patch.object(gate.parity, "close"):
+                gate.parity.evaluate(self.root, self.catalog, items, locations, gate.artifact,
+                                     "module.example")
+
+            with self.assertRaisesRegex(ValueError, "stale sibling parity"):
+                gate.parity.evaluate(self.root, self.catalog, items, locations, gate.artifact)
+        self.assertEqual(closed, ["module.example", "module.example", "module.other"])
+
+
 class ParityTests(unittest.TestCase):
     write = BehaviorGateTests.write
 

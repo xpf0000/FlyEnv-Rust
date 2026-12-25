@@ -274,11 +274,12 @@ def evaluate(root, catalog, items, paths, artifact, target=None, planned=None):
                 require(current[bid]["status"] != "N/A", f"{paths[bid]}/{bid}: cannot erase verified behavior via N/A")
     pending = {bid for bid in delta if current[bid]["status"] == "VERIFIED"} | {
         bid for bid in current if "parity" in current[bid] and current[bid]["status"] == "VERIFIED"}
-    names = {selected} if planned else set(reports) | {e for e in entries if entries[e].get("status") == "VERIFIED"}
     if selected:
-        names.add(selected)
-    names.update(p.stem for p in (root / acceptance.DIRECTORY).glob("*.json") if not planned)
-    names.update(row["target"] for bid, (_, row) in plans.items() if bid in pending and not planned)
+        names = {selected}
+    else:
+        names = set(reports) | {e for e in entries if entries[e].get("status") == "VERIFIED"}
+        names.update(p.stem for p in (root / acceptance.DIRECTORY).glob("*.json") if not planned)
+        names.update(row["target"] for bid, (_, row) in plans.items() if bid in pending and not planned)
     for name in sorted(names):
         entry = entries[name]
         previous = frozen.get(name, {})
@@ -342,4 +343,7 @@ def evaluate(root, catalog, items, paths, artifact, target=None, planned=None):
                                         report, artifact, True)
             close(root, entry, items, plans, needed, required, artifact, report, old, paths)
             pending -= needed
-    require(not pending, f"docs/v1/migration {sorted(pending)}: bind VERIFIED behavior to reviewed target plan")
+    unresolved = pending
+    if selected:
+        unresolved = pending & acceptance.related_items(entries[selected], items).keys()
+    require(not unresolved, f"docs/v1/migration {sorted(unresolved)}: bind VERIFIED behavior to reviewed target plan")
