@@ -1428,6 +1428,13 @@ fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
     };
     let id = save(site.name, None, Some("Laravel"));
     save(sibling.name, None, None);
+    fs::create_dir_all(project.join("vendor/laravel")).unwrap();
+    let detected = Origin {
+        name: "detected.test",
+        port: http,
+        cert: None,
+    };
+    let auto_id = save(detected.name, None, None);
     let config = call(&app, "nginx.configRead", json!({}));
     call(
         &app,
@@ -1453,5 +1460,23 @@ fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
         check();
     }
     assert_eq!(site.http_status("/wp-admin"), "301");
+    assert_eq!(
+        detected.request("/posts/24?q=auto"),
+        "fpm-fcgi:/posts/24?q=auto:auto"
+    );
+    let before = call(&app, "hosts.ext.sites", json!({}));
+    let cleared = call(
+        &app,
+        "hosts.ext.saveSite",
+        json!({
+            "revision":before["revision"],"id":auto_id,"site":{
+                "name":detected.name,"root":project,"alias":"","httpPort":http,
+                "httpsPort":0,"cert":"","key":"","useSsl":false,"phpBin":fpm,"nginxRewrite":""
+            }
+        }),
+    );
+    assert!(cleared["applyError"].is_null(), "{cleared}");
+    assert_eq!(detected.http_status("/posts/24?q=auto"), "404");
+    check();
     call(&app, "application.shutdown", json!({}));
 }

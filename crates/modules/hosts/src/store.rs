@@ -828,6 +828,23 @@ impl Sites {
                 .and_then(Site::from_row)
                 .is_some_and(|site| site.draft.manual_pair_omitted());
             draft.validate(parked)?;
+            let rebuild = previous
+                .is_none_or(|row| row["useSSL"].as_bool().unwrap_or(false) != draft.use_ssl);
+            // An older client may omit a stored rewrite. Preserve that value,
+            // including custom legacy text that is not a runnable preset.
+            let may_detect = draft.nginx_rewrite.is_some()
+                || previous.is_none_or(|row| {
+                    let nginx = &row["nginx"];
+                    nginx.is_null()
+                        || (nginx.is_object()
+                            && (nginx["rewrite"].is_null()
+                                || nginx["rewrite"]
+                                    .as_str()
+                                    .is_some_and(|v| v.trim().is_empty())))
+                });
+            if rebuild && may_detect {
+                crate::nginx::detect_rewrite(&mut draft, false)?;
+            }
             let requested = draft.ports();
             if requested.iter().any(|(http, tls)| *http > 0 && http == tls) {
                 return Err(Error::new(
@@ -1083,6 +1100,7 @@ impl Sites {
             if child.root.parent() != Some(&parent.root) || child.root != entry.path() {
                 return Err(Error::new("root", "The subdirectory changed while saving"));
             }
+            crate::nginx::detect_rewrite(&mut child, true)?;
             children.push(child);
         }
         Ok(children)

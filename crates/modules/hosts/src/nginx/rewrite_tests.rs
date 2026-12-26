@@ -168,3 +168,135 @@ fn reject_unlisted_directives_on_save_and_direct_render_preserving_custom_legacy
         assert_eq!(raw[0]["nginx"], nginx);
     }
 }
+
+#[test]
+fn detect_at_creation_and_ssl_rebuild_only_without_replacing_explicit_rules() {
+    let home = tempfile::tempdir().unwrap();
+    let projects = home.path().canonicalize().unwrap().join("projects");
+    fs::create_dir_all(projects.join("vendor/laravel")).unwrap();
+    let sites = Sites::open(home.path()).unwrap();
+    let added = sites
+        .save(
+            &sites.list().unwrap().revision,
+            None,
+            draft(&projects).unwrap(),
+        )
+        .unwrap();
+    let id = &added.items[0].id;
+    assert!(render(&added).contains(LARAVEL));
+    assert_eq!(added.items[0].draft.root, projects);
+    let mut edit = added.items[0].draft.clone();
+    edit.nginx_rewrite = Some(String::new());
+    let clear = sites.save(&added.revision, Some(id), edit.clone()).unwrap();
+    assert!(render(&clear).contains(DEFAULT));
+    edit.name = "updated.test".into();
+    let renamed = sites.save(&clear.revision, Some(id), edit.clone()).unwrap();
+    assert!(render(&renamed).contains(DEFAULT));
+    edit.use_ssl = true;
+    edit.caddy_https_port = Some(19333);
+    let changed = sites
+        .save(&renamed.revision, Some(id), edit.clone())
+        .unwrap();
+    assert_eq!(
+        changed.items[0].draft.nginx_rewrite.as_deref(),
+        Some(LARAVEL)
+    );
+    let yii = "location / {\n    try_files $uri $uri/ /index.php?$args;\n}";
+    edit.use_ssl = false;
+    edit.nginx_rewrite = Some(yii.into());
+    let kept = sites.save(&changed.revision, Some(id), edit).unwrap();
+    assert_eq!(kept.items[0].draft.nginx_rewrite.as_deref(), Some(yii));
+}
+
+#[test]
+fn parked_frameworks_use_their_document_root_and_original_detection_order() {
+    let home = tempfile::tempdir().unwrap();
+    let parent = home.path().canonicalize().unwrap().join("projects");
+    for child in [
+        "wp/wp-admin",
+        "wp/wp-content",
+        "wp/wp-includes",
+        "wp/vendor/laravel",
+        "laravel/vendor/laravel",
+        "laravel/vendor/yiisoft",
+        "laravel/public",
+        "yii/vendor/yiisoft",
+        "yii/thinkphp",
+        "yii/web",
+        "think/thinkphp",
+        "think/public",
+        "top/vendor/topthink",
+        "top/public",
+        "partial/wp-admin",
+        "partial/wp-content",
+        "public/vendor/laravel",
+        "web/vendor/yiisoft",
+    ] {
+        fs::create_dir_all(parent.join(child)).unwrap();
+    }
+    let sites = Sites::open(home.path()).unwrap();
+    let list = sites
+        .save_with_entitlement(
+            &sites.list().unwrap().revision,
+            None,
+            draft(&parent).unwrap(),
+            || Ok(true),
+            true,
+        )
+        .unwrap();
+    let catalog: Value =
+        serde_json::from_str(include_str!("../../../../../contracts/php-templates.json")).unwrap();
+    for (child, path, preset) in [
+        ("wp", "wp", "WordPress"),
+        ("laravel", "laravel/public", "Laravel"),
+        ("yii", "yii/web", "Yii2"),
+        ("think", "think/public", "ThinkPHP"),
+        ("top", "top/public", "ThinkPHP"),
+        ("partial", "partial", ""),
+        ("public", "public", "Laravel"),
+        ("web", "web", "Yii2"),
+    ] {
+        let registered = list
+            .items
+            .iter()
+            .find(|s| s.draft.name == format!("{child}.sample.test"))
+            .unwrap();
+        assert_eq!(registered.draft.root, parent.join(path));
+        assert_eq!(
+            registered.draft.nginx_rewrite.as_deref(),
+            catalog[preset]["rewrite"].as_str()
+        );
+    }
+    assert_eq!(list.items.len(), 9);
+    let original_yii = "location / {\n    try_files $uri $uri/ /index.php?$args;\n  }";
+    assert_eq!(
+        super::preset(original_yii),
+        catalog["Yii2"]["rewrite"].as_str()
+    );
+    assert!(super::preset(&format!("{original_yii}\nreturn 200;")).is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn parked_document_root_does_not_follow_a_link_or_expose_the_framework_source() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().canonicalize().unwrap();
+    let parent = dir.join("projects");
+    fs::create_dir_all(parent.join("unsafe/vendor/laravel")).unwrap();
+    let sites = Sites::open(&dir).unwrap();
+    let before = sites.list().unwrap();
+    let save = || {
+        sites.save_with_entitlement(
+            &before.revision,
+            None,
+            draft(&parent).unwrap(),
+            || Ok(true),
+            true,
+        )
+    };
+    assert!(save().is_err());
+    std::os::unix::fs::symlink(&dir, parent.join("unsafe/public")).unwrap();
+    assert!(save().is_err());
+    assert_eq!(sites.list().unwrap().revision, before.revision);
+    assert!(!dir.join("certificates").exists());
+}
