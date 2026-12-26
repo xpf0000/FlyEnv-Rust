@@ -1,12 +1,13 @@
 """Exercise the real Site toolbar and table without changing system settings."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
 
 from native_window import live_window
-from site_window import nav, prepare, press, wait
+from site_window import nav, prepare, press, show_site_navigation, wait
 
 
 def drawers(step, width, locale, shot):
@@ -281,7 +282,27 @@ expect(app.texts().includes("DNS")).toBe(true)
     print(f"PASS {locale} empty tables, filtered state and checked hosts and IPv6 switches at 1200 and 800")
 
 
-def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery=False,
+def installed_menus(step, store, initial, shot):
+    step(wait("site-table-empty") + press("site-more") + wait("site-export") + shot("empty-menu")
+         + 'expect(app.enabled("id:site-export")).toBe(false)\n'
+         + 'expect(app.enabled("id:site-import-backup")).toBe(true)\n'
+         + 'await app.keyboard.press("Escape")\nawait app.wait(450)\n')
+    assert store.read_bytes() == b"[]"
+    store.write_bytes(initial)
+    step(press("site-refresh") + wait("site-menu-101") + press("site-more") + wait("site-export")
+         + 'expect(app.enabled("id:site-export")).toBe(true)\n'
+         + 'await app.keyboard.press("Escape")\nawait app.wait(450)\n')
+    row = ["reveal", "edit", "park", "links", "config-nginx", "config-caddy", "config-apache",
+           "config-frankenphp", "log", "sort", "cron", "remove"]
+    step(press("site-menu-101") + wait("site-config-frankenphp-101") + shot("installed-menu")
+         + "const keys = " + json.dumps(["id:site-" + key + "-101" for key in row]) + "\n"
+         + 'for (const key of keys) expect(app.count(key)).toBe(1)\n'
+         + 'for (let i=1;i<keys.length;i++) expect(app.layout(keys[i]).y>app.layout(keys[i-1]).y).toBe(true)\n')
+    assert store.read_bytes() == initial
+    print("PASS empty and populated export availability, four installed config entries in order, unchanged registry")
+
+
+def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery=False, installed=None,
         check_messages=False, copy_links=False, check_states=False, check_mappings=False, check_menus=False):
     home = base / "app"
     env = prepare(home, base)
@@ -304,7 +325,11 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
     initial = store.read_bytes()
     if recovery:
         store.write_text("{")
-    if check_states:
+    if installed:
+        show_site_navigation(home, nginx=True, caddy=True, apache=True, frankenphp=True)
+        dirs = [str(path.resolve(strict=True).parent) for path in installed]
+        env["PATH"] = os.pathsep.join(dirs + [env["PATH"]])
+    if check_states or installed:
         store.write_text("[]")
     fixture = dict(main=not drawer_width, engines=[], before=before, saved=rows, aside=aside)
     if check_states:
@@ -319,6 +344,8 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
     frozen = ("rebuilt App.tsx", "Rust code changed")
     with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as step:
         step(nav)
+        if installed:
+            return installed_menus(step, store, initial, shot)
         if check_states:
             return states(step, store, initial, locale, shot)
         if copy_links:
@@ -409,6 +436,8 @@ if __name__ == "__main__":
     mode.add_argument("--copy-links", action="store_true", help="Copy two test URLs to the macOS clipboard and verify them")
     mode.add_argument("--copy-mappings", action="store_true", help="Copy and verify the test sites on the macOS clipboard")
     mode.add_argument("--menus", action="store_true", help="Open all templates and inspect project choices without creating one")
+    mode.add_argument("--installed", type=Path, nargs=4, metavar=("NGINX", "CADDY", "HTTPD", "FRANKENPHP"),
+                      help="Check row command order when all four Web servers are visible and installed")
     mode.add_argument("--messages", action="store_true", help="Check stale saves and bad templates")
     mode.add_argument("--recovery", action="store_true", help="Exercise malformed data and retry")
     mode.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
@@ -419,4 +448,4 @@ if __name__ == "__main__":
         run(Path(temp).resolve(), args.screenshots_dir.resolve(),
             *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside,
             drawer_width=args.drawer_width, recovery=args.recovery, check_messages=args.messages, copy_links=args.copy_links,
-            check_states=args.states, check_mappings=args.copy_mappings, check_menus=args.menus)
+            check_states=args.states, check_mappings=args.copy_mappings, check_menus=args.menus, installed=args.installed)
