@@ -55,9 +55,9 @@ import { createMailpitModule } from "../modules/Mailpit/Module"
 import { createMemcachedModule } from "../modules/Memcached/Module"
 import { createSqlModules } from "../modules/MySQLFamily/Module"
 import { createFrankenPhpModule } from "../modules/FrankenPHP/Module"
-import { createCaddyModule, startFirstCaddySite } from "../modules/Caddy/Module"
+import { createCaddyModule } from "../modules/Caddy/Module"
 import { projectCreation } from "../modules/PHP/Create/Page"
-import { createTomcatSites } from "../modules/Tomcat/Sites"
+import { createTomcatSites, restartForWebSite } from "../modules/Tomcat/Sites"
 import { createHostsModule } from "../modules/Hosts/Module"
 import { createComposerTab } from "../modules/Composer/Module"
 import { createPhpModules } from "../modules/PHP/Module"
@@ -117,9 +117,12 @@ const hosts = createHostsModule(siteVersions, {
     return service && modules.isVisible(engine) ? service.installed?.() : false
   },
   running: engine => !!modules.get(engine)?.service?.running(),
-  firstCaddySite: async revision => {
-    const owner = modules.get("caddy")
-    if (owner && modules.isVisible("caddy")) await startFirstCaddySite(owner, revision)
+  owner: id => modules.isVisible(id) ? modules.get(id) : undefined,
+  reloadTomcat: async revision => {
+    const owner = modules.get("tomcat")
+    if (!owner?.service || owner.service.disabled()) return
+    try { await restartForWebSite(revision) }
+    finally { owner.tick?.() }
   },
   refresh: () => {
     for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()

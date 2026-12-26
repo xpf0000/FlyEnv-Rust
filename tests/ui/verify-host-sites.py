@@ -6,6 +6,7 @@ from pathlib import Path
 import socket
 import subprocess
 import tempfile
+import time
 from urllib.parse import quote
 
 from native_window import live_window
@@ -143,7 +144,21 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         nginx_conf = state / "nginx/common/conf/nginx.conf"
         assert "include flyenv-sites.conf;" in nginx_conf.read_text()
         assert "127.0.0.1:18088" not in nginx_conf.read_text()
+        # A first Web registration starts the first installed visible engine.
+        # Observe it before entering the service page, then verify a manual restart.
+        for _ in range(80):
+            with socket.socket() as probe:
+                if probe.connect_ex(("127.0.0.1", first)) == 0:
+                    break
+            time.sleep(0.2)
+        else:
+            raise AssertionError("first site did not start Nginx")
+        assert request("first.test", first) == "proof from private site directory"
+        assert request("first.test", secure, crt) == "proof from private site directory"
+        with socket.socket() as probe:
+            assert probe.connect_ex(("127.0.0.1", apache_http)) != 0
         steps(navigation("nginx", True) + wait("nginx-tabs") + click("tab-service")
+              + wait("service-stop-" + target) + click("service-stop-" + target)
               + wait("select-" + target) + click("select-" + target)
               + wait("service-start-" + target) + click("service-start-" + target) + wait("service-stop-" + target))
         assert request("first.test", first) == "proof from private site directory"

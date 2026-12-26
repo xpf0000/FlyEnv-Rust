@@ -4,7 +4,7 @@ import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { lazyModule } from "../../core/Module/LazyService"
 import { confirm } from "../../components/UI"
-import { fail, notify } from "../../core/Notification"
+import { fail, messageError, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Operations, Site, SiteDraft, SiteList } from "./Wire"
 import { Editor, Page, type Draft } from "./Page"
@@ -16,6 +16,7 @@ import { SiteLogs, type SiteServer, type LogTarget } from "./SiteLogs"
 import { SiteDns, dnsPending } from "./SiteDns"
 import { SiteVhost, templateChoices, type VhostEditor } from "./SiteVhost"
 import { siteEngines } from "./SiteEngines"
+import { startFirstSite, type SiteOwner } from "./FirstSite"
 import { createSiteNetwork } from "./SiteNetwork"
 import { siteText } from "./lang"
 
@@ -29,7 +30,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
   installed(engine: SiteServer): boolean | undefined
   runningPhp?(): string[]
   refresh(): void
-  firstCaddySite?(revision: string): Promise<void>
+  owner?: SiteOwner
+  reloadTomcat?(revision: string): Promise<void>
   cron?(site: Site, items: Site[]): void
 }, projects?: () => Projects, alternate?: () => {
   Page(p: { selector: SiteToolbarSlot; sync(): Promise<boolean> }): JSX.Element
@@ -148,7 +150,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       seeded.set(false)
       error.set("")
     }
-    const workflow = async (write: () => Promise<SiteList>) => {
+    const services = (revision: string) => client.specific("siteServices", {revision})
+    const workflow = async (write: () => Promise<SiteList>, registration = true) => {
       if (!current() || busy() || reading) return false
       busy.set(true)
       error.set("")
@@ -157,6 +160,12 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         server.refresh()
         if (current()) {
           snapshot.set(result)
+          if (registration && platform.os === "macos" && server.reloadTomcat) {
+            try {
+              const state = await services(result.revision)
+              if (state.tomcatRunning && current()) await server.reloadTomcat(result.revision)
+            } catch (cause) { if (current()) messageError(cause) }
+          }
           await reportDns()
         }
         return current()
@@ -173,7 +182,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         const saved = snapshot()
         if (!await confirm(siteText("applyServers"), saved!.applyError!)) return
         if (!current() || saved !== snapshot()) return
-        if (!await workflow(() => client.specific("applySites", {}))) {
+        if (!await workflow(() => client.specific("applySites", {}), false)) {
           if (current()) fail(error() || t("busy"))
           return
         }
@@ -191,9 +200,15 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         dirty.set(false)
         draft.set(undefined)
         const saved = snapshot()
-        if (!editing.id && saved?.items.length === 1 && !saved.applyError &&
-            ((site.caddyPort ?? 0) >= 1024 || (site.useSsl && (site.caddyHttpsPort ?? 0) >= 1024))) {
-          await server.firstCaddySite?.(saved.revision)
+        if (platform.os === "macos" && server.owner && !editing.id && saved?.total === 1 &&
+            saved.items.length === 1 && !saved.applyError && !saved.items[0].legacyReview) {
+          const matches = () => current() && saved === snapshot() && !busy()
+          engines.observe(true)
+          await engines.ready()
+          if (!matches()) return
+          await startFirstSite(saved.items[0], engines.installed, server.owner,
+            async () => matches() && (await services(saved.revision)).firstSiteReady && matches(),
+            messageError).catch(messageError)
           if (!current() || saved !== snapshot()) return
         }
         if (seeded()) {
@@ -220,7 +235,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       const status = await Clipboard.writeText(authority.certificate)
       if (current()) notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")
     }
-    const apply = () => { void workflow(() => client.specific("applySites", {})).catch(fail) }
+    const apply = () => { void workflow(() => client.specific("applySites", {}), false).catch(fail) }
     const change = (patch: Partial<Draft>) => {
       if (!draft() || busy()) return
       draft.set({...draft()!, ...patch})

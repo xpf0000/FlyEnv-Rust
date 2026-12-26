@@ -265,7 +265,26 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
             .success()
     );
     assert!(saved["restart"].is_null());
+    // No UI service page or cached toggle exists for this programmatic launch.
+    #[cfg(target_os = "macos")]
+    let servers = || {
+        call(
+            &app,
+            "hosts.ext.siteServices",
+            json!({"revision":saved["revision"]}),
+        )
+    };
+    #[cfg(target_os = "macos")]
+    assert_eq!(
+        servers(),
+        json!({"firstSiteReady":false,"tomcatRunning":false})
+    );
     let running = call(&app, "tomcat.start", json!({"bin":bin}));
+    #[cfg(target_os = "macos")]
+    assert_eq!(
+        servers(),
+        json!({"firstSiteReady":false,"tomcatRunning":true})
+    );
     site["tomcat"]["contexts"]
         .as_array_mut()
         .unwrap()

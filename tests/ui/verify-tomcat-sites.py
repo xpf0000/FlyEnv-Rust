@@ -29,6 +29,7 @@ def main():
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--qr-panel", action="store_true", help="Only exercise native site QR export")
     parser.add_argument("--overlay", action="store_true")
+    parser.add_argument("--web-change", action="store_true")
     parser.add_argument("--tree", action="store_true")
     parser.add_argument("--drawer", action="store_true")
     parser.add_argument("--quick", action="store_true")
@@ -205,6 +206,40 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                  + click("service-start-" + key) + f'await app.waitFor("id:service-stop-{key}",{{timeout:45000}})')
             assert subprocess.check_output(["curl", "--noproxy", "*", "-fsS", "--max-time", "12",
                                             "-H", "Host: drawer.test", "http://127.0.0.1:" + port + "/index.jsp"]) == b"Site 5"
+            if args.web_change:
+                def running_pid():
+                    pids = subprocess.check_output(["lsof", "-nP", "-t", f"-iTCP:{port}", "-sTCP:LISTEN"],
+                                                   text=True).splitlines()
+                    assert len(pids) == 1, pids
+                    assert subprocess.check_output(["curl", "--noproxy", "*", "-fsS", "--max-time", "12",
+                                                    "-H", "Host: drawer.test", "http://127.0.0.1:" + port + "/index.jsp"]) == b"Site 5"
+                    return pids[0]
+
+                def field(name, value):
+                    return (f'await app.clear("id:site-{name}")\n'
+                            f'await app.paste("id:site-{name}",{{text:{json.dumps(str(value))}}})\n')
+
+                first = running_pid()
+                step('await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts")
+                     + 'if(!app.count("id:site-add")) {\n' + click("site-project")
+                     + 'await app.press("text:PHP Projects") }\n' + click("site-add")
+                     + field("name", "web.test") + field("root", folder))
+                with socket.socket() as peer:
+                    peer.bind(("127.0.0.1", 0))
+                    http = peer.getsockname()[1]
+                step(field("http-port", http) + click("site-runtime") + 'await app.press("text:Static site")\n'
+                     + 'app.onDialog(()=>"Confirm")\n' + click("site-save")
+                     + 'await app.waitUntil(()=>!app.count("id:site-save"),{timeout:20000})\n')
+                second = running_pid()
+                assert first != second
+                web, = [r for r in json.loads(registry.read_text()) if r["name"] == "web.test"]
+                step('app.onDialog(()=>"Confirm")\n' + click("site-menu-" + str(web["id"]))
+                     + click("site-remove-" + str(web["id"]))
+                     + 'await app.waitUntil(()=>app.enabled("id:site-add") && !app.texts().some(s=>s.includes("web.test")),{timeout:20000})\n')
+                third = running_pid()
+                assert third != second
+                print("PASS site add and delete restarted the running Tomcat owner, JSP verified", first, second, third)
+                step('await app.scroll("id:sidebar",520)\nawait app.wait(350)\n' + click("nav-tomcat") + click("tab-service"))
             step(click("service-stop-" + key) + f'await app.waitFor("id:service-start-{key}",{{timeout:14000}})\n'
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts") + 'if(!app.count("id:tc-add")) {\n' + click("site-project")
                  + 'await app.press("text:Tomcat Projects") }\n'

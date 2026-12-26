@@ -41,3 +41,10 @@ HostModule 和 Rust Controller 串行处理安装、设置、发布、退出。�
 
 - 对照[增量前审](../reviews/module.hosts-main-pre.md)，MCP 创建、更新和删除继续使用 HostModule 的串行保存和同步，后续只查 siteDnsStatus。原有提示要求每次到站点确认系统写入，在关闭时的反例准确复现。替换后关闭或同根健康不会再显示该提示。启用后缺路由、存在多余路由、未授权、系统报错、配置未保存等显示待复核，规则冲突和状态不可查各自提示，不带路径。站点和服务器处理结果独立返回。没有新增安装、写入、票据或重试。
 - cargo test --offline --locked -p flyenv-application --lib composition::mcp::sites::tests 和 composition::mcp:: 分别通过 7、26 项。使用私有根调用站点 provider 并构造有效和损坏的只读应答，未模拟授予系统权限。
+
+## H04 首站启动与联动
+
+- 原版服务和 MCP 语义见[前审](../reviews/module.hosts-main-pre.md)。原生保存后的启动沿用已安装且可见的单实例、显式高端口、完整登记、无应用错误、受管服务忙碌和代次保护。优先级固定为 Caddy、Nginx、Apache，首个不可用时不改启其他引擎。PHP 通过 PHP-FPM owner 精确匹配已校验的 bin。准备和启动分别隔离失败，Web 失败不撤销登记。冷启动前后按登记修订和受管状态复核，保留 Caddy 原接口。两次状态查询不是跨引擎原子锁，各服务继续持有自己的启动互斥和清理职责。
+- 独立后审发现 UI 未打开时可能错过由 MCP 启动的 Tomcat。当前 siteServices 只询问 registry.loaded，经同一正式服务查询、登记修订和 restartSaved 代次校验再重启。Tomcat 自己的变更保留同步失败警告，失败不恢复重启。MCP、手动应用与一般登记分开处理，不重复启动。Rust 独立启动实测覆盖冷状态，正式窗口覆盖 UI 增删、重启及响应，两条证据分开。静态站点及 PHP 首站在未使用 Tomcat 时均未生成其 initialized 文件。
+- 发现与运行态不同。原版 ServerPath.ts:67–99、NginxConf.ts:31–39 会准备基础目录，可见服务发起安装发现。Rust 的 Preferences.get 和 application.installed(load) 可触发已有 owner 的常规初始化，例如 Apache 公共目录和首页、缺省 Nginx 配置和受管临时项清理、Caddy 租约与标记、PHP 的私有临时目录和安装缓存。直接观察运行中版本不选择、不启动。siteServices 读取 owner 状态仍保留已有退出回收和日志故障监管。
+- 首站实窗原先卡在 Nginx 未启动。修复后 Nginx 和 Apache 各自静态、PHP 8.4.23，Caddy 成功和占用不改选，Tomcat 10.1.63 与 JSP 实测通过。第一轮真实运行和后审增量见[证据](../evidence/macos/hosts-main/README.md)。82 个 DTO 或枚举及 632 个方法、完整架构边界和反例、工作树与暂存快照类型、NSH、6 个受影响库的 Clippy 通过。全局迁移检查停在 Apache 旧后审摘要，未签其他目标。

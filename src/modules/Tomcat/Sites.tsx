@@ -26,6 +26,16 @@ const blank = (): Site => ({
   tomcat: { contexts: [], rewrite: { enabled: false, content: "" } },
 })
 
+// A Web registration can also require a restart of the running JVM.
+// Check both the shared registry revision and the exact service generation.
+export async function restartForWebSite(revision: string) {
+  const client = new ModuleClient<Installation, Operations>("tomcat")
+  const live = await client.status()
+  if (live.state !== "running" || !live.bin) return
+  if ((await client.specific("sites", {})).revision !== revision) return
+  await client.restartSaved(live.bin, live.generation)
+}
+
 export function createTomcatSites(initialize: () => Promise<void>, refresh: () => void) {
   const client = new ModuleClient<Installation, Operations>("tomcat")
   const snapshot = signal<Catalog | undefined>(undefined)
@@ -72,7 +82,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       error.set(result.warning ?? "")
       const synced = await sync()
       if (!result.restart) return
-      if (!synced) { error.set([result.warning, text("skipped")].filter(Boolean).join("\n")); return }
+      if (result.warning || !synced) { error.set([result.warning, text("skipped")].filter(Boolean).join("\n")); return }
       try {
         const latest = await client.specific("sites", {})
         if (latest.revision !== result.revision) { error.set(t("modified")); return }

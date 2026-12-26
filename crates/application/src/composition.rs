@@ -22,6 +22,40 @@ use std::{
     sync::{Arc, Mutex, Weak},
 };
 
+// Read only owners the application already holds. A headless launch (MCP)
+// need not have a UI controller, and looking up a cold module initializes it.
+#[cfg(unix)]
+fn site_services(registry: &ModuleRegistry, first: bool) -> Result<flyenv_hosts::SiteServices> {
+    use flyenv_module_api::service::Phase;
+    let mut result = flyenv_hosts::SiteServices {
+        first_site_ready: first,
+        tomcat_running: false,
+    };
+    for id in ["tomcat", "nginx", "apache", "caddy", "frankenphp"] {
+        if let Some(module) = registry.loaded(id)
+            && let Some(service) = module.service()
+        {
+            for status in service.owned_statuses()? {
+                if id == "tomcat" && status.state == Phase::Running {
+                    result.tomcat_running = true;
+                }
+                if status.pid.is_some()
+                    || matches!(
+                        status.state,
+                        Phase::Starting | Phase::Running | Phase::Stopping
+                    )
+                {
+                    result.first_site_ready = false;
+                }
+            }
+        }
+        if !result.first_site_ready {
+            break;
+        }
+    }
+    Ok(result)
+}
+
 pub(crate) fn register(
     root: &Path,
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
@@ -339,9 +373,18 @@ pub(crate) fn register(
         #[cfg(target_os = "macos")]
         let host_module = {
             let app_root = hosts_root.clone();
-            host_module.with_legacy_backup(Arc::new(move |path| {
-                crate::legacy_site_backup::read(&app_root, path)
-            }))
+            let owners = hosts_registry.clone();
+            host_module
+                .with_site_services(move |first| {
+                    let registry = owners
+                        .get()
+                        .and_then(Weak::upgrade)
+                        .ok_or_else(|| Error::new("closing", "Module registry is closing"))?;
+                    site_services(&registry, first)
+                })
+                .with_legacy_backup(Arc::new(move |path| {
+                    crate::legacy_site_backup::read(&app_root, path)
+                }))
         };
         #[cfg(unix)]
         let host_module = host_module.with_bindings(Arc::new(move || {
@@ -545,22 +588,8 @@ pub(crate) fn register(
                                     owners.get().and_then(Weak::upgrade).ok_or_else(|| {
                                         Error::new("closing", "Module registry is closing")
                                     })?;
-                                use flyenv_module_api::service::Phase;
-                                for id in ["nginx", "apache", "caddy", "frankenphp", "tomcat"] {
-                                    if let Some(module) = registry.loaded(id)
-                                        && let Some(service) = module.service()
-                                        && service.owned_statuses()?.iter().any(|status| {
-                                            status.pid.is_some()
-                                                || matches!(
-                                                    status.state,
-                                                    Phase::Starting
-                                                        | Phase::Running
-                                                        | Phase::Stopping
-                                                )
-                                        })
-                                    {
-                                        return Ok(false);
-                                    }
+                                if !site_services(&registry, true)?.first_site_ready {
+                                    return Ok(false);
                                 }
                                 open_sites(&sites, &data)?.only_site_at(revision)
                             }))

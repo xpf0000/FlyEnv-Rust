@@ -33,6 +33,14 @@ type Bindings = Arc<dyn Fn() -> Result<Vec<SiteBinding>> + Send + Sync>;
 type PhpVersions =
     Arc<dyn Fn() -> Option<Arc<[flyenv_module_api::service::Installation]>> + Send + Sync>;
 
+#[cfg(unix)]
+#[derive(serde::Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteServices {
+    pub first_site_ready: bool,
+    pub tomcat_running: bool,
+}
+
 pub struct HostModule {
     php_versions: PhpVersions,
     entitled: Arc<dyn Fn() -> Result<bool> + Send + Sync>,
@@ -43,6 +51,8 @@ pub struct HostModule {
     writer: crate::writer::Writer,
     #[cfg(target_os = "macos")]
     legacy: Option<crate::store::legacy::Import>,
+    #[cfg(target_os = "macos")]
+    site_services: Arc<dyn Fn(bool) -> Result<SiteServices> + Send + Sync>,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +72,13 @@ struct Save {
 struct Remove {
     revision: String,
     id: String,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SiteRevision {
+    revision: String,
 }
 
 impl HostModule {
@@ -85,7 +102,18 @@ impl HostModule {
             writer,
             #[cfg(target_os = "macos")]
             legacy: None,
+            #[cfg(target_os = "macos")]
+            site_services: Arc::new(|_| Ok(SiteServices::default())),
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn with_site_services(
+        mut self,
+        check: impl Fn(bool) -> Result<SiteServices> + Send + Sync + 'static,
+    ) -> Self {
+        self.site_services = Arc::new(check);
+        self
     }
 
     pub fn with_entitlement(
@@ -261,6 +289,10 @@ impl SoftwareModule for HostModule {
             }),
             #[cfg(target_os = "macos")]
             ModuleOperation::new("revealSite", |args| crate::links::reveal(&self.sites, args)),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("siteServices", |args: SiteRevision| {
+                (self.site_services)(self.sites.only_site_at(&args.revision)?)
+            }),
             ModuleOperation::new("siteDnsStatus", |_: Empty| {
                 let _edit = lock(&self.mutation)?;
                 self.sites.dns.status(&self.sites)

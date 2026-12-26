@@ -19,6 +19,17 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "httpsPort":18443,"apachePort":19081,"apacheHttpsPort":19443,"caddyPort":19082,"frankenphpPort":19083,"reverseProxy":[{"path":"/private*","url":"http://127.0.0.1:19084"}],"useSsl":false,"autoSsl":false,"cert":"","key":"","phpBin":null,"nginxRewrite":preset
     }});
     let saved = call("saveSite", &args);
+    #[cfg(target_os = "macos")]
+    let first = {
+        let revision = json!({"revision":saved["revision"]});
+        let ready = call("siteServices", &revision);
+        assert_eq!(ready, json!({"firstSiteReady":true,"tomcatRunning":false}));
+        assert_eq!(
+            call("siteServices", &json!({"revision":initial["revision"]}))["firstSiteReady"],
+            false
+        );
+        json!({"args":revision,"result":ready})
+    };
     assert_eq!(saved["items"][0]["name"], "wire.test");
     assert_eq!(saved["items"][0]["details"], args["site"]["details"]);
     assert_eq!(saved["items"][0]["nginxRewrite"], preset);
@@ -181,6 +192,11 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     #[cfg(target_os = "macos")]
     let samples = {
         let mut samples = samples;
+        assert_eq!(
+            call("siteServices", &first["args"])["firstSiteReady"],
+            false
+        );
+        samples["siteServices"] = first;
         let inspection = call("siteCertificateStatus", &json!({}));
         assert_eq!(inspection, json!({"trust":"missing","keychain":null}));
         samples["siteCertificateStatus"] = json!({"args":{},"result":inspection});

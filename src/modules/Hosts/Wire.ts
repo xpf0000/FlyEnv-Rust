@@ -176,6 +176,13 @@ export interface SiteLogRequest {
   cursor?: SiteLogCursor
   remember?: boolean
 }
+export interface SiteRevision {
+  revision: string
+}
+export interface SiteServices {
+  firstSiteReady: boolean
+  tomcatRunning: boolean
+}
 export interface SitePosition {
   revision: string
   id: string
@@ -257,6 +264,7 @@ export interface Operations {
   cancelSystemHosts: { args: HostsTicket; result: boolean }
   systemHostsPreview: { args: NoArgs; result: SystemHostsPreview }
   installSiteHelper: { args: SiteHelperInstall; result: SiteDnsStatus }
+  siteServices: { args: SiteRevision; result: SiteServices }
   siteDnsStatus: { args: NoArgs; result: SiteDnsStatus }
   configureSiteDns: { args: SiteDnsRequest; result: SiteDnsStatus }
   previewLegacySites: { args: LegacySiteSource; result: LegacySitesPreview }

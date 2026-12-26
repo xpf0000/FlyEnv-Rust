@@ -136,6 +136,12 @@ macOS 本机调试构建会用本仓库 Helper 源离线构建并固定摘要。
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。授权状态、确认写入及私有 Unix Helper 的覆盖见[系统 hosts 写入](v1/modules/unix-hosts-writer.md)。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
 
+### 验证首站与运行中的 Tomcat
+
+macOS 上用 `python3 tests/ui/verify-first-web-site.py --nginx /opt/homebrew/bin/nginx --fpm "$FLYENV_TEST_FPM"` 检查从站点页首次保存，直接执行 PHP 文件并核对版本。将 Nginx 换成 `--httpd /opt/homebrew/bin/httpd` 验证 Apache，不给 `--fpm` 则检查静态站点。使用独立根、可用高端口和本机已有发行版。Caddy 使用 `verify-caddy-first-site.py --caddy /path/to/caddy`，附加 `--conflict` 可验证首选失败不另启服务。完整的 `verify-host-sites.py` 先核实首站自动启动 Nginx，再执行手动启停和多站流程。
+
+`JAVA_HOME="$(/usr/libexec/java_home)" python3 tests/ui/verify-tomcat-sites.py --distribution /path/to/disposable-tomcat --screenshots-dir "$D/tomcat" --web-change` 会在独立 Tomcat 运行时增删 Web 登记，核对 PID 和 JSP 响应。当前站点服务检查只询问已经持有的服务。站点菜单发现已安装的引擎会使用模块原有的安装扫描、目录准备、租约与缓存机制，不主动选择或启动服务。
+
 ### 验证同根 Apache 与 Nginx 站点
 
 提供已安装的两个 PHP-FPM、Apache、Nginx、OpenSSL 路径，分别设置 FLYENV_TEST_FPM、FLYENV_TEST_FPM_2、FLYENV_TEST_HTTPD、FLYENV_TEST_NGINX、FLYENV_TEST_OPENSSL。执行 `cargo test --locked -p flyenv-application --test host_sites -- --ignored --nocapture --test-threads=1`。正常窗口执行 `python3 tests/ui/verify-host-sites.py --nginx "$FLYENV_TEST_NGINX" --httpd "$FLYENV_TEST_HTTPD" --openssl "$FLYENV_TEST_OPENSSL"`。系统 hosts、数据库和全局服务不参与此流。[实测范围](v1/evidence/macos/apache-host-sites.md)
