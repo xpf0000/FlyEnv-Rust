@@ -1,0 +1,50 @@
+{
+  "en": {
+    "reference": {
+      "path": "docs/v1/evidence/macos/hosts-main/original-en-aside.png",
+      "sha256": "d90864d9cc1bae9c704ac850c4c4964f004f9e3aedcf16deefd57a7775a1be3b",
+      "box": [
+        54,
+        286,
+        76,
+        90
+      ],
+      "density": 2
+    },
+    "actual": {
+      "path": "docs/v1/evidence/macos/hosts-main/native-en-aside.png",
+      "sha256": "5f0da76663ba6b44074fe1be328c18476ea2cccf7d93e7a7f49db952421b886a",
+      "box": [
+        54,
+        234,
+        76,
+        90
+      ],
+      "density": 2
+    }
+  },
+  "zh": {
+    "reference": {
+      "path": "docs/v1/evidence/macos/hosts-main/original-zh-aside.png",
+      "sha256": "9343bd629ba21c13150d6a22cba0e2b77893adc95a8b7f0c0c75df5f0a4dda1e",
+      "box": [
+        54,
+        288,
+        76,
+        90
+      ],
+      "density": 2
+    },
+    "actual": {
+      "path": "docs/v1/evidence/macos/hosts-main/native-zh-aside.png",
+      "sha256": "cba3bdca808c6eaa3c290d2127041355b5a76987f071460c2a6e949aaf111115",
+      "box": [
+        54,
+        234,
+        76,
+        90
+      ],
+      "density": 2
+    }
+  }
+}

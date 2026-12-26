@@ -1,0 +1,38 @@
+{
+  "target": "module.hosts",
+  "platform": "macos-arm64",
+  "runs": {
+    "ConfigActionsReview": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/ConfigActionsReview.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "fdaf74b1997137fa9bbacb6da054a4e80a54effadf31ed0de6c534edbfc875e3",
+      "exitCode": 0
+    },
+    "ConfigScrollbar": {
+      "command": [
+        "python3",
+        "-E",
+        "-B",
+        "tests/ui/verify-clickhouse-scrollbar.py"
+      ],
+      "sha256": "ed2a249577984e752666cc01321f063db00a70083d487a41166a073205d2cace",
+      "exitCode": 0
+    },
+    "LogReader": {
+      "command": [
+        "nsh",
+        "test",
+        "tests/ui/LogReader.test.tsx",
+        "--target",
+        "macos"
+      ],
+      "sha256": "e83186059ada506c64493105980bff929bf2e67a728aaf45f17987b2967bac5f",
+      "exitCode": 0
+    }
+  }
+}
