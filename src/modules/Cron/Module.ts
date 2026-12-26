@@ -9,11 +9,34 @@ import { cronText } from "./lang"
 import type { Draft, Job, Operations, Record as JobRun, Removal, Snapshot, SystemTasks, Target } from "./Wire"
 
 type CronClient = Pick<ModuleClient<Installation, Operations>, "specific">
+interface SiteTarget { id:string; name:string; root:string }
+type CronDefinition = ModuleDefinition & {
+  openSite(site: SiteTarget, items: SiteTarget[], navigate: () => boolean): void
+}
+
+// Only an exact, positive, safe decimal ID is a legacy numeric scope.
+// Leading zeroes and the full registration IDs are significant.
+function hostId(id: string): number | string {
+  const n = Number(id)
+  return Number.isSafeInteger(n) && n > 0 && String(n) === id ? n : id
+}
+
 export function createCronModule(
   client: CronClient = new ModuleClient<Installation, Operations>("cron"),
   licensed = hasActiveLicense,
-): ModuleDefinition {
+): CronDefinition {
   const snapshot = signal<Snapshot | undefined>(undefined)
+  const sites = signal<SiteTarget[]>([])
+  const filter = signal("all")
+  const scope = () => filter() === "all" ? undefined : filter() === "global" ? 0 : hostId(filter().slice(5))
+  const selected = () => sites().find(site => "site:" + site.id === filter())
+  const receive = (value: Snapshot) => {
+    if (!active) return
+    const only = scope()
+    // Mutations return all jobs for the legacy Cron page. Retain the route
+    // scope after save, removal and schedule changes.
+    snapshot.set(only === undefined ? value : {...value, jobs:value.jobs.filter(job => (job.hostId ?? 0) === only)})
+  }
   const systemTasks = signal<SystemTasks | null>(null)
   const busy = signal(false)
   const error = signal("")
@@ -38,12 +61,23 @@ export function createCronModule(
     }
   }
   const refresh = async () => {
-    const value = await client.specific("jobs", {})
-    if (active) snapshot.set(value)
+    const only = scope()
+    receive(await client.specific("jobs", only === undefined ? {} : {hostId:only}))
   }
   const load = () => task(refresh)
   const model = {
-    snapshot, busy, error, draft, history, load, systemTasks,
+    snapshot, busy, error, draft, history, load, systemTasks, filter,
+    filters: () => sites().length ? [
+      {value:"all",title:cronText("allTasks")}, {value:"global",title:cronText("global")},
+      ...sites().map(site => ({value:"site:"+site.id, title:site.name})),
+    ] : [],
+    changeFilter(value:string) {
+      if (busy() || draft() || value === filter()) return
+      if (value !== "all" && value !== "global" && !sites().some(site => "site:"+site.id === value)) return
+      snapshot.set(undefined)
+      filter.set(value)
+      void load()
+    },
     loadSystem: () => task(async () => {
       systemTasks.set(null)
       const result = await client.specific("systemTasks", {})
@@ -61,7 +95,9 @@ export function createCronModule(
         }
       }
       error.set("")
-      draft.set({ original: job, revision, dirty: false, value: job?.draft ?? {
+      const owner = job ? sites().find(site => hostId(site.id) === job.hostId) : selected()
+      draft.set({ original: job, revision, dirty: false, value: job ? {...job.draft, workDir:job.draft.workDir || owner?.root} : {
+        workDir: owner?.root,
         name: "", command: "", schedule: "*/15 * * * *", enabled: false,
       } })
     },
@@ -74,10 +110,10 @@ export function createCronModule(
       if (!editing) return false
       return task(async () => {
         const result = await client.specific("saveJob", {
-          id: editing.original?.id, hostId: editing.original?.hostId ?? undefined,
+          id: editing.original?.id, hostId: editing.original ? editing.original.hostId ?? undefined : scope(),
           revision: editing.revision, draft: editing.value, applySystem,
         })
-        if (active) { snapshot.set(result); draft.set(null) }
+        if (active) { receive(result); draft.set(null) }
       })
     },
     toggle: (job: Job, revision: string) => task(async () => {
@@ -85,11 +121,11 @@ export function createCronModule(
         id:job.id, hostId:job.hostId ?? undefined, revision, applySystem:true,
         draft:{...job.draft, enabled:!job.draft.enabled},
       })
-      if (active) snapshot.set(result)
+      receive(result)
     }),
     remove: (target: Removal) => task(async () => {
       const result = await client.specific("removeJob", target)
-      if (active) snapshot.set(result)
+      receive(result)
     }),
     run: (target: Target, name: string) => task(async () => {
       const result = await client.specific("runJob", target)
@@ -106,6 +142,22 @@ export function createCronModule(
     typeFlag: "cron", moduleType: "other", label: { en: "Cron Jobs", zh: "定时任务" },
     icon: "time", asideIndex: 1, isService: false, isTray: false,
     platforms: ["macOS", "Windows", "Linux"], capabilities: [],
+    openSite(site, items, navigate) {
+      if (busy() || draft()) {
+        fail(cronText("finishEdit"))
+        return
+      }
+      if (!items.some(entry => entry.id === site.id) || !site.id || site.id === "0") {
+        fail(cronText("invalidSite"))
+        return
+      }
+      if (!navigate()) return
+      sites.set(items.map(({id, name, root}) => ({id,name,root})))
+      filter.set("site:"+site.id)
+      history.set(null)
+      snapshot.set(undefined)
+      void load()
+    },
     initialize: () => snapshot() ? Promise.resolve(true) : load(),
     page: () => Page({ model }),
     dirty: () => draft()?.dirty ?? false,

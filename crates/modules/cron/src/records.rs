@@ -21,7 +21,7 @@ pub(crate) const RUN_LIMIT: usize = 50;
 pub(crate) struct RunRecord {
     id: String,
     job_id: String,
-    pub host_id: Option<u64>,
+    pub host_id: Option<crate::host_id::HostId>,
     scope: Option<Scope>,
     started_at: u64,
     pub finished_at: u64,
@@ -143,7 +143,7 @@ pub(crate) fn run(owner: &ManagedDirectory, job: &Job) -> Result<RunRecord> {
     Ok(RunRecord {
         id: create_id()?,
         job_id: job.id.clone(),
-        host_id: job.host_id,
+        host_id: job.host_id.clone(),
         scope: job.scope,
         started_at,
         finished_at: now(),

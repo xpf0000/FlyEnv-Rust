@@ -1,5 +1,6 @@
 //! The original per-site JSON format, with revision checks around edits.
 use crate::expression::Expression;
+use crate::host_id::HostId;
 use chrono::{Local, Utc};
 use flyenv_core::files;
 use flyenv_shared::{Error, Result, managed::ManagedDirectory, wire::MAX_INTEGER};
@@ -66,7 +67,7 @@ pub(crate) struct Job {
     pub created_at: u64,
     pub updated_at: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub host_id: Option<u64>,
+    pub host_id: Option<HostId>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<Scope>,
     #[serde(flatten)]
@@ -76,8 +77,8 @@ pub(crate) struct Job {
 }
 
 impl Job {
-    pub fn set_scope(&mut self, host_id: Option<u64>) {
-        self.host_id = host_id.filter(|id| *id > 0);
+    pub fn set_scope(&mut self, host_id: Option<HostId>) {
+        self.host_id = host_id.filter(|id| *id != HostId::GLOBAL);
         self.scope = Some(if self.host_id.is_some() {
             Scope::Host
         } else {
@@ -114,22 +115,23 @@ impl Catalog {
             let host_key = host_key
                 .parse::<u64>()
                 .ok()
-                .filter(|id| (1..=MAX_INTEGER).contains(id));
+                .filter(|id| (1..=MAX_INTEGER).contains(id))
+                .map(HostId::Legacy);
             let Value::Array(entries) = group else {
                 continue;
             };
             for entry in entries {
                 let mut job: Job = serde_json::from_value(entry)
                     .map_err(|error| Error::new("cronStore", error))?;
-                if !valid_id(&job.id)
-                    || !ids.insert(job.id.clone())
-                    || job.host_id.is_some_and(|id| id > MAX_INTEGER)
-                {
+                if !valid_id(&job.id) || !ids.insert(job.id.clone()) {
                     return Err(Error::new("cronStore", "Invalid or duplicate job identity"));
                 }
-                job.host_id = job.host_id.or(host_key).filter(|id| *id > 0);
+                job.host_id = job
+                    .host_id
+                    .or_else(|| host_key.clone())
+                    .filter(|id| *id != HostId::GLOBAL);
                 if job.scope.is_none() {
-                    job.set_scope(job.host_id);
+                    job.set_scope(job.host_id.clone());
                 }
                 jobs.push(job);
             }
@@ -160,10 +162,10 @@ impl Catalog {
 
     pub fn persist(&mut self, owner: &ManagedDirectory) -> Result<()> {
         let file = store_file(owner)?;
-        let mut groups = BTreeMap::<u64, Vec<&Job>>::from([(0, Vec::new())]);
+        let mut groups = BTreeMap::<HostId, Vec<&Job>>::from([(HostId::GLOBAL, Vec::new())]);
         for job in &self.jobs {
             groups
-                .entry(job.host_id.unwrap_or(0))
+                .entry(job.host_id.clone().unwrap_or(HostId::GLOBAL))
                 .or_default()
                 .push(job);
         }

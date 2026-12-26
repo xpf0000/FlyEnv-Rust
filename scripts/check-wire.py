@@ -27,6 +27,8 @@ def ts_type(kind):
         return ts_type(kind[:-1]) + " | null"
     if kind.endswith("[]"):
         return ts_type(kind[:-2]) + "[]"
+    if kind == "uint53|string":
+        return "number | string"
     return "number" if kind in ("uint53", "u32") else kind
 
 
@@ -74,6 +76,8 @@ def validate(schema, kind, value, location):
         for key, entry in value.items():
             validate(schema, item_kind, entry, f"{location}.{key}")
         return
+    if kind == "uint53|string":
+        return validate(schema, "string" if isinstance(value, str) else "uint53", value, location)
     if kind in schema:
         spec = schema[kind]
         if isinstance(spec, dict) and isinstance(value, dict):

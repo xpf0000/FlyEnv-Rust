@@ -52,7 +52,7 @@ impl Private {
             id: id.into(),
             created_at: 0,
             updated_at: 0,
-            host_id: Some(27),
+            host_id: Some(crate::HostId::Legacy(27)),
             scope: Some(Scope::Host),
             properties: Default::default(),
             draft: Draft {
@@ -77,6 +77,23 @@ impl Private {
             .change(&self.owner, &job.id, Some(job), || Ok(()))
             .unwrap();
     }
+}
+
+#[test]
+fn scheduled_history_retains_the_exact_string_site_id() {
+    let env = Private::open();
+    let mut job = env.job("site-opaque");
+    job.host_id = Some(crate::HostId::Site(
+        "a0000000000000000000000000000031".into(),
+    ));
+    env.set(&job);
+    let out = Command::new("/bin/sh")
+        .arg(env.current(&job.id))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(7));
+    let rows = crate::records::read(&env.owner, &job.id, 1).unwrap();
+    assert_eq!(rows[0].host_id, job.host_id);
 }
 
 #[test]
@@ -117,7 +134,7 @@ fn private_system_command_lists_and_changes_only_the_exact_registered_root_and_i
         .unwrap();
     let encoded = serde_json::to_value(&record).unwrap();
     assert_eq!(encoded["jobId"], id);
-    assert_eq!(record.host_id, Some(27));
+    assert_eq!(record.host_id, Some(crate::HostId::Legacy(27)));
     assert_eq!(encoded["scope"], "host");
     assert_eq!(record.output, Some(format!("cwd:{}", env.base.display())));
     assert_eq!(record.error, Some("err\n".into()));

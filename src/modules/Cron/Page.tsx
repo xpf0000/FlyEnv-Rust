@@ -1,6 +1,6 @@
 import { platform, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Dialog, Editor as TextEditor, Input } from "nsh/base"
-import { Action, Empty, confirm, faint, font, outline, row, Toggle } from "../../components/UI"
+import { Action, ChoiceField, Empty, confirm, faint, font, outline, row, Toggle } from "../../components/UI"
 import { t } from "../../lang"
 import { cronText as tr } from "./lang"
 import type { Draft, Job, Record as JobRun, Removal, Snapshot, SystemTasks, Target } from "./Wire"
@@ -10,6 +10,9 @@ type State<T> = Read<T> & { set(value: T): void }
 type Editor = { value: Draft; original?: Job; revision: string; dirty: boolean }
 type History = { name: string; records: JobRun[] }
 export interface CronPageModel {
+  filters(): { value:string; title:string }[]
+  filter(): string
+  changeFilter(value:string): void
   snapshot: Read<Snapshot | undefined>
   busy: Read<boolean>
   error: Read<string>
@@ -167,6 +170,10 @@ export function Page(p: { model: CronPageModel }) {
       <If when={supportsSystem}>
         <Action id="cron-local" label={tr("localJobs")} disabled={model.busy() || !system()} onPress={() => select(false)} />
         <Action id="cron-system" label={tr("systemTasks")} disabled={model.busy() || system()} onPress={() => select(true)} />
+      </If>
+      <If when={!system() && !!model.filters().length}>
+        <View class="w-[204px]"><ChoiceField dropdown fill id="cron-site-filter" label={tr("select")}
+          value={model.filter()} items={model.filters()} disabled={model.busy()} onChange={model.changeFilter} /></View>
       </If>
       <If when={!system()}><Action id="cron-add" label={tr("add")} primary={!jobs().length} disabled={model.busy() || !model.snapshot()} onPress={() => model.open()} /></If>
       <Action id="cron-refresh" label={t("refresh")} disabled={model.busy()} onPress={() => void (system() ? model.loadSystem() : model.load())} />

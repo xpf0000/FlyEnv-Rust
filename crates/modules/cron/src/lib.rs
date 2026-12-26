@@ -1,13 +1,15 @@
 //! User-owned Cron definitions, schedules, and foreground run records.
 
 pub mod expression;
+mod host_id;
+use host_id::HostId;
 mod records;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod scheduler;
 mod store;
 
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
-use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory, wire::MAX_INTEGER};
+use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use records::{RUN_LIMIT, RunRecord};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -25,7 +27,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct List {
-    host_id: Option<u64>,
+    host_id: Option<HostId>,
 }
 
 #[derive(Deserialize)]
@@ -33,7 +35,7 @@ struct List {
 struct Save {
     revision: String,
     id: Option<String>,
-    host_id: Option<u64>,
+    host_id: Option<HostId>,
     draft: Draft,
     #[serde(default)]
     apply_system: bool,
@@ -70,7 +72,7 @@ struct History {
 #[serde(rename_all = "camelCase")]
 struct JobView {
     id: String,
-    host_id: Option<u64>,
+    host_id: Option<HostId>,
     scope: Scope,
     draft: Draft,
     system_registered: bool,
@@ -119,10 +121,13 @@ impl Cron {
         self
     }
 
-    fn snapshot(&self, catalog: Catalog, host_id: Option<u64>) -> Snapshot {
+    fn snapshot(&self, catalog: Catalog, host_id: Option<HostId>) -> Snapshot {
         let mut jobs = Vec::new();
         for job in catalog.jobs {
-            if host_id.is_some_and(|only| only != job.host_id.unwrap_or(0)) {
+            if host_id
+                .as_ref()
+                .is_some_and(|only| !only.includes(job.host_id.as_ref()))
+            {
                 continue;
             }
             let last = records::read(&self.owner, &job.id, 1)
@@ -177,9 +182,6 @@ impl Cron {
         let mut catalog = Catalog::read(&self.owner)?;
         catalog.require_revision(&args.revision)?;
         let draft = args.draft.prepare()?;
-        if args.host_id.is_some_and(|id| id > MAX_INTEGER) {
-            return Err(Error::new("argument", "Invalid Host identity"));
-        }
         let (mut job, was_registered) = if let Some(id) = args.id {
             self.require_idle(&id)?;
             let previous = catalog.select(&id)?;
@@ -188,7 +190,8 @@ impl Cron {
             // Original statistics count the whole selected scope, before text/state filters.
             if catalog.jobs.iter().any(|job| {
                 args.host_id
-                    .is_none_or(|scope| job.host_id.unwrap_or(0) == scope)
+                    .as_ref()
+                    .is_none_or(|scope| scope.includes(job.host_id.as_ref()))
             }) && !(self.active_license)()?
             {
                 return Err(Error::new(
@@ -211,7 +214,7 @@ impl Cron {
         };
         job.updated_at = now();
         job.draft = draft;
-        job.set_scope(args.host_id.or(job.host_id));
+        job.set_scope(args.host_id.or_else(|| job.host_id.clone()));
         let touches_system = was_registered || job.draft.enabled;
         if touches_system {
             job.properties
@@ -389,6 +392,65 @@ mod tests {
     }
 
     #[test]
+    fn opaque_site_ids_survive_filters_reopen_and_foreground_history() {
+        let parent = tempfile::tempdir().unwrap();
+        let work = parent.path().canonicalize().unwrap();
+        let cron = Cron::new(&work).unwrap();
+        let current = || Catalog::read(&cron.owner).unwrap();
+        let keys = [
+            HostId::Legacy(31),
+            HostId::Site("a0000000000000000000000000000031".into()),
+            HostId::Site("b0000000000000000000000000000031".into()),
+            HostId::Site("00000000000000000000000000000031".into()),
+        ];
+        for key in &keys {
+            let saved = cron
+                .save(Save {
+                    revision: current().revision,
+                    id: None,
+                    host_id: Some(key.clone()),
+                    draft: draft(work.clone()),
+                    apply_system: false,
+                })
+                .unwrap();
+            assert_eq!(saved.jobs[0].host_id.as_ref(), Some(key));
+            let selected = cron.snapshot(current(), Some(key.clone()));
+            assert_eq!(selected.jobs.len(), 1);
+            assert_eq!(selected.jobs[0].scope, Scope::Host);
+        }
+        assert!(
+            cron.snapshot(current(), Some(HostId::GLOBAL))
+                .jobs
+                .is_empty()
+        );
+        let all = current();
+        assert_eq!(all.jobs.len(), keys.len());
+        let row = all
+            .jobs
+            .iter()
+            .find(|j| j.host_id.as_ref() == Some(&keys[1]))
+            .unwrap();
+        let job = row.id.clone();
+        let result = cron
+            .run(Target {
+                id: job.clone(),
+                revision: all.revision,
+            })
+            .unwrap();
+        assert_eq!(result.host_id.as_ref(), Some(&keys[1]));
+        let reopened = records::read(&cron.owner, &job, 1).unwrap();
+        assert_eq!(reopened[0].host_id, result.host_id);
+        for invalid in [
+            r#"{"hostId":9007199254740992}"#,
+            r#"{"hostId":"0"}"#,
+            r#"{"hostId":"bad/name"}"#,
+            r#"{"hostId":""}"#,
+        ] {
+            assert!(serde_json::from_str::<List>(invalid).is_err());
+        }
+    }
+
+    #[test]
     fn stores_a_private_job_and_persists_real_stdout_stderr_and_exit_status() {
         let parent = tempfile::tempdir().unwrap();
         let work = tempfile::tempdir().unwrap();
@@ -399,13 +461,13 @@ mod tests {
             .save(Save {
                 revision: initial.clone(),
                 id: None,
-                host_id: Some(19),
+                host_id: Some(HostId::Legacy(19)),
                 draft: draft(cwd.clone()),
                 apply_system: false,
             })
             .unwrap();
         let row = &saved.jobs[0];
-        assert_eq!(row.host_id, Some(19));
+        assert_eq!(row.host_id, Some(HostId::Legacy(19)));
         assert_eq!(row.scope, Scope::Host);
         assert_eq!(row.draft.name, "Private job");
         assert_eq!(row.draft.schedule, "*/15 * * * *");
@@ -432,7 +494,7 @@ mod tests {
                 .unwrap();
         assert_eq!(keys["19"][0]["id"], id);
         let revision = catalog.revision.clone();
-        let snapshot = reopened.snapshot(catalog, Some(19));
+        let snapshot = reopened.snapshot(catalog, Some(HostId::Legacy(19)));
         assert_eq!(snapshot.jobs[0].last_exit_code, Some(7));
         assert_eq!(snapshot.jobs[0].last_run_time, Some(result.finished_at));
         assert_eq!(records::read(&reopened.owner, &id, 50).unwrap().len(), 1);
@@ -458,7 +520,7 @@ mod tests {
         let mut catalog = Catalog::read(&cron.owner).unwrap();
         let entry = catalog.select("legacy-unit").unwrap();
         assert_eq!(entry.scope, Some(Scope::Host));
-        assert_eq!(entry.host_id, Some(31));
+        assert_eq!(entry.host_id, Some(HostId::Legacy(31)));
         assert!(entry.next_run() > now());
         assert_eq!(entry.properties["futureField"], "undisturbed");
         catalog.persist(&cron.owner).unwrap();

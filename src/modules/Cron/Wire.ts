@@ -10,7 +10,7 @@ export interface Draft {
 }
 export interface Job {
   id: string
-  hostId: number | null
+  hostId: number | string | null
   scope: Scope
   draft: Draft
   systemRegistered: boolean
@@ -22,7 +22,7 @@ export interface Job {
 export interface Record {
   id: string
   jobId: string
-  hostId: number | null
+  hostId: number | string | null
   scope: Scope | null
   startedAt: number
   finishedAt: number
@@ -38,7 +38,7 @@ export interface Snapshot {
   warning?: string
 }
 export interface List {
-  hostId?: number
+  hostId?: number | string
 }
 export interface Target {
   id: string
@@ -47,7 +47,7 @@ export interface Target {
 export interface Save {
   id?: string
   revision: string
-  hostId?: number
+  hostId?: number | string
   applySystem?: boolean
   draft: Draft
 }

@@ -67,8 +67,12 @@ pub(super) fn stage(owner: &ManagedDirectory, job: &Job) -> Result<Wrapper> {
     };
     body.push_str(&format!(
         "SCOPE={scope}\nHOST_ID={}\n",
-        job.host_id
-            .map_or_else(|| "null".to_owned(), |id| id.to_string())
+        match &job.host_id {
+            None => "null".into(),
+            Some(crate::HostId::Legacy(id)) => id.to_string(),
+            Some(crate::HostId::Site(_)) => quote(&serde_json::to_string(&job.host_id)
+                .map_err(|e| Error::new("scheduler", e))?),
+        }
     ));
     #[cfg(target_os = "macos")]
     let (locker, lockline, fd_stat, path_stat) = (
