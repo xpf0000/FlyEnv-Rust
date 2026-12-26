@@ -1,0 +1,56 @@
+import { mount, signal, Text, View } from "nsh"
+import { Window } from "nsh/desktop"
+import { Action } from "../../src/components/UI"
+import { SiteDns, dnsPending, type SiteDnsActions } from "../../src/modules/Hosts/SiteDns"
+import type { SiteDnsStatus } from "../../src/modules/Hosts/Wire"
+
+function Probe() {
+  const mode = signal("read")
+  const result = signal("")
+  const writes = signal(0)
+  let release: (() => void) | undefined
+  let attempts = 0
+  let state: SiteDnsStatus = {
+    available: false, enabled: false, writeHosts: false, running: false, ipv6: true, port: 1053, revision: "0",
+    domains: ["test", "demo.invalid"], installed: [], conflicts: [], error: null,
+  }
+  if (dnsPending({ ...state, enabled: true, domains: [] })) throw Error("Last site should release the listener")
+  if (!dnsPending({ ...state, enabled: true, running: true, domains: [] })) throw Error("Stray listener")
+  const actions: SiteDnsActions = {
+    status: async () => {
+      if (++attempts === 1) throw Error("read failed")
+      if (attempts === 3) return new Promise(resolve => {
+        release = () => resolve({ ...state, error: "stale result" })
+      })
+      if (attempts === 4) setTimeout(() => { release?.(); result.set("stale read returned") }, 180)
+      return state
+    },
+    install: async () => {
+      state = { ...state, available: true }
+      result.set("installed")
+      return state
+    },
+    configure: async args => {
+      if (args.revision !== state.revision) throw Error("stale revision")
+      writes.update(count => count + 1)
+      if (writes() === 1) throw Error("access denied")
+      const conflict = writes() === 2
+      state = {
+        ...state, ...args, running: args.enabled, revision: String(writes()),
+        installed: !args.enabled ? [] : conflict ? ["demo.invalid"] : state.domains,
+        conflicts: conflict ? ["test"] : [],
+      }
+      result.set([String(args.enabled), String(args.ipv6), String(args.writeHosts)].join(" "))
+      return state
+    },
+  }
+  const close = () => mode.set("")
+  return <View class="flex-1">
+    <Action id="probe-open" label="Open" onPress={() => mode.set("read")} />
+    <Text>{result()}</Text>
+    <Text>{"changes " + writes()}</Text>
+    <If when={mode() === "read"}><SiteDns actions={actions} close={close} /></If>
+  </View>
+}
+
+mount(() => <Window id="main">{Probe}</Window>)

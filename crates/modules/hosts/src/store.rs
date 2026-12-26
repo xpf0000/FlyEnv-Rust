@@ -93,6 +93,9 @@ pub struct Site {
 
 #[derive(Serialize)]
 pub struct SiteList {
+    pub total: usize,
+    #[serde(rename = "otherNames")]
+    pub other_names: Vec<String>,
     pub revision: String,
     pub items: Vec<Site>,
     #[serde(rename = "applyError")]
@@ -127,6 +130,7 @@ struct Document {
 }
 
 pub struct Sites {
+    pub(crate) dns: crate::split_dns::Controller,
     application_root: PathBuf,
     directory: ManagedDirectory,
     edit: Mutex<()>,
@@ -267,7 +271,7 @@ impl SiteDraft {
         Ok(())
     }
 
-    fn check_registration(&self) -> Result<()> {
+    pub(super) fn check_registration(&self) -> Result<()> {
         let valid_name = |name: &str| {
             let host = name.strip_prefix("*.").unwrap_or(name);
             host.len() <= 253
@@ -489,6 +493,13 @@ impl Document {
 
     fn list(&self) -> SiteList {
         SiteList {
+            total: self.rows.len(),
+            other_names: self
+                .rows
+                .iter()
+                .filter(|row| !is_web_site(row) && row["legacyReview"] != true)
+                .filter_map(|row| row["name"].as_str().map(str::to_owned))
+                .collect(),
             revision: self.revision.clone(),
             apply_error: None,
             staged: false,
@@ -520,6 +531,7 @@ impl Sites {
             .to_owned();
         Ok(Self {
             application_root,
+            dns: Default::default(),
             directory,
             edit: Default::default(),
         })
@@ -582,8 +594,35 @@ impl Sites {
     }
 
     pub(super) fn hosts_entries(&self) -> Result<String> {
+        let families = crate::split_dns::manual_ipv6(self)?;
         let _guard = lock(&self.edit)?;
-        crate::system_hosts::entries(&self.read()?.rows)
+        let rows = self.read()?.rows;
+        let entries = crate::system_hosts::entries(&rows)?;
+        let Some(ipv6) = families else {
+            return Ok(entries);
+        };
+        // Keep the Helper's canonical order, exclusion rules and address families.
+        let mut output = Vec::new();
+        for name in registration_names(&rows) {
+            if name.starts_with("*.")
+                || name == "localhost"
+                || name.ends_with(".localhost")
+                || name.parse::<std::net::IpAddr>().is_ok()
+            {
+                continue;
+            }
+            output.push(format!("127.0.0.1     {name}"));
+            if ipv6 {
+                output.push(format!("::1     {name}"));
+            }
+        }
+        Ok(output.join("\n"))
+    }
+
+    pub(super) fn dns_names(&self) -> Result<BTreeSet<String>> {
+        let _guard = lock(&self.edit)?;
+        let doc = self.read_for_preview()?;
+        Ok(registration_names(&doc.rows))
     }
 
     /// Include read-only project rows when deciding whether this was the first site.
@@ -678,11 +717,16 @@ impl Sites {
         Ok(SiteCertificateTrust::Unsupported)
     }
 
-    pub fn save(
+    pub fn save(&self, revision: &str, key: Option<&str>, draft: SiteDraft) -> Result<SiteList> {
+        self.save_with_entitlement(revision, key, draft, || Ok(false))
+    }
+
+    pub(super) fn save_with_entitlement(
         &self,
         revision: &str,
         key: Option<&str>,
         mut draft: SiteDraft,
+        entitled: impl FnOnce() -> Result<bool>,
     ) -> Result<SiteList> {
         #[cfg(unix)]
         let mut staged = None;
@@ -772,7 +816,7 @@ impl Sites {
             let identity = if let Some(key) = key {
                 key.to_owned()
             } else {
-                if doc.rows.len() >= 3 {
+                if doc.rows.len() >= 3 && !entitled()? {
                     return Err(Error::new("limit", "The free edition supports three sites"));
                 }
                 let mut bytes = [0; 16];
@@ -885,4 +929,20 @@ mod lease_tests {
         drop(owner);
         Sites::open(home.path()).unwrap();
     }
+}
+
+fn registration_names(rows: &[Value]) -> BTreeSet<String> {
+    rows.iter()
+        .filter(|row| row["legacyReview"] != true)
+        .flat_map(|row| {
+            row["name"].as_str().into_iter().chain(
+                row["alias"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .split(|c: char| c.is_whitespace() || c == ',' || c == ';'),
+            )
+        })
+        .filter(|name| !name.is_empty())
+        .map(|name| name.trim_end_matches('.').to_ascii_lowercase())
+        .collect()
 }

@@ -1,0 +1,20 @@
+import { expect, open, test } from "nsh/test"
+
+test("filter before grouping, assign longest suffix and retain same-name sites", async () => {
+  const app = await open("./SiteRowsProbe.tsx", { width: 800, height: 640, platform: "macos" })
+  await app.waitFor("text:b0,a1,d2,c0")
+  await app.press("id:site-tree-b")
+  await app.waitFor("text:b0,c0")
+  await app.paste("id:filter", {text: "child"})
+  await app.waitFor("text:a0")
+  await app.clear("id:filter")
+  await app.waitFor("text:b0,c0")
+  await app.press("id:site-tree-b")
+  await app.waitFor("text:b0,a1,d2,c0")
+  await app.press("id:site-links-a")
+  await app.waitFor("text:http://second.test:8080/")
+  await app.waitFor("text:https://first.test/")
+  await app.press("id:site-links-close")
+  await app.waitUntil(() => !app.shows("id:site-links-dialog"))
+  expect(app.shows("id:site-mark-d")).toBe(true)
+})

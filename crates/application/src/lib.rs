@@ -77,6 +77,10 @@ impl AppContext {
             env.prewarm();
         }
         #[cfg(target_os = "macos")]
+        if flyenv_hosts::site_network_configured(&app.root) {
+            let _ = app.modules.get("hosts");
+        }
+        #[cfg(target_os="macos")]
         if flyenv_mcp::Mcp::auto_start(&app.root).unwrap_or(false)
             && let Ok(module) = app.modules.get("mcp")
             && let Some(service) = module.service()

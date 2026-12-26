@@ -155,8 +155,11 @@ def check_item(item, sources, root):
     for path in item["implementation"]:
         artifact(root, path)
         rel = Path(path)
-        require((path == "App.tsx" or rel.parts[0] in {"src", "crates", "ext", "plugins"})
-                and rel.suffix in {".tsx", ".ts", ".rs", ".json", ".toml"},
+        native = ((path == "App.tsx" or rel.parts[0] in {"src", "crates", "ext", "plugins"})
+                  and rel.suffix in {".tsx", ".ts", ".rs", ".json", ".toml"})
+        helper = (rel.parts[0] == "helper-go" and rel.suffix == ".go"
+                  and not rel.name.endswith("_test.go") and "testdata" not in rel.parts)
+        require(native or helper,
                 f"invalid native implementation {path}")
     require(not complete or item["implementation"], "missing implementation")
     require(strings(item["evidence"]), "invalid evidence list")

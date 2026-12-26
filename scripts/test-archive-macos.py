@@ -46,6 +46,11 @@ def test_archive(app, worker):
         binary = unpacked / APP / HELPER
         release["verify"](unpacked / APP)
         release["verify"](binary)
+        site = Path("Contents/Resources/helper/flyenv-helper")
+        assert not (source / site).exists()
+        release["verify"](unpacked / APP / site)
+        assert subprocess.check_output(["plutil", "-extract", "FlyEnvHelperProtocolVersion",
+            "raw", unpacked / APP / "Contents/Info.plist"], text=True).strip() == "51"
         runtime_info(binary, private)
         licenses = unpacked / "Licenses"
         graph = (licenses / "Rust-dependencies.txt").read_text().splitlines()

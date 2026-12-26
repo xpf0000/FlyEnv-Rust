@@ -41,7 +41,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-system-hosts-") as temp:
     env = application_environment(base, base / "fnm", base / "nvm")
     before = identity()
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
-        steps(click("nav-hosts") + 'await app.waitFor("text:No sites")\n')
+        steps('await app.waitFor("id:sidebar")\nawait app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n'
+              + click("nav-hosts") + 'await app.waitFor("text:No sites")\n')
         private.write_text(json.dumps(rows))
         steps(click("site-open-hosts")
               + 'await app.waitFor("id:hosts-content")\n'

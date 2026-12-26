@@ -67,7 +67,7 @@ impl Registry for TomcatSites {
             Action::Del => "del",
         };
         let row = serde_json::to_value(change.site).map_err(|error| Error::new("site", error))?;
-        let revision = open_sites(&self.sites, &self.root)?.save_tomcat(
+        let (revision, warning) = open_sites(&self.sites, &self.root)?.save_tomcat(
             &change.revision,
             action,
             row,
@@ -82,7 +82,7 @@ impl Registry for TomcatSites {
             revision,
             items,
             other_names,
-            warning: None,
+            warning,
             restart: None,
         })
     }

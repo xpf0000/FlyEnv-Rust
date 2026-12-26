@@ -1,13 +1,15 @@
 import { Clipboard, platform, signal, type JSX } from "nsh"
+import { TomcatPanel } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { lazyModule } from "../../core/Module/LazyService"
-import { ChoiceField, confirm } from "../../components/UI"
+import { Action, ChoiceField, confirm } from "../../components/UI"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
-import type { Operations, Site, SiteDraft, SiteList } from "./Wire"
-import { Editor, Page, type Draft } from "./Page"
+import type { Operations, Site, SiteDraft, SiteList, SiteDnsStatus } from "./Wire"
+import { AddSite, Editor, Page, type Draft } from "./Page"
 import { SystemHosts } from "./SystemHosts"
+import { SiteDns, dnsPending, type SiteDnsActions } from "./SiteDns"
 import { siteText } from "./lang"
 
 const emptySite = (): SiteDraft =>
@@ -20,11 +22,11 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
   refresh(): void
   firstCaddySite?(revision: string): Promise<void>
 }, projects?: () => Projects, alternate?: () => {
-  Page(p: { selector: () => JSX.Element; preview(done: (synced: boolean) => void): JSX.Element }): JSX.Element
+  Page(p: { selector: () => JSX.Element; add(count: () => number, disabled: () => boolean, open: () => void): JSX.Element; sync(): Promise<boolean> }): JSX.Element
   load(): Promise<void>
   dirty(): boolean
   busy(): boolean
-}) {
+}, openLicense?: () => void) {
   let start: ((seed: Seed) => boolean) | undefined
   const seeded = signal(false)
   const error = signal("")
@@ -40,6 +42,35 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const busy = signal(false)
     const hostsDirty = signal(false)
     const hostsBusy = signal(false)
+    const hostsOpen = signal(false)
+    const dnsBusy = signal(false)
+    const mapped = signal(false)
+    let networkRequest = 0
+    const trackNetwork = async (reply: Promise<SiteDnsStatus>) => {
+      const request = ++networkRequest
+      const state = await reply
+      if (current() && request === networkRequest) mapped.set(state.enabled || state.writeHosts)
+      return state
+    }
+    const dns: SiteDnsActions = {
+      status: () => trackNetwork(client.specific("siteDnsStatus", {})),
+      configure: args => trackNetwork(client.specific("configureSiteDns", args)),
+      install: () => trackNetwork(client.specific("installSiteHelper", { install: true })),
+      working: dnsBusy.set,
+    }
+    const reportDns = async () => {
+      if (platform.os !== "macos") return true
+      try {
+        const state = await dns.status()
+        if (!current()) return false
+        if (!dnsPending(state)) return true
+        notify("sites.dnsPending", state.error ?? undefined, true)
+        return !state.error
+      } catch (cause) {
+        if (current()) fail(cause, "sites.dnsPending")
+      }
+      return false
+    }
     const versions = signal<Installation[]>([])
     const versionError = signal("")
     let reading: Promise<boolean> | undefined
@@ -56,6 +87,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       return reading = client.specific("sites", {})
         .then(data => {
           if (!current()) return false
+          if (!networkRequest && platform.os === "macos") void dns.status().catch(() => undefined)
           snapshot.set(data)
           error.set("")
           return true
@@ -116,7 +148,10 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       try {
         const result = await write()
         server.refresh()
-        if (current()) snapshot.set(result)
+        if (current()) {
+          snapshot.set(result)
+          await reportDns()
+        }
         return current()
       } catch (cause) {
         if (current()) error.set(cause instanceof Error ? cause.message : String(cause))
@@ -185,26 +220,27 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const Picker = picker?.sitePicker
     const sites = alternate?.()
     const Alternate = sites?.Page
-    const preview = (done: (synced: boolean) => void) =>
-      <SystemHosts read={() => client.specific("systemHostsPreview", {})}
-        close={() => done(false)} onSynced={() => done(true)}
-        writer={{
-          stateChanged: (changed, working) => { hostsDirty.set(changed); hostsBusy.set(working) },
-          status: () => client.specific("systemHostsWriterStatus", {}),
-          prepare: args => client.specific("prepareSystemHosts", args),
-          commit: id => client.specific("commitSystemHosts", { id }),
-          cancel: id => client.specific("cancelSystemHosts", { id }),
-        }} />
+    const dnsOpen = signal(false)
+    const add = (count: () => number, disabled: () => boolean, open: () => void) =>
+      <AddSite id="tc-add" total={count()} disabled={disabled()} add={open} openLicense={openLicense} />
     const project = signal("php")
-    const selector = () => <ChoiceField id="site-project" label={siteText("title")} value={project()}
+    const selector = () => <>
+      <If when={!!sites}><ChoiceField id="site-project" label={siteText("title")} value={project()}
       items={[{ value: "php", title: siteText("phpProjects") }, { value: "tomcat", title: siteText("tomcatProjects") }]}
-      disabled={!!draft() || busy() || hostsBusy() || hostsDirty() || !!sites?.dirty() || !!sites?.busy()}
+      disabled={!!draft() || busy() || hostsBusy() || hostsDirty() || dnsBusy() || !!sites?.dirty() || !!sites?.busy()}
       onChange={value => {
         if (project() === value) return
         project.set(value)
         if (value === "php") refreshSnapshot()
         else void sites?.load()
-      }} />
+      }} /></If>
+      <Action id="site-open-hosts" label={siteText("openHosts")} disabled={busy() || dnsBusy() || !!sites?.busy()}
+        onPress={() => hostsOpen.set(true)} />
+      <If when={platform.os === "macos"}>
+        <Action id="site-dns" label={siteText("dns")} disabled={busy() || dnsBusy() || !!sites?.busy()}
+          onPress={() => dnsOpen.set(true)} />
+      </If>
+    </>
     start = seed => {
       if (!current() || busy() || !snapshot() || draft()) return false
       edit(undefined, seed)
@@ -218,8 +254,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     </If>
     return {
       page: () => <>
-        <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} preview={preview} /> : null}</If>
-        <If when={project() === "php"}><Page selector={sites ? selector : undefined} createProject={picker?.fromSite} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
+        <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} add={add} sync={reportDns} /> : null}</If>
+        <If when={project() === "php"}><Page selector={selector} mapped={mapped()} openLicense={openLicense} createProject={picker?.fromSite} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         legacyImport={platform.os === "macos" ? {
           preview: path => client.specific("previewLegacySites", { path }),
           cancel: token => client.specific("cancelLegacySites", { token }),
@@ -227,28 +263,38 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
             const result = await client.specific("applyLegacySites", { token })
             if (!current()) return
             snapshot.set(result)
+            await reportDns()
             if (reading) refreshSnapshot()
           },
+        } : undefined}
+        actions={platform.os === "macos" ? {
+          load: (id, revision, href) => client.specific("siteQr", { id, revision, href, export: false }),
+          save: (id, revision, href) => TomcatPanel.saveWebSiteQr(id, revision, href),
+          reveal: (id, revision) => client.specific("revealSite", { id, revision }),
         } : undefined}
         siteBindings={() => client.specific("siteBindings", {})}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
         siteCertificateTrust={() => client.specific("siteCertificateTrust", {})}
         siteUrl={binding => client.specific("siteUrl", binding)}
-        readHosts={() => client.specific("systemHostsPreview", {})}
-        hostsWriter={{
-          stateChanged: (changed, working) => { hostsDirty.set(changed); hostsBusy.set(working) },
-          status: () => client.specific("systemHostsWriterStatus", {}),
-          prepare: args => client.specific("prepareSystemHosts", args),
-          commit: id => client.specific("commitSystemHosts", { id }),
-          cancel: id => client.specific("cancelSystemHosts", { id }),
-        }}
         versions={versions()} versionError={versionError()} lookup={lookup}
+        quick={(revision, id, site) => workflow(() => client.specific("saveSite", {revision, id, site}))}
         edit={edit} close={close} save={save} remove={remove} apply={apply}
         change={change} refresh={() => void load()} /></If>
+        <If when={hostsOpen()}>
+          <SystemHosts read={() => client.specific("systemHostsPreview", {})}
+            close={() => hostsOpen.set(false)} writer={{
+              stateChanged: (changed, working) => { hostsDirty.set(changed); hostsBusy.set(working) },
+              status: () => client.specific("systemHostsWriterStatus", {}),
+              prepare: args => client.specific("prepareSystemHosts", args),
+              commit: id => client.specific("commitSystemHosts", { id }),
+              cancel: id => client.specific("cancelSystemHosts", { id }),
+            }} />
+        </If>
+        <If when={dnsOpen()}><SiteDns actions={dns} close={() => dnsOpen.set(false)} /></If>
         {Picker ? <Picker /> : null}</>,
       initialize: load, tick: refreshSnapshot,
       dirty: () => dirty() || hostsDirty() || !!sites?.dirty(),
-      inUse: () => busy() || hostsBusy() || !!sites?.busy() || !!picker?.siteBusy(),
+      inUse: () => busy() || hostsBusy() || dnsBusy() || !!sites?.busy() || !!picker?.siteBusy(),
       dispose: () => { seeded.set(false); start = undefined; external = undefined },
     }
   })

@@ -1,14 +1,15 @@
-import { cleanup, effect, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Button, Popover, Sheet, Tooltip } from "nsh/base"
+import { cleanup, computed, effect, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
+import { Button, Input, Popover, Sheet, Tooltip } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { fail } from "../../core/Notification"
 import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } from "../../components/UI"
 import { t } from "../../lang"
+import { SiteCells, SiteLinks, siteRows, type SiteActions } from "./SiteRows"
 import { siteText as text } from "./lang"
-import { SystemHosts, type HostsWriter } from "./SystemHosts"
+import { hasActiveLicense } from "../../store/License"
 import { LegacySiteImport, type LegacySiteActions } from "./LegacySiteImport"
-import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol, SystemHostsPreview } from "./Wire"
+import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
@@ -35,6 +36,8 @@ export interface Draft {
   frankenphpHttpsTouched: boolean
 }
 interface PageProps {
+  mapped: boolean
+  actions?: SiteActions
   selector?: () => import("nsh").JSX.Element
   snapshot?: SiteList
   draft?: Draft
@@ -49,19 +52,45 @@ interface PageProps {
   lookup(): void
   createProject?: () => void
   legacyImport?: LegacySiteActions
+  quick(revision: string, id: string, site: SiteDraft): Promise<boolean>
   edit(site?: Site): void
   close(): void
   save(site: SiteDraft): void
   remove(site: Site): void
   apply(): void
   change(patch: Partial<Draft>): void
-  hostsWriter?: HostsWriter
+  openLicense?: () => void
   siteBindings(): Promise<SiteBinding[]>
   siteUrl(binding: SiteBinding): Promise<string | null>
   copyCertificateAuthority(): void
   siteCertificateTrust(): Promise<SiteCertificateTrust>
-  readHosts(): Promise<SystemHostsPreview>
   refresh(): void
+}
+
+export function AddSite(p: { id: string; total: number; disabled: boolean; add(): void; openLicense?: () => void }) {
+  const licensed = signal<boolean | undefined>(undefined)
+  let generation = 0
+  cleanup(() => { generation++ })
+  effect(() => {
+    const request = ++generation
+    if (p.total < 3) return
+    licensed.set(undefined)
+    void hasActiveLicense().then(
+      active => { if (request === generation) licensed.set(active) },
+      error => { if (request === generation) { licensed.set(false); fail(error) } },
+    )
+  })
+  const locked = () => p.total >= 3 && licensed() === false
+  return <Button testID={p.id} class={button + " h-8 flex-row gap-2 items-center px-5 border border-border"}
+    accessibilityLabel={text(locked() ? "licenseTips" : "add")}
+    disabled={p.disabled || (p.total >= 3 && licensed() === undefined)}
+    tooltip={<Tooltip placement="right" class="rounded bg-popover border border-border p-3">
+      <Text class={font}>{text(locked() ? "licenseTips" : "add")}</Text>
+    </Tooltip>}
+    onPress={() => locked() ? p.openLicense?.() : p.add()}>
+    <If when={locked()}><Glyph name="lock" size={16} /></If>
+    <Text class={font}>{text("add")}</Text>
+  </Button>
 }
 
 function SiteMenu(p: { project?: () => void; importSites?: () => void; disabled: boolean }) {
@@ -86,12 +115,14 @@ function SiteMenu(p: { project?: () => void; importSites?: () => void; disabled:
 
 export function Page(p: PageProps) {
   const search = signal("")
-  const hostsOpen = signal(false)
   const importOpen = signal(false)
-  const items = () => {
-    const filter = search().trim().toLowerCase()
-    return p.snapshot?.items.filter(site => [site.name, site.alias, site.root].some(value =>
-      value.toLowerCase().includes(filter))) ?? []
+  const folded = signal(new Set<string>())
+  const rows = computed(() => siteRows(p.snapshot?.items ?? [], search(), folded()))
+  const toggle = (id: string) => {
+    const next = new Set(folded())
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    folded.set(next)
   }
   const apache = () => supportsApache && (p.snapshot?.items.some(site => !site.legacyReview && (site.apachePort || (site.useSsl && site.apacheHttpsPort))) || !!p.snapshot?.applyError?.includes("Apache:"))
   const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site => !site.legacyReview &&
@@ -143,22 +174,53 @@ export function Page(p: PageProps) {
     const url = (tls ? "https://" : "http://") + site.name + ":" + (port ?? (tls ? site.httpsPort : site.httpPort))
     void openUrl(url).catch(fail)
   }
+  // Host/ListTable.vue siteName (#700). Retain the managed server binding check.
+  const primary = (site: Site) => {
+    const tls = !!(site.useSsl && site.cert && site.key)
+    const scheme = tls ? "https" : "http"
+    const port = tls ? site.httpsPort : site.httpPort
+    const apachePort = tls ? site.apacheHttpsPort : site.apachePort
+    const apacheFirst = !p.nginxRunning && p.apacheRunning && !!apachePort
+    const engine = p.nginxRunning || p.apacheRunning ? undefined
+      : p.caddyRunning ? "caddy" : p.frankenphpRunning ? "frankenphp" : undefined
+    const managed = engine && webPort(site, engine, scheme) ? engine : undefined
+    const selected = managed ? webPort(site, managed, scheme) : apacheFirst ? apachePort : port
+    return {
+      // ListTable.vue uses this condition only for the link icon's active class.
+      active: p.mapped && (p.nginxRunning || p.apacheRunning || p.caddyRunning || p.frankenphpRunning),
+      prefix: scheme + "://",
+      suffix: selected && selected !== (tls ? 443 : 80) ? ":" + selected : "",
+      enabled: managed ? !!binding(site, managed, scheme) : !!selected && (!apacheFirst || selected >= 1024),
+      visit: () => managed ? void visitBound(site, managed, scheme) : visit(site, tls, selected),
+    }
+  }
   return <View class={panel}>
     <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
       {p.selector ? p.selector() : <Text class="text-base font-semibold text-foreground">{text("title")}</Text>}
-      <View class="min-w-[140px] flex-1">
-        <Field id="site-search" value={search()} placeholder={text("search")} onChange={search.set} />
-      </View>
-      <Action id="site-open-hosts" label={text("openHosts")} onPress={() => hostsOpen.set(true)} />
+      <View class="flex-1" />
       <IconButton id="site-refresh" name="icon_refresh" label={t("refresh")} disabled={p.busy} onPress={p.refresh} />
       <If when={!!p.snapshot?.items.some(site => !site.legacyReview) && !p.snapshot?.applyError}>
         <Action id="site-apply" label={text(multiple() ? "applyServers" : "apply")} disabled={p.busy} onPress={p.apply} />
       </If>
-      <Action id="site-add" label={text("add")} disabled={p.busy || !p.snapshot} onPress={() => p.edit()} />
-      <If when={!!p.createProject || !!p.legacyImport}>
-        <SiteMenu project={p.createProject} importSites={p.legacyImport ? () => importOpen.set(true) : undefined}
-          disabled={p.busy || !!p.draft || !p.snapshot} />
-      </If>
+      <View class="flex-row items-center gap-1">
+        <AddSite id="site-add" total={p.snapshot?.total ?? p.snapshot?.items.length ?? 0}
+          disabled={p.busy || !p.snapshot} add={() => p.edit()} openLicense={p.openLicense} />
+        <If when={!!p.createProject || !!p.legacyImport}>
+          <SiteMenu project={p.createProject} importSites={p.legacyImport ? () => importOpen.set(true) : undefined}
+            disabled={p.busy || !!p.draft || !p.snapshot} />
+        </If>
+      </View>
+    </View>
+    <View class="flex-row items-center gap-2 border-b border-border px-3 py-2">
+      <View class="flex-[2] flex-row items-center gap-2">
+        <Text class={font}>{text("title")}</Text>
+        <View class="min-w-0 flex-1 max-w-[220px]">
+          <Field id="site-search" value={search()} placeholder={text("search")} onChange={search.set} />
+        </View>
+      </View>
+      <Text class={font + " w-[98px] text-center"}>{text("phpVersion")}</Text>
+      <Text class={font + " flex-1"}>{text("mark")}</Text>
+      <Text class={font + (windowSize().width >= 980 ? " w-[216px] text-center" : "")}>{text("actions")}</Text>
     </View>
     <If when={!!p.snapshot?.applyError}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
@@ -173,49 +235,49 @@ export function Page(p: PageProps) {
       <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{p.error}</Text>
     </If>
     <Scroll class="min-h-0 flex-1">
-      <If when={items().length > 0} else={
+      <If when={rows().length > 0} else={
         <Empty label={!p.snapshot ? (p.error || t("loading")) : text(search() ? "noMatch" : "empty")} />
       }>
-        <Each of={items()} key={site => site.id}>{site => <View testID={"site-row-" + site().id}
+        <Each of={rows()} key={row => row.site.id}>{row => <View testID={"site-row-" + row().site.id}
           class="min-h-[59px] flex-row flex-wrap items-center gap-3 border-b border-border px-3 py-2">
-          <View class="min-w-[180px] flex-1 gap-1">
-            <Text class={font + " font-semibold"}>{site().name}</Text>
-            <Text class="select-text text-xs text-muted-foreground" style={{numberOfLines: 2}}>{site().root}</Text>
-            <If when={!!site().legacyReview}>
-              <Text testID={"site-review-" + site().id} class="text-xs text-muted-foreground">{text("reviewImportedSite")}</Text>
-            </If>
+          <SiteCells row={row()} actions={p.actions} primary={primary(row().site)} snapshot={p.snapshot!} busy={p.busy}
+            folded={folded().has(row().site.id)} toggle={() => toggle(row().site.id)}
+            versions={p.versions} lookup={p.lookup} save={p.quick} />
+          <View class="flex-row flex-wrap items-center gap-2">
+            <If when={!row().site.legacyReview}><SiteLinks site={row().site} /></If>
+            <Action id={"site-edit-" + row().site.id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(row().site)} />
+            <Action id={"site-remove-" + row().site.id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(row().site)} />
           </View>
-          <If when={!site().legacyReview}>
-          <Action id={"site-http-" + site().id} label={"HTTP " + site().httpPort} onPress={() => visit(site())} />
-          <If when={site().useSsl && site().httpsPort > 0}><Action id={"site-https-" + site().id}
-            label={"HTTPS " + site().httpsPort} onPress={() => visit(site(), true)} /></If>
-          <If when={supportsApache && !!site().apachePort}><Action id={"site-apache-http-" + site().id}
-            label={"Apache HTTP " + site().apachePort} disabled={site().apachePort! < 1024} onPress={() => visit(site(), false, site().apachePort)} /></If>
-          <If when={supportsApache && site().useSsl && !!site().apacheHttpsPort}><Action id={"site-apache-https-" + site().id}
-            label={"Apache HTTPS " + site().apacheHttpsPort} disabled={site().apacheHttpsPort! < 1024} onPress={() => visit(site(), true, site().apacheHttpsPort)} /></If>
-          <If when={supportsCaddy && (site().caddyPort ?? 0) >= 1024}>
-            <Action id={"site-caddy-http-" + site().id} label={"Caddy HTTP " + site().caddyPort}
-              disabled={!p.caddyRunning || !binding(site(), "caddy", "http")} onPress={() => void visitBound(site(), "caddy", "http")} />
+          <If when={!row().site.legacyReview}>
+            <View class="w-full flex-row flex-wrap items-center gap-2">
+              <Action id={"site-http-" + row().site.id} label={"HTTP " + row().site.httpPort} onPress={() => visit(row().site)} />
+              <If when={row().site.useSsl && row().site.httpsPort > 0}><Action id={"site-https-" + row().site.id}
+                label={"HTTPS " + row().site.httpsPort} onPress={() => visit(row().site, true)} /></If>
+              <If when={supportsApache && !!row().site.apachePort}><Action id={"site-apache-http-" + row().site.id}
+                label={"Apache HTTP " + row().site.apachePort} disabled={row().site.apachePort! < 1024} onPress={() => visit(row().site, false, row().site.apachePort)} /></If>
+              <If when={supportsApache && row().site.useSsl && !!row().site.apacheHttpsPort}><Action id={"site-apache-https-" + row().site.id}
+                label={"Apache HTTPS " + row().site.apacheHttpsPort} disabled={row().site.apacheHttpsPort! < 1024} onPress={() => visit(row().site, true, row().site.apacheHttpsPort)} /></If>
+              <If when={supportsCaddy && (row().site.caddyPort ?? 0) >= 1024}>
+                <Action id={"site-caddy-http-" + row().site.id} label={"Caddy HTTP " + row().site.caddyPort}
+                  disabled={!p.caddyRunning || !binding(row().site, "caddy", "http")} onPress={() => void visitBound(row().site, "caddy", "http")} />
+              </If>
+              <If when={supportsCaddy && frankenphpPort(row().site) >= 1024}>
+                <Action id={"site-frankenphp-http-" + row().site.id} label={"FrankenPHP HTTP " + frankenphpPort(row().site)}
+                  disabled={!p.frankenphpRunning || !binding(row().site, "frankenphp", "http")} onPress={() => void visitBound(row().site, "frankenphp", "http")} />
+              </If>
+              <If when={supportsCaddy && row().site.useSsl && (row().site.caddyHttpsPort ?? 0) >= 1024}>
+                <Action id={"site-caddy-https-" + row().site.id} label={"Caddy HTTPS " + row().site.caddyHttpsPort}
+                  disabled={!p.caddyRunning || !binding(row().site, "caddy", "https")} onPress={() => void visitBound(row().site, "caddy", "https")} />
+              </If>
+              <If when={supportsCaddy && row().site.useSsl && frankenphpHttpsPort(row().site) >= 1024}>
+                <Action id={"site-frankenphp-https-" + row().site.id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(row().site)}
+                  disabled={!p.frankenphpRunning || !binding(row().site, "frankenphp", "https")} onPress={() => void visitBound(row().site, "frankenphp", "https")} />
+              </If>
+            </View>
           </If>
-          <If when={supportsCaddy && frankenphpPort(site()) >= 1024}>
-            <Action id={"site-frankenphp-http-" + site().id} label={"FrankenPHP HTTP " + frankenphpPort(site())}
-              disabled={!p.frankenphpRunning || !binding(site(), "frankenphp", "http")} onPress={() => void visitBound(site(), "frankenphp", "http")} />
-          </If>
-          <If when={supportsCaddy && site().useSsl && (site().caddyHttpsPort ?? 0) >= 1024}>
-            <Action id={"site-caddy-https-" + site().id} label={"Caddy HTTPS " + site().caddyHttpsPort}
-              disabled={!p.caddyRunning || !binding(site(), "caddy", "https")} onPress={() => void visitBound(site(), "caddy", "https")} />
-          </If>
-          <If when={supportsCaddy && site().useSsl && frankenphpHttpsPort(site()) >= 1024}>
-            <Action id={"site-frankenphp-https-" + site().id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(site())}
-              disabled={!p.frankenphpRunning || !binding(site(), "frankenphp", "https")} onPress={() => void visitBound(site(), "frankenphp", "https")} />
-          </If>
-          </If>
-          <Action id={"site-edit-" + site().id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(site())} />
-          <Action id={"site-remove-" + site().id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(site())} />
         </View>}</Each>
       </If>
     </Scroll>
-    <If when={hostsOpen()}><SystemHosts read={p.readHosts} writer={p.hostsWriter} close={() => hostsOpen.set(false)} /></If>
     <If when={importOpen() && !!p.legacyImport}>
       <LegacySiteImport actions={p.legacyImport!} close={() => importOpen.set(false)} />
     </If>
@@ -270,12 +332,19 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
     }
   }
   const change = (patch: Partial<SiteDraft>) => p.change({site: {...site(), ...patch}})
-  const choose = async () => {
+  const siteUrl = (name: string) => URL.parse(name.includes("http") ? name : "https://" + name)
+  const changeName = (name: string) => {
+    // Host/Edit.vue #700: changing a pasted port drives the primary HTTP port.
+    // A later explicit port edit must survive save.
+    const port = siteUrl(name.trim())?.port
+    p.change({site: {...site(), name}, ...(port ? {httpPort: port} : {})})
+  }
+  const choose = async (field: "root" | "cert" | "key") => {
     if (choosing() || p.busy) return
     choosing.set(true)
     try {
-      const path = await FlyEnv.chooseProjectDirectory()
-      if (mounted && path !== null) change({root: path})
+      const path = await (field === "root" ? FlyEnv.chooseProjectDirectory() : FlyEnv.chooseProjectLaunchFile())
+      if (mounted && path !== null) change({ [field]: path })
     } catch (error) {
       if (mounted) fail(error)
     } finally {
@@ -284,6 +353,11 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
   }
   const save = () => {
     message.set("")
+    const host = siteUrl(site().name.trim())
+    if (!host?.hostname) {
+      message.set(text("invalidHost"))
+      return
+    }
     const parse = (value: string) => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535
     const otherTls = (supportsApache && Number(p.state.apacheHttpsPort) > 0)
       || (supportsCaddy && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0))
@@ -315,7 +389,8 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
         ? Number(p.state.frankenphpPort) : site().frankenphpPort,
     } : {}
     p.save({
-      ...site(), ...enginePorts,
+      ...site(), ...enginePorts, name: host.hostname, alias: site().alias.trim(), root: site().root.trim(),
+      ...(site().details?.mark !== undefined ? {details:{...site().details, mark:site().details!.mark!.trim()}} : {}),
       ...(supportsApache ? {apachePort: Number(p.state.apachePort), apacheHttpsPort: Number(p.state.apacheHttpsPort)} : {}),
       httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 0,
     })
@@ -353,10 +428,16 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
       </View>
       <Scroll class="min-h-0 flex-1">
         <View class="gap-3 p-4">
-          <SiteField id="site-name" title={text("name")} value={site().name} disabled={p.busy} change={name => change({name})} />
-          <SiteField id="site-alias" title={text("aliases")} value={site().alias} disabled={p.busy} change={alias => change({alias})} />
+          <SiteField id="site-name" title={text("name")} value={site().name} disabled={p.busy} change={changeName} />
+          <View class="gap-1">
+            <Text class={font}>{text("aliases")}</Text>
+            <Input testID="site-alias" multiline class="h-14 rounded border border-input px-2 py-1 text-sm text-foreground"
+              autoCorrect={false} readonly={p.busy} value={site().alias} onChange={({value}) => change({alias:value})} />
+          </View>
+          <SiteField id="site-mark" title={text("mark")} value={site().details?.mark ?? ""} disabled={p.busy}
+            change={mark => change({details:{...site().details, mark}})} />
           <SiteField id="site-root" title={text("root")} value={site().root} disabled={p.busy} change={root => change({root})} />
-          <Action id="site-choose-root" label={text("choose")} disabled={p.busy || choosing()} onPress={() => void choose()} />
+          <Action id="site-choose-root" label={text("choose")} disabled={p.busy || choosing()} onPress={() => void choose("root")} />
           <SiteField id="site-http-port" title={text("httpPort")} value={httpPort()} disabled={p.busy} change={value => p.change({httpPort: value})} />
           <If when={supportsApache}><SiteField id="site-apache-http-port" title={text("apacheHttp")} value={p.state.apachePort}
             disabled={p.busy} change={value => p.change({apachePort: value})} /></If>
@@ -391,7 +472,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
                 </View>}
               </Each>
               <Action id="site-proxy-add" label={text("addProxy")} disabled={p.busy || proxies().length >= 64}
-                onPress={() => change({reverseProxy: [...proxies(), {path: "", url: ""}]})} />
+                onPress={() => change({reverseProxy: [{path: "/", url: "http://127.0.0.1:3000"}, ...proxies()]})} />
             </If>
           </If>
           <View class="flex-row items-center gap-3">
@@ -420,8 +501,16 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
               </If>
             </If>
             <If when={supportsCaddy && !!site().autoSsl} else={<View class="gap-3">
-              <SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} />
-              <SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} />
+              <View class="flex-row items-end gap-2">
+                <View class="flex-1 min-w-0"><SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} /></View>
+                <Action id="site-choose-certificate" label={text("chooseFile")} disabled={p.busy || choosing()}
+                  onPress={() => void choose("cert")} />
+              </View>
+              <View class="flex-row items-end gap-2">
+                <View class="flex-1 min-w-0"><SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} /></View>
+                <Action id="site-choose-key" label={text("chooseFile")} disabled={p.busy || choosing()}
+                  onPress={() => void choose("key")} />
+              </View>
             </View>}>
               <View class="flex-row flex-wrap gap-2">
                 <Action id="site-copy-local-authority" label={text("copyAuthority")} disabled={p.busy}

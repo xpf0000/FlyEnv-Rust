@@ -1,0 +1,9 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.split-dns",
+  "scope": "macOS 站点主域和别名分域解析",
+  "approvedBy": "user",
+  "source": "2026-12-26 站点迁移任务中用户对常驻帮助程序方案的直接指示",
+  "decision": "ADD",
+  "statement": "还是使用原版的常驻帮助程序方案吧. host同时支持分域 DNS和系统hosts, 站点域名有变动后, 自动刷新DNS, 全部在帮助程序里处理."
+}

@@ -31,6 +31,7 @@ pub struct SiteBinding {
 type Bindings = Arc<dyn Fn() -> Result<Vec<SiteBinding>> + Send + Sync>;
 
 pub struct HostModule {
+    entitled: Arc<dyn Fn() -> Result<bool> + Send + Sync>,
     bindings: Bindings,
     sites: Arc<Sites>,
     apply: Apply,
@@ -67,7 +68,9 @@ impl HostModule {
         apply: Apply,
         writer: crate::writer::Writer,
     ) -> Self {
+        let _ = sites.dns.refresh(&sites);
         Self {
+            entitled: Arc::new(|| Ok(false)),
             bindings: Arc::new(|| Ok(Vec::new())),
             sites,
             apply,
@@ -76,6 +79,14 @@ impl HostModule {
             #[cfg(target_os = "macos")]
             legacy: None,
         }
+    }
+
+    pub fn with_entitlement(
+        mut self,
+        entitled: impl Fn() -> Result<bool> + Send + Sync + 'static,
+    ) -> Self {
+        self.entitled = Arc::new(entitled);
+        self
     }
 
     pub fn with_bindings(mut self, bindings: Bindings) -> Self {
@@ -122,7 +133,9 @@ impl HostModule {
         draft: SiteDraft,
     ) -> Result<SiteList> {
         let _edit = lock(&self.mutation)?;
-        let saved = self.sites.save(revision, id, draft)?;
+        let saved = self
+            .sites
+            .save_with_entitlement(revision, id, draft, || (self.entitled)())?;
         Ok(self.apply(saved))
     }
 
@@ -134,6 +147,9 @@ impl HostModule {
             }
             Err(error) => error.message,
         };
+        // The UI reads the network outcome separately via siteDnsStatus.
+        // A failed resolver must not prompt the user to restart web servers.
+        let _ = self.sites.dns.refresh(&self.sites);
         result.apply_error = (!feedback.is_empty()).then_some(feedback);
         result
     }
@@ -145,7 +161,14 @@ impl SoftwareModule for HostModule {
     }
 
     fn shutdown(&self) -> Result<()> {
-        self.writer.shutdown()
+        let _edit = lock(&self.mutation)?;
+        // The latest automatic registration can supersede an earlier manual sync.
+        // Drain pending commits, retire the Helper-owned block, then let manual
+        // cleanup account for any remaining block matching its own snapshot.
+        #[cfg(target_os = "macos")]
+        self.writer.drain()?;
+        let network = self.sites.dns.shutdown(&self.sites);
+        network.and(self.writer.shutdown())
     }
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
@@ -167,10 +190,15 @@ impl SoftwareModule for HostModule {
             #[cfg(target_os = "macos")]
             ModuleOperation::new("applyLegacySites", |args| {
                 let _edit = lock(&self.mutation)?;
-                self.legacy
+                let mut list = self
+                    .legacy
                     .as_ref()
                     .ok_or_else(legacy_unavailable)?
-                    .apply(&self.sites, args)
+                    .apply(&self.sites, args)?;
+                if let Err(error) = self.sites.dns.refresh(&self.sites) {
+                    list.apply_error = Some(error.message);
+                }
+                Ok(list)
             }),
             ModuleOperation::new("systemHostsPreview", |_: Empty| {
                 crate::system_hosts::preview(&self.sites)
@@ -187,6 +215,22 @@ impl SoftwareModule for HostModule {
             }),
             ModuleOperation::new("cancelSystemHosts", |args: crate::writer::Ticket| {
                 self.writer.cancel(&args.id)
+            }),
+            ModuleOperation::new("installSiteHelper", |args| {
+                let _edit = lock(&self.mutation)?;
+                self.sites.dns.install(&self.sites, args)
+            }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("siteQr", |args| crate::links::qr(&self.sites, args)),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("revealSite", |args| crate::links::reveal(&self.sites, args)),
+            ModuleOperation::new("siteDnsStatus", |_: Empty| {
+                let _edit = lock(&self.mutation)?;
+                self.sites.dns.status(&self.sites)
+            }),
+            ModuleOperation::new("configureSiteDns", |args| {
+                let _edit = lock(&self.mutation)?;
+                self.sites.dns.configure(&self.sites, args)
             }),
             ModuleOperation::new("siteCertificateAuthority", |_: Empty| {
                 self.sites.site_authority()

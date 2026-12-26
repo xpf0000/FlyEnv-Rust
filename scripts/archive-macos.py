@@ -1,6 +1,7 @@
 """Archive a signed NSH release and its native plugin worker."""
 import argparse
 import json
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -25,6 +26,18 @@ def build_worker():
                 and event.get("executable")):
             return Path(event["executable"])
     raise RuntimeError("Cargo did not report the native plugin worker executable")
+
+
+def build_site_helper(directory):
+    binary = directory / "flyenv-helper"
+    subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-o", binary, "."],
+                   cwd=ROOT / "helper-go", check=True,
+                   env={**os.environ, "CGO_ENABLED": "1", "GOOS": "darwin",
+                        "GOARCH": {"arm64": "arm64", "x86_64": "amd64"}[platform.machine()]})
+    subprocess.run(["codesign", "--force", "--sign", "-", "--identifier",
+                    "flyenv-helper", binary], check=True)
+    verify(binary)
+    return binary
 
 
 def verify(path):
@@ -63,7 +76,7 @@ def embed_worker(bundle, worker):
     verify(bundle)
 
 
-def archive(dist, worker=None):
+def archive(dist, worker=None, site_helper=None):
     app = dist / APP
     verify_input(app)
     if worker is None:
@@ -77,8 +90,25 @@ def archive(dist, worker=None):
         stage.mkdir()
         bundle = stage / APP
         subprocess.run(["ditto", app, bundle], check=True)
+        if site_helper is None:
+            site_helper = build_site_helper(stage.parent)
+        verify(site_helper)
+        destination = bundle / "Contents/Resources/helper/flyenv-helper"
+        if (destination.parent.parent.is_symlink() or destination.parent.is_symlink()
+                or destination.exists() or destination.is_symlink() or site_helper.is_symlink()):
+            raise ValueError("Unexpected site helper path")
+        destination.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copy2(site_helper, destination)
+        verify(destination)
+        info = bundle / "Contents/Info.plist"
+        if info.is_symlink() or not info.is_file():
+            raise ValueError("Expected a local application property list")
+        subprocess.run(["plutil", "-replace", "FlyEnvHelperProtocolVersion",
+                        "-integer", "51", info], check=True)
         embed_worker(bundle, worker)
         collect_notices(stage / "Licenses", "macos-app", host, include_worker=True)
+        shutil.copyfile(ROOT / "helper-go/LICENSE", stage / "Licenses/FlyEnv-Helper.txt")
+        shutil.copyfile(ROOT / "helper-go/x-sys.LICENSE", stage / "Licenses/Go-x-sys.txt")
         migration = stage / "Migration Tools" / "llama.cpp"
         migration.mkdir(parents=True)
         for name in ("README.md", "Version Notes.md", "export.py", "Export.cjs"):
@@ -93,10 +123,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=ROOT / "dist",
                         help="directory containing the packaged .app")
-    dist = parser.parse_args().dist.resolve()
+    parser.add_argument("--site-helper", type=Path, help="pre-signed build of helper-go (default builds local sources)")
+    args = parser.parse_args()
+    dist = args.dist.resolve()
     if not (dist / APP).is_dir():
         parser.error("Run nsh package --target macos first")
-    print(archive(dist))
+    print(archive(dist, site_helper=args.site_helper))
 
 
 if __name__ == "__main__":

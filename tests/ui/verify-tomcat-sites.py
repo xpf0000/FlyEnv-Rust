@@ -38,8 +38,8 @@ def main():
     def shot(name):
         return f'await app.screenshot({json.dumps(str(out / ("tomcat-site-" + name + ".png")))})\n'
 
-    dismiss = ('await app.waitFor("id:hosts-mergedFile")\n'
-               'expect(app.enabled("id:hosts-mergedFile")).toBe(false)\n' + click("hosts-close"))
+    saved = ('await app.waitUntil(()=>!app.count("id:tc-save") && app.enabled("id:site-project"))\n'
+             'expect(app.count("id:site-dns-close")).toBe(0)\n')
     with tempfile.TemporaryDirectory(prefix="flyenv-tomcat-site-", dir="/tmp") as temp:
         base = Path(temp).resolve()
         home = base / "app"
@@ -136,7 +136,7 @@ def main():
                      + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("Missing Tomcat certificate or key")))\n'
                      + shot("missing-key")
                      + 'for(const label of ["Rewrite","SSL","Automatic SSL"]) expect(app.texts().includes(label)).toBe(true)\n'
-                     + 'expect(app.count("id:hosts-mergedFile")).toBe(0)\n'
+                     + 'expect(app.count("id:site-dns-close")).toBe(0)\n'
                      + click("tc-auto") + 'await app.waitUntil(()=>!app.count("id:tc-cert"))\n'
                      + 'await app.setViewport(800,600)\nawait app.wait(500)\n'
                      + click("tc-rewrite") + 'await app.waitFor("id:tc-rules")\n'
@@ -156,7 +156,7 @@ def main():
                 registry.write_text(json.dumps([{"type": "php", "id": 3, "name": "other.test"}]))
             step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
                  + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
-                 + fill("http", port) + (fill("mark", "ProbeNote") if args.quick else "") + shot("drawer") + click("tc-save") + dismiss + shot("saved"))
+                 + fill("http", port) + (fill("mark", "ProbeNote") if args.quick else "") + shot("drawer") + click("tc-save") + saved + shot("saved"))
             row, = [r for r in json.loads(registry.read_text()) if r["type"] == "tomcat"]
             assert row["type"] == "tomcat" and row["name"] == "drawer.test"
             ident = str(row["id"])
@@ -181,17 +181,17 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                      + fill("quick-name-" + ident, "other.test") + shot("duplicate")
                      + 'await app.keyboard.press("Enter")\n'
                      + f'await app.waitFor("label:{url}")\nawait app.wait(550)\n'
-                     + 'expect(app.count("id:hosts-mergedFile")).toBe(0)')
+                     + 'expect(app.count("id:site-dns-close")).toBe(0)')
                 assert registry.read_bytes() == original and registry.stat().st_mtime_ns == stamp
-                print("PASS cross-type duplicate name reverted without writing or hosts preview")
+                print("PASS cross-type duplicate name reverted without writing or opening DNS setup")
                 return
             step(f'await app.hover("label:{url}")\nawait app.waitFor("id:url-qr-image")\n'
-                 + shot("qr") + 'await app.hover("id:tc-add")\nawait app.wait(700)\n')
+                 + shot("qr") + 'await app.hover("id:site-dns")\nawait app.wait(700)\n')
             if args.qr_panel:
                 from tomcat_qr_panel import verify
                 verify(step, base, url, registry)
                 return
-            step(click("site-project") + 'await app.press("text:PHP Projects")\n'
+            step(click("site-project") + 'await app.waitFor("text:PHP Projects")\nawait app.press("text:PHP Projects")\n'
                  + click("site-add") + 'await app.waitFor("id:site-name")\n' + click("site-cancel")
                  + f'expect(app.count("text:{url}")).toBe(0)\n'
                  + click("site-project") + 'await app.press("text:Tomcat Projects")\n')
@@ -199,7 +199,7 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
             step(click("tc-menu-" + ident) + click("tc-sort-" + ident) + click("tc-sticky") + click("tc-popup-close")
                  + click("tc-menu-" + ident) + click("tc-links-" + ident) + shot("links") + click("tc-popup-close"))
             assert json.loads(registry.read_text())[0]["isTop"]
-            step(click("tc-menu-" + ident) + click("tc-edit-" + ident) + fill("mark", "edited") + click("tc-save") + dismiss
+            step(click("tc-menu-" + ident) + click("tc-edit-" + ident) + fill("mark", "edited") + click("tc-save") + saved
                  + 'await app.waitFor("text:edited")\n' + 'await app.scroll("id:sidebar",520)\nawait app.wait(350)\n' + click("nav-tomcat") + click("tab-service")
                  + click("service-start-" + key) + f'await app.waitFor("id:service-stop-{key}",{{timeout:45000}})')
             assert subprocess.check_output(["curl", "--noproxy", "*", "-fsS", "--max-time", "12",
@@ -211,7 +211,7 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                  + shot("access") + click("tc-log-close") + 'app.onDialog(()=>"Cancel")\n'  + click("tc-menu-" + ident) + click("tc-delete-" + ident))
             assert json.loads(registry.read_text())[0]["mark"] == "edited"
             step('app.onDialog(()=>"Confirm")\n' + click("tc-menu-" + ident) + click("tc-delete-" + ident)
-                 + dismiss + 'await app.waitFor("text:No sites")\n' + shot("removed"))
+                 + saved + 'await app.waitFor("text:No sites")\n' + shot("removed"))
             assert json.loads(registry.read_text()) == []
             print("Tomcat add, edit, JSP, cancel and delete verified")
 

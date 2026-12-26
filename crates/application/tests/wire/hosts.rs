@@ -57,6 +57,30 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     );
     // Production is never enrolled or mutated by this sample. The wire gate obtains the two
     // successful write responses from the same handlers with a separate, unprivileged Unix peer.
+    let qr = json!({"id":saved["items"][0]["id"],"revision":saved["revision"],"href":"http://wire.test:18081","export":false});
+    let image = call("siteQr", &qr);
+    assert!(
+        image
+            .as_str()
+            .is_some_and(|s| s.starts_with("data:image/png;base64,"))
+    );
+    let target = json!({"id":"stale","revision":saved["revision"]});
+    assert!(
+        app.request("hosts.ext.revealSite", &target.to_string())
+            .is_err()
+    );
+    let dns = call("siteDnsStatus", &json!({}));
+    assert_eq!(dns["domains"], json!(["test"]));
+    let probe = json!({"install":false});
+    let helper = call("installSiteHelper", &probe);
+    let request =
+        json!({"enabled":false,"writeHosts":false,"ipv6":false,"revision":dns["revision"]});
+    let configured = call("configureSiteDns", &request);
+    assert_eq!(configured["ipv6"], false);
+    assert!(
+        app.request("hosts.ext.configureSiteDns", &request.to_string())
+            .is_err()
+    );
     let applied = call("applySites", &json!({}));
     assert_eq!(applied["revision"], saved["revision"]);
     let remove = json!({"id":saved["items"][0]["id"],"revision":applied["revision"]});
@@ -79,6 +103,11 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "systemHostsWriterStatus":{"args":{},"result":status},
         "cancelSystemHosts":{"args":invalid_ticket,"result":cancelled},
         "systemHostsPreview":{"args":{},"result":preview},
+        "siteQr":{"args":qr,"result":image},
+        "revealSite":{"args":target,"result":true},
+        "siteDnsStatus":{"args":{},"result":dns},
+        "installSiteHelper":{"args":probe,"result":helper},
+        "configureSiteDns":{"args":request,"result":configured},
         "sites":{"args":{},"result":initial},
         "applySites":{"args":{},"result":applied},
         "saveSite":{"args":args,"result":saved},

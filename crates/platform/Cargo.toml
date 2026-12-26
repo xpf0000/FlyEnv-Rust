@@ -19,3 +19,8 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 nix = { version = "0.32", features = ["net", "user"] }
 core-foundation = "0.10"
+socket2 = "0.6"
+hmac = "0.13"
+sha2_11 = { package = "sha2", version = "0.11" }
+getrandom = "0.4"
+zeroize = "1"

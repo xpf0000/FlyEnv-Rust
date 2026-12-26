@@ -122,6 +122,10 @@ Consul 在 macOS 的普通入口使用 `python3 tests/ui/verify-consul.py --bin 
 
 Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。它注入私有 crontab 命令并实际执行任务 wrapper；正式按钮和取消恢复使用 `nsh test tests/ui/CronSystem.test.tsx --target macos`。[系统任务边界与许可范围](v1/modules/cron-unix-scheduler.md)
 
+### 站点与常驻 Helper
+
+[站点工作包](v1/modules/module.hosts.md) 使用[仓库内的 Go Helper](../helper-go/README.md)。macOS 沿用 com.flyenv.helper。应用启动后只为已注册数据根恢复自动解析，设置位于该根的 site-network.json。未注册的临时根可运行 `python3 tests/ui/verify-site-dns.py` 和下方只读测试。请勿与真实系统写入并行运行文件身份断言。会替换服务或写入系统文件的验证须单独授权，见[实测范围和恢复记录](v1/evidence/macos/hosts-v51/README.md)。
+
 ### 验证系统 hosts 只读预览
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。授权状态、确认写入及私有 Unix Helper 的覆盖见[系统 hosts 写入](v1/modules/unix-hosts-writer.md)。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。

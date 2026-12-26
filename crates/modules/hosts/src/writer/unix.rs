@@ -236,11 +236,15 @@ impl Writer {
         }
         Ok(result)
     }
-    pub(crate) fn shutdown(&self) -> Result<()> {
+    pub(crate) fn drain(&self) -> Result<()> {
         self.closing.store(true, Ordering::Release);
+        // Commits retain the state lock until the final receipt.
+        lock(&self.state)?.pending = None;
+        Ok(())
+    }
+    pub(crate) fn shutdown(&self) -> Result<()> {
+        self.drain()?;
         let mut state = lock(&self.state)?;
-
-        state.pending = None;
         if let Some(cleanup) = &mut state.cleanup {
             cleanup.finish(&self.endpoint)?;
             state.cleanup = None;

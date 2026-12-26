@@ -77,7 +77,7 @@ impl Sites {
         mut row: Value,
         entitled: impl FnOnce() -> Result<bool>,
         check: impl FnOnce(Vec<Value>, Vec<String>) -> Result<()>,
-    ) -> Result<String> {
+    ) -> Result<(String, Option<String>)> {
         let mut staged = None;
         let saved = self.update((revision != "missing").then_some(revision), |doc| {
             let key = id(&row).ok_or_else(|| Error::new("site", "Invalid Tomcat site ID"))?;
@@ -145,7 +145,8 @@ impl Sites {
         if let Some(dir) = staged {
             drop(dir.keep());
         }
-        Ok(saved.revision)
+        let warning = self.dns.refresh(self).err().map(|error| error.message);
+        Ok((saved.revision, warning))
     }
 }
 

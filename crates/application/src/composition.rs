@@ -43,6 +43,7 @@ pub(crate) fn register(
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
     #[cfg(unix)]
     let tomcat_license = Arc::clone(&license);
+    let site_license = Arc::clone(&license);
     let project_license = Arc::clone(&license);
     let project_entitlement: flyenv_core::language_projects::ProjectEntitlement =
         Arc::new(move || project_license.active());
@@ -197,6 +198,7 @@ pub(crate) fn register(
         #[cfg(unix)]
         let binding_owners = caddy_hosts.clone();
         let modules = hosts_registry.clone();
+        let entitlement = site_license.clone();
         let host_module = flyenv_hosts::HostModule::new(
             sites,
             Arc::new(move || {
@@ -310,7 +312,7 @@ pub(crate) fn register(
                     Ok((warnings, staged))
                 }
             }),
-        );
+        ).with_entitlement(move || entitlement.active());
         #[cfg(target_os = "macos")]
         let host_module = {
             let app_root = hosts_root.clone();

@@ -31,6 +31,8 @@ nsh package --target macos -o dist
 python3 scripts/archive-macos.py
 ```
 
+macOS 归档还需要 Go 1.24.5 或兼容版本及 macOS SDK。脚本默认从本仓库的 [helper-go](helper-go/README.md) 编译常驻帮助程序。开发归档使用 ad hoc 签名。正式安装要求应用和 Helper 均有原团队的 Developer ID 签名，可用 `--site-helper` 指定已签名的本地构建。
+
 使用 `dist/FlyEnv-Native-PoC-macOS-arm64.zip` 解包后的应用进行本机发行验收。NSH 生成的 `dist/FlyEnv Native PoC.app` 是归档输入。归档脚本验证其 ad hoc 签名，按锁文件构建 FlyEnv 自有的 Release 插件进程，在临时副本内先签名进程再签名应用，验证两者后生成 ZIP。原输入保持不变。归档内的 `Licenses` 收录 FlyEnv 许可证、Rust 依赖清单、独立的插件进程依赖清单和可用的许可证文本。源码图标和原版素材的授权见 [FlyEnv BSD 许可证](docs/LICENSE-FlyEnv.txt)。本地发行与 Apple Developer ID 签名、公证及商店发布是独立步骤。
 
 ## 使用

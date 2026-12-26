@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hosts.split-dns",
+    "owner": "HostModule / Go Helper v51",
+    "source": [
+      "src/fork/module/Host/index.ts",
+      "src/main/core/AppHelper.ts",
+      "src/helper-go/darwin.go",
+      "src/helper-go/unix_hosts.go"
+    ],
+    "implementation": [
+      "helper-go/darwin_sites.go",
+      "helper-go/darwin_site_dns.go",
+      "helper-go/darwin_site_dns_resolver.go",
+      "helper-go/darwin_site_dns_listener.go",
+      "crates/platform/src/helper.rs",
+      "crates/platform/src/elevation.rs",
+      "crates/modules/hosts/src/split_dns.rs",
+      "src/modules/Hosts/SiteDns.tsx"
+    ],
+    "acceptance": "docs/v1/modules/module.hosts.md",
+    "depends": [
+      "installed macOS helper policy",
+      "registered site snapshot",
+      "loopback listener and resolver ownership"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/hosts-v51/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --test site_network -- --ignored --nocapture live_site_network",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hosts-v51/README.md"
+      }
+    },
+    "parity": {
+      "actual": "已绑定数据根的 Go Helper 同步系统 hosts 和分域 DNS，域名变化自动刷新，退出清理。",
+      "open": [
+        "正式签名包安装与完整双向验收待核"
+      ],
+      "origin": "USER_APPROVED",
+      "change": "ADD",
+      "authority": {
+        "path": "docs/v1/approvals/module.hosts-dns.json",
+        "quote": "还是使用原版的常驻帮助程序方案吧. host同时支持分域 DNS和系统hosts, 站点域名有变动后, 自动刷新DNS, 全部在帮助程序里处理."
+      },
+      "proof": {}
+    }
+  }
+]

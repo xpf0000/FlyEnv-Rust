@@ -121,7 +121,7 @@ const hosts = createHostsModule(siteVersions, {
   platform.os === "macos" ? () => createTomcatSites(
     async () => { await modules.get("tomcat")?.initialize?.() },
     () => modules.get("tomcat")?.tick?.(),
-  ) : undefined)
+  ) : undefined, openLicense)
 const templates = platform.os === "macos" ? {
   node: createNodeTemplates(), python: createPythonTemplates(), golang: createGoTemplates(),
 } : undefined

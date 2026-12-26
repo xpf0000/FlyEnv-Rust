@@ -1,4 +1,4 @@
-//! Fixed hosts-only enrollment endpoint. A successful exchange belongs to a single Unix stream.
+//! macOS pins the authenticated Go Helper process and socket across preview and commit.
 use super::{Action, unavailable};
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -25,7 +25,7 @@ pub(super) struct Endpoint {
 impl Endpoint {
     pub(super) fn system() -> Self {
         #[cfg(target_os = "macos")]
-        let endpoint = "/private/var/run/flyenv-helper/hosts-v1.sock";
+        let endpoint = "/private/var/run/flyenv-helper/helper.sock";
         #[cfg(target_os = "linux")]
         let endpoint = "/run/flyenv-helper/hosts-v1.sock";
         Self {
@@ -48,6 +48,16 @@ impl Endpoint {
     }
 
     pub(super) fn open(&self, root: &Path) -> Result<Session> {
+        #[cfg(target_os = "macos")]
+        if self.boundary == Path::new("/") {
+            let pid = crate::split_dns::authorized(root)?;
+            let meta = self.socket.symlink_metadata()?;
+            return Ok(Session {
+                stream: None,
+                peer: (pid, meta.dev(), meta.ino()),
+                root: root.into(),
+            });
+        }
         let metadata = self.socket.symlink_metadata().map_err(|_| unavailable())?;
         if !metadata.file_type().is_socket()
             || metadata.uid() != self.uid
@@ -90,7 +100,9 @@ impl Endpoint {
         }
         let pid = flyenv_platform::process::local_peer_pid(&stream)?;
         Ok(Session {
-            stream,
+            stream: Some(stream),
+            #[cfg(target_os = "macos")]
+            root: root.into(),
             peer: (pid, metadata.dev(), metadata.ino()),
         })
     }
@@ -132,7 +144,9 @@ fn peer_uid(stream: &UnixStream) -> Result<u32> {
 
 pub(super) const TIMEOUT: Duration = Duration::from_secs(3);
 pub(super) struct Session {
-    stream: UnixStream,
+    stream: Option<UnixStream>,
+    #[cfg(target_os = "macos")]
+    root: PathBuf,
     peer: (u32, u64, u64), // Kernel peer PID and the enrolled socket directory entry.
 }
 #[derive(Serialize)]
@@ -239,7 +253,33 @@ impl Session {
                 "Helper did not confirm the write. Refresh the file before preparing another change.",
             )
         };
-        let reply: Reply = Self::exchange(&mut self.stream, request).map_err(|_| unknown())?;
+        #[cfg(target_os = "macos")]
+        if self.stream.is_none() {
+            let active = Endpoint::system().open(&self.root)?;
+            if !self.same_peer(&active) {
+                return Err(unavailable());
+            }
+            let mut args: std::collections::BTreeMap<String, serde_json::Value> =
+                serde_json::from_value(serde_json::to_value(request).map_err(|_| unavailable())?)
+                    .map_err(|_| unavailable())?;
+            args.insert("root".into(), serde_json::json!(self.root));
+            args.insert("device".into(), request.device.to_string().into());
+            args.insert("inode".into(), request.inode.to_string().into());
+            return flyenv_platform::helper::Endpoint::system()
+                .call("host", "commitSiteHosts", &[args], Some(self.peer.0))
+                .map_err(|err| {
+                    if err.code == "helperUncertain" {
+                        unknown()
+                    } else {
+                        err
+                    }
+                })?
+                .1
+                .as_bool()
+                .ok_or_else(unknown);
+        }
+        let reply: Reply = Self::exchange(self.stream.as_mut().ok_or_else(unavailable)?, request)
+            .map_err(|_| unknown())?;
         match reply.outcome {
             Outcome::Changed => Ok(true),
             Outcome::Unchanged => Ok(false),
@@ -252,8 +292,13 @@ impl Session {
 
     #[cfg(target_os = "macos")]
     pub(super) fn refresh_dns(&mut self) -> Result<()> {
+        if self.stream.is_none() {
+            let (_, result) = flyenv_platform::helper::Endpoint::system()
+                .call::<serde_json::Value>("host", "dnsRefresh", &[], Some(self.peer.0))?;
+            return (result == true).then_some(()).ok_or_else(unavailable);
+        }
         let reply: Reply = Self::exchange(
-            &mut self.stream,
+            self.stream.as_mut().ok_or_else(unavailable)?,
             &serde_json::json!({"operation":"dnsRefresh"}),
         )?;
         if matches!(reply.outcome, Outcome::Refreshed) {

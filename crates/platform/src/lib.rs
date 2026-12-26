@@ -14,3 +14,8 @@ pub mod paths;
 pub mod process;
 pub mod scan;
 pub mod version_cache;
+
+#[cfg(target_os = "macos")]
+pub mod elevation;
+#[cfg(target_os = "macos")]
+pub mod helper;

@@ -64,6 +64,15 @@ class BehaviorGateTests(unittest.TestCase):
                      reviews={"pre": self.pre}, evidence=[])
         self.check(draft)
 
+    def test_local_helper_requires_production_go_sources(self):
+        source = "helper-go/darwin_sites.go"
+        self.write(source, "package main")
+        self.check(dict(self.item, implementation=[source]))
+        for other in ("helper-go/darwin_sites_test.go", "helper-go/testdata/placeholder.go",
+                      "src/other.go", "helper-go/contract.json"):
+            self.write(other, "placeholder")
+            self.reject(self.item, implementation=[other])
+
     def test_fixed_original(self):
         gate.check_baseline(gate.BASELINE)
         for candidate in ["HEAD", gate.BASELINE[:8], "1" * 40, "", None]:

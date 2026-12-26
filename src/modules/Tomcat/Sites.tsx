@@ -15,7 +15,7 @@ registerMessages("tomcatSite", {
   root: ["Application base (appBase)", "应用根目录 (appBase)"], auto: ["Automatic SSL", "自动 SSL"],
   addContext: ["Add Context", "添加 Context"], file: ["File", "文件"], directory: ["Directory", "目录"],
   cert: ["Certificate", "证书"], key: ["Private key", "私钥"], port: ["Port", "端口"],
-  skipped: ["Site saved. Hosts was not synced. Tomcat was not restarted.", "站点已保存，未同步 hosts，Tomcat 未重启。"],
+  skipped: ["Site saved. Domain resolution settings are pending. Tomcat was not restarted.", "站点已保存，域名解析设置尚未同步，Tomcat 未重启。"],
   empty: ["No sites", "暂无站点"],
 })
 const text = (key: string) => t("tomcatSite." + key)
@@ -31,7 +31,6 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
   const query = signal("")
   const draft = signal<Site | undefined>(undefined)
   const busy = signal(false)
-  const pending = signal<Catalog | undefined>(undefined)
   const dirty = signal(false)
   const error = signal("")
   let action: Operation = "add"
@@ -58,7 +57,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
     dirty.set(false)
     error.set("")
   }
-  const save = async (op: Operation, site: Site) => {
+  const save = async (op: Operation, site: Site, sync: () => Promise<boolean>) => {
     const base = snapshot()
     if (!base || busy()) return
     busy.set(true)
@@ -70,7 +69,14 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       dirty.set(false)
       draft.set(undefined)
       error.set(result.warning ?? "")
-      pending.set(result)
+      const synced = await sync()
+      if (!result.restart) return
+      if (!synced) { error.set([result.warning, text("skipped")].filter(Boolean).join("\n")); return }
+      try {
+        const latest = await client.specific("sites", {})
+        if (latest.revision !== result.revision) { error.set(t("modified")); return }
+        await client.restartSaved(result.restart.bin, result.restart.generation)
+      } finally { refresh() }
     } catch (e) { report(e) }
     finally { busy.set(false) }
   }
@@ -84,19 +90,6 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       sorting.set(undefined)
       busy.set(false)
     }
-  }
-  const finish = async (synced: boolean) => {
-    const result = pending()
-    pending.set(undefined)
-    if (!result?.restart) return
-    if (!synced) { error.set(text("skipped")); return }
-    busy.set(true)
-    try {
-      const latest = await client.specific("sites", {})
-      if (latest.revision !== result.revision) { error.set(t("modified")); return }
-      await client.restartSaved(result.restart.bin, result.restart.generation)
-    } catch (e) { report(e) }
-    finally { busy.set(false); refresh() }
   }
   const edit = (patch: Partial<Site>) => {
     if (!draft() || busy()) return
@@ -141,7 +134,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
     return result
   }
   const Errors = () => <If when={!!error()}><Text class="select-text text-sm text-destructive">{error()}</Text></If>
-  function Editor() {
+  function Editor(p: { sync(): Promise<boolean> }) {
     const initial = draft()!
     const site = () => draft() ?? initial
     const config = () => site().tomcat
@@ -182,7 +175,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
         <View class="flex-row items-center gap-3 border-b border-border p-3">
           <IconButton name="close" id="tc-close" label={t("close")} disabled={busy()} onPress={() => void close()} />
           <Text class="flex-1 text-base font-semibold text-foreground">{title}</Text>
-          <Action id="tc-save" label={t("save")} disabled={busy()} onPress={() => void save(action, site())} />
+          <Action id="tc-save" label={t("save")} disabled={busy()} onPress={() => void save(action, site(), p.sync)} />
         </View>
         <Errors />
         <Scroll class="min-h-0 flex-1"><View class="gap-3 p-4">
@@ -220,7 +213,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       </View>
     </Sheet>
   }
-  function Page(p: { selector: () => JSX.Element; preview(done: (synced: boolean) => void): JSX.Element }) {
+  function Page(p: { selector: () => JSX.Element; add(count: () => number, disabled: () => boolean, open: () => void): JSX.Element; sync(): Promise<boolean> }) {
     let table!: ScrollRef
     let height = 0
     const preview = (id: number, top: boolean, index: number) => {
@@ -228,13 +221,13 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       const at = items().findIndex(row => row.site.id === id)
       if (at >= 0) table.scrollTo({ y: Math.max(0, 40 + (at + 0.5) * 59 - height / 2), animated: true })
     }
-    const Preview = () => p.preview(synced => void finish(synced))
     return <View class={panel}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
         {p.selector()}
         <View class="flex-1"><Field id="tc-search" value={query()} placeholder={text("search")} onChange={query.set} /></View>
         <IconButton id="tc-refresh" name="icon_refresh" label={t("refresh")} disabled={busy()} onPress={() => void load()} />
-        <Action id="tc-add" label={text("add")} disabled={busy() || !snapshot()} onPress={() => open()} />
+        {p.add(() => (snapshot()?.items.length ?? 0) + (snapshot()?.otherNames.length ?? 0),
+          () => busy() || !snapshot(), () => open())}
       </View>
       <Errors />
       <Scroll ref={table} onLayout={({ bounds }) => { height = bounds.size.height }} class="min-h-0 flex-1">
@@ -253,13 +246,12 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
             }}
             preview={(top, index) => preview(row().site.id, top, index)}
             endPreview={() => sorting.set(undefined)}
-            edit={() => open(row().site)} remove={() => void save("del", row().site)}
-            move={(top, index) => void move(row().site.id, top, index)} quick={row => void save("edit", row)} />
+            edit={() => open(row().site)} remove={() => void save("del", row().site, p.sync)}
+            move={(top, index) => void move(row().site.id, top, index)} quick={row => void save("edit", row, p.sync)} />
         }</Each>
       </Scroll>
-      <If when={!!draft()}><Editor /></If>
-      <If when={!!pending()}><Preview /></If>
+      <If when={!!draft()}><Editor sync={p.sync} /></If>
     </View>
   }
-  return { Page, busy: () => busy() || !!pending(), dirty, load }
+  return { Page, busy, dirty, load }
 }

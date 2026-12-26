@@ -3,13 +3,17 @@ mod apache;
 mod caddy;
 #[cfg(unix)]
 mod certificates;
+#[cfg(target_os = "macos")]
+mod links;
 mod nginx;
 pub use apache::render_apache;
 pub use caddy::{CaddyEngine, CaddyHosts, render_caddy};
+mod split_dns;
 mod store;
 mod system_hosts;
 mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
+pub use split_dns::site_network_configured;
 #[cfg(unix)]
 pub use store::SiteLogOwner;
 #[cfg(target_os = "macos")]
@@ -44,6 +48,35 @@ mod tests {
             nginx_rewrite: None,
             details: None,
         }
+    }
+
+    #[test]
+    fn fourth_site_uses_the_same_entitlement_as_tomcat_and_manual_sync_respects_ipv6() {
+        let temp = tempfile::tempdir().unwrap();
+        let sites = Sites::open(temp.path()).unwrap();
+        let mut rev = sites.list().unwrap().revision;
+        for n in 0..4 {
+            let mut draft = site(temp.path(), 15080 + n);
+            draft.name = format!("shop{n}.test");
+            if n == 3 {
+                assert_eq!(
+                    sites.save(&rev, None, draft.clone()).err().unwrap().code,
+                    "limit"
+                );
+            }
+            rev = sites
+                .save_with_entitlement(&rev, None, draft, || Ok(true))
+                .unwrap()
+                .revision;
+        }
+        fs::write(
+            temp.path().join("site-network.json"),
+            r#"{"enabled":false,"writeHosts":false,"ipv6":false}"#,
+        )
+        .unwrap();
+        let entries = sites.hosts_entries().unwrap();
+        assert_eq!(entries.lines().count(), 4);
+        assert!(!entries.contains("::1"));
     }
 
     #[test]

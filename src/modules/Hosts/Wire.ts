@@ -77,6 +77,8 @@ export interface Site {
   details?: SiteDetails
 }
 export interface SiteList {
+  total: number
+  otherNames: string[]
   revision: string
   items: Site[]
   applyError: string | null
@@ -141,15 +143,48 @@ export interface HostsApplied {
   changed: boolean
   warning: string | null
 }
+export interface SiteHelperInstall {
+  install: boolean
+}
+export interface SiteDnsStatus {
+  available: boolean
+  writeHosts: boolean
+  enabled: boolean
+  ipv6: boolean
+  port: number
+  domains: string[]
+  installed: string[]
+  conflicts: string[]
+  running: boolean
+  error: string | null
+  revision: string
+}
+export interface SiteDnsRequest {
+  writeHosts: boolean
+  enabled: boolean
+  ipv6: boolean
+  revision: string
+}
+export interface SiteQr {
+  revision: string
+  id: string
+  href: string
+  export: boolean
+}
 export interface Operations {
-  previewLegacySites: { args: LegacySiteSource; result: LegacySitesPreview }
-  cancelLegacySites: { args: LegacySiteToken; result: boolean }
-  applyLegacySites: { args: LegacySiteToken; result: SiteList }
+  siteQr: { args: SiteQr; result: string }
+  revealSite: { args: RemoveSite; result: boolean }
   systemHostsWriterStatus: { args: NoArgs; result: HostsWriterStatus }
   prepareSystemHosts: { args: HostsPreparation; result: HostsConfirmation }
   commitSystemHosts: { args: HostsTicket; result: HostsApplied }
   cancelSystemHosts: { args: HostsTicket; result: boolean }
   systemHostsPreview: { args: NoArgs; result: SystemHostsPreview }
+  installSiteHelper: { args: SiteHelperInstall; result: SiteDnsStatus }
+  siteDnsStatus: { args: NoArgs; result: SiteDnsStatus }
+  configureSiteDns: { args: SiteDnsRequest; result: SiteDnsStatus }
+  previewLegacySites: { args: LegacySiteSource; result: LegacySitesPreview }
+  cancelLegacySites: { args: LegacySiteToken; result: boolean }
+  applyLegacySites: { args: LegacySiteToken; result: SiteList }
   siteCertificateAuthority: { args: NoArgs; result: SiteAuthority | null }
   siteCertificateTrust: { args: NoArgs; result: SiteCertificateTrust }
   siteBindings: { args: NoArgs; result: SiteBinding[] }
