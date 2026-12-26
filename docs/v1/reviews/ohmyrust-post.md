@@ -179,7 +179,7 @@ PARITY module.rustfs RFS6 post-ohmyrust-independent APPROVED d3a69b489bd2656cd4b
 
 PARITY module.apache apache.foreground-service post-ohmyrust-independent APPROVED df350d7d5fda416093f45a84f6233e804c67ff1481eaef792080aa69ec9e8b4a
 
-PARITY module.caddy caddy.consumers post-ohmyrust-independent APPROVED 40604f01212a87e54d4b1b1ca2d363b67cfee02527ddcf56b9f94f87d1499a02
+PARITY module.caddy caddy.consumers post-hosts-consumer-independent APPROVED 34d97e84695f98bd7f6dcab354601393cd7e7486cf840d9c78133672ae4c71a2
 
 PARITY tool.ImageCompress image-compress.batch post-ohmyrust-independent APPROVED 8a0c1cd24e054941e9201051bd5dbbdf77decba056a7bb68b10c5ce177369a8a
 
@@ -280,3 +280,11 @@ post-ohmyrust-independent 复核 Caddy、ClickHouse、Mailpit、MinIO、Neo4j、
 /root/post 对 tools.json-converter 的本次影响复核为 APPROVED。逐份比较 75bc79e8 的登记实现，只有 ext/flyenv-native/src/lib.rs 添加 mod tomcat 及同宿主 TomcatPanel 注册。原 FlyEnv 的 import_json_converter、export_json_converter 与 7aff9358 的方法体相同，JsonConverter.tsx 的调用和按标签保存草稿逻辑未变。沿用[既有双向观察](../evidence/macos/ohmyrust.md)中 800 窗口排序、格式化、压缩、标签切换、取消后两份草稿保留。本轮未重跑 JsonParse，不扩大到原 Finder 超时和分栏重开。原 post-ohmyrust-independent 仅负责历史审查。
 
 PARITY tool.JsonParse tools.json-converter /root/post APPROVED 59f53e60857947191711d4c21a402088b5c4895b12dc317d7d4062f1ff2eb602
+
+
+### caddy.consumers · 站点与常驻 Helper 接入后的增量复核
+
+2026-12-26，/root/review（post-hosts-consumer-independent）仅批准 793c0b0c 至 0f5c09f9 对本项的影响。按提交内六份实现重算摘要，工作区另有 Hosts 加载态改动，不计入提交。原审查人仅负责历史结论。
+
+- CAD.service.consumers。新增无 PHP 确认、许可及域名同步状态，首站仍在保存成功后按新增、列表单项、无应用错误及有效 Caddy 端口触发。组合根仍检查可见性、已加载服务状态、完整列表和修订，实例经 firstSiteReady 与原组控启动。核查 verify-caddy-first-site.py 和 /tmp/fe-first-caddy，2.11.2 实例 PID 87950 在 63268 返回 HTTP 200 及预期正文。首次冲突运行因 rebuilt App.tsx 作废。/tmp/fe-caddy-frozen 重测 63379 冲突保留站点，释放后编辑未启动。/tmp/fe-caddy-tls9 的两组 Caddy 与 FrankenPHP HTTPS 实测通过。
+- CAD.core.scope。原版 Caddy/Host.ts 按 ID 保持改名稳定。Rust store.rs 添加授权和域名查询，未改 ID 分配及退休日志分支，caddy.rs、retired_logs.rs 和 Caddy 服务实现未变。核对 [旧证据](../evidence/macos/caddy-delta.md) 两条引文和冻结索引，沿用 e857368d 的日志隔离及 adb6b1d7 的其他服务消费者证据。本轮未重跑组控、托盘、MCP 或日志清理，不据此关闭站点模块。

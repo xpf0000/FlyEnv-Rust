@@ -45,3 +45,11 @@ admin 0 restored matches True
 第三轮后审发现大写摘要在暂存比对阶段可能被拒绝。Rust 现向校验脚本传入规范小写，使用大写编译期摘要与正确文件复测通过。空站点释放监听与残留监听的反例已加入 SiteDnsProbe，`nsh test tests/ui/SiteDns.test.tsx --target macos` 两项通过。
 
 `python3 scripts/check-architecture.py`、单独运行的 --runtime、--self-test 均通过。迁移门禁增加仓库内 Go 实现路径，排除 _test.go、testdata 及其他目录。原 51 项门禁单测与新增路径反例均通过。全局 check-migration.py 在已有工作区报告 ConfigActionsReview 探针变更，暂存文件独立副本报告 module.caddy/core.entry 缺少 init 效果。两者均未改写其他模块的证据。--target module.hosts --self-test 报目标验收索引缺失，在进入自测前退出。--plan module.hosts 的九项计划和行为均已登记，八项存量行为尚缺双向来源记录。
+
+## 首站消费者复验
+
+在实现提交 0f5c09f961ec6c1c53b4dc3e77f95718f921fc0a 上，`python3 tests/ui/verify-caddy-first-site.py --caddy "$HOME/Library/PhpWebStudy/env/caddy/caddy"` 从站点页新增 chosen.test，真实 Caddy 2.11.2 在 63268 端口返回 HTTP 200，退出释放端口。增加 --conflict 后，首次业务断言通过但热重编使冻结条件失败。停止并行变更后单独重跑，保存冲突仍保留站点，释放冲突端口后编辑不会自动启动。两步均通过，无热重编。
+
+`cargo test --locked --offline -p flyenv-application --test caddy_sites_tls -- --ignored` 通过，8.80 秒。FLYENV_TEST_CADDY_BINS 指向本机 2.11.2 和 2.9.1，FLYENV_TEST_FRANKENPHP_BINS 为 1.12.2 和 1.10.1，FLYENV_TEST_OPENSSL 为 Homebrew OpenSSL。仅核对站点消费者和证书回归。
+
+另用有 Git 历史的干净 worktree 验证本地提交。初次检查因站点和组合入口变化要求复核 caddy.consumers。独立审查已结合首站复验更新该项，检查继续到 module.clickhouse/CH1，因共享的 src/app/Composition.ts 摘要变更要求新后审。仅变更站点入口的许可证回调，未调整 ClickHouse 业务，未在本次站点任务中签署其他模块的验收。实际工作区另有上述公共探针变动。
