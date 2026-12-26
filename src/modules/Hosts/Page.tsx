@@ -9,6 +9,7 @@ import { t } from "../../lang"
 import { MessageLayer } from "../../components/UI/MessageLayer"
 import { SiteCells, SiteLinks, siteRows, type SiteActions } from "./SiteRows"
 import { siteText as text } from "./lang"
+import { SiteRewrite, type RewriteSource } from "./SiteRewrite"
 import { SiteHeader, SiteEmptyRow, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
 import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateStatus, SiteEngine, SiteProtocol } from "./Wire"
 
@@ -23,6 +24,7 @@ const webPort = (site: SiteDraft, engine: SiteEngine, protocol: SiteProtocol) =>
 
 export interface Draft {
   park?: boolean
+  revision?: string
   runtimeTouched?: boolean
   id?: string
   site: SiteDraft
@@ -63,12 +65,13 @@ interface PageProps {
   quick(revision: string, id: string, site: SiteDraft): Promise<boolean>
   edit(site?: Site): void
   close(): void
-  save(site: SiteDraft, park?: boolean): void
+  save(site: SiteDraft, park?: boolean, rewriteStamp?: string): void
   remove(site: Site): void
   apply(): void
   change(patch: Partial<Draft>): void
   siteBindings(): Promise<SiteBinding[]>
   siteUrl(binding: SiteBinding): Promise<string | null>
+  rewrites?: RewriteSource
   openTemplates?(target?: RewriteTarget): void
   copyCertificateAuthority(): void
   siteCertificateStatus(): Promise<SiteCertificateStatus>
@@ -258,7 +261,7 @@ export function Page(p: PageProps) {
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change}
-        openTemplates={p.openTemplates} copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateStatus={p.siteCertificateStatus} />
+        openTemplates={p.openTemplates} rewrites={p.rewrites} copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateStatus={p.siteCertificateStatus} />
     </If>
   </View>
 }
@@ -324,11 +327,11 @@ function SitePath(p: { id: string; placeholder: string; value: string; disabled:
   </View>
 }
 
-function RewriteOpen(p: {name: string; disabled: boolean; open: NonNullable<PageProps["openTemplates"]>}) {
+function RewriteOpen(p: {target: RewriteTarget; disabled: boolean; open: NonNullable<PageProps["openTemplates"]>}) {
   const menu = signal(false)
   const editors = ["VSCode","PhpStorm","WebStorm","Sublime Text"] as const
   return <View class="flex-row h-6">
-    <Button testID="site-rewrite-reveal" disabled={p.disabled} onPress={() => p.open({name:p.name})}
+    <Button testID="site-rewrite-reveal" disabled={p.disabled} onPress={() => p.open(p.target)}
       class="px-3 items-center justify-center rounded-l border border-form-border bg-site-control hover:bg-accent">
       <Text class="text-xs text-foreground">{text("open")}</Text>
     </Button>
@@ -340,7 +343,7 @@ function RewriteOpen(p: {name: string; disabled: boolean; open: NonNullable<Page
       </Button>}>
       <Each of={editors.slice()} key={editor => editor}>
         {editor => <Button class="h-8 px-4 justify-center hover:bg-accent"
-          onPress={() => { menu.set(false); p.open({name:p.name,editor:editor()}) }}>
+          onPress={() => { menu.set(false); p.open({...p.target,editor:editor()}) }}>
           <Text class={font}>{editor()}</Text>
         </Button>}
       </Each>
@@ -348,8 +351,11 @@ function RewriteOpen(p: {name: string; disabled: boolean; open: NonNullable<Page
   </View>
 }
 
-export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "openTemplates" | "copyCertificateAuthority" | "siteCertificateStatus"> & { state: Draft }) {
+export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "openTemplates" | "rewrites" | "copyCertificateAuthority" | "siteCertificateStatus"> & { state: Draft }) {
   const site = () => p.state.site
+  let rewriteStamp: string | undefined
+  const registration = () => p.state.id && p.state.revision
+    ? {id:p.state.id, revision:p.state.revision} : undefined
   const httpPort = () => p.state.httpPort
   const httpsPort = () => p.state.httpsPort
   const frankenphpHttpsInput = () => p.state.frankenphpHttpsTouched || site().frankenphpHttpsPort !== undefined
@@ -470,7 +476,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
       ...(site().details?.mark !== undefined ? {details:{...site().details, mark:site().details!.mark!.trim()}} : {}),
       ...(supportsApache ? {apachePort: Number(p.state.apachePort), apacheHttpsPort: Number(p.state.apacheHttpsPort)} : {}),
       httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 0,
-    },park())
+    }, park(), rewriteStamp)
   }
   const requiresPair = () => submitted() && (Number(httpsPort()) > 0 || Number(p.state.apacheHttpsPort) > 0 || !!site().cert || !!site().key)
   const title = () => text(p.state.id ? "formEdit" : "formAdd")
@@ -629,28 +635,33 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
               <If when={!!site().nginxRewrite}><Action id="site-clear-rewrite" label={t("clear")} disabled={p.busy}
                 onPress={() => change({nginxRewrite:""})} /></If>
               <If when={platform.os === "macos" && !!p.openTemplates}>
-                <RewriteOpen name={site().name} open={p.openTemplates!} disabled={p.busy} />
+                <RewriteOpen target={registration() ? {site:registration()} : {name:site().name}} open={p.openTemplates!} disabled={p.busy} />
               </If>
             </View>
           </View>
-          <View class={group}>
-            <View class="flex-row items-center gap-3">
-              <View class="min-w-0 flex-1"><ChoiceField dropdown fill triggerClass={control} id="site-template" label={text("formCommonTemplates")}
-                value={rewriteOptions.find(option => option.value === site().nginxRewrite)?.title ?? ""} placeholder={text("formCommonTemplates")}
-                items={rewriteOptions.map(({title}) => ({title,value:title}))} disabled={p.busy}
-                onChange={title => change({nginxRewrite:rewriteOptions.find(option => option.title === title)?.value})} /></View>
-              <If when={platform.os === "macos" && !!p.openTemplates}>
+          <If when={platform.os === "macos"} else={
+            <View class={group}>
+              <View class="flex-row items-center gap-3">
+                <View class="min-w-0 flex-1"><ChoiceField dropdown fill triggerClass={control} id="site-template" label={text("formCommonTemplates")}
+                  value={rewriteOptions.find(option => option.value === site().nginxRewrite)?.title ?? ""} placeholder={text("formCommonTemplates")}
+                  items={rewriteOptions.map(({title}) => ({title,value:title}))} disabled={p.busy}
+                  onChange={title => change({nginxRewrite:rewriteOptions.find(option => option.title === title)?.value})} /></View>
+              </View>
+              <Scroll class="h-[200px] mt-5 rounded-lg border border-form-line bg-transparent">
+                <Text testID="site-rewrite" class="p-[10px] select-text text-sm font-mono text-foreground">{site().nginxRewrite ?? ""}</Text>
+              </Scroll>
+            </View>
+          }>
+            <SiteRewrite value={site().nginxRewrite ?? ""} site={registration()} source={p.rewrites} disabled={p.busy}
+              observed={stamp => { rewriteStamp = stamp }} change={nginxRewrite => change({nginxRewrite})} folder={() =>
+              <If when={!!p.openTemplates}>
                 <Button testID="site-templates-directory" accessibilityLabel={text("formCommonTemplates")} disabled={p.busy}
                   tooltip={<Tip text={text("formCommonTemplates")} fileTool />} onPress={() => p.openTemplates?.()}
                   class={controlButton+" w-[46px]"}>
                   <Glyph name="folder" size={14} />
                 </Button>
-              </If>
-            </View>
-            <Scroll class="h-[200px] mt-5 rounded-lg border border-form-line bg-transparent">
-              <Text testID="site-rewrite" class="p-[10px] select-text text-sm font-mono text-foreground">{site().nginxRewrite ?? ""}</Text>
-            </Scroll>
-          </View>
+              </If>} />
+          </If>
           <If when={supportsCaddy}>
             <View class={label}><Text class={heading}>{text("formReverseProxy")}</Text>
               <IconButton id="site-proxy-add" name="Plus" toolWidth={20} size={14} label={text("addProxy")} disabled={p.busy || proxies().length >= 64}

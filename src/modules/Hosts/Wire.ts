@@ -4,6 +4,25 @@ export type RewriteEditor = "VSCode" | "PhpStorm" | "WebStorm" | "Sublime Text"
 export interface RewriteTarget {
   name?: string
   editor?: RewriteEditor
+  site?: RemoveSite
+}
+export interface RewriteWatch {
+  site?: RemoveSite
+  known?: string
+  catalog?: string
+}
+export interface RewriteFile {
+  path: string
+  stamp: string
+}
+export interface RewriteFiles {
+  templates: RewriteFile[] | null
+  catalog: string
+  stamp: string
+  content: string | null
+}
+export interface RewriteSelection {
+  path: string
 }
 export type SiteEngine = "caddy" | "frankenphp"
 export type SiteProtocol = "http" | "https"
@@ -195,6 +214,7 @@ export interface SaveSite {
   id?: string
   site: SiteDraft
   park?: boolean
+  rewriteStamp?: string
 }
 export interface RemoveSite {
   revision: string
@@ -258,6 +278,8 @@ export interface SiteQr {
 export interface Operations {
   siteQr: { args: SiteQr; result: string }
   openSiteTemplates: { args: RewriteTarget; result: boolean }
+  siteRewriteFiles: { args: RewriteWatch; result: RewriteFiles }
+  siteRewriteTemplate: { args: RewriteSelection; result: string }
   revealSite: { args: RemoveSite; result: boolean }
   systemHostsWriterStatus: { args: NoArgs; result: HostsWriterStatus }
   prepareSystemHosts: { args: HostsPreparation; result: HostsConfirmation }

@@ -151,6 +151,8 @@ pub struct Sites {
     application_root: PathBuf,
     directory: ManagedDirectory,
     edit: Mutex<()>,
+    #[cfg(target_os = "macos")]
+    rewrite_cache: Mutex<rewrite::Cache>,
 }
 #[cfg(unix)]
 impl Drop for Sites {
@@ -166,6 +168,8 @@ impl Drop for Sites {
 pub(crate) mod legacy;
 #[cfg(unix)]
 mod retired_logs;
+#[cfg(target_os = "macos")]
+pub(crate) mod rewrite;
 #[cfg(unix)]
 pub use retired_logs::SiteLogOwner;
 
@@ -588,6 +592,8 @@ impl Sites {
             dns: Default::default(),
             directory,
             edit: Default::default(),
+            #[cfg(target_os = "macos")]
+            rewrite_cache: Default::default(),
         })
     }
 
@@ -788,12 +794,28 @@ impl Sites {
         &self,
         revision: &str,
         key: Option<&str>,
-        mut draft: SiteDraft,
+        draft: SiteDraft,
         entitled: impl FnOnce() -> Result<bool>,
         park: bool,
     ) -> Result<SiteList> {
+        self.save_from_editor(revision, key, draft, entitled, park, None)
+    }
+
+    pub(super) fn save_from_editor(
+        &self,
+        revision: &str,
+        key: Option<&str>,
+        mut draft: SiteDraft,
+        entitled: impl FnOnce() -> Result<bool>,
+        park: bool,
+        rewrite_stamp: Option<&str>,
+    ) -> Result<SiteList> {
+        #[cfg(not(target_os = "macos"))]
+        let _ = rewrite_stamp;
         #[cfg(unix)]
         let mut staged = Vec::new();
+        #[cfg(target_os = "macos")]
+        let mut exchange = None;
         let saved = self.update(Some(revision), |doc| {
             let position = key.map(|id| doc.position(id)).transpose()?;
             // Requests from earlier clients omit engine-specific fields. Keep their
@@ -935,7 +957,23 @@ impl Sites {
                 }
             }
             if let Some(index) = position {
-                doc.rows[index] = draft.into_row(previous, &identity);
+                #[cfg(target_os = "macos")]
+                if let Some(next) = &draft.nginx_rewrite {
+                    exchange = Some((
+                        previous
+                            .and_then(|row| crate::nginx::stored(&row["nginx"]))
+                            .unwrap_or_default(),
+                        next.clone(),
+                    ));
+                }
+                let row = draft.into_row(previous, &identity);
+                #[cfg(target_os = "macos")]
+                let row = if exchange.is_some() {
+                    self.remember_rewrite(doc, &identity, row, rewrite_stamp)
+                } else {
+                    row
+                };
+                doc.rows[index] = row;
             } else {
                 let first_regular = doc
                     .rows
@@ -971,13 +1009,29 @@ impl Sites {
                 let _ = dir.keep();
             }
         }
+        #[cfg(target_os = "macos")]
+        if let (Some(key), Some((before, next)), Ok(list)) = (key, exchange, &saved)
+            && let Err(err) =
+                self.refresh_open_rewrite(key, before, &next, &list.revision, rewrite_stamp)
+        {
+            eprintln!("Could not update the open rewrite file ({})", err.code);
+        }
         saved
     }
 
     pub fn remove(&self, revision: &str, key: &str) -> Result<SiteList> {
+        #[cfg(unix)]
+        let mut rewrite = None;
         #[allow(unused_mut)]
         let mut saved = self.update(Some(revision), |doc| {
             let index = doc.position(key)?;
+            #[cfg(unix)]
+            {
+                let nginx = &doc.rows[index]["nginx"];
+                rewrite = crate::nginx::stored(nginx).or_else(|| {
+                    (nginx["rewrite"].is_null() || nginx["rewrite"] == "").then_some("")
+                });
+            }
             #[cfg(unix)]
             for owner in SiteLogOwner::ALL {
                 let root = self.application_root().join(owner.directory());
@@ -992,7 +1046,7 @@ impl Sites {
             Ok(())
         })?;
         #[cfg(unix)]
-        if let Err(e) = self.remove_vhosts(key) {
+        if let Err(e) = self.remove_vhosts(key, rewrite) {
             saved.apply_error = Some(e.message);
         }
         Ok(saved)

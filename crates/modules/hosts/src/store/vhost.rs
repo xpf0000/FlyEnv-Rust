@@ -254,13 +254,16 @@ impl Sites {
     }
 
     #[cfg(unix)]
-    pub(super) fn remove_vhosts(&self, id: &str) -> Result<()> {
+    pub(super) fn remove_vhosts(&self, id: &str, _rewrite: Option<&str>) -> Result<()> {
         let _guard = lock(&self.edit)?;
         if self
             .read_for_preview()?
             .rows
             .iter()
-            .any(|row| super::id(row).as_deref() == Some(id))
+            // On a case-insensitive volume a remaining registration can
+            // still own this exact managed pathname.
+            .filter_map(super::id)
+            .any(|key| key == id || (cfg!(target_os = "macos") && key.eq_ignore_ascii_case(id)))
         {
             return Ok(());
         }
@@ -273,6 +276,10 @@ impl Sites {
                     &[format!("{id}.conf")],
                 )?;
             }
+        }
+        #[cfg(target_os = "macos")]
+        if let Some(text) = _rewrite {
+            self.remove_open_rewrite(id, text)?;
         }
         Ok(())
     }

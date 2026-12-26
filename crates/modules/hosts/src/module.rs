@@ -66,6 +66,8 @@ struct Save {
     site: SiteDraft,
     #[serde(default)]
     park: bool,
+    #[serde(rename = "rewriteStamp")]
+    rewrite_stamp: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -178,7 +180,7 @@ impl HostModule {
         id: Option<&str>,
         draft: SiteDraft,
     ) -> Result<SiteList> {
-        self.save_registration(revision, id, draft, false)
+        self.save_registration(revision, id, draft, false, None)
     }
 
     fn save_registration(
@@ -187,11 +189,17 @@ impl HostModule {
         id: Option<&str>,
         draft: SiteDraft,
         park: bool,
+        rewrite_stamp: Option<&str>,
     ) -> Result<SiteList> {
         let _edit = lock(&self.mutation)?;
-        let saved =
-            self.sites
-                .save_with_entitlement(revision, id, draft, || (self.entitled)(), park)?;
+        let saved = self.sites.save_from_editor(
+            revision,
+            id,
+            draft,
+            || (self.entitled)(),
+            park,
+            rewrite_stamp,
+        )?;
         Ok(self.apply(saved))
     }
 
@@ -288,6 +296,12 @@ impl SoftwareModule for HostModule {
                 crate::links::open_templates(&self.sites, target)
             }),
             #[cfg(target_os = "macos")]
+            ModuleOperation::new("siteRewriteFiles", |watch| self.sites.rewrite_files(watch)),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("siteRewriteTemplate", |selection| {
+                self.sites.read_rewrite_template(selection)
+            }),
+            #[cfg(target_os = "macos")]
             ModuleOperation::new("revealSite", |args| crate::links::reveal(&self.sites, args)),
             #[cfg(target_os = "macos")]
             ModuleOperation::new("siteServices", |args: SiteRevision| {
@@ -365,7 +379,13 @@ impl SoftwareModule for HostModule {
                 crate::links::show_in_finder(std::path::PathBuf::from("/private/etc/hosts"))
             }),
             ModuleOperation::new("saveSite", |args: Save| {
-                self.save_registration(&args.revision, args.id.as_deref(), args.site, args.park)
+                self.save_registration(
+                    &args.revision,
+                    args.id.as_deref(),
+                    args.site,
+                    args.park,
+                    args.rewrite_stamp.as_deref(),
+                )
             }),
             ModuleOperation::new("removeSite", |args: Remove| {
                 let _edit = lock(&self.mutation)?;

@@ -18,6 +18,7 @@ import { SiteVhost, templateChoices, type VhostEditor } from "./SiteVhost"
 import { siteEngines } from "./SiteEngines"
 import { startFirstSite, type SiteOwner } from "./FirstSite"
 import { createSiteNetwork } from "./SiteNetwork"
+import type { RewriteSource } from "./SiteRewrite"
 import { siteText } from "./lang"
 
 const emptySite = (): SiteDraft =>
@@ -65,6 +66,10 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       enroll: revision => client.specific("installSiteHelper", { install: true, revision }),
       apply: args => client.specific("configureSiteDns", args),
     }, current)
+    const rewrites: RewriteSource = {
+      watch: request => client.specific("siteRewriteFiles", request),
+      read: path => client.specific("siteRewriteTemplate", {path}),
+    }
     const dnsBusy = dns.busy
     const mapped = () => !!(dns.state()?.enabled || dns.state()?.writeHosts)
     const reportDns = async () => {
@@ -180,7 +185,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       } catch (cause) {
         if (current()) {
           const detail = cause instanceof Error ? cause.message : String(cause)
-          const reason = detail === "Sites changed. Reload before saving." ? siteText("changed") : detail
+          const reason = detail === "Sites changed. Reload before saving." ? siteText("changed") :
+            detail === "Select a built-in Nginx rewrite preset" ? siteText("rewriteUnsupported") : detail
           if (draft()) messageError(reason)
           else error.set(reason)
         }
@@ -202,14 +208,14 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       }
       if (current() && snapshot()?.staged) notify("sites.stagedServers")
     }
-    const save = async (site: SiteDraft, park = false) => {
+    const save = async (site: SiteDraft, park = false, rewriteStamp?: string) => {
       const editing = draft()
       if (!editing || busy()) return
       if (platform.os === "macos" && !editing.id && !site.phpBin) {
         if (!await confirm(siteText("warning"), siteText("noPhpWarning"))) return
         if (!current() || editing !== draft()) return
       }
-      if (await workflow(() => client.specific("saveSite", { id: editing.id, revision: editing.revision, site, ...(park ? {park} : {}) }))) {
+      if (await workflow(() => client.specific("saveSite", { id: editing.id, revision: editing.revision, site, ...(park ? {park} : {}), ...(rewriteStamp ? {rewriteStamp} : {}) }))) {
         dirty.set(false)
         draft.set(undefined)
         const saved = snapshot()
@@ -371,7 +377,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       <Editor state={draft()!} busy={busy()} error={error()} versions={versions()} versionError={versionError()}
         lookup={lookup} close={close} save={save} change={change}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
-        openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
+        rewrites={rewrites} openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
         siteCertificateStatus={() => client.specific("siteCertificateStatus", {})} />
     </If>
     const engines = siteEngines(engine => server.installed(engine) ?? (platform.os === "macos" ? undefined : false))
@@ -395,7 +401,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         } : undefined}
         siteBindings={() => client.specific("siteBindings", {})}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
-        openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
+        rewrites={rewrites} openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
         siteCertificateStatus={() => client.specific("siteCertificateStatus", {})}
         siteUrl={binding => client.specific("siteUrl", binding)}
         versions={versions()} versionError={versionError()} lookup={lookup}

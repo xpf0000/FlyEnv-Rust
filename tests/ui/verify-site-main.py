@@ -20,8 +20,11 @@ def drawers(step, width, locale, shot):
         # control instead of dragging beyond the end into elastic scrolling.
         step(f'const y=()=>app.layout("id:{key}").y\nconst target={y}\n'
              + 'for(let i=0;i<3 && Math.abs(y()-target)>0.5;i++) {\n'
-             + '  await app.scroll("id:site-edit-scroll",Math.round(y()-target))\n  await app.wait(1700)\n}\n')
+             + f'  const anchor=y()>=55&&y()<748?"id:{key}":"id:site-edit-scroll"\n'
+             + '  console.log("drawer scroll",anchor,y(),target)\n'
+             + '  await app.scroll(anchor,Math.round(y()-target))\n  await app.wait(1700)\n}\n')
         step('await app.wait(1150)\n' + shot(name)
+             + f'console.log("drawer final {key}",app.layout("id:{key}").y,{y})\n'
              + f'expect(Math.abs(app.layout("id:{key}").y-{y})<=0.5).toBe(true)\n')
     step(f'await app.setViewport({width},800)\nawait app.wait(650)\n' + shot("before")
          + press("site-add") + wait("site-edit-scroll") + 'await app.wait(650)\n'

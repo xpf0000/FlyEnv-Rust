@@ -19,6 +19,32 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "httpsPort":18443,"apachePort":19081,"apacheHttpsPort":19443,"caddyPort":19082,"frankenphpPort":19083,"reverseProxy":[{"path":"/private*","url":"http://127.0.0.1:19084"}],"useSsl":false,"autoSsl":false,"cert":"","key":"","phpBin":null,"nginxRewrite":preset
     }});
     let saved = call("saveSite", &args);
+    assert!(saved.get("hasLegacyWebSites").is_none());
+    #[cfg(target_os = "macos")]
+    let (templates, custom) = {
+        let watch = json!({"site":{"id":saved["items"][0]["id"],"revision":saved["revision"]}});
+        let empty = call("siteRewriteFiles", &watch);
+        assert_eq!(empty["templates"], json!([]));
+        let file = root.join("NginxRewriteTemplate/wire.conf");
+        std::fs::write(&file, preset).unwrap();
+        let files = call("siteRewriteFiles", &watch);
+        assert_eq!(files["templates"][0]["path"], "wire.conf");
+        let selection = json!({"path":"wire.conf"});
+        let text = call("siteRewriteTemplate", &selection);
+        assert_eq!(text, preset);
+        assert!(
+            app.request(
+                "hosts.ext.siteRewriteTemplate",
+                r#"{"path":"../hosts/host.json"}"#
+            )
+            .is_err()
+        );
+        std::fs::remove_file(file).unwrap();
+        (
+            json!({"args":watch,"result":files}),
+            json!({"args":selection,"result":text}),
+        )
+    };
     #[cfg(target_os = "macos")]
     let first = {
         let revision = json!({"revision":saved["revision"]});
@@ -197,6 +223,8 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
             false
         );
         samples["siteServices"] = first;
+        samples["siteRewriteFiles"] = templates;
+        samples["siteRewriteTemplate"] = custom;
         let inspection = call("siteCertificateStatus", &json!({}));
         assert_eq!(inspection, json!({"trust":"missing","keychain":null}));
         samples["siteCertificateStatus"] = json!({"args":{},"result":inspection});

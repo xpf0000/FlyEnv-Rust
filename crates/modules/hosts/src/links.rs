@@ -141,10 +141,13 @@ pub(super) fn show_in_finder(root: std::path::PathBuf) -> Result<bool> {
     Ok(true)
 }
 
-fn template_root(sites: &Sites) -> Result<std::path::PathBuf> {
+pub(crate) fn template_root(sites: &Sites) -> Result<std::path::PathBuf> {
     let path = sites.application_root().join("NginxRewriteTemplate");
-    if !path.try_exists()? {
-        std::fs::create_dir(&path)?;
+    if !path.try_exists()?
+        && let Err(err) = std::fs::create_dir(&path)
+        && err.kind() != std::io::ErrorKind::AlreadyExists
+    {
+        return Err(err.into());
     }
     if !path.is_dir() || path.is_symlink() || path.canonicalize()? != path {
         return Err(Error::new(
@@ -160,34 +163,16 @@ fn template_root(sites: &Sites) -> Result<std::path::PathBuf> {
 pub(super) struct RewriteTarget {
     name: Option<String>,
     editor: Option<String>,
+    site: Option<crate::store::rewrite::Registration>,
 }
 
 fn rewrite_file(sites: &Sites, name: &str) -> Result<std::path::PathBuf> {
-    if name.is_empty()
-        || name.len() > 253
-        || !name
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || b".-_".contains(&c))
-    {
-        return Err(Error::new("name", "Invalid site name"));
-    }
-    let path = sites
-        .application_root()
-        .join("vhost/rewrite")
-        .join(format!("{name}.conf"));
-    if !path.is_file() || path.is_symlink() || path.canonicalize()? != path {
-        return Err(Error::new(
-            "open",
-            format!("No local rewrite file for {name}"),
-        ));
-    }
-    Ok(path)
+    sites.unregistered_rewrite(name)
 }
 
 pub(super) fn open_templates(sites: &Sites, target: RewriteTarget) -> Result<bool> {
     let mut command = std::process::Command::new("/usr/bin/open");
-    if let Some(name) = target.name {
-        let file = rewrite_file(sites, &name)?;
+    if target.site.is_some() || target.name.is_some() {
         match target.editor.as_deref() {
             None => {
                 command.arg("-R");
@@ -200,7 +185,11 @@ pub(super) fn open_templates(sites: &Sites, target: RewriteTarget) -> Result<boo
             }
             _ => return Err(Error::new("open", "Unsupported editor")),
         }
-        command.arg(file);
+        command.arg(match (&target.site, &target.name) {
+            (Some(site), None) => sites.open_rewrite(site)?,
+            (None, Some(name)) => rewrite_file(sites, name)?,
+            _ => return Err(Error::new("open", "Invalid rewrite file target")),
+        });
     } else {
         command.arg(template_root(sites)?);
     }
@@ -358,6 +347,10 @@ mod tests {
         let dir = sites.application_root().join("vhost/rewrite");
         fs::create_dir_all(&dir).unwrap();
         assert!(rewrite_file(&sites, "missing.test").is_err());
+        for name in ["shop.test", "SHOP.TEST", "7", "8", "pending.test"] {
+            fs::write(dir.join(format!("{name}.conf")), "other registration").unwrap();
+            assert!(rewrite_file(&sites, name).is_err());
+        }
         let file = dir.join("demo.test.conf");
         fs::write(&file, "").unwrap();
         assert_eq!(rewrite_file(&sites, "demo.test").unwrap(), file);

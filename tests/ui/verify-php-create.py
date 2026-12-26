@@ -149,7 +149,7 @@ if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
             steps(press("php-create-confirm") + wait("site-root")
                   + f'expect(app.value("id:site-root")).toBe({json.dumps(str(project / "public"))})\n'
                   + wait("site-rewrite")
-                  + 'expect(app.texts().some(x=>x.includes("$is_args$query_string"))).toBe(true)\n'
+                  + 'expect(app.value("id:site-rewrite").includes("$is_args$query_string")).toBe(true)\n'
                   + shot("online-site"))
             for store in (home / "php/projects.json", home / "hosts/host.json"):
                 assert not store.exists() or not json.loads(store.read_text())
@@ -206,7 +206,7 @@ if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
                   + f'await app.press("text:{minor} >> nth=0") }}\n'
                   + f'await app.waitUntil(()=>app.count("id:site-runtime >> text:" + {runtime})===1,{{timeout:5000}})\n'
                   + 'expect(app.layout("id:site-runtime").width).toBeGreaterThan(400)\n'
-                  + 'expect(app.texts().some(x=>x.includes("$is_args$query_string"))).toBe(true)\n')
+                  + 'expect(app.value("id:site-rewrite").includes("$is_args$query_string")).toBe(true)\n')
 
         steps(wait("dir") + field("dir", project))
         open_editor()
@@ -223,7 +223,7 @@ if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
               + 'expect(app.value("id:site-name")).toBe("static.test")\n'
               + 'await app.scroll("id:site-edit-scroll",650)\nawait app.wait(480)\n'
               + press("site-clear-rewrite")
-              + 'await app.waitUntil(()=>!app.texts().some(x=>x.includes("$is_args$query_string")),{timeout:5000})\n'
+              + 'await app.waitUntil(()=>!app.value("id:site-rewrite").includes("$is_args$query_string"),{timeout:5000})\n'
               + 'expect(app.texts().includes("Clear")).toBe(false)\n')
         steps('await app.scroll("id:site-edit-scroll",-5000)\nawait app.wait(480)\n'
               + 'expect(app.value("id:site-name")).toBe("static.test")\n' + press("site-runtime")

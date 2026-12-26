@@ -184,7 +184,8 @@ def main():
         else:
             features.pop("llama-cpp")
             hosts = features["hosts"]
-            for name in ("previewLegacySites", "cancelLegacySites", "applyLegacySites", "siteCertificateStatus", "siteServices"):
+            for name in ("previewLegacySites", "cancelLegacySites", "applyLegacySites", "siteCertificateStatus",
+                         "siteServices", "siteRewriteFiles", "siteRewriteTemplate"):
                 hosts["operations"].pop(name)
             for name in (
                 "LegacySiteSource",
@@ -194,6 +195,10 @@ def main():
                 "LegacySitesPreview",
                 "SiteRevision",
                 "SiteServices",
+                "RewriteWatch",
+                "RewriteFile",
+                "RewriteFiles",
+                "RewriteSelection",
                 "SiteKeychainStatus",
                 "SiteCertificateStatus",
             ):

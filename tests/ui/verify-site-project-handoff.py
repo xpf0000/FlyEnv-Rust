@@ -40,7 +40,7 @@ def run(base, out, distribution):
     editor = (wait("site-root") + wait("site-rewrite")
               + 'expect(app.count("id:site-root")).toBe(1)\n'
               + f'expect(app.value("id:site-root")).toBe({json.dumps(str(public))})\n'
-              + 'expect(app.texts().some(s=>s.includes("$is_args$query_string"))).toBe(true)\n')
+              + 'expect(app.value("id:site-rewrite").includes("$is_args$query_string")).toBe(true)\n')
     returned = ('await app.waitUntil(()=>!app.count("id:site-save")&&app.enabled("id:tc-add"))\n'
                 + 'expect(app.count("id:site-add")).toBe(0)\n')
     with live_window("tests/ui/PhpCreateHostProbe.tsx", home, env=env, startup_timeout=900,

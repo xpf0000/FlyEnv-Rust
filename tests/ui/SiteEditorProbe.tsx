@@ -4,6 +4,8 @@ import { Editor, type Draft } from "../../src/modules/Hosts/Page"
 
 function Probe() {
   const receipt = signal("")
+  const showing = signal(true)
+  const reads = signal(0)
   const draft = signal<Draft>({
     id: "linked",
     site: { frankenphpPort: 18080, name: "", alias: "", root: "", httpPort: 18080, httpsPort: 0, useSsl: false, cert: "", key: "", phpBin: null },
@@ -12,11 +14,21 @@ function Probe() {
   })
   return <View class="flex-1">
     <Text>{receipt()}</Text>
+    <Text>{showing() ? (reads() >= 2 ? "watching" : "waiting") : reads() + " reads"}</Text>
+    <If when={showing()}>
     <Editor state={draft()} busy={false} error="" versions={[]} versionError=""
       change={patch => draft.update(row => ({ ...row, ...patch }))}
       save={row => receipt.set([row.name, row.httpPort, row.alias, row.details?.mark, row.frankenphpPort].join("|"))}
-      close={() => {}} lookup={() => {}} copyCertificateAuthority={() => {}}
+      close={() => showing.set(false)} lookup={() => {}} copyCertificateAuthority={() => {}}
+      rewrites={{
+        watch: async () => {
+          reads.update(n => n + 1)
+          return {catalog:"empty", stamp:"", content:null, templates:[]}
+        },
+        read: async () => "",
+      }}
       siteCertificateStatus={async () => ({trust: "untrusted", keychain: "other"})} />
+    </If>
   </View>
 }
 
