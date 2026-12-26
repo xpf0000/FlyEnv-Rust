@@ -93,6 +93,22 @@ def cold(step, store, home):
     print("PASS cold configuration menu and initial site log without selecting or starting Caddy")
 
 
+def old_format(step, store, home):
+    saved = store.read_bytes()
+    config = home / "nginx/common/conf/flyenv-sites.conf"
+    assert not config.exists()
+    step(press("site-more") + wait("site-apply") + shot("old-format")
+         + 'expect(app.count("id:site-apply")).toBe(1)\n'
+         + 'expect(app.layout("id:site-apply").y>app.layout("id:site-create-project").y).toBe(true)\n'
+         + press("site-apply") + 'await app.waitUntil(()=>app.enabled("id:site-more"))\n'
+         + 'expect(app.count("id:site-apply")).toBe(0)\n')
+    assert store.read_bytes() == saved and "shop.test" in config.read_text()
+    stat = config.stat()
+    step(press("site-more") + wait("site-apply") + 'await app.keyboard.press("Escape")\n')
+    assert store.read_bytes() == saved and config.stat().st_mtime_ns == stat.st_mtime_ns
+    print("PASS old format menu applies explicitly and retains original registration, no automatic Web writes")
+
+
 def retry(step, store, home):
     # The private registration commits before the web servers apply it.
     witness = home / "nginx/unrelated"
@@ -154,7 +170,7 @@ def quick(step, store, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["park", "logs", "quick", "cold", "retry"])
+    parser.add_argument("operation", choices=["park", "logs", "quick", "cold", "retry", "old-format"])
     parser.add_argument("--caddy", type=Path, help="Installed Caddy executable for cold discovery")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     args = parser.parse_args()
@@ -207,6 +223,8 @@ if __name__ == "__main__":
                 cold(step, store, home)
             elif args.operation == "retry":
                 retry(step, store, home)
+            elif args.operation == "old-format":
+                old_format(step, store, home)
             else:
                 quick(step, store, base)
             assert not (home / "site-network.json").exists()

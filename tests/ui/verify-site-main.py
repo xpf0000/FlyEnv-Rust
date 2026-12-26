@@ -141,6 +141,55 @@ expect(app.value("id:site-name")).toBe("draft.test")
     print(f"PASS {locale} stale save, localized single modal message, manual/automatic dismissal, template retry")
 
 
+def menus(step, store, initial, locale, shot):
+    def ordered(ids, axis="y"):
+        return ('const items=' + json.dumps(["id:" + key for key in ids]) + '\n'
+                'for(const key of items)expect(app.count(key)).toBe(1)\n'
+                f'const positions=items.map(id=>app.layout(id).{axis})\n'
+                'expect(positions.every((v,i)=>!i||positions[i-1]<v)).toBe(true)\n')
+
+    row = ["reveal", "edit", "park", "links", "log", "sort", "cron", "remove"]
+    more = ["export", "import-backup", "copy-mappings", "show-mappings", "vhost-templates", "create-project"]
+    templates = [e + suffix for e in ("apache", "nginx", "caddy") for suffix in ("", "SSL")]
+    projects = ("php", "node", "python", "golang")
+    step(press("site-menu-101") + wait("site-remove-101") + shot("row-commands")
+         + ordered(["site-" + key + "-101" for key in row])
+         + 'for(const e of ["nginx","caddy","apache","frankenphp"])expect(app.count("id:site-config-"+e+"-101")).toBe(0)\n'
+         + 'await app.keyboard.press("Escape")\nawait app.wait(400)\n')
+    step(press("site-more") + wait("site-create-project") + shot("all-commands")
+         + ordered(["site-" + key for key in more])
+         + 'expect(app.count("id:site-apply")).toBe(0)\n')
+    step(press("site-vhost-templates") + wait("site-template-caddySSL") + shot("templates")
+         + ordered(["site-template-" + key for key in templates]))
+    for i, key in enumerate(templates):
+        reopen = press("site-more") + press("site-vhost-templates") if i else ""
+        step(reopen + press("site-template-" + key) + wait("site-vhost-editor")
+             + 'await app.waitUntil(()=>app.enabled("id:config-default"))\n'
+             + 'expect(app.value("id:site-vhost-editor").length>0).toBe(true)\n'
+             + 'expect(app.enabled("id:config-save")).toBe(true)\n' + press("site-vhost-close")
+             + 'await app.waitUntil(()=>!app.count("id:site-vhost-editor"))\n')
+        assert store.read_bytes() == initial
+        assert (store.parent / "VhostTemplate" / (key + ".vhost")).read_bytes()
+    choose = press("site-more") + press("site-create-project") + wait("site-new-project")
+    step(choose + wait("php-create-search") + shot("project-php")
+         + ordered(["site-create-tab-" + key for key in projects], "x"))
+    for language in projects[1:]:
+        step(press("site-create-tab-" + language) + wait(language + "-create-search")
+             + shot("project-" + language))
+    step(press("site-create-close") + choose + wait("golang-create-search")
+         + press("site-create-close") + wait("site-menu-101"))
+    step(press("site-project") + press("site-project-tomcat") + wait("tc-add")
+         + 'await app.waitUntil(()=>app.enabled("id:site-more"))\n'
+         + press("site-more") + wait("site-create-project") + shot("tomcat-commands")
+         + ordered(["site-" + key for key in more])
+         + 'expect(app.count("id:site-apply")).toBe(0)\n')
+    assert store.read_bytes() == initial
+    for module in projects:
+        file = store.parents[1] / module / "projects.json"
+        assert not file.exists() or not json.loads(file.read_text())
+    print(f"PASS {locale} Site row commands, six vhost templates, four language tabs, cancelled and reopened")
+
+
 def copy_mappings(step, store, initial, locale, shot):
     mappings = store.parents[1] / "app.hosts.txt"
     before = mappings.stat()
@@ -233,7 +282,7 @@ expect(app.texts().includes("DNS")).toBe(true)
 
 
 def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery=False,
-        check_messages=False, copy_links=False, check_states=False, check_mappings=False):
+        check_messages=False, copy_links=False, check_states=False, check_mappings=False, check_menus=False):
     home = base / "app"
     env = prepare(home, base)
     project = base / "shared"
@@ -276,6 +325,8 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
             return link_copy(step, store, initial, locale, shot)
         if check_mappings:
             return copy_mappings(step, store, initial, locale, shot)
+        if check_menus:
+            return menus(step, store, initial, locale, shot)
         if check_messages:
             return messages(step, store, initial, locale, shot)
         if recovery:
@@ -357,6 +408,7 @@ if __name__ == "__main__":
     mode.add_argument("--states", action="store_true", help="Check empty rows, filtering, hosts and IPv6 layout")
     mode.add_argument("--copy-links", action="store_true", help="Copy two test URLs to the macOS clipboard and verify them")
     mode.add_argument("--copy-mappings", action="store_true", help="Copy and verify the test sites on the macOS clipboard")
+    mode.add_argument("--menus", action="store_true", help="Open all templates and inspect project choices without creating one")
     mode.add_argument("--messages", action="store_true", help="Check stale saves and bad templates")
     mode.add_argument("--recovery", action="store_true", help="Exercise malformed data and retry")
     mode.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
@@ -367,4 +419,4 @@ if __name__ == "__main__":
         run(Path(temp).resolve(), args.screenshots_dir.resolve(),
             *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside,
             drawer_width=args.drawer_width, recovery=args.recovery, check_messages=args.messages, copy_links=args.copy_links,
-            check_states=args.states, check_mappings=args.copy_mappings)
+            check_states=args.states, check_mappings=args.copy_mappings, check_menus=args.menus)

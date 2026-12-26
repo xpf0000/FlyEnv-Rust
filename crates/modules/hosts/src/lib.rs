@@ -381,6 +381,32 @@ mod tests {
     }
 
     #[test]
+    fn only_unquarantined_old_format_web_rows_need_the_compatibility_command() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let registry = home.path().join("hosts/host.json");
+        let rows = serde_json::json!([
+            {"id": 10, "name":"static.test", "phpBin":null},
+            {"id": 11, "name":"bound.test", "phpBin":"/example/php-fpm"},
+            {"id": 12, "name":"old.test", "legacyReview":true},
+            {"id": 13, "name":"other.test", "type":"tomcat"}
+        ]);
+        fs::write(&registry, rows.to_string()).unwrap();
+        let list = serde_json::to_value(sites.list().unwrap()).unwrap();
+        assert!(list.get("hasLegacyWebSites").is_none());
+        let mut mixed = rows;
+        mixed
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"id":14,"name":"legacy.test","type":"php"}));
+        let saved = mixed.to_string();
+        fs::write(&registry, &saved).unwrap();
+        let list = serde_json::to_value(sites.list().unwrap()).unwrap();
+        assert_eq!(list["hasLegacyWebSites"], true);
+        assert_eq!(fs::read_to_string(&registry).unwrap(), saved);
+    }
+
+    #[test]
     fn editing_a_legacy_record_preserves_unrelated_site_and_nested_fields() {
         let temp = tempfile::tempdir().unwrap();
         let sites = Sites::open(temp.path()).unwrap();
@@ -391,10 +417,12 @@ mod tests {
         ]).to_string()).unwrap();
         let list = sites.list().unwrap();
         assert_eq!(list.items[0].id, "7");
+        assert!(list.has_legacy_web_sites);
         let changed = sites
             .save(&list.revision, Some("7"), site(temp.path(), 18081))
             .unwrap();
         assert_eq!(changed.items.len(), 1);
+        assert!(!changed.has_legacy_web_sites);
         let raw: serde_json::Value =
             serde_json::from_slice(&fs::read(root.join("host.json")).unwrap()).unwrap();
         assert_eq!(raw[0]["id"], 7);
