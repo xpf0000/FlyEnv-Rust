@@ -1267,6 +1267,31 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
     assert_eq!(fs::read(&ca).unwrap(), ca_bytes);
     assert_eq!(fetch("new.private.test"), "certificate fixture");
 
+    // Missing material must invalidate the cached pair even without a SAN change.
+    let mut updated = updated;
+    for missing in ["cert", "key"] {
+        let site = &updated["items"][0];
+        let old_leaf = fs::read(site["cert"].as_str().unwrap()).unwrap();
+        fs::remove_file(site[missing].as_str().unwrap()).unwrap();
+        let repaired = call(
+            &app,
+            "hosts.ext.saveSite",
+            save(&updated["revision"], Some(id), "new.private.test"),
+        );
+        assert!(repaired["applyError"].is_null(), "{repaired}");
+        let current = &repaired["items"][0];
+        assert_eq!(current["id"], *id);
+        assert_ne!(
+            fs::read(current["cert"].as_str().unwrap()).unwrap(),
+            old_leaf
+        );
+        assert!(Path::new(current["key"].as_str().unwrap()).is_file());
+        assert_eq!(fs::read(&ca).unwrap(), ca_bytes);
+        assert_eq!(fetch("new.private.test"), "certificate fixture");
+        updated = repaired;
+    }
+    let active_leaf = updated["items"][0]["cert"].as_str().unwrap();
+
     let backup_key = ca_key.with_extension("reserved-key");
     let foreign = root.join("unrelated-file");
     fs::write(&foreign, b"unchanged").unwrap();

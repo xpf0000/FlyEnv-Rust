@@ -288,6 +288,66 @@ fn caddy_family_issues_private_tls_and_loads_named_certificates() {
             php["pid"]
         );
         assert_eq!(request("alias.test", ports[7], &cert), "frankenphp");
+        // Disabling one site's TLS must not shut down a different name sharing
+        // the listener, and a previously enabled link must cease to be usable.
+        let current = call(&app, "hosts.ext.sites", json!({}));
+        let plain = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":current["revision"],"id":certificate_site,"site":{
+                "name":"provided.test", "alias":"alias.test", "root":document,
+                "httpPort":ports[2], "httpsPort":ports[3], "apachePort":0, "apacheHttpsPort":0,
+                "useSsl":false, "cert":cert, "key":key, "phpBin":null,
+                "caddyPort":ports[4], "caddyHttpsPort":ports[5],
+                "frankenphpPort":ports[6], "frankenphpHttpsPort":ports[7]
+            }}),
+        );
+        assert!(plain["applyError"].is_null(), "{plain}");
+        assert_eq!(
+            call(&app, "hosts.ext.siteBindings", json!({}))
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        fs::write(document.join("status.txt"), "shared proof").unwrap();
+        for (engine, http, https, storage) in [
+            ("caddy", ports[4], ports[5], "ssl"),
+            ("frankenphp", ports[6], ports[7], "storage"),
+        ] {
+            let previous = json!({"engine":engine,"protocol":"https","id":certificate_site,
+                "name":"provided.test","port":https});
+            assert!(call(&app, "hosts.ext.siteUrl", previous).is_null());
+            let get = |scheme, name, port, ca: &Path| {
+                Command::new("/usr/bin/curl")
+                    .args([
+                        "-q",
+                        "--noproxy",
+                        "*",
+                        "-fsS",
+                        "--max-time",
+                        "5",
+                        "--cacert",
+                    ])
+                    .arg(ca)
+                    .arg("--resolve")
+                    .arg(format!("{name}:{port}:127.0.0.1"))
+                    .arg(format!("{scheme}://{name}:{port}/status.txt"))
+                    .output()
+                    .unwrap()
+            };
+            let ca = data
+                .join(engine)
+                .join(storage)
+                .join("pki/authorities/local/root.crt");
+            let http_reply = get("http", "alias.test", http, &cert);
+            let https_reply = get("https", "internal.test", https, &ca);
+            for reply in [http_reply, https_reply] {
+                assert!(reply.status.success(), "{engine}: {reply:?}");
+                assert_eq!(reply.stdout, b"shared proof");
+            }
+            assert!(!get("https", "alias.test", https, &cert).status.success());
+        }
         drop(app);
         for port in [ports[0], ports[1], ports[4], ports[5], ports[6], ports[7]] {
             assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
