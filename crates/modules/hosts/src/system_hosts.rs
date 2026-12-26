@@ -21,6 +21,10 @@ pub(super) struct Preview {
 }
 
 pub(super) fn entries(rows: &[Value]) -> Result<String> {
+    entries_for_families(rows, true)
+}
+
+pub(super) fn entries_for_families(rows: &[Value], ipv6: bool) -> Result<String> {
     let mut seen = HashSet::new();
     let mut result = String::new();
     for row in rows.iter().filter(|row| row["legacyReview"] != true) {
@@ -48,7 +52,7 @@ pub(super) fn entries(rows: &[Value]) -> Result<String> {
                     "A registered hostname contains a hosts-file separator",
                 ));
             }
-            for ip in ["127.0.0.1", "::1"] {
+            for ip in std::iter::once("127.0.0.1").chain(ipv6.then_some("::1")) {
                 if !result.is_empty() {
                     result.push('\n');
                 }

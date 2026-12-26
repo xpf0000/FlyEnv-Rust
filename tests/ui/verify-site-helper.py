@@ -67,6 +67,10 @@ def run(home, output):
     preserved = foreign.read_bytes() if foreign.exists() else None
     assert all(n.encode() not in initial and not (routes / n).exists() for n in registered)
     prefs = home / "site-network.json"
+    def private(names, ipv6=True):
+        addresses = ("127.0.0.1", "::1") if ipv6 else ("127.0.0.1",)
+        assert (home / "app.hosts.txt").read_bytes() == "\n".join(
+            f"{ip}     {domain}" for domain in sorted(names) for ip in addresses).encode()
     def settings(dns, write, ipv6=True):
         return prefs.exists() and json.loads(prefs.read_text()) == dict(enabled=dns, writeHosts=write, ipv6=ipv6)
     def shot(label):
@@ -94,6 +98,7 @@ def run(home, output):
         row, = json.loads((home / "hosts/host.json").read_text())
         identity = str(row["id"])
         assert row["name"] == name and row["alias"] == alias
+        private([name, alias])
         menu = press("site-menu-" + identity)
         step(press("site-dns") + wait("site-helper-install") + wait("site-dns-enable") + shot("before"))
         assert hosts.read_bytes() == initial
@@ -112,6 +117,7 @@ def run(home, output):
         assert Path("/private/var/run/flyenv-helper/helper.sock").is_socket()
         subprocess.run(["launchctl", "print", "system/com.flyenv.helper"], stdout=subprocess.DEVNULL, check=True)
         assert settings(True, False) and hosts.read_bytes() == initial
+        private([name, alias])
         for domain in (name, alias):
             check_route(domain)
             eventually(lambda: "127.0.0.1" in lookup(domain))
@@ -140,6 +146,7 @@ def run(home, output):
         step(press("site-enable-ipv6") + 'await app.waitUntil(()=>app.enabled("id:site-enable-hosts"))\n')
         eventually(lambda: settings(True, True, False))
         mapped([name, alias], False)
+        private([name, alias], False)
         assert not dig(alias, "AAAA", True)
         report("both enabled and IPv6 switched off")
         step(menu + press("site-edit-" + identity) + field("site-name", renamed) + field("site-alias", new_alias)
@@ -150,6 +157,7 @@ def run(home, output):
         for domain in (name, alias):
             assert not (routes / domain).exists() and not dig(domain, "A")
         mapped([renamed, new_alias], False)
+        private([renamed, new_alias], False)
         report("automatic replacement of both names, no stale answers")
         step(press("site-open-hosts") + wait("hosts-save") + press("hosts-plannedEntries") + shot("entries")
              + press("hosts-currentFile") + wait("hosts-content"))
@@ -175,6 +183,7 @@ def run(home, output):
         report("manual restore, clear and sync")
         step(confirm + press("sidebar-exit"), expect_exit=True)
     eventually(absent)
+    private([renamed, new_alias], False)
     assert settings(True, True, False)
     report("shutdown released routes and block, persisted settings")
     with window() as step:
@@ -191,6 +200,7 @@ def run(home, output):
              + press("site-dns-close") + confirm + menu + press("site-remove-" + identity)
              + 'await app.waitUntil(()=>!app.count("id:site-menu-' + identity + '"))\n')
         eventually(absent)
+        private([])
         assert settings(True, True, False)
         step(press("site-dns") + wait("site-dns-state") + shot("empty") + press("site-dns-enable")
              + 'await app.waitUntil(()=>app.enabled("id:site-dns-close"))\n' + press("site-dns-close")

@@ -141,6 +141,22 @@ expect(app.value("id:site-name")).toBe("draft.test")
     print(f"PASS {locale} stale save, localized single modal message, manual/automatic dismissal, template retry")
 
 
+def copy_mappings(step, store, initial, locale, shot):
+    mappings = store.parents[1] / "app.hosts.txt"
+    before = mappings.stat()
+    assert mappings.read_bytes() == "\n".join(
+        f"{ip}     {domain}" for domain in ("second.test", "alias.test", "renamed.test")
+        for ip in ("127.0.0.1", "::1")).encode()
+    step(press("site-more") + press("site-copy-mappings") + wait("notice-success")
+         + shot("mappings-copied") + 'expect(app.count("id:notice-success")).toBe(1)\n'
+         + 'expect(app.count("id:notice-error")).toBe(0)\n' + press("notice-close"))
+    assert subprocess.check_output(["/usr/bin/pbpaste"]) == (
+        b"127.0.0.1     second.test\n127.0.0.1     renamed.test alias.test")
+    assert mappings.stat().st_ino == before.st_ino
+    assert mappings.stat().st_mtime_ns == before.st_mtime_ns and store.read_bytes() == initial
+    print(f"PASS {locale} copy-only grouped IPv4 text, distinct dual-stack file, no registry or preview rewrite")
+
+
 def link_copy(step, store, initial, locale, shot):
     # Original Link.vue groups names by HTTP then HTTPS, Nginx then Apache.
     urls = [f"{protocol}://{name}:{port}/" for protocol, ports in
@@ -217,7 +233,7 @@ expect(app.texts().includes("DNS")).toBe(true)
 
 
 def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery=False,
-        check_messages=False, copy_links=False, check_states=False):
+        check_messages=False, copy_links=False, check_states=False, check_mappings=False):
     home = base / "app"
     env = prepare(home, base)
     project = base / "shared"
@@ -258,6 +274,8 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
             return states(step, store, initial, locale, shot)
         if copy_links:
             return link_copy(step, store, initial, locale, shot)
+        if check_mappings:
+            return copy_mappings(step, store, initial, locale, shot)
         if check_messages:
             return messages(step, store, initial, locale, shot)
         if recovery:
@@ -338,6 +356,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--states", action="store_true", help="Check empty rows, filtering, hosts and IPv6 layout")
     mode.add_argument("--copy-links", action="store_true", help="Copy two test URLs to the macOS clipboard and verify them")
+    mode.add_argument("--copy-mappings", action="store_true", help="Copy and verify the test sites on the macOS clipboard")
     mode.add_argument("--messages", action="store_true", help="Check stale saves and bad templates")
     mode.add_argument("--recovery", action="store_true", help="Exercise malformed data and retry")
     mode.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
@@ -348,4 +367,4 @@ if __name__ == "__main__":
         run(Path(temp).resolve(), args.screenshots_dir.resolve(),
             *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside,
             drawer_width=args.drawer_width, recovery=args.recovery, check_messages=args.messages, copy_links=args.copy_links,
-            check_states=args.states)
+            check_states=args.states, check_mappings=args.copy_mappings)

@@ -16,7 +16,7 @@ pub use store::vhost::Engine as VhostEngine;
 mod system_hosts;
 mod writer;
 pub use nginx::{VirtualHosts, render_nginx};
-pub use split_dns::site_network_configured;
+pub use split_dns::site_startup_required;
 #[cfg(unix)]
 pub use store::SiteLogOwner;
 #[cfg(target_os = "macos")]

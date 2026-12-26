@@ -29,6 +29,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
     home = base / "app"
     env = prepare(home, base)
     private = home / "hosts/host.json"
+    mappings = home / "app.hosts.txt"
+    def preview(*names):
+        assert mappings.read_bytes() == "\n".join(
+            f"{ip}     {name}" for name in names for ip in ("127.0.0.1", "::1")).encode()
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
         steps(nav + 'await app.waitFor("id:site-table-empty")\n'
               + 'expect(app.count("id:site-open-hosts")).toBe(1)\n'
@@ -47,6 +51,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
               + click("site-save") + 'await app.waitUntil(()=>app.count("id:site-save")===0)\n')
         before = private.read_bytes()
         row, = json.loads(before)
+        preview("api.demo.invalid", "demo.test")
         assert row["name"] == "demo.test" and row["port"]["nginx"] == 18083 and row["mark"] == "Probe comment"
         steps('await app.wait(800)\n' + shot("-list"))
         steps('await app.hover("label:http://demo.test:18083")\nawait app.wait(2200)\n'
@@ -71,6 +76,15 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
               + click("site-dns-close") + click("site-dns") + 'await app.waitFor("id:site-dns-enable")\n'
               + click("site-dns-close"))
         assert private.read_bytes() == before
+        identity = str(row["id"])
+        menu = click("site-menu-" + identity)
+        confirm = 'app.onDialog(()=>"Confirm")\n'
+        steps(menu + click("site-edit-" + identity)
+              + 'await app.clear("id:site-alias")\nawait app.paste("id:site-alias",{text:"new.demo.invalid"})\n'
+              + confirm + click("site-save") + 'await app.waitUntil(()=>!app.count("id:site-save"))\n')
+        preview("demo.test", "new.demo.invalid")
+        steps(confirm + menu + click("site-remove-" + identity) + 'await app.waitFor("id:site-table-empty")\n')
+        preview()
         rows = [row, {"type": "tomcat", "name": "one.test", "id": 11},
                 {"type": "tomcat", "name": "two.test", "id": 12}]
         private.write_text(json.dumps(rows))
@@ -81,4 +95,5 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
               + 'expect(app.count("id:site-save")).toBe(0)\n'
               + click("sidebar-exit"), expect_exit=True)
         assert private.read_bytes() == locked
-    print("PASS native split DNS domains, localhost exclusion, disabled settings, refresh, reopen and shared site limit")
+        preview()
+    print("PASS native split DNS, private mappings after add/edit/remove and exit, disabled settings and shared site limit")

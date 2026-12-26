@@ -98,3 +98,9 @@ Host/Link.vue:1–20 与 index.scss:2604–2619，dark.scss:304。菜单和标�
 ## H08 链接访问补充前审
 
 独立 reviewer 再核 c39c72df Host/Link.vue:41–82、Tomcat/ListTable.vue:232–246、301 和 793c0b0c Page.tsx:189–211。5c6f89ed 的对照图下方仍有重复的主域 Nginx 和 Apache 访问入口，且逐行打开会绕过起点 Apache 小于 1024 的保护。采纳将原访问能力并入同行 Open。保持重复同端口行，按引擎区分保护，复制不受影响。原版不按 SSL 开关过滤预留的 HTTPS，不另加失败条件。Caddy 和 FrankenPHP 属于独立绑定，保留点击时复核。两项目共用弹窗视觉，按站点身份取最新登记。Tomcat 主 URL 仍用站点域名及 TLS，链接菜单仍取 127.0.0.1 与 projectPort。缺项目端口时原版和起点都会显示 undefined，导致该菜单地址不可用。不能擅改为另一个端口，另记建议。
+
+## H01/H07 私有映射文件补充前审
+
+独立 reviewer 从 c39c72df App.vue:139、util/Host.ts:13–43、Host/Index.vue:163–207,314、HostsSettingsController、TomcatSiteSaveOperation、Host/Task.ts:65,207、MCPTools.ts:418–478,747 和 fork/module/Host/index.ts:395–437,552–606 复核。采纳启动读登记成功、站点变更和应用写入/IPv6 设置时自动维护应用目录 app.hosts.txt。开启时先写私有文件，关闭且需清理时等系统清理成功再写，失败只记日志。Fn.ts:233 按登记顺序、站内排序、全表去重，排除本地保留名，每名 IPv4 后可选 IPv6，五空格、LF、无尾换行。复制按站点一行，仅 IPv4，保留别名原序、重复和 localhost。定位只选文件；排序、手工写系统文件、退出不重建预览。
+
+793c0b0c 仅有系统映射，a96d7404 仅定位才写，网络双关启动还会漏写。补齐已有登记的启动同步，保留新数据根惰性、legacyReview 排除、路径检查、相同字节免写、登记只读和版本冲突保护。复用同一登记快照和有效 IPv6 选项，不经 manual_ipv6 重入状态锁。校验损坏登记、重定向、无 Helper 和清理失败。不改变原版 Helper 安装授权和仅安装接口，未绑定时不新增系统写入。

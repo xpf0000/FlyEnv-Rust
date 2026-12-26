@@ -119,10 +119,21 @@ mod tests {
             )
             .unwrap();
         }
+        let sources = || {
+            std::iter::once(root.join("hosts/host.json"))
+                .chain((11..=13).map(|n| managed.join(format!("{n}.conf"))))
+                .map(|path| std::fs::read(path).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let original = sources();
         let app = crate::AppContext::open(root.into()).unwrap();
         assert!(app.export_site_backup(&root.join("other.json")).is_err());
+        assert!(!root.join("other.json").exists());
         assert_eq!(app.export_site_backup(&output).unwrap(), 2);
         assert!(!dir.path().join("same.test.nginx.conf").exists());
+        assert!(!dir.path().join("Same.test.nginx.conf").exists());
+        assert_eq!(sources(), original);
+        let exported = std::fs::read(&output).unwrap();
         let other = dir.path().join("other.test.nginx.conf");
         assert_eq!(
             std::fs::read_to_string(&other).unwrap(),
@@ -130,6 +141,7 @@ mod tests {
         );
         std::fs::write(&other, "index preserved.htm;").unwrap();
         assert_eq!(app.export_site_backup(&output).unwrap(), 3);
+        assert_eq!(std::fs::read(&output).unwrap(), exported);
         assert_eq!(
             std::fs::read_to_string(&other).unwrap(),
             "index preserved.htm;"
@@ -157,6 +169,9 @@ mod tests {
             );
             assert_eq!(text["file"]["text"], format!("index page-{n}.html;"));
         }
+        assert_eq!(sources(), original);
+        assert_eq!(std::fs::read(&output).unwrap(), exported);
+        assert_eq!(std::fs::read(other).unwrap(), b"index preserved.htm;");
     }
 
     #[test]

@@ -108,8 +108,14 @@ impl Sites {
 
     #[cfg(any(target_os = "macos", test))]
     pub(crate) fn mappings_file(&self) -> Result<PathBuf> {
-        // This is FlyEnv's private app.hosts.txt, never the system file.
-        let text = self.hosts_entries()?;
+        let root = self.application_root();
+        files::checked_private_file(&root.join("app.hosts.txt"), root)
+    }
+
+    // The original _initHost keeps this file even with system writes off.
+    // Keep the registration order here, independent of the Helper's DNS set.
+    pub(crate) fn save_mappings(&self, rows: &[Value], ipv6: bool) -> Result<()> {
+        let text = crate::system_hosts::entries_for_families(rows, ipv6)?;
         let root = self.application_root();
         let path = root.join("app.hosts.txt");
         if path.try_exists()? {
@@ -125,7 +131,7 @@ impl Sites {
             file.persist_noclobber(&path)
                 .map_err(|e| Error::new("conflict", e.error))?;
         }
-        files::checked_private_file(&path, root)
+        Ok(())
     }
 }
 
@@ -183,6 +189,8 @@ mod tests {
             sites.copy_mappings().unwrap(),
             "127.0.0.1     a.test alt.a.test second.a.test\n127.0.0.1     tomcat.test\n127.0.0.1     b.test\n127.0.0.1     c.test"
         );
+        assert!(sites.mappings_file().is_err());
+        sites.dns.refresh(&sites).unwrap();
         let entries = sites.mappings_file().unwrap();
         let text = std::fs::read_to_string(&entries).unwrap();
         assert!(text.contains("alt.a.test") && !text.contains("quarantine.test"));
@@ -202,6 +210,10 @@ mod tests {
         assert!(pinned.items[0].is_top && pinned.items[0].id == "b2");
         assert!(position("b2", &start.revision, false, 0).is_err());
         let after = position("b2", &pinned.revision, false, 1).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(sites.mappings_file().unwrap()).unwrap(),
+            text
+        );
         assert_eq!(after.items[0].id, "101");
         assert_eq!(after.items[1].id, "c3");
         let saved: Value = serde_json::from_str(&sites.export_sites(&|| None).unwrap()).unwrap();
@@ -213,6 +225,7 @@ mod tests {
         {
             std::fs::remove_file(&entries).unwrap();
             std::os::unix::fs::symlink(&path, &entries).unwrap();
+            sites.dns.refresh(&sites).unwrap();
             assert!(sites.mappings_file().is_err());
             assert_eq!(sites.list().unwrap().revision, after.revision);
         }

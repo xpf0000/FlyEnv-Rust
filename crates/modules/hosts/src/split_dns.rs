@@ -459,14 +459,26 @@ impl Controller {
         persist: bool,
     ) -> Result<()> {
         let root = sites.application_root();
-        let names = sites.dns_names()?;
+        let rows = sites.registration_rows()?;
+        let names = crate::store::registration_names(&rows);
         let old = state.options(root)?;
         let mut warning = None;
         let clear = clear || (!options.write_hosts && state.cleanup == Some(true));
+        // Share one snapshot, including on a DNS cache hit. This operation is
+        // private and best-effort. Never re-enter the network lock for IPv6.
+        let save_mappings = || {
+            if let Err(err) = sites.save_mappings(&rows, options.ipv6) {
+                eprintln!("Could not update app.hosts.txt ({})", err.code);
+            }
+        };
+        if !clear {
+            save_mappings();
+        }
         if options.enabled || options.write_hosts || old.enabled || clear || state.cleanup.is_some()
         {
             let pid = authorized(root)?;
             if !persist
+                && !clear
                 && state
                     .last
                     .as_ref()
@@ -486,6 +498,9 @@ impl Controller {
                 state.hosts_receipt.as_deref(),
             )?;
             if result.hosts_applied && (options.write_hosts || clear) {
+                if clear {
+                    save_mappings();
+                }
                 state.hosts_receipt =
                     (!result.hosts_receipt.is_empty()).then(|| result.hosts_receipt.clone());
                 state.cleanup = Some(options.write_hosts);
@@ -549,13 +564,43 @@ impl Controller {
     }
 }
 
-pub fn site_network_configured(root: &Path) -> bool {
-    read(root).is_ok_and(|o| o.enabled || o.write_hosts)
+pub fn site_startup_required(root: &Path) -> bool {
+    root.join("hosts/host.json").is_file() || read(root).is_ok_and(|o| o.enabled || o.write_hosts)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn private_preview_precedes_publication_but_follows_successful_removal() {
+        use std::fs;
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let path = home.path().join("app.hosts.txt");
+        let registry = home.path().join("hosts/host.json");
+        fs::write(registry, r#"[{"id":1,"name":"one.test"}]"#).unwrap();
+        fs::write(&path, "previous").unwrap();
+        let mut state = State::default();
+        let mut options = Options::default();
+        // This temporary directory is never enrolled in the system Helper.
+        let apply = |state: &mut State, options, clear| {
+            sites.dns.apply(&sites, state, options, clear, false)
+        };
+        assert!(apply(&mut state, options, true).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "previous");
+        options.write_hosts = true;
+        assert!(apply(&mut state, options, false).is_err());
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "127.0.0.1     one.test\n::1     one.test"
+        );
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        let err = apply(&mut state, options, false).unwrap_err();
+        assert_eq!(err.code, "siteNetwork");
+        assert!(path.is_dir());
+    }
 
     #[test]
     fn a_partial_receipt_capable_helper_is_required_only_for_sites() {

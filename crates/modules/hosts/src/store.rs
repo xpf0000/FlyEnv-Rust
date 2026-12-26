@@ -657,10 +657,13 @@ impl Sites {
         Ok(output.join("\n"))
     }
 
-    pub(super) fn dns_names(&self) -> Result<BTreeSet<String>> {
+    pub(super) fn registration_rows(&self) -> Result<Vec<Value>> {
         let _guard = lock(&self.edit)?;
-        let doc = self.read_for_preview()?;
-        Ok(registration_names(&doc.rows))
+        Ok(self.read_for_preview()?.rows)
+    }
+
+    pub(super) fn dns_names(&self) -> Result<BTreeSet<String>> {
+        Ok(registration_names(&self.registration_rows()?))
     }
 
     /// Include read-only project rows when deciding whether this was the first site.
@@ -1018,7 +1021,7 @@ mod lease_tests {
     }
 }
 
-fn registration_names(rows: &[Value]) -> BTreeSet<String> {
+pub(super) fn registration_names(rows: &[Value]) -> BTreeSet<String> {
     rows.iter()
         .filter(|row| row["legacyReview"] != true)
         .flat_map(|row| {

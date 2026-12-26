@@ -77,7 +77,7 @@ impl AppContext {
             env.prewarm();
         }
         #[cfg(target_os = "macos")]
-        if flyenv_hosts::site_network_configured(&app.root) {
+        if flyenv_hosts::site_startup_required(&app.root) {
             let _ = app.modules.get("hosts");
         }
         #[cfg(target_os="macos")]
