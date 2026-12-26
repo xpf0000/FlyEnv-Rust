@@ -12,6 +12,11 @@ export interface SiteAuthority {
   fingerprint: string
 }
 export type SiteCertificateTrust = "missing" | "trusted" | "untrusted" | "unsupported"
+export type SiteKeychainStatus = "present" | "absent" | "other"
+export interface SiteCertificateStatus {
+  trust: SiteCertificateTrust | null
+  keychain: SiteKeychainStatus | null
+}
 export interface SiteBinding {
   engine: SiteEngine
   protocol: SiteProtocol
@@ -259,6 +264,7 @@ export interface Operations {
   applyLegacySites: { args: LegacySiteToken; result: SiteList }
   siteCertificateAuthority: { args: NoArgs; result: SiteAuthority | null }
   siteCertificateTrust: { args: NoArgs; result: SiteCertificateTrust }
+  siteCertificateStatus: { args: NoArgs; result: SiteCertificateStatus }
   siteBindings: { args: NoArgs; result: SiteBinding[] }
   siteUrl: { args: SiteBinding; result: string | null }
   sites: { args: NoArgs; result: SiteList }

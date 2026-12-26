@@ -334,7 +334,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         lookup={lookup} close={close} save={save} change={change}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
         openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
-        siteCertificateTrust={() => client.specific("siteCertificateTrust", {})} />
+        siteCertificateStatus={() => client.specific("siteCertificateStatus", {})} />
     </If>
     const engines = siteEngines(engine => server.installed(engine) ?? (platform.os === "macos" ? undefined : false))
     const hasWebSites = () => !!snapshot()?.items.some(item => !item.legacyReview)
@@ -358,7 +358,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         siteBindings={() => client.specific("siteBindings", {})}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
         openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
-        siteCertificateTrust={() => client.specific("siteCertificateTrust", {})}
+        siteCertificateStatus={() => client.specific("siteCertificateStatus", {})}
         siteUrl={binding => client.specific("siteUrl", binding)}
         versions={versions()} versionError={versionError()} lookup={lookup}
         quick={(revision, id, site) => workflow(() => client.specific("saveSite", {revision, id, site}))}

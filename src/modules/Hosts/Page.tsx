@@ -4,12 +4,12 @@ import templates from "../../../contracts/php-templates.json"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { fail } from "../../core/Notification"
-import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, confirm, Tip } from "../../components/UI"
+import { button, Glyph, Action, ChoiceField, Empty, font, IconButton, confirm, Tip } from "../../components/UI"
 import { t } from "../../lang"
 import { SiteCells, siteRows, type SiteActions } from "./SiteRows"
 import { siteText as text } from "./lang"
 import { SiteHeader, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
-import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol } from "./Wire"
+import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateStatus, SiteEngine, SiteProtocol } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
@@ -70,7 +70,7 @@ interface PageProps {
   siteUrl(binding: SiteBinding): Promise<string | null>
   openTemplates?(target?: RewriteTarget): void
   copyCertificateAuthority(): void
-  siteCertificateTrust(): Promise<SiteCertificateTrust>
+  siteCertificateStatus(): Promise<SiteCertificateStatus>
   refresh(): void
 }
 
@@ -245,29 +245,49 @@ export function Page(p: PageProps) {
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change}
-        openTemplates={p.openTemplates} copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateTrust={p.siteCertificateTrust} />
+        openTemplates={p.openTemplates} copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateStatus={p.siteCertificateStatus} />
     </If>
   </View>
 }
 
 const group = "rounded-lg bg-form-panel p-5"
-const heading = "text-[15px] font-semibold text-foreground"
-const line = "h-[42px] min-w-0 text-base text-foreground placeholder:text-muted-foreground dark:placeholder:text-form-line "
+const heading = "text-[15px] font-semibold text-foreground dark:text-form-line"
+const line = "h-[42px] min-w-0 text-base placeholder:text-muted-foreground dark:placeholder:text-form-line "
+const control = "rounded border-form-border bg-site-control"
+const controlButton = control + " h-8 border items-center justify-center hover:bg-accent active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+const proxyControl = control + " border px-[11px] focus:border-primary"
 const normal = "border-b border-form-line hover:border-b-2 focus:border-b-2 focus:border-success"
 const rewriteOptions = Object.entries(templates).flatMap(([title, template]) =>
   "rewrite" in template && template.rewrite ? [{ title, value: template.rewrite }] : [])
 
 function SiteLine(p: { id: string; value: string; placeholder: string; label?: string; disabled: boolean
-  invalid?: boolean; change(value: string): void }) {
-  return <Input testID={p.id} accessibilityLabel={p.label ?? p.placeholder} value={p.value}
-    autoCapitalize="none" autoCorrect={false} readonly={p.disabled} placeholder={p.placeholder}
-    class={line + (p.invalid ? "border-b-2 border-form-error" : normal)} onChange={({value}) => p.change(value)} />
+  invalid?: boolean; kind?: "path" | "port" | "proxy"; change(value: string): void }) {
+  // AppKit's native text layer can lag behind a scrolled row. Keep the idle
+  // value in the row, with the actual Input in charge of focus, edits and AX.
+  const focused = signal(false)
+  const proxy = p.kind === "proxy"
+  const preview = () => !!p.kind && !focused() && !!p.value
+  const border = () => proxy ? proxyControl : p.invalid ? "border-b-2 border-form-error" : normal
+  const input = proxy ? "h-8 min-w-0 text-sm placeholder:text-muted-foreground " : line
+  const color = proxy ? "text-foreground" : "text-foreground dark:text-white"
+  return <View class={proxy ? "min-w-0 flex-1" : "min-w-0"}>
+    <Input testID={p.id} accessibilityLabel={p.label ?? p.placeholder} value={p.value}
+      autoCapitalize="none" autoCorrect={false} readonly={p.disabled} placeholder={p.placeholder}
+      onFocus={() => focused.set(true)} onBlur={() => focused.set(false)}
+      class={input + border() + " " + (preview() ? "text-transparent" : color)} onChange={({value}) => p.change(value)} />
+    <If when={preview()}>
+      <View importantForAccessibility="no-hide-descendants"
+        class={"pointer-events-none absolute inset-0 justify-center" + (proxy ? " px-3" : "")}>
+        <Text class={proxy ? font : "text-base text-foreground dark:text-white"} style={{numberOfLines:1,textOverflow:"ellipsis"}}>{p.value}</Text>
+      </View>
+    </If>
+  </View>
 }
 
 function Setting(p: {id: string; label: string; checked: boolean; disabled: boolean; hint?: string; change(): void}) {
   return <View class="h-8 flex-row items-center justify-between">
     <View class="min-w-0 flex-1 flex-row items-center gap-[5px] mr-5">
-      <Text class={p.id === "site-park" ? "shrink text-base text-foreground" : heading}>{p.label}</Text>
+      <Text class={p.id === "site-park" ? "shrink text-base text-foreground dark:text-form-line" : heading}>{p.label}</Text>
       <If when={!!p.hint}><View tooltip={<Tip text={p.hint!} fileTool />}><Glyph name="Question" size={12} /></View></If>
     </View>
     <Switch testID={p.id} accessibilityLabel={p.label} checked={p.checked} onChange={p.change}
@@ -279,18 +299,10 @@ function Setting(p: {id: string; label: string; checked: boolean; disabled: bool
 
 function SitePath(p: { id: string; placeholder: string; value: string; disabled: boolean; invalid?: boolean
   change(value: string): void; choose(): void }) {
-  const focused = signal(false)
   return <View class="flex-row items-end">
     <View class="min-w-0 flex-1">
-      <Input testID={"site-"+p.id} accessibilityLabel={p.placeholder} placeholder={p.placeholder} readonly={p.disabled}
-        value={p.value} onChange={({value}) => p.change(value)} autoCorrect={false} autoCapitalize="none"
-        onFocus={() => focused.set(true)} onBlur={() => focused.set(false)}
-        class={line+(p.invalid ? "border-b-2 border-form-error" : normal)+(!focused() && p.value ? " opacity-0" : "")} />
-      <If when={!focused() && !!p.value}>
-        <View class={"pointer-events-none absolute inset-0 justify-center "+normal}>
-          <Text class="text-base text-foreground" style={{numberOfLines:1,textOverflow:"ellipsis"}}>{p.value}</Text>
-        </View>
-      </If>
+      <SiteLine kind="path" id={"site-"+p.id} placeholder={p.placeholder} disabled={p.disabled}
+        invalid={p.invalid} value={p.value} change={p.change} />
     </View>
     <Button class={button + " size-[18px] ml-[30px]"} testID={"site-choose-"+p.id}
       accessibilityLabel={text(p.id === "root" ? "choose" : "chooseFile")} disabled={p.disabled} onPress={p.choose}>
@@ -304,13 +316,13 @@ function RewriteOpen(p: {name: string; disabled: boolean; open: NonNullable<Page
   const editors = ["VSCode","PhpStorm","WebStorm","Sublime Text"] as const
   return <View class="flex-row h-6">
     <Button testID="site-rewrite-reveal" disabled={p.disabled} onPress={() => p.open({name:p.name})}
-      class="w-[55px] items-center justify-center rounded-l border border-form-border bg-card hover:bg-accent">
+      class="px-3 items-center justify-center rounded-l border border-form-border bg-site-control hover:bg-accent">
       <Text class="text-xs text-foreground">{text("open")}</Text>
     </Button>
     <Popover placement="bottom" align="end" offset={6} open={menu()} onOpenChange={e => menu.set(e.open)}
       popupClass="rounded bg-popover py-1 border border-border shadow-md"
       trigger={<Button testID="site-rewrite-editors" disabled={p.disabled} accessibilityLabel={text("open")}
-        class="w-[31px] h-6 items-center justify-center rounded-r border-y border-r border-form-border bg-card hover:bg-accent">
+        class="w-[30px] h-6 items-center justify-center rounded-r border-y border-r border-form-border bg-site-control hover:bg-accent">
         <View class="size-[7px] -mt-1 rotate-45 border-b border-r border-foreground" />
       </Button>}>
       <Each of={editors.slice()} key={editor => editor}>
@@ -323,7 +335,7 @@ function RewriteOpen(p: {name: string; disabled: boolean; open: NonNullable<Page
   </View>
 }
 
-export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "openTemplates" | "copyCertificateAuthority" | "siteCertificateTrust"> & { state: Draft }) {
+export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "openTemplates" | "copyCertificateAuthority" | "siteCertificateStatus"> & { state: Draft }) {
   const site = () => p.state.site
   const httpPort = () => p.state.httpPort
   const httpsPort = () => p.state.httpsPort
@@ -331,7 +343,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
     ? p.state.frankenphpHttpsPort : p.state.caddyHttpsPort
   const choosing = signal(false)
   const checkingTrust = signal(false)
-  const trust = signal<SiteCertificateTrust | undefined>(undefined)
+  const trust = signal<SiteCertificateStatus | undefined>(undefined)
   const message = signal("")
   const submitted = signal(false)
   const park = () => !!p.state.park
@@ -368,7 +380,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
     checkingTrust.set(true)
     trust.set(undefined)
     try {
-      const result = await p.siteCertificateTrust()
+      const result = await p.siteCertificateStatus()
       if (mounted) trust.set(result)
     } catch (error) {
       if (mounted) fail(error)
@@ -473,8 +485,8 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
   const portRow = (key: "httpPort"|"httpsPort"|"caddyPort"|"apachePort"|"frankenphpPort"|
     "caddyHttpsPort"|"apacheHttpsPort"|"frankenphpHttpsPort", id: string, label: string, tls: boolean) =>
     <View class="mb-5 flex-row items-end gap-10">
-      <Text class="w-[100px] text-base text-foreground">{label}</Text>
-      <View class="min-w-0 flex-1"><SiteLine id={"site-"+id+(tls ? "https" : "http")+"-port"}
+      <Text class="w-[100px] text-base text-foreground dark:text-form-line">{label}</Text>
+      <View class="min-w-0 flex-1"><SiteLine kind="port" id={"site-"+id+(tls ? "https" : "http")+"-port"}
         label={label + (tls ? " HTTPS" : " HTTP")} placeholder={tls ? "Default: 443" : "Default: 80"}
         value={(key === "frankenphpPort" ? inheritedFrankenPort() : key === "frankenphpHttpsPort" ? frankenphpHttpsInput() : p.state[key])
           || (p.state.id && !touched.has(key) && key !== "httpPort" && key !== "httpsPort" ? "0" : "")}
@@ -512,7 +524,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
           <Text class="text-base text-black dark:text-foreground">{title()}</Text>
         </Button>
         <Button testID="site-save" onPress={save} disabled={p.busy}
-          class={button+" h-8 flex-row gap-1 border border-form-border bg-card px-[15px]"}>
+          class={controlButton+" flex-row gap-1 px-[15px]"}>
           <If when={p.busy}><SiteSpinner size={14} /></If>
           <Text class="text-sm font-medium text-foreground">{t("save")}</Text>
         </Button>
@@ -523,7 +535,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
             <SiteLine id="site-name" value={site().name} placeholder={text("formPlaceholderName")} disabled={p.busy}
               invalid={invalid() === "name"} change={value => { invalid.set(""); changeName(value) }} />
             <Input testID="site-alias" multiline accessibilityLabel={text("aliases")} placeholder={text("formPlaceholderAlias")}
-              class={"mt-10 h-[120px] rounded-lg border border-form-line p-[10px] text-base leading-[26px] text-foreground hover:border-2 focus:border-2 focus:border-success "+hint}
+              class={"mt-10 h-[120px] rounded-lg border border-form-line p-[10px] text-base leading-[26px] text-foreground dark:text-white hover:border-2 focus:border-2 focus:border-success "+hint}
               autoCapitalize="none" autoCorrect={false} readonly={p.busy} value={site().alias} onChange={({value}) => change({alias:value})} />
             <View class="mt-[15px] mb-[10px]">
               <SiteLine id="site-mark" placeholder={text("mark")} value={site().details?.mark ?? ""} disabled={p.busy}
@@ -538,7 +550,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
           </View>
           <View class={label}><Text class={heading}>{text("formPhpVersion")}</Text></View>
           <View class={group}>
-            <ChoiceField dropdown fill id="site-runtime" label={text("runtime")}
+            <ChoiceField dropdown fill triggerClass={control} id="site-runtime" label={text("runtime")}
               value={site().phpBin ?? (legacy() ? inheritedRuntime() : p.state.runtimeTouched ? "static" : "")} placeholder={text("formSelectPhpVersion")}
               items={choices()} disabled={p.busy} onChange={selectRuntime} />
             <If when={!!legacy()}>
@@ -572,9 +584,16 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
                       disabled={p.busy || checkingTrust()} onPress={() => void checkTrust()} />
                   </If>
                 </View>
-                <If when={!!trust()}><Text testID="site-trust-result" class="text-sm text-muted-foreground" accessibilityLiveRegion="polite">
-                  {text("trust." + trust())}
-                </Text></If>
+                <If when={!!trust()}>
+                  <Text testID="site-trust-result" class={trust()?.trust ? "text-sm text-muted-foreground" : "text-sm text-destructive"} accessibilityLiveRegion="polite">
+                    {text("trust." + (trust()?.trust ?? "failed"))}
+                  </Text>
+                  <If when={trust()?.trust !== "missing"}>
+                    <Text testID="site-keychain-result" class={trust()?.keychain ? "text-sm text-muted-foreground" : "text-sm text-destructive"} accessibilityLiveRegion="polite">
+                      {text("keychain." + (trust()?.keychain ?? "failed"))}
+                    </Text>
+                  </If>
+                </If>
               </View>}>
                 <View class="mt-5"><SitePath id="certificate" invalid={requiresPair() && !site().cert} placeholder="cert" value={site().cert} disabled={p.busy || choosing()}
                   change={cert => change({cert})} choose={() => void choose("cert")} /></View>
@@ -603,12 +622,16 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
           </View>
           <View class={group}>
             <View class="flex-row items-center gap-3">
-              <View class="min-w-0 flex-1"><ChoiceField dropdown fill id="site-template" label={text("formCommonTemplates")}
+              <View class="min-w-0 flex-1"><ChoiceField dropdown fill triggerClass={control} id="site-template" label={text("formCommonTemplates")}
                 value={rewriteOptions.find(option => option.value === site().nginxRewrite)?.title ?? ""} placeholder={text("formCommonTemplates")}
                 items={rewriteOptions.map(({title}) => ({title,value:title}))} disabled={p.busy}
                 onChange={title => change({nginxRewrite:rewriteOptions.find(option => option.title === title)?.value})} /></View>
               <If when={platform.os === "macos" && !!p.openTemplates}>
-                <IconButton id="site-templates-directory" fileTool name="folder" label={text("formCommonTemplates")} disabled={p.busy} onPress={() => p.openTemplates?.()} />
+                <Button testID="site-templates-directory" accessibilityLabel={text("formCommonTemplates")} disabled={p.busy}
+                  tooltip={<Tip text={text("formCommonTemplates")} fileTool />} onPress={() => p.openTemplates?.()}
+                  class={controlButton+" w-[46px]"}>
+                  <Glyph name="folder" size={14} />
+                </Button>
               </If>
             </View>
             <Scroll class="h-[200px] mt-5 rounded-lg border border-form-line bg-transparent">
@@ -617,19 +640,19 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
           </View>
           <If when={supportsCaddy}>
             <View class={label}><Text class={heading}>{text("formReverseProxy")}</Text>
-              <IconButton id="site-proxy-add" name="Plus" label={text("addProxy")} disabled={p.busy || proxies().length >= 64}
+              <IconButton id="site-proxy-add" name="Plus" toolWidth={20} size={14} label={text("addProxy")} disabled={p.busy || proxies().length >= 64}
                 onPress={() => change({reverseProxy:[{path:"/",url:"http://127.0.0.1:3000"},...proxies()]})} />
             </View>
             <View class={group+" gap-3"}>
-              <If when={!proxies().length}><Text class="self-center text-base text-foreground">{text("formNone")}</Text></If>
+              <If when={!proxies().length}><Text class="self-center text-base text-foreground dark:text-form-line">{text("formNone")}</Text></If>
               <Each of={proxies().map((_,index) => index)} key={index => index}>
                 {index => <View class="flex-row items-center gap-2">
-                  <IconButton name="Delete" id={"site-proxy-remove-"+index()} label={t("remove")} disabled={p.busy}
+                  <IconButton name="Delete" toolWidth={20} size={14} id={"site-proxy-remove-"+index()} label={t("remove")} disabled={p.busy}
                     onPress={() => change({reverseProxy:proxies().filter((_,i) => i !== index())})} />
-                  <View class="h-8 w-28 ml-2"><Field id={"site-proxy-path-"+index()} placeholder={text("proxyPath")}
-                    value={proxies()[index()]?.path ?? ""} disabled={p.busy} onChange={path => updateProxy(index(),{path})} /></View>
-                  <Field id={"site-proxy-url-"+index()} placeholder={text("proxyUrl")}
-                    value={proxies()[index()]?.url ?? ""} disabled={p.busy} onChange={url => updateProxy(index(),{url})} />
+                  <View class="h-8 w-20 ml-2"><SiteLine kind="proxy" id={"site-proxy-path-"+index()} placeholder={text("proxyPath")}
+                    value={proxies()[index()]?.path ?? ""} disabled={p.busy} change={path => updateProxy(index(),{path})} /></View>
+                  <SiteLine kind="proxy" id={"site-proxy-url-"+index()} placeholder={text("proxyUrl")}
+                    value={proxies()[index()]?.url ?? ""} disabled={p.busy} change={url => updateProxy(index(),{url})} />
                 </View>}
               </Each>
             </View>

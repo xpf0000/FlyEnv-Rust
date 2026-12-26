@@ -148,7 +148,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let authority = call("siteCertificateAuthority", &json!({}));
     let trust = call("siteCertificateTrust", &json!({}));
     assert!(authority.is_null());
-    json!({
+    let samples = json!({
         "siteCertificateAuthority":{"args":{},"result":authority},
         "siteCertificateTrust":{"args":{},"result":trust},
         "siteBindings":{"args":{},"result":bindings},
@@ -177,5 +177,14 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "revealSystemHosts":{"args":{},"result":true},
         "saveSite":{"args":args,"result":saved},
         "removeSite":{"args":remove,"result":removed}
-    })
+    });
+    #[cfg(target_os = "macos")]
+    let samples = {
+        let mut samples = samples;
+        let inspection = call("siteCertificateStatus", &json!({}));
+        assert_eq!(inspection, json!({"trust":"missing","keychain":null}));
+        samples["siteCertificateStatus"] = json!({"args":{},"result":inspection});
+        samples
+    };
+    samples
 }

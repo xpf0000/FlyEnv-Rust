@@ -1148,6 +1148,11 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         call(&app, "hosts.ext.siteCertificateTrust", json!({})),
         "missing"
     );
+    #[cfg(target_os = "macos")]
+    assert_eq!(
+        call(&app, "hosts.ext.siteCertificateStatus", json!({})),
+        json!({"trust":"missing","keychain":null})
+    );
     let initial = call(&app, "hosts.ext.sites", json!({}));
     let save = |rev: &Value, id: Option<&Value>, alias: &str| {
         json!({
@@ -1179,12 +1184,29 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
             call(&app, "hosts.ext.siteCertificateTrust", json!({})),
             "untrusted"
         );
+        let check = call(&app, "hosts.ext.siteCertificateStatus", json!({}));
+        assert_eq!(check["trust"], "untrusted");
+        assert!(
+            matches!(check["keychain"].as_str(), Some("absent" | "other")),
+            "{check}"
+        );
+        assert!(
+            app.request(
+                "hosts.ext.siteCertificateStatus",
+                r#"{"path":"/tmp/not-a-keychain"}"#
+            )
+            .is_err()
+        );
         let fake = root.join("other-public-file");
         fs::write(&fake, b"unrelated fixture").unwrap();
         let assigned = ca.with_extension("saved");
         fs::rename(&ca, &assigned).unwrap();
         std::os::unix::fs::symlink(&fake, &ca).unwrap();
         assert!(app.request("hosts.ext.siteCertificateTrust", "{}").is_err());
+        assert!(
+            app.request("hosts.ext.siteCertificateStatus", "{}")
+                .is_err()
+        );
         assert_eq!(fs::read(&fake).unwrap(), b"unrelated fixture");
         fs::remove_file(&ca).unwrap();
         fs::rename(&assigned, &ca).unwrap();

@@ -2,13 +2,14 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows, main, aside} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main, aside, drawer} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
   const edited = rows.find(row => row.name === "renamed.test")
   assert.equal(before.find(row => row.name === "first.test").id, edited.id)
   assert.equal(rows.length, 2)
   assert.equal(rows[0].root, rows[1].root)
   assert.ok(edited.useSSL && edited.port.apache && edited.port.apache_ssl)
-  w.setContentSize(1200, 800)
+  const options = drawer ? {lang:drawer.lang, theme:drawer.theme, aside:"1", ...(drawer.width < 960 ? {narrow:"1"} : {})} : {}
+  w.setContentSize(drawer?.width ?? 1200, 800)
   const capture = async name => {
     await wait(350)
     fs.writeFileSync(path.join(root, "original-apache-host-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
@@ -24,9 +25,9 @@ module.exports = async ({ root, w, js, until, wait }) => {
     }
     return
   }
-  await w.loadFile(path.join(root, "capture-build", "index.html"))
+  await w.loadFile(path.join(root, "capture-build", "index.html"), { query: options })
   await until("document.querySelectorAll('.el-table__row').length === 2")
-  for (const row of rows) assert.ok((await js("document.body.innerText")).includes(row.name))
+  for (const row of (drawer ? before : rows)) assert.ok((await js("document.body.innerText")).includes(row.name))
   await capture("sites")
   if (main) {
     const load = async query => {
@@ -55,10 +56,10 @@ module.exports = async ({ root, w, js, until, wait }) => {
     console.log("Real Host components rendered at 1200 and 800 with folded and expanded sidebar geometry")
     return
   }
-  await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { edit: "add" } })
+  await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { ...options, edit: "add" } })
   await until("document.querySelector('.host-edit input')")
   await capture("add")
-  await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { edit: "1" } })
+  await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { ...options, edit: "1" } })
   await until("document.querySelector('.host-edit input')?.value === 'first.test'")
   assert.ok((await js("document.querySelector('.el-table__body-wrapper').innerText")).includes("first.test"))
   const fill = async (selector, value) => js(`(() => {
@@ -77,5 +78,11 @@ module.exports = async ({ root, w, js, until, wait }) => {
   await capture("ports")
   await js("document.querySelector('.host-edit .main-wapper').parentElement.parentElement.scrollTop=9999")
   await capture("rewrite")
+  if (drawer) {
+    await js("Array.from(document.querySelectorAll('.host-edit .plant-title')).at(-1).querySelector('button').click()")
+    await until("Array.from(document.querySelectorAll('.host-edit input')).some(i => i.value === 'http://127.0.0.1:3000')")
+    await js("document.querySelector('.host-edit .main-wapper').parentElement.parentElement.scrollTop=9999")
+    await capture("proxy")
+  }
   console.log("Two real registrations, common root, alias and distinct Apache HTTP/TLS values matched")
 }

@@ -16,7 +16,7 @@ function Probe() {
       change={patch => draft.update(row => ({ ...row, ...patch }))}
       save={row => receipt.set([row.name, row.httpPort, row.alias, row.details?.mark, row.frankenphpPort].join("|"))}
       close={() => {}} lookup={() => {}} copyCertificateAuthority={() => {}}
-      siteCertificateTrust={async () => "missing"} />
+      siteCertificateStatus={async () => ({trust: "untrusted", keychain: "other"})} />
   </View>
 }
 

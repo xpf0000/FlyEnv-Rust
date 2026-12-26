@@ -184,7 +184,7 @@ def main():
         else:
             features.pop("llama-cpp")
             hosts = features["hosts"]
-            for name in ("previewLegacySites", "cancelLegacySites", "applyLegacySites"):
+            for name in ("previewLegacySites", "cancelLegacySites", "applyLegacySites", "siteCertificateStatus"):
                 hosts["operations"].pop(name)
             for name in (
                 "LegacySiteSource",
@@ -192,6 +192,8 @@ def main():
                 "LegacySiteStatus",
                 "LegacySiteEntry",
                 "LegacySitesPreview",
+                "SiteKeychainStatus",
+                "SiteCertificateStatus",
             ):
                 hosts.pop(name)
             for name in tuple(common):

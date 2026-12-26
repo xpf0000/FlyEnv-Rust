@@ -22,7 +22,7 @@ const mode = new URLSearchParams(location.search).get("edit")
 const editing = mode === "1"
 // Recreate the surrounding Aside/Index.vue group with a single visible
 // project. Host/aside.vue and its SVG, label and active state are unmodified.
-const aside = () => h(ElAside, { width: sidebar, class: "aside expanded", style: {position: "absolute"} }, () =>
+const aside = () => h(ElAside, { width: sidebar, class: query.has("narrow") ? "aside fold" : "aside expanded", style: {position: "absolute"} }, () =>
   h("div", {class: "aside-inner"}, [
     h("ul", {class: "top-tool mt-3 pt-2"}, [h("li")]),
     h(ElScrollbar, {}, () => h("ul", {class: "menu top-menu"}, [

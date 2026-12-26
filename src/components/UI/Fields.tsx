@@ -111,6 +111,7 @@ export function Segments(p: {
 }
 export function ChoiceField(p: {
   placeholder?: string
+  triggerClass?: string
   success?: boolean
   disabled?: boolean
   fill?: boolean
@@ -145,9 +146,10 @@ export function ChoiceField(p: {
         <View
           class={
             (p.fill ? "w-full" : "w-48") +
-            " h-8 flex-row items-center justify-between rounded-md border border-input px-3 " +
-            (p.dropdown ? p.disabled ? "bg-dropdown-focus" : "bg-card" :
-              p.drawer && p.disabled ? "bg-form-nav opacity-50" : "bg-card hover:bg-accent")
+            " h-8 flex-row items-center justify-between border px-3 " +
+            (p.triggerClass ?? ("rounded-md border-input " +
+              (p.dropdown ? p.disabled ? "bg-dropdown-focus" : "bg-card" :
+                p.drawer && p.disabled ? "bg-form-nav opacity-50" : "bg-card hover:bg-accent")))
           }
         >
           <Text class={(p.dropdown && (p.disabled || expanded() || (!!p.placeholder && !p.value)) ? "text-sm text-disabled" : p.success ? "text-sm text-success" : font) + " min-w-0 shrink"}

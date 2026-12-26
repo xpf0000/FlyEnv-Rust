@@ -8,8 +8,48 @@ from native_window import live_window
 from site_window import nav, prepare, press, wait
 
 
+def drawers(step, width, locale, shot):
+    def fill(key, value):
+        return (wait(key) + f'await app.clear("id:{key}")\nawait app.paste("id:{key}",{{text:{json.dumps(value)}}})\n'
+                + f'expect(app.value("id:{key}")).toBe({json.dumps(value)})\n')
+    confirm, cancel = ("确定", "取消") if locale == "zh-CN" else ("Confirm", "Cancel")
+    def align(key, y, name):
+        # Native wheel events are asynchronous. Stop at the reference
+        # control instead of dragging beyond the end into elastic scrolling.
+        step(f'const y=()=>app.layout("id:{key}").y\nconst target={y}\n'
+             + 'for(let i=0;i<3 && Math.abs(y()-target)>0.5;i++) {\n'
+             + '  await app.scroll("id:site-edit-scroll",Math.round(y()-target))\n  await app.wait(1700)\n}\n')
+        step('await app.wait(1150)\n' + shot(name)
+             + f'expect(Math.abs(app.layout("id:{key}").y-{y})<=0.5).toBe(true)\n')
+    step(f'await app.setViewport({width},800)\nawait app.wait(650)\n' + shot("before")
+         + press("site-add") + wait("site-edit-scroll") + 'await app.wait(650)\n'
+         + 'expect(app.layout("id:site-edit-scroll").width).toBe(500)\n' + shot("add"))
+    edit = press("site-menu-101") + press("site-edit-101") + wait("site-name")
+    discard = (f'app.onDialog(()=>"{confirm}")\n' + press("site-cancel")
+               + 'await app.waitUntil(()=>!app.count("id:site-name"))\nawait app.waitFor("text:first.test")\n')
+    step(press("site-cancel") + 'await app.waitUntil(()=>!app.count("id:site-name"))\n' + edit
+         + 'expect(app.value("id:site-name")).toBe("first.test")\n'
+         + fill("site-name", "renamed.test") + fill("site-alias", "alias.test")
+         + 'await app.keyboard.press("Tab")\n' + shot("edit") + press("site-extra-web") + press("site-extra-web"))
+    step('expect(app.value("id:site-apache-http-port")).toBe("64322")\n'
+         + 'expect(app.value("id:site-apache-https-port")).toBe("64323")\n')
+    align("site-apache-http-port", 55, "ports")
+    align("site-proxy-add", 635, "rewrite")
+    step('await app.hover("id:site-proxy-add")\nawait app.wait(550)\n'
+         + press("site-proxy-add") + wait("site-proxy-url-0")
+         + 'expect(app.value("id:site-proxy-path-0")).toBe("/")\n'
+         + 'expect(app.value("id:site-proxy-url-0")).toBe("http://127.0.0.1:3000")\n'
+         + 'await app.hover("id:site-cancel")\nawait app.wait(350)\n')
+    align("site-proxy-path-0", 696, "proxy")
+    step(fill("site-proxy-path-0", "/api") + fill("site-proxy-url-0", "http://127.0.0.1:3001")
+         + press("site-proxy-remove-0") + 'await app.wait(350)\n' + discard)
+    step(edit + fill("site-name", "http://") + press("site-save") + shot("invalid")
+         + f'app.onDialog(()=>"{cancel}")\n' + press("site-cancel") + 'await app.wait(450)\n'
+         + 'expect(app.value("id:site-name")).toBe("http://")\n'
+         + discard)
 
-def run(base, output, locale, theme, *, aside=False):
+
+def run(base, output, locale, theme, *, aside=False, drawer_width=None):
     home = base / "app"
     env = prepare(home, base)
     project = base / "shared"
@@ -24,9 +64,15 @@ def run(base, output, locale, theme, *, aside=False):
                     port=dict(nginx=port, nginx_ssl=64321 if tls else 443, apache=64322, apache_ssl=64323 if tls else 0,
                               caddy=0, caddy_ssl=0, frankenphp=0, tomcat=8080, tomcat_ssl=8443))
     rows = [site("102", "second.test", 64320), site("101", "renamed.test", 64319, True)]
-    store.write_text(json.dumps(rows))
+    if drawer_width:
+        rows[1]["port"].update(frankenphp_ssl=64325, frankenphp=64324)
+    before = [rows[0], dict(rows[1], name="first.test", alias="")]
+    store.write_text(json.dumps(before if drawer_width else rows))
     initial = store.read_bytes()
-    (output / "rows.json").write_text(json.dumps(dict(main=True, engines=[], before=[rows[0], dict(rows[1], name="first.test", alias="")], saved=rows)))
+    fixture = dict(main=not drawer_width, engines=[], before=before, saved=rows, aside=aside)
+    if drawer_width:
+        fixture["drawer"] = dict(width=drawer_width, lang=locale.split("-")[0], theme=theme)
+    (output / "rows.json").write_text(json.dumps(fixture))
     def shot(name):
         path = output / (locale + "-" + name + ".png")
         return f'await app.wait(400)\nawait app.screenshot({json.dumps(str(path))})\n'
@@ -34,6 +80,11 @@ def run(base, output, locale, theme, *, aside=False):
     frozen = ("rebuilt App.tsx", "Rust code changed")
     with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as step:
         step(nav)
+        if drawer_width:
+            drawers(step, drawer_width, locale, shot)
+            assert initial == store.read_bytes() and not (home / "site-network.json").exists()
+            print(f"PASS {locale} {theme} {drawer_width} add and edit, TLS, proxy, invalid domain, keep draft and discard")
+            return
         if aside:
             step(wait("site-menu-101") + wait("site-enable-hosts")
                  + 'const cell = app.layout("id:nav-hosts")\n'
@@ -102,9 +153,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--zh-dark", action="store_true")
-    parser.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
+    mode.add_argument("--drawer-width", type=int, choices=[800, 1200, 1440], help="Check Site editors at this width")
     args = parser.parse_args()
     args.screenshots_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-site-main-") as temp:
         run(Path(temp).resolve(), args.screenshots_dir.resolve(),
-            *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside)
+            *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside,
+            drawer_width=args.drawer_width)

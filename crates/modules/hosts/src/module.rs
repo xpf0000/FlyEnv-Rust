@@ -275,6 +275,10 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("siteCertificateTrust", |_: Empty| {
                 self.sites.site_certificate_trust()
             }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("siteCertificateStatus", |_: Empty| {
+                self.sites.site_certificate_status()
+            }),
             ModuleOperation::new("siteBindings", |_: Empty| self.active_bindings()),
             ModuleOperation::new("siteUrl", |expected: SiteBinding| {
                 Ok(self

@@ -102,40 +102,7 @@ fn public_authority(owner: &ManagedDirectory) -> Result<Option<(SiteAuthority, V
 }
 
 #[cfg(target_os = "macos")]
-pub(super) fn system_trust(owner: &ManagedDirectory) -> Result<crate::store::SiteCertificateTrust> {
-    use crate::store::SiteCertificateTrust;
-    use std::io::Write;
-
-    let Some((_, der)) = public_authority(owner)? else {
-        return Ok(SiteCertificateTrust::Missing);
-    };
-    let mut snapshot = tempfile::NamedTempFile::new()?;
-    snapshot.write_all(&der)?;
-    let mut command = Command::new("/usr/bin/security");
-    command
-        .env_clear()
-        .env("PATH", "/usr/bin:/bin")
-        .env("LC_ALL", "C")
-        .args(["verify-cert", "-L", "-l", "-p", "ssl", "-c"])
-        .arg(snapshot.path());
-    let result = isolated_output(&mut command, Duration::from_secs(8), check_active)?;
-    if result.status.success() {
-        return Ok(SiteCertificateTrust::Trusted);
-    }
-    if result.status.code() == Some(1)
-        && [&result.stdout, &result.stderr].into_iter().any(|output| {
-            output
-                .split(|byte| *byte == b'\n')
-                .any(|line| line == b"Cert Verify Result: CSSMERR_TP_NOT_TRUSTED")
-        })
-    {
-        return Ok(SiteCertificateTrust::Untrusted);
-    }
-    Err(Error::new(
-        "certificateTrust",
-        "macOS could not evaluate the FlyEnv certificate trust",
-    ))
-}
+pub(crate) mod macos;
 
 fn initialize(owner: &ManagedDirectory) -> Result<SiteAuthority> {
     if let Some(authority) = authority(owner)? {

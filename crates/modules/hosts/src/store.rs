@@ -749,10 +749,16 @@ impl Sites {
         #[cfg(target_os = "macos")]
         {
             let _guard = lock(&self.edit)?;
-            crate::certificates::system_trust(&self.directory)
+            crate::certificates::macos::system_trust(&self.directory)
         }
         #[cfg(not(target_os = "macos"))]
         Ok(SiteCertificateTrust::Unsupported)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn site_certificate_status(&self) -> Result<crate::certificates::macos::Status> {
+        let _guard = lock(&self.edit)?;
+        crate::certificates::macos::inspect(&self.directory)
     }
 
     pub fn save(&self, revision: &str, key: Option<&str>, draft: SiteDraft) -> Result<SiteList> {

@@ -168,7 +168,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         assert request("second.test", second) == "proof from private site directory"
         before_edit = records()
         check_trust = (('await app.scroll("id:site-auto-tls", 170)\n' + click("site-check-trust")
-                        + text("macOS does not trust this root certificate.") + screenshot("host-trust.png"))
+                        + text("macOS does not trust this root certificate.")
+                        + 'await app.waitUntil(()=>app.texts().some(s=>s==="The System keychain does not contain this certificate." || '
+                          's==="The System keychain contains a different certificate with the same name."))\n'
+                        + 'await app.scroll("id:site-edit-scroll",130)\nawait app.wait(900)\n'
+                        + screenshot("host-trust.png"))
                        if args.generate_certificate else "")
         steps(click("site-menu-" + first_id) + click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
               + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'
@@ -178,8 +182,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
               + (('await app.scroll("id:site-edit-scroll", 799)\nawait app.wait(550)\n'
                   + screenshot("apache-host-ports.png") + 'await app.scroll("id:site-edit-scroll", 1200)\nawait app.wait(550)\n'
                   + screenshot("apache-host-rewrite.png") + 'await app.scroll("id:site-edit-scroll", -5000)\nawait app.wait(550)\n')
-                 if httpd and args.screenshots_dir else "") + check_trust
-              + click("site-save") + registered("renamed.test"))
+                 if httpd and args.screenshots_dir else ""))
+        if check_trust:
+            steps(check_trust)
+        steps(click("site-save") + registered("renamed.test"))
         assert request("alias.test", secure, crt) == "proof from private site directory"
         if httpd:
             assert request("alias.test", apache_tls, crt) == "proof from private site directory"
