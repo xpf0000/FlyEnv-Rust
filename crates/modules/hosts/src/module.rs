@@ -50,6 +50,8 @@ struct Save {
     revision: String,
     id: Option<String>,
     site: SiteDraft,
+    #[serde(default)]
+    park: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -132,10 +134,20 @@ impl HostModule {
         id: Option<&str>,
         draft: SiteDraft,
     ) -> Result<SiteList> {
+        self.save_registration(revision, id, draft, false)
+    }
+
+    fn save_registration(
+        &self,
+        revision: &str,
+        id: Option<&str>,
+        draft: SiteDraft,
+        park: bool,
+    ) -> Result<SiteList> {
         let _edit = lock(&self.mutation)?;
-        let saved = self
-            .sites
-            .save_with_entitlement(revision, id, draft, || (self.entitled)())?;
+        let saved =
+            self.sites
+                .save_with_entitlement(revision, id, draft, || (self.entitled)(), park)?;
         Ok(self.apply(saved))
     }
 
@@ -223,6 +235,10 @@ impl SoftwareModule for HostModule {
             #[cfg(target_os = "macos")]
             ModuleOperation::new("siteQr", |args| crate::links::qr(&self.sites, args)),
             #[cfg(target_os = "macos")]
+            ModuleOperation::new("openSiteTemplates", |target| {
+                crate::links::open_templates(&self.sites, target)
+            }),
+            #[cfg(target_os = "macos")]
             ModuleOperation::new("revealSite", |args| crate::links::reveal(&self.sites, args)),
             ModuleOperation::new("siteDnsStatus", |_: Empty| {
                 let _edit = lock(&self.mutation)?;
@@ -251,7 +267,7 @@ impl SoftwareModule for HostModule {
             }),
             ModuleOperation::new("sites", |_: Empty| self.sites.list_with_cleanup_status()),
             ModuleOperation::new("saveSite", |args: Save| {
-                self.save_site(&args.revision, args.id.as_deref(), args.site)
+                self.save_registration(&args.revision, args.id.as_deref(), args.site, args.park)
             }),
             ModuleOperation::new("removeSite", |args: Remove| {
                 let _edit = lock(&self.mutation)?;

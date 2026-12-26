@@ -104,6 +104,7 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "cancelSystemHosts":{"args":invalid_ticket,"result":cancelled},
         "systemHostsPreview":{"args":{},"result":preview},
         "siteQr":{"args":qr,"result":image},
+        "openSiteTemplates":{"args":{},"result":true},
         "revealSite":{"args":target,"result":true},
         "siteDnsStatus":{"args":{},"result":dns},
         "installSiteHelper":{"args":probe,"result":helper},

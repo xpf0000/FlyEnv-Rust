@@ -1,15 +1,16 @@
 import { cleanup, computed, effect, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Button, Input, Popover, Sheet, Tooltip } from "nsh/base"
+import { Button, Input, Popover, Sheet, Switch, Tooltip } from "nsh/base"
+import templates from "../../../contracts/php-templates.json"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { fail } from "../../core/Notification"
-import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, panel, Toggle } from "../../components/UI"
+import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, panel, confirm, Tip } from "../../components/UI"
 import { t } from "../../lang"
 import { SiteCells, SiteLinks, siteRows, type SiteActions } from "./SiteRows"
 import { siteText as text } from "./lang"
 import { hasActiveLicense } from "../../store/License"
 import { LegacySiteImport, type LegacySiteActions } from "./LegacySiteImport"
-import type { Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol } from "./Wire"
+import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
@@ -21,6 +22,7 @@ const webPort = (site: SiteDraft, engine: SiteEngine, protocol: SiteProtocol) =>
 }
 
 export interface Draft {
+  park?: boolean
   runtimeTouched?: boolean
   id?: string
   site: SiteDraft
@@ -55,13 +57,14 @@ interface PageProps {
   quick(revision: string, id: string, site: SiteDraft): Promise<boolean>
   edit(site?: Site): void
   close(): void
-  save(site: SiteDraft): void
+  save(site: SiteDraft, park?: boolean): void
   remove(site: Site): void
   apply(): void
   change(patch: Partial<Draft>): void
   openLicense?: () => void
   siteBindings(): Promise<SiteBinding[]>
   siteUrl(binding: SiteBinding): Promise<string | null>
+  openTemplates?(target?: RewriteTarget): void
   copyCertificateAuthority(): void
   siteCertificateTrust(): Promise<SiteCertificateTrust>
   refresh(): void
@@ -284,19 +287,85 @@ export function Page(p: PageProps) {
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change}
-        copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateTrust={p.siteCertificateTrust} />
+        openTemplates={p.openTemplates} copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateTrust={p.siteCertificateTrust} />
     </If>
   </View>
 }
 
-function SiteField(p: {id: string; title: string; value: string; disabled: boolean; change(value: string): void}) {
-  return <View class="gap-1">
-    <Text class={font}>{p.title}</Text>
-    <Field id={p.id} value={p.value} placeholder={p.title} disabled={p.disabled} onChange={p.change} />
+const group = "rounded-lg bg-form-panel p-5"
+const heading = "text-[15px] font-semibold text-foreground"
+const line = "h-[42px] min-w-0 text-base text-foreground placeholder:text-muted-foreground dark:placeholder:text-form-line "
+const normal = "border-b border-form-line hover:border-b-2 focus:border-b-2 focus:border-success"
+const rewriteOptions = Object.entries(templates).flatMap(([title, template]) =>
+  "rewrite" in template && template.rewrite ? [{ title, value: template.rewrite }] : [])
+
+function SiteLine(p: { id: string; value: string; placeholder: string; label?: string; disabled: boolean
+  invalid?: boolean; change(value: string): void }) {
+  return <Input testID={p.id} accessibilityLabel={p.label ?? p.placeholder} value={p.value}
+    autoCapitalize="none" autoCorrect={false} readonly={p.disabled} placeholder={p.placeholder}
+    class={line + (p.invalid ? "border-b-2 border-form-error" : normal)} onChange={({value}) => p.change(value)} />
+}
+
+function Setting(p: {id: string; label: string; checked: boolean; disabled: boolean; hint?: string; change(): void}) {
+  return <View class="h-8 flex-row items-center justify-between">
+    <View class="min-w-0 flex-1 flex-row items-center gap-[5px] mr-5">
+      <Text class={p.id === "site-park" ? "shrink text-base text-foreground" : heading}>{p.label}</Text>
+      <If when={!!p.hint}><View tooltip={<Tip text={p.hint!} fileTool />}><Glyph name="Question" size={12} /></View></If>
+    </View>
+    <Switch testID={p.id} accessibilityLabel={p.label} checked={p.checked} onChange={p.change}
+      disabled={p.disabled} class="justify-center disabled:opacity-50"
+      trackClass="h-5 w-10 p-0.5 rounded-full bg-form-switch-off checked:bg-primary transition-colors"
+      thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5" />
   </View>
 }
 
-export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "copyCertificateAuthority" | "siteCertificateTrust"> & { state: Draft }) {
+function SitePath(p: { id: string; placeholder: string; value: string; disabled: boolean; invalid?: boolean
+  change(value: string): void; choose(): void }) {
+  const focused = signal(false)
+  return <View class="flex-row items-end">
+    <View class="min-w-0 flex-1">
+      <Input testID={"site-"+p.id} accessibilityLabel={p.placeholder} placeholder={p.placeholder} readonly={p.disabled}
+        value={p.value} onChange={({value}) => p.change(value)} autoCorrect={false} autoCapitalize="none"
+        onFocus={() => focused.set(true)} onBlur={() => focused.set(false)}
+        class={line+(p.invalid ? "border-b-2 border-form-error" : normal)+(!focused() && p.value ? " opacity-0" : "")} />
+      <If when={!focused() && !!p.value}>
+        <View class={"pointer-events-none absolute inset-0 justify-center "+normal}>
+          <Text class="text-base text-foreground" style={{numberOfLines:1,textOverflow:"ellipsis"}}>{p.value}</Text>
+        </View>
+      </If>
+    </View>
+    <Button class={button + " size-[18px] ml-[30px]"} testID={"site-choose-"+p.id}
+      accessibilityLabel={text(p.id === "root" ? "choose" : "chooseFile")} disabled={p.disabled} onPress={p.choose}>
+      <Glyph name="folder" size={18} success />
+    </Button>
+  </View>
+}
+
+function RewriteOpen(p: {name: string; disabled: boolean; open: NonNullable<PageProps["openTemplates"]>}) {
+  const menu = signal(false)
+  const editors = ["VSCode","PhpStorm","WebStorm","Sublime Text"] as const
+  return <View class="flex-row h-6">
+    <Button testID="site-rewrite-reveal" disabled={p.disabled} onPress={() => p.open({name:p.name})}
+      class="w-[55px] items-center justify-center rounded-l border border-form-border bg-card hover:bg-accent">
+      <Text class="text-xs text-foreground">{text("open")}</Text>
+    </Button>
+    <Popover placement="bottom" align="end" offset={6} open={menu()} onOpenChange={e => menu.set(e.open)}
+      popupClass="rounded bg-popover py-1 border border-border shadow-md"
+      trigger={<Button testID="site-rewrite-editors" disabled={p.disabled} accessibilityLabel={text("open")}
+        class="w-[31px] h-6 items-center justify-center rounded-r border-y border-r border-form-border bg-card hover:bg-accent">
+        <View class="size-[7px] -mt-1 rotate-45 border-b border-r border-foreground" />
+      </Button>}>
+      <Each of={editors.slice()} key={editor => editor}>
+        {editor => <Button class="h-8 px-4 justify-center hover:bg-accent"
+          onPress={() => { menu.set(false); p.open({name:p.name,editor:editor()}) }}>
+          <Text class={font}>{editor()}</Text>
+        </Button>}
+      </Each>
+    </Popover>
+  </View>
+}
+
+export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "openTemplates" | "copyCertificateAuthority" | "siteCertificateTrust"> & { state: Draft }) {
   const site = () => p.state.site
   const httpPort = () => p.state.httpPort
   const httpsPort = () => p.state.httpsPort
@@ -306,10 +375,28 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
   const checkingTrust = signal(false)
   const trust = signal<SiteCertificateTrust | undefined>(undefined)
   const message = signal("")
-  const additional = signal(
-    (p.state.site.caddyPort ?? 0) >= 1024 || frankenphpPort(p.state.site) >= 1024
-    || !!p.state.site.reverseProxy?.length,
-  )
+  const submitted = signal(false)
+  const park = () => !!p.state.park
+  const invalid = signal("")
+  const distinct = !!p.state.id && (
+    [p.state.apachePort,p.state.caddyPort,p.state.frankenphpPort].some(v => Number(v) !== Number(httpPort())) ||
+    [p.state.apacheHttpsPort,p.state.caddyHttpsPort,p.state.frankenphpHttpsPort].some(v => Number(v) !== Number(httpsPort())))
+  const advanced = signal(distinct)
+  const touched = new Set<string>()
+  const extraHttp = ["apachePort","caddyPort","frankenphpPort"] as const
+  const extraTls = ["apacheHttpsPort","caddyHttpsPort","frankenphpHttpsPort"] as const
+  const linked = new Set([...extraHttp,...extraTls].filter(key => !distinct && Number(p.state[key]) > 0))
+  const primary = (tls: boolean, value: string): Partial<Draft> => {
+    const patch: Partial<Draft> = tls ? {httpsPort:value} : {httpPort:value}
+    // Preserve inactive engines in the private Rust registry. Enabled ports
+    // follow the primary until an explicit advanced edit, as in Host #700.
+    for (const key of tls ? extraTls : extraHttp) {
+      if (linked.has(key) && !touched.has(key)) patch[key] = value
+    }
+    if (patch.frankenphpPort !== undefined && site().frankenphpPort !== undefined) patch.frankenphpTouched = true
+    if (patch.frankenphpHttpsPort !== undefined && site().frankenphpHttpsPort !== undefined) patch.frankenphpHttpsTouched = true
+    return patch
+  }
   const inheritedFrankenPort = () => p.state.id && site().frankenphpPort == null && !p.state.frankenphpTouched
     ? p.state.caddyPort : p.state.frankenphpPort
   const proxies = () => site().reverseProxy ?? []
@@ -337,7 +424,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
     // Host/Edit.vue #700: changing a pasted port drives the primary HTTP port.
     // A later explicit port edit must survive save.
     const port = siteUrl(name.trim())?.port
-    p.change({site: {...site(), name}, ...(port ? {httpPort: port} : {})})
+    p.change({site: {...site(), name}, ...(port ? primary(false,port) : {})})
   }
   const choose = async (field: "root" | "cert" | "key") => {
     if (choosing() || p.busy) return
@@ -352,9 +439,12 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
     }
   }
   const save = () => {
+    submitted.set(true)
+    invalid.set("")
     message.set("")
     const host = siteUrl(site().name.trim())
     if (!host?.hostname) {
+      invalid.set("name")
       message.set(text("invalidHost"))
       return
     }
@@ -363,20 +453,24 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
       || (supportsCaddy && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0))
     const emptyNginxTls = !httpsPort() || httpsPort() === "0"
     if (!parse(httpPort()) || (site().useSsl && !parse(httpsPort()) && !(emptyNginxTls && otherTls))) {
+      invalid.set(!parse(httpPort()) ? "httpPort" : "httpsPort")
       message.set(text("ports"))
       return
     }
-    for (const [value,old] of [[p.state.apachePort,site().apachePort],[p.state.apacheHttpsPort,site().apacheHttpsPort]] as const) {
+    for (const key of ["apachePort","apacheHttpsPort"] as const) {
+      const value = p.state[key], old = site()[key]
       if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== old))) {
+        invalid.set(key)
         message.set(text("apachePorts"))
         return
       }
     }
-    for (const [value, stored] of [
-      [p.state.caddyPort, site().caddyPort], [inheritedFrankenPort(), frankenphpPort(site())],
-      [p.state.caddyHttpsPort, site().caddyHttpsPort], [frankenphpHttpsInput(), frankenphpHttpsPort(site())],
+    for (const [key, value, stored] of [
+      ["caddyPort", p.state.caddyPort, site().caddyPort], ["frankenphpPort", inheritedFrankenPort(), frankenphpPort(site())],
+      ["caddyHttpsPort", p.state.caddyHttpsPort, site().caddyHttpsPort], ["frankenphpHttpsPort", frankenphpHttpsInput(), frankenphpHttpsPort(site())],
     ] as const) {
       if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== stored))) {
+        invalid.set(key)
         message.set(text("servicePorts"))
         return
       }
@@ -393,9 +487,10 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
       ...(site().details?.mark !== undefined ? {details:{...site().details, mark:site().details!.mark!.trim()}} : {}),
       ...(supportsApache ? {apachePort: Number(p.state.apachePort), apacheHttpsPort: Number(p.state.apacheHttpsPort)} : {}),
       httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 0,
-    })
+    },park())
   }
-  const title = () => text(p.state.id ? "edit" : "add")
+  const requiresPair = () => submitted() && (Number(httpsPort()) > 0 || Number(p.state.apacheHttpsPort) > 0 || !!site().cert || !!site().key)
+  const title = () => text(p.state.id ? "formEdit" : "formAdd")
   const legacy = () => !site().phpBin && (site().phpVersion ?? 0) > 0 ? site().phpVersion : undefined
   const inheritedRuntime = () => "legacy:" + legacy()
   const legacyMatches = () => p.versions.filter(row =>
@@ -413,129 +508,175 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
   const choices = () => [
     ...(legacy() ? [{value: inheritedRuntime(), title: legacyLabel()}] : []),
     { value: "static", title: text("static") },
-    ...p.versions.map(item => ({value: item.bin, title: item.version + " · " + item.bin})),
+    ...p.versions.map(item => ({value: item.bin, title: item.version.split(".").slice(0,2).join(".")})),
     ...(site().phpBin && !p.versions.some(item => item.bin === site().phpBin)
       ? [{value: site().phpBin!, title: site().phpBin!}] : []),
   ]
-  return <Sheet open side="right" onOpenChange={event => { if (!event.open) p.close() }}
-    accessibilityLabel={title()} backdropClass="bg-overlay" popupClass="bg-card"
-    popupStyle={{ width: Math.min(500, windowSize().width - 20) }}>
+  const portRow = (key: "httpPort"|"httpsPort"|"caddyPort"|"apachePort"|"frankenphpPort"|
+    "caddyHttpsPort"|"apacheHttpsPort"|"frankenphpHttpsPort", id: string, label: string, tls: boolean) =>
+    <View class="mb-5 flex-row items-end gap-10">
+      <Text class="w-[100px] text-base text-foreground">{label}</Text>
+      <View class="min-w-0 flex-1"><SiteLine id={"site-"+id+(tls ? "https" : "http")+"-port"}
+        label={label + (tls ? " HTTPS" : " HTTP")} placeholder={tls ? "Default: 443" : "Default: 80"}
+        value={(key === "frankenphpPort" ? inheritedFrankenPort() : key === "frankenphpHttpsPort" ? frankenphpHttpsInput() : p.state[key])
+          || (p.state.id && !touched.has(key) && key !== "httpPort" && key !== "httpsPort" ? "0" : "")}
+        disabled={p.busy} invalid={invalid() === key} change={value => {
+          invalid.set("")
+          if (!advanced()) return p.change(primary(tls,value))
+          touched.add(key)
+          p.change({[key]:value,...(key === "frankenphpPort" ? {frankenphpTouched:true} :
+            key === "frankenphpHttpsPort" ? {frankenphpHttpsTouched:true} : {})})
+        }} /></View>
+    </View>
+  const ports = (tls: boolean) => <>
+    {portRow(tls ? "httpsPort" : "httpPort","",advanced() ? "Nginx" : text("formPort"),tls)}
+    <If when={advanced()}>
+      <If when={supportsCaddy}>{portRow(tls ? "caddyHttpsPort" : "caddyPort","caddy-","Caddy",tls)}</If>
+      <If when={supportsApache}>{portRow(tls ? "apacheHttpsPort" : "apachePort","apache-","Apache",tls)}</If>
+      <If when={supportsCaddy}>{portRow(tls ? "frankenphpHttpsPort" : "frankenphpPort","frankenphp-","FrankenPHP",tls)}</If>
+    </If>
+  </>
+  const togglePark = async () => {
+    if (park()) { p.change({park:false}); return }
+    if (await confirm(text("warning"),text("formParkConfirm")) && mounted) p.change({park:true})
+  }
+  const label = "h-[66.5px] px-[10px] flex-row items-center justify-between"
+  const hint = "placeholder:text-muted-foreground dark:placeholder:text-form-line"
+  return <Sheet open side="right" onOpenChange={event => {
+      if (!event.open && event.reason !== "backdropPress" && event.reason !== "pressOutside" && !p.busy) p.close()
+    }} accessibilityLabel={title()} backdropClass="bg-black/50" popupClass="bg-form-surface shadow-lg"
+    popupStyle={{width:Math.min(500,windowSize().width)}}>
     <View class="min-h-0 flex-1">
-      <View class="flex-row items-center gap-3 border-b border-border p-3">
-        <IconButton name="close" id="site-cancel" label={t("close")} disabled={p.busy} onPress={p.close} />
-        <Text class="flex-1 text-base font-semibold text-foreground">{title()}</Text>
-        <Action id="site-save" label={t("save")} disabled={p.busy} onPress={save} />
+      <View class="h-[55px] shrink-0 flex-row items-center justify-between bg-form-nav pl-3 pr-5">
+        <Button testID="site-cancel" accessibilityLabel={t("close")} disabled={p.busy} onPress={p.close}
+          class="flex-row items-center gap-3 py-[6px] active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring">
+          <View class="size-6 items-center justify-center"><Glyph name="close" size={15} /></View>
+          <Text class="text-base text-black dark:text-foreground">{title()}</Text>
+        </Button>
+        <Button testID="site-save" onPress={save} disabled={p.busy}
+          class={button+" h-8 flex-row gap-1 border border-form-border bg-card px-[15px]"}>
+          <If when={p.busy}><Glyph name="icon_refresh" spinning size={14} /></If>
+          <Text class="text-sm font-medium text-foreground">{t("save")}</Text>
+        </Button>
       </View>
-      <Scroll class="min-h-0 flex-1">
-        <View class="gap-3 p-4">
-          <SiteField id="site-name" title={text("name")} value={site().name} disabled={p.busy} change={changeName} />
-          <View class="gap-1">
-            <Text class={font}>{text("aliases")}</Text>
-            <Input testID="site-alias" multiline class="h-14 rounded border border-input px-2 py-1 text-sm text-foreground"
-              autoCorrect={false} readonly={p.busy} value={site().alias} onChange={({value}) => change({alias:value})} />
+      <Scroll testID="site-edit-scroll" class="min-h-0 flex-1">
+        <View class="p-3">
+          <View class={group}>
+            <SiteLine id="site-name" value={site().name} placeholder={text("formPlaceholderName")} disabled={p.busy}
+              invalid={invalid() === "name"} change={value => { invalid.set(""); changeName(value) }} />
+            <Input testID="site-alias" multiline accessibilityLabel={text("aliases")} placeholder={text("formPlaceholderAlias")}
+              class={"mt-10 h-[120px] rounded-lg border border-form-line p-[10px] text-base leading-[26px] text-foreground hover:border-2 focus:border-2 focus:border-success "+hint}
+              autoCapitalize="none" autoCorrect={false} readonly={p.busy} value={site().alias} onChange={({value}) => change({alias:value})} />
+            <View class="mt-[15px] mb-[10px]">
+              <SiteLine id="site-mark" placeholder={text("mark")} value={site().details?.mark ?? ""} disabled={p.busy}
+                change={mark => change({details:{...site().details, mark}})} />
+            </View>
+            <View class="my-5">
+              <SitePath id="root" invalid={submitted() && !site().root.trim()} placeholder={text("formPlaceholderRootPath")} value={site().root}
+                disabled={p.busy || choosing()} change={root => change({root})} choose={() => void choose("root")} />
+            </View>
+            <View class="mt-[15px]"><Setting id="site-park" label={text("formParkTitle")} hint={text("formParkTips")}
+              checked={park()} disabled={p.busy} change={() => void togglePark()} /></View>
           </View>
-          <SiteField id="site-mark" title={text("mark")} value={site().details?.mark ?? ""} disabled={p.busy}
-            change={mark => change({details:{...site().details, mark}})} />
-          <SiteField id="site-root" title={text("root")} value={site().root} disabled={p.busy} change={root => change({root})} />
-          <Action id="site-choose-root" label={text("choose")} disabled={p.busy || choosing()} onPress={() => void choose("root")} />
-          <SiteField id="site-http-port" title={text("httpPort")} value={httpPort()} disabled={p.busy} change={value => p.change({httpPort: value})} />
-          <If when={supportsApache}><SiteField id="site-apache-http-port" title={text("apacheHttp")} value={p.state.apachePort}
-            disabled={p.busy} change={value => p.change({apachePort: value})} /></If>
-          <If when={!!site().nginxRewrite}>
-            <View class="gap-2">
-              <View class="flex-row items-center justify-between">
-                <Text class={font}>Nginx Url Rewrite</Text>
-                <Action id="site-clear-rewrite" label={t("clear")} disabled={p.busy} onPress={() => change({nginxRewrite: ""})} />
-              </View>
-              <Text testID="site-rewrite" class="rounded border border-border bg-card p-3 font-mono text-sm text-foreground select-text">{site().nginxRewrite}</Text>
+          <View class={label}><Text class={heading}>{text("formPhpVersion")}</Text></View>
+          <View class={group}>
+            <ChoiceField dropdown fill id="site-runtime" label={text("runtime")}
+              value={site().phpBin ?? (legacy() ? inheritedRuntime() : p.state.runtimeTouched ? "static" : "")} placeholder={text("formSelectPhpVersion")}
+              items={choices()} disabled={p.busy} onChange={selectRuntime} />
+            <If when={!!legacy()}>
+              <Text testID="site-legacy-php" class="select-text text-sm text-muted-foreground">{legacyLabel()}</Text>
+            </If>
+            <If when={!!p.versionError}>
+              <Text class="select-text text-sm text-destructive">{p.versionError}</Text>
+              <Action id="site-runtime-retry" label={t("retry")} onPress={p.lookup} disabled={p.busy} />
+            </If>
+          </View>
+          <View class={label}>
+            <Text class={heading}>{text("formPort")}</Text>
+            <Button testID="site-extra-web" class={button+" px-1 h-7"} disabled={p.busy} onPress={() => advanced.set(!advanced())}>
+              <Text class={font}>{text(advanced() ? "formPortSimple" : "formPortAdvanced")}</Text>
+            </Button>
+          </View>
+          <View class={group}>{ports(false)}</View>
+          <View class={label}><Text class={heading}>{text("formHostSSL")}</Text></View>
+          <View class={group}>
+            <Setting id="site-tls" label="SSL" checked={site().useSsl} disabled={p.busy} change={() => change({useSsl: !site().useSsl})} />
+            <If when={site().useSsl}>
+              <If when={supportsCaddy}>
+                <View class="mt-3"><Setting id="site-auto-tls" label={text("formAutoSSL")} hint={text("formSslTips")} checked={!!site().autoSsl}
+                  disabled={p.busy} change={() => change({autoSsl: !site().autoSsl})} /></View>
+              </If>
+              <If when={!supportsCaddy || !site().autoSsl} else={<View class="mt-3 gap-2">
+                <View class="flex-row flex-wrap gap-2">
+                  <Action id="site-copy-local-authority" label={text("copyAuthority")} disabled={p.busy} onPress={p.copyCertificateAuthority} />
+                  <If when={platform.os === "macos"}>
+                    <Action id="site-check-trust" label={checkingTrust() ? t("loading") : text("checkTrust")}
+                      disabled={p.busy || checkingTrust()} onPress={() => void checkTrust()} />
+                  </If>
+                </View>
+                <If when={!!trust()}><Text testID="site-trust-result" class="text-sm text-muted-foreground" accessibilityLiveRegion="polite">
+                  {text("trust." + trust())}
+                </Text></If>
+              </View>}>
+                <View class="mt-5"><SitePath id="certificate" invalid={requiresPair() && !site().cert} placeholder="cert" value={site().cert} disabled={p.busy || choosing()}
+                  change={cert => change({cert})} choose={() => void choose("cert")} /></View>
+                <View class="my-5"><SitePath id="key" invalid={requiresPair() && !site().key} placeholder="cert key" value={site().key} disabled={p.busy || choosing()}
+                  change={key => change({key})} choose={() => void choose("key")} /></View>
+                <If when={supportsCaddy && !Number(httpsPort()) && !Number(p.state.apacheHttpsPort)
+                  && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0)}>
+                  <Text class="text-sm text-muted-foreground">{text("localTls")}</Text>
+                </If>
+              </If>
+              <View class="my-5 h-[23px] justify-center"><Text class={heading}>Port</Text></View>
+              {ports(true)}
+            </If>
+          </View>
+          <View class={label}>
+            <View class="flex-row items-center gap-[5px]"><Text class={heading}>Nginx Url Rewrite</Text>
+              <View tooltip={<Tip text={text("formNginxRewriteTips")} fileTool />}><Glyph name="Question" size={12} /></View>
             </View>
-          </If>
-          <If when={supportsCaddy}>
+            <View class="flex-row gap-2 items-center">
+              <If when={!!site().nginxRewrite}><Action id="site-clear-rewrite" label={t("clear")} disabled={p.busy}
+                onPress={() => change({nginxRewrite:""})} /></If>
+              <If when={platform.os === "macos" && !!p.openTemplates}>
+                <RewriteOpen name={site().name} open={p.openTemplates!} disabled={p.busy} />
+              </If>
+            </View>
+          </View>
+          <View class={group}>
             <View class="flex-row items-center gap-3">
-              <Toggle id="site-extra-web" label={text("extraWeb")} checked={additional()} disabled={p.busy}
-                onChange={() => additional.set(!additional())} />
-              <Text class={font}>{text("extraWeb")}</Text>
+              <View class="min-w-0 flex-1"><ChoiceField dropdown fill id="site-template" label={text("formCommonTemplates")}
+                value={rewriteOptions.find(option => option.value === site().nginxRewrite)?.title ?? ""} placeholder={text("formCommonTemplates")}
+                items={rewriteOptions.map(({title}) => ({title,value:title}))} disabled={p.busy}
+                onChange={title => change({nginxRewrite:rewriteOptions.find(option => option.title === title)?.value})} /></View>
+              <If when={platform.os === "macos" && !!p.openTemplates}>
+                <IconButton id="site-templates-directory" fileTool name="folder" label={text("formCommonTemplates")} disabled={p.busy} onPress={() => p.openTemplates?.()} />
+              </If>
             </View>
-            <If when={additional()}>
-              <SiteField id="site-caddy-http-port" title={text("caddyHttp")} value={p.state.caddyPort}
-                disabled={p.busy} change={value => p.change({caddyPort: value})} />
-              <SiteField id="site-frankenphp-http-port" title={text("frankenphpHttp")} value={inheritedFrankenPort()}
-                disabled={p.busy} change={value => p.change({frankenphpPort: value, frankenphpTouched: true})} />
-              <Each of={proxies().map((_, index) => index)} key={index => index}>
-                {index => <View class="gap-2 rounded border border-border p-3">
-                  <SiteField id={"site-proxy-path-" + index()} title={text("proxyPath")}
-                    value={proxies()[index()]?.path ?? ""} disabled={p.busy} change={path => updateProxy(index(), {path})} />
-                  <SiteField id={"site-proxy-url-" + index()} title={text("proxyUrl")}
-                    value={proxies()[index()]?.url ?? ""} disabled={p.busy} change={url => updateProxy(index(), {url})} />
-                  <Action id={"site-proxy-remove-" + index()} label={t("remove")} disabled={p.busy}
-                    onPress={() => change({reverseProxy: proxies().filter((_, i) => i !== index())})} />
+            <Scroll class="h-[200px] mt-5 rounded-lg border border-form-line bg-transparent">
+              <Text testID="site-rewrite" class="p-[10px] select-text text-sm font-mono text-foreground">{site().nginxRewrite ?? ""}</Text>
+            </Scroll>
+          </View>
+          <If when={supportsCaddy}>
+            <View class={label}><Text class={heading}>{text("formReverseProxy")}</Text>
+              <IconButton id="site-proxy-add" name="Plus" label={text("addProxy")} disabled={p.busy || proxies().length >= 64}
+                onPress={() => change({reverseProxy:[{path:"/",url:"http://127.0.0.1:3000"},...proxies()]})} />
+            </View>
+            <View class={group+" gap-3"}>
+              <If when={!proxies().length}><Text class="self-center text-base text-foreground">{text("formNone")}</Text></If>
+              <Each of={proxies().map((_,index) => index)} key={index => index}>
+                {index => <View class="flex-row items-center gap-2">
+                  <IconButton name="Delete" id={"site-proxy-remove-"+index()} label={t("remove")} disabled={p.busy}
+                    onPress={() => change({reverseProxy:proxies().filter((_,i) => i !== index())})} />
+                  <View class="h-8 w-28 ml-2"><Field id={"site-proxy-path-"+index()} placeholder={text("proxyPath")}
+                    value={proxies()[index()]?.path ?? ""} disabled={p.busy} onChange={path => updateProxy(index(),{path})} /></View>
+                  <Field id={"site-proxy-url-"+index()} placeholder={text("proxyUrl")}
+                    value={proxies()[index()]?.url ?? ""} disabled={p.busy} onChange={url => updateProxy(index(),{url})} />
                 </View>}
               </Each>
-              <Action id="site-proxy-add" label={text("addProxy")} disabled={p.busy || proxies().length >= 64}
-                onPress={() => change({reverseProxy: [{path: "/", url: "http://127.0.0.1:3000"}, ...proxies()]})} />
-            </If>
+            </View>
           </If>
-          <View class="flex-row items-center gap-3">
-            <Toggle id="site-tls" label={text("useSSL")} checked={site().useSsl} disabled={p.busy} onChange={() => change({useSsl: !site().useSsl})} />
-            <Text class={font}>{text("useSSL")}</Text>
-          </View>
-          <If when={site().useSsl}>
-            <If when={supportsCaddy}>
-              <View class="flex-row items-center gap-3">
-                <Toggle id="site-auto-tls" label={text("autoTls")} checked={!!site().autoSsl} disabled={p.busy}
-                  onChange={() => change({autoSsl: !site().autoSsl})} />
-                <Text class={font}>{text("autoTls")}</Text>
-              </View>
-            </If>
-            <If when={supportsApache}><SiteField id="site-apache-https-port" title={text("apacheHttps")} value={p.state.apacheHttpsPort}
-              disabled={p.busy} change={value => p.change({apacheHttpsPort: value})} /></If>
-            <SiteField id="site-https-port" title={text("httpsPort")} value={httpsPort()} disabled={p.busy} change={value => p.change({httpsPort: value})} />
-            <If when={supportsCaddy}>
-              <SiteField id="site-caddy-https-port" title={text("caddyHttps")} value={p.state.caddyHttpsPort}
-                disabled={p.busy} change={value => p.change({caddyHttpsPort: value})} />
-              <SiteField id="site-frankenphp-https-port" title={text("frankenphpHttps")} value={frankenphpHttpsInput()}
-                disabled={p.busy} change={value => p.change({frankenphpHttpsPort: value, frankenphpHttpsTouched: true})} />
-              <If when={!site().autoSsl && Number(httpsPort()) === 0 && Number(p.state.apacheHttpsPort) === 0
-                && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0)}>
-                <Text class="text-sm text-muted-foreground">{text("localTls")}</Text>
-              </If>
-            </If>
-            <If when={supportsCaddy && !!site().autoSsl} else={<View class="gap-3">
-              <View class="flex-row items-end gap-2">
-                <View class="flex-1 min-w-0"><SiteField id="site-certificate" title={text("cert")} value={site().cert} disabled={p.busy} change={cert => change({cert})} /></View>
-                <Action id="site-choose-certificate" label={text("chooseFile")} disabled={p.busy || choosing()}
-                  onPress={() => void choose("cert")} />
-              </View>
-              <View class="flex-row items-end gap-2">
-                <View class="flex-1 min-w-0"><SiteField id="site-key" title={text("key")} value={site().key} disabled={p.busy} change={key => change({key})} /></View>
-                <Action id="site-choose-key" label={text("chooseFile")} disabled={p.busy || choosing()}
-                  onPress={() => void choose("key")} />
-              </View>
-            </View>}>
-              <View class="flex-row flex-wrap gap-2">
-                <Action id="site-copy-local-authority" label={text("copyAuthority")} disabled={p.busy}
-                  onPress={p.copyCertificateAuthority} />
-                <If when={platform.os === "macos"}>
-                  <Action id="site-check-trust" label={checkingTrust() ? t("loading") : text("checkTrust")}
-                    disabled={p.busy || checkingTrust()} onPress={() => void checkTrust()} />
-                </If>
-              </View>
-              <If when={!!trust()}>
-                <Text testID="site-trust-result" class="text-sm text-muted-foreground" accessibilityLiveRegion="polite">
-                  {text("trust." + trust())}
-                </Text>
-              </If>
-            </If>
-          </If>
-          <ChoiceField fill id="site-runtime" label={text("runtime")} value={site().phpBin ?? (legacy() ? inheritedRuntime() : "static")}
-            items={choices()} disabled={p.busy} onChange={selectRuntime} />
-          <If when={!!legacy()}>
-            <Text testID="site-legacy-php" class="select-text text-sm text-muted-foreground">{legacyLabel()}</Text>
-          </If>
-          <If when={!!p.versionError}>
-            <Text class="select-text text-sm text-destructive">{p.versionError}</Text>
-            <Action id="site-runtime-retry" label={t("retry")} onPress={p.lookup} disabled={p.busy} />
-          </If>
+          <View class="h-10" />
         </View>
       </Scroll>
       <If when={!!message() || !!p.error}>

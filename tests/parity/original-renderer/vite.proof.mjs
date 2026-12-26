@@ -134,8 +134,7 @@ await build({
       if (!importer.includes("/components/Host/")) return
       if (["./store", "./HostsSettingsController"].includes(id)) return resolve("apache-hosts-adapters.mjs")
       if (["./Logs.vue", "./Vhost.vue", "./Link.vue", "./Hosts.vue", "./Tomcat/Edit.vue", "./Tomcat/ListTable.vue", "./VhostTmpl/index.vue",
-           "./CreateProject/new.vue", "./Sort/index.vue", "./SSLTips/index.vue",
-           "./Edit/nginxRewrite.vue"].includes(id)) return "\0closed-host-site-component"
+           "./CreateProject/new.vue", "./Sort/index.vue"].includes(id)) return "\0closed-host-site-component"
     },
     load(id) { if (id === "\0closed-host-site-component") return "export default {}" },
   },
@@ -214,7 +213,7 @@ await build({
       }] : []),
       ...(apache || nginxWindow || caddy || tomcat || franken ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
       ...(apacheHosts ? [{
-        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element)|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
+        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element|Editor|Project|NodeFn)|components\/Host\/Edit\/rewrite|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
         replacement: resolve("apache-hosts-adapters.mjs"),
       }] : []),
       ...(franken ? [{

@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
               + 'await app.waitFor("text:Helper unavailable")\n'
               + 'expect(app.count("id:site-write-hosts")).toBe(1)\n'
               + click("site-dns-close") + click("site-add"))
-        steps('await app.paste("id:site-name",{text:"http://demo.test:18083/index.html"})\n'
+        steps('await app.clear("id:site-name")\nawait app.paste("id:site-name",{text:"http://demo.test:18083/index.html"})\n'
               + 'expect(app.value("id:site-http-port")).toBe("18083")\n'
               + 'await app.paste("id:site-mark",{text:"Probe comment"})\n'
               + 'await app.paste("id:site-alias",{text:"api.demo.invalid sub.localhost"})\n'

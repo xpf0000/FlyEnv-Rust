@@ -11,8 +11,12 @@
 - 原版开关和保存、退出顺序见前审 H04、H07。DNS 为[明确新增](../approvals/module.hosts-dns.json)。入口为 Hosts/Module.tsx、SiteDns.tsx、SystemHosts.tsx。站点操作复用平台认证会话和固定安装入口。Pure-FTPd 延续版本 50 兼容。
 - 列表、快速编辑、URL 与端口、三站限制、二维码、项目目录和 Tomcat 直接消费者见 H01–H03、H08。手工回归保留受管进程、证书与路径保护。
 
+## 添加与编辑样式复查
+
+从 39ecc117 按原版 Host/Edit.vue 重排侧栏表单、端口、SSL、模板及反向代理。见[四组原版与正式入口截图及复现步骤](../evidence/macos/hosts-editor/README.md)。子站开关接入私有登记和保存后刷新。子站手工证书、任意重写、模板监听与编辑器联动仍有差异。独立后审核对第二轮截图，第三轮补齐自动证书提示、浅色预览及端口联动保存，原版截图同时恢复 SSLTips。复测 verify-site-dns.py 通过，未请求系统提权。
+
 ## 冻结分类与待办
 
 目标计划 FULL，9 个行为，12 个基础检查。0 项直接按 CLOSED 关闭。8 项 DELTA 涉及 Nginx、Apache、Caddy 家族 HTTP/HTTPS、自动证书、信任查询、hosts 预览和写入。保留[既有站点记录](../migration/host-sites.json)及[手工写入基线](../migration/unix-hosts-writer.json)，仅复用未受改动影响的断言。NEW 为 [hosts.split-dns](../migration/module.hosts.json)。正式双向证据和目标验收索引未齐，不计为 VERIFIED。
 
-下一步从 H01 的原版 JSON 导入导出、站点配置文件映射与异常保留开始，使用私有根，核对同名不同端口及 5 MiB 边界。后续仍需逐项核实 park、分组排序、配置与日志、项目和任务入口、服务重载与首站启动、证书信任、正式签名安装、授权取消以及中英/主题/窄窗对照。后审列出的视觉差异仍开放。Linux 和 Windows 未验。禁止把系统测试的成功折算为全模块完成。
+下一步从 H01 的原版 JSON 导入导出、站点配置文件映射与异常保留开始，使用私有根，核对同名不同端口及 5 MiB 边界。后续仍需逐项核实 park 的证书组合及批量行为、分组排序、配置与日志、项目和任务入口、服务重载与首站启动、证书信任、正式签名安装、授权取消以及中英/主题/窄窗对照。后审列出的视觉差异仍开放。Linux 和 Windows 未验。禁止把系统测试的成功折算为全模块完成。

@@ -100,7 +100,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
     franken_field = f"site-frankenphp-{scheme}-port"
     reveal_tls = 'await app.scroll("id:site-tls", 115)\n' if args.https else ""
     enable_scheme = (
-        click("site-tls") + wait(field) + 'await app.clear("id:site-https-port")\n'
+        click("site-extra-web") + click("site-tls") + wait(field) + 'await app.clear("id:site-https-port")\n'
         if args.https else click("site-extra-web")
     )
     stored_suffix = "_ssl" if args.https else ""

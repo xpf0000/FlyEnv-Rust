@@ -65,7 +65,7 @@ mod tests {
                 );
             }
             rev = sites
-                .save_with_entitlement(&rev, None, draft, || Ok(true))
+                .save_with_entitlement(&rev, None, draft, || Ok(true), false)
                 .unwrap()
                 .revision;
         }
@@ -77,6 +77,63 @@ mod tests {
         let entries = sites.hosts_entries().unwrap();
         assert_eq!(entries.lines().count(), 4);
         assert!(!entries.contains("::1"));
+    }
+
+    #[test]
+    fn parked_children_have_distinct_ids_and_are_not_replaced_on_edit() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("project");
+        fs::create_dir_all(project.join("api")).unwrap();
+        fs::create_dir_all(project.join(".git")).unwrap();
+        fs::write(project.join("index.php"), "test").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(temp.path(), project.join("escape")).unwrap();
+        let sites = Sites::open(temp.path()).unwrap();
+        let mut parent = site(&project, 18080);
+        parent.name = "example.test".into();
+        parent.alias = "shop.test, local.test".into();
+        let revision = sites.list().unwrap().revision;
+        let saved = sites
+            .save_with_entitlement(&revision, None, parent.clone(), || Ok(false), true)
+            .unwrap();
+        assert_eq!(saved.items.len(), 2);
+        let child = &saved.items[0];
+        let master = &saved.items[1];
+        assert_ne!(child.id, master.id);
+        assert_eq!(child.draft.name, "api.example.test");
+        assert_eq!(child.draft.alias, "api.shop.test\napi.local.test");
+        assert_eq!(
+            child.draft.root,
+            project.join("api").canonicalize().unwrap()
+        );
+        for dir in ["beta", "web"] {
+            fs::create_dir(project.join(dir)).unwrap();
+        }
+        let denied = sites.save_with_entitlement(
+            &saved.revision,
+            Some(&master.id),
+            parent.clone(),
+            || Ok(false),
+            true,
+        );
+        assert_eq!(denied.err().unwrap().code, "limit");
+        assert_eq!(sites.list().unwrap().revision, saved.revision);
+        for dir in ["beta", "web"] {
+            fs::remove_dir(project.join(dir)).unwrap();
+        }
+        parent.alias.clear();
+        let again = sites
+            .save_with_entitlement(
+                &saved.revision,
+                Some(&master.id),
+                parent,
+                || Ok(false),
+                true,
+            )
+            .unwrap();
+        assert_eq!(again.items.len(), 2);
+        assert_eq!(again.items[0].id, child.id);
+        assert!(sites.dns_names().unwrap().contains("api.shop.test"));
     }
 
     #[test]

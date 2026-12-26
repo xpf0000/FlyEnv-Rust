@@ -110,6 +110,7 @@ export function Segments(p: {
   )
 }
 export function ChoiceField(p: {
+  placeholder?: string
   success?: boolean
   disabled?: boolean
   fill?: boolean
@@ -149,9 +150,9 @@ export function ChoiceField(p: {
               p.drawer && p.disabled ? "bg-form-nav opacity-50" : "bg-card hover:bg-accent")
           }
         >
-          <Text class={(p.dropdown && (p.disabled || expanded()) ? "text-sm text-disabled" : p.success ? "text-sm text-success" : font) + " min-w-0 shrink"}
+          <Text class={(p.dropdown && (p.disabled || expanded() || (!!p.placeholder && !p.value)) ? "text-sm text-disabled" : p.success ? "text-sm text-success" : font) + " min-w-0 shrink"}
             style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>
-            {p.items.find((i) => i.value === p.value)?.title ?? p.value}
+            {p.items.find((i) => i.value === p.value)?.title ?? (p.value || p.placeholder || "")}
           </Text>
           <If when={!!p.dropdown} else={<Text class={faint}>⌄</Text>}>
             <View class={"size-[7px] rotate-45 border-disabled " +

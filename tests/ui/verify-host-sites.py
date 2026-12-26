@@ -89,10 +89,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         return subprocess.check_output(command + [f"{scheme}://{name}:{number}/"], text=True)
 
     def new_site(steps, name, port, tls=False):
-        fill = click("site-add") + wait("site-name") + field("site-name", name)
+        fill = click("site-add") + wait("site-name") + 'await app.wait(420)\n'
+        if tls:
+            fill += screenshot("host-add.png")
+        fill += field("site-name", name)
         fill += field("site-root", project) + field("site-http-port", port)
         if httpd:
-            fill += field("site-apache-http-port", apache_http)
+            fill += click("site-extra-web") + wait("site-apache-http-port") + field("site-apache-http-port", apache_http)
         if tls:
             fill += click("site-tls") + wait("site-https-port") + field("site-https-port", secure)
             if httpd:
@@ -162,7 +165,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         steps(click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
               + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'
                  + f'expect(app.value("id:site-apache-https-port")).toBe("{apache_tls}")\n' if httpd else "")
-              + screenshot("apache-host-edit.png" if httpd else "host-edit.png") + check_trust
+              + 'await app.keyboard.press("Tab")\nawait app.wait(160)\n'
+              + screenshot("apache-host-edit.png" if httpd else "host-edit.png")
+              + (('await app.scroll("id:site-edit-scroll", 799)\nawait app.wait(550)\n'
+                  + screenshot("apache-host-ports.png") + 'await app.scroll("id:site-edit-scroll", 1200)\nawait app.wait(550)\n'
+                  + screenshot("apache-host-rewrite.png") + 'await app.scroll("id:site-edit-scroll", -5000)\nawait app.wait(550)\n')
+                 if httpd and args.screenshots_dir else "") + check_trust
               + click("site-save") + text("renamed.test"))
         assert request("alias.test", secure, crt) == "proof from private site directory"
         if httpd:

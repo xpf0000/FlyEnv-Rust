@@ -70,3 +70,36 @@
 2. UI 的安装确认说明绑定当前数据目录、首次默认开启系统 hosts 同步和 macOS 管理员授权。install-helper.sh 在受保护的 root 暂存目录复制资源，开发模式再比对暂存文件 SHA-256 和 codesign 标识，通过后才执行内嵌安装器。生产分支仍要求应用和 Helper 两者的 Developer ID、团队和标识匹配，以及应用协议 51；校验失败没有开发回退。该设计吻合当前授权边界。Rust 接受大写十六进制，而 shell 与 shasum 小写结果直接比较，手写大写摘要将导致授权后拒绝，验收使用工具默认小写输出。
 3. 本轮执行 `/bin/sh -n crates/platform/src/install-helper.sh` 及 `/usr/bin/codesign --verify --strict -R '=identifier "flyenv-helper"' helper-go/dist/flyenv-helper` 均通过。以该文件的 shasum -a 256 第一列作为编译期环境变量，Rust 1.100.1 执行 `cargo +1.100.1 test --locked -p flyenv-platform --lib development_installation_rejects_changed_bytes_and_empty_pins`，一例通过。验证选中开发源和前置拒绝空摘要、不同内容。授权之后替换资源的拦截仅做源码核对，未实际提权。正式签名安装仍未实测。
 4. SiteDns.tsx 的 dnsPending 优先报告已有错误。关闭或没有目标后缀时，仅在残留监听或已安装规则时提示待处理。tests/ui/SiteDnsProbe.tsx 已补最后站点删除和残留监听两个反例，源码复核符合预期。本轮没有重跑 UI。
+
+## 站点新增和编辑抽屉独立后审 · 2026-12-27
+
+审查人 hosts-independent-post。本轮对照原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c、Rust 39ecc117903cb0735c26b38adcad8bf8d6a96a9a 及前审登记的起始加载态。审查范围限 PHP 站点新增编辑及其直接调用，未重置前述网络工作包。只读查看工作区、截图和测试记录，本轮未主动安装或启停服务。
+
+### 实窗同状态比对
+
+比对 /tmp/site-align/s2 的 host-add、apache-host-edit、apache-host-ports、apache-host-rewrite 与 original/original-apache-host-{add,edit,ports,rewrite}。两边为 1200×800 逻辑窗口、英文浅色、2400×1600 像素。原版从隔离 renderer 装入 Host/Edit.vue，复用 rows.json 中的真实站点数据。以截图 x=1433 像素纵向检查背景色分界，避开圆角和文字，以下 y 值已折算为逻辑像素。
+
+| 状态 | 原版及原生观测 |
+|---|---|
+| 新增 | 均为右侧 500 宽、顶栏至 55，首组实色区 68–504，PHP 区 572.5–642.5，端口区从 711 开始。域名、别名多行框、备注、目录图标、子站开关同序。默认域名随机值不同，原版固定 fixture，原生加载 PHP 8.7，原版无版本显示占位，不能据此认定选中值同态 |
+| 编辑 | renamed.test、alias.test、同一根目录、PHP 占位和 Nginx 64085 对应，高级展开。备注在原生截图获焦显示绿色底线，原版未获焦。主块、PHP、端口三处色带边界与新增相同 |
+| 高级及 TLS | HTTP Apache 64088、HTTPS Nginx 64087 和 Apache 64089 一致。SSL 组起点原版 266.5、原生 264.5，滚动定位不同。原版 FrankenPHP SSL 为 443，原生 0；rows.json 缺 frankenphp_ssl，原版合并表单默认值，Rust 沿用 Caddy SSL 值 0。不得为匹配占位图擅自激活端口 |
+| 重写及代理 | 重写组均为 326.5–616.5，代理组均为 685–747。标题、打开分段按钮、模板选择、目录按钮、加号和居中空态对应。s2 中原生重写区填色较深，之后源码已改透明，待新图复测。原版 adapter 的 EditorCreate 和模板加载为替身，该图不证明 Monaco 内容或编辑生效 |
+
+导航实色原版 #F4F8FD、原生 #F2F7FD，组底原版 #ECF0F5、原生 #EBEFF4。可确认主要尺寸和排列一致，不能称像素完全一致。中文、深色、窄窗、键盘和输入法、保存中、文件选择取消、错误状态、自动证书帮助与动态代理行尚无对应双端图。s2 拍摄后补了自动证书提示和错误红线，不能用旧图证明新状态。
+
+### 行为与保护
+
+- 主入口保留原加载态、忙态和脏草稿保护。页面以 Sheet 包裹固定标题和独立滚动区，遮罩事件不触发关闭。首次新增无 PHP 仍先确认，保存使用原 revision。原版选择器按 num 去重并标绿色运行项，现按具体 bin 保留选择，多个相同主次版本的显示及运行色待核。SSL 复制和信任查询仍走原有受限操作，帮助呈现需区别于原版 480 宽浮层。
+- 查出简单端口联动后已存独立 FrankenPHP 值可能回写旧值。随后 primary 对实际联动且有独立值的字段设置提交标志，缺值仍保留继承。probe6 在显式 18080 上改 URL 和主端口，断言提交值 18084，另验手改 Apache 19001 未被后续主端口修改覆盖。未单独验证 HTTPS 同例。新增原生未启用的引擎不因统一输入而自动开启。
+- 更正前审关于重写打开按钮的判断。原版 Edit/nginxRewrite.vue 的显隐取计算所得非空路径，存在性仅供读取和监视。Rust links.rs 路径限固定目录和名，拒绝路径越界、链接和缺失文件，编辑器限列出的应用。原有 store.rs 的模板白名单和旧自定义片段保护仍在；目前受限模板加只读显示不能当作原版可编辑代码、监视外部变化或自定义分组已验证。
+- park 勾选前确认，默认省略时旧请求仍按 false。实际新增了子站持久化及打开模板的桥操作，须说明范围已超出纯布局。子站测试覆盖独立 ID、别名前缀、同名不替换、忽略文件和符号链接、超过既有限额时整批不改。原版 doPark 不对目录类型作相同限制，现有过滤和配额保护不应为样式而撤除。手工 SSL 父站启用 Nginx 或 Apache HTTPS 时，子站清空证书再校验会拒绝整次保存。不得未经授权复用父证书。仅改变 park 开关时脏态、该失败输入和取消后的重新打开仍待实测。
+
+### 证据、失败和复测
+
+/tmp/site-align 的 wire5 匹配 82 DTO/枚举与 619 个模块方法，含拒绝协议漂移；arch5 通过，clippy5 完成。audit5 为 warn，0 错误、5 警告，包含 store.rs 行数和布尔参数。test5 的 another_lease_owner_retains_the_lock_after_sites_drops 因 inUse 失败，test6 同项通过，41 项全过。未确认首次失败根因。probe3、probe6 各一项通过。s2/native.log 记录真实 HTTP 64085/64086、证书验证 TLS 64087、Apache 64088/64089、稳定 ID、编辑删除和退出，old.log 记录共享站点、别名与 Apache 端口一致。type5 为空不能单独证明退出码，后续 type6 报 Page.tsx 的 Apache 错误分支缺少 key，已交主代理修正。未签署全部同态验收。
+
+
+### s2 之后的源码增量确认
+
+复核 Page.tsx、Module.tsx 和 lang.ts。Apache 校验现按 apachePort、apacheHttpsPort 两键取值并标记对应错误，type6 的未定义 key 已修，type7 没有诊断输出。根目录、手工证书、密钥和其他引擎端口已接入错误样式。SSL 标题接入中英文词典，中文为“SSL证书”，开关行仍为 SSL。自动证书提示图标已加入，重写区改为透明背景。park 通过 p.change 写草稿并沿用 dirty 确认；确认取消不设置 park。FrankenPHP 联动回写已按前述复核。本次独立截图判断截至 s2，s3 由主代理单独记录，不能将改后截图结论倒填为本轮已验。

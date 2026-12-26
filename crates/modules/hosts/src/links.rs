@@ -140,9 +140,95 @@ pub(super) fn reveal(sites: &Sites, target: Target) -> Result<bool> {
     Ok(true)
 }
 
+fn template_root(sites: &Sites) -> Result<std::path::PathBuf> {
+    let path = sites.application_root().join("NginxRewriteTemplate");
+    if !path.try_exists()? {
+        std::fs::create_dir(&path)?;
+    }
+    if !path.is_dir() || path.is_symlink() || path.canonicalize()? != path {
+        return Err(Error::new(
+            "root",
+            "Expected the local Nginx rewrite template directory",
+        ));
+    }
+    Ok(path)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct RewriteTarget {
+    name: Option<String>,
+    editor: Option<String>,
+}
+
+fn rewrite_file(sites: &Sites, name: &str) -> Result<std::path::PathBuf> {
+    if name.is_empty()
+        || name.len() > 253
+        || !name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b".-_".contains(&c))
+    {
+        return Err(Error::new("name", "Invalid site name"));
+    }
+    let path = sites
+        .application_root()
+        .join("vhost/rewrite")
+        .join(format!("{name}.conf"));
+    if !path.is_file() || path.is_symlink() || path.canonicalize()? != path {
+        return Err(Error::new(
+            "open",
+            format!("No local rewrite file for {name}"),
+        ));
+    }
+    Ok(path)
+}
+
+pub(super) fn open_templates(sites: &Sites, target: RewriteTarget) -> Result<bool> {
+    let mut command = std::process::Command::new("/usr/bin/open");
+    if let Some(name) = target.name {
+        let file = rewrite_file(sites, &name)?;
+        match target.editor.as_deref() {
+            None => {
+                command.arg("-R");
+            }
+            Some("VSCode") => {
+                command.args(["-a", "Visual Studio Code"]);
+            }
+            Some(app @ ("PhpStorm" | "WebStorm" | "Sublime Text")) => {
+                command.args(["-a", app]);
+            }
+            _ => return Err(Error::new("open", "Unsupported editor")),
+        }
+        command.arg(file);
+    } else {
+        command.arg(template_root(sites)?);
+    }
+    let output =
+        flyenv_platform::command::command_output(&mut command, std::time::Duration::from_secs(10))?;
+    if !output.status.success() {
+        return Err(Error::new(
+            "open",
+            "Could not open the requested rewrite file or template directory",
+        ));
+    }
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn template_directory_is_fixed_and_rejects_links() {
+        let temp = tempfile::tempdir().unwrap();
+        let sites = Sites::open(temp.path()).unwrap();
+        let path = template_root(&sites).unwrap();
+        assert_eq!(path, sites.application_root().join("NginxRewriteTemplate"));
+        std::fs::remove_dir(&path).unwrap();
+        std::os::unix::fs::symlink(temp.path(), &path).unwrap();
+        assert!(template_root(&sites).is_err());
+    }
+
     use serde_json::json;
     use std::{fs, path::Path};
 
@@ -260,6 +346,23 @@ mod tests {
             );
             assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), href);
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn rewrite_files_are_local_and_cannot_redirect_to_another_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let (sites, _) = fixture(&root);
+        let dir = sites.application_root().join("vhost/rewrite");
+        fs::create_dir_all(&dir).unwrap();
+        assert!(rewrite_file(&sites, "missing.test").is_err());
+        let file = dir.join("demo.test.conf");
+        fs::write(&file, "").unwrap();
+        assert_eq!(rewrite_file(&sites, "demo.test").unwrap(), file);
+        assert!(rewrite_file(&sites, "../rewrite/demo.test").is_err());
+        std::os::unix::fs::symlink(&file, dir.join("linked.test.conf")).unwrap();
+        assert!(rewrite_file(&sites, "linked.test").is_err());
     }
 
     #[cfg(target_os = "macos")]

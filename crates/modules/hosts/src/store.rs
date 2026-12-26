@@ -718,7 +718,7 @@ impl Sites {
     }
 
     pub fn save(&self, revision: &str, key: Option<&str>, draft: SiteDraft) -> Result<SiteList> {
-        self.save_with_entitlement(revision, key, draft, || Ok(false))
+        self.save_with_entitlement(revision, key, draft, || Ok(false), false)
     }
 
     pub(super) fn save_with_entitlement(
@@ -727,9 +727,10 @@ impl Sites {
         key: Option<&str>,
         mut draft: SiteDraft,
         entitled: impl FnOnce() -> Result<bool>,
+        park: bool,
     ) -> Result<SiteList> {
         #[cfg(unix)]
-        let mut staged = None;
+        let mut staged = Vec::new();
         let saved = self.update(Some(revision), |doc| {
             let position = key.map(|id| doc.position(id)).transpose()?;
             // Requests from earlier clients omit engine-specific fields. Keep their
@@ -813,15 +814,24 @@ impl Sites {
                     "The requested ports conflict with an existing hostname or site protocol",
                 ));
             }
+            let children = if park {
+                self.subdomains(
+                    &draft,
+                    &doc.rows,
+                    #[cfg(unix)]
+                    &mut staged,
+                )?
+            } else {
+                Vec::new()
+            };
+            let additions = children.len() + usize::from(position.is_none());
+            if additions > 0 && doc.rows.len() + additions > 3 && !entitled()? {
+                return Err(Error::new("limit", "The free edition supports three sites"));
+            }
             let identity = if let Some(key) = key {
                 key.to_owned()
             } else {
-                if doc.rows.len() >= 3 && !entitled()? {
-                    return Err(Error::new("limit", "The free edition supports three sites"));
-                }
-                let mut bytes = [0; 16];
-                getrandom::fill(&mut bytes).map_err(|error| Error::new("random", error))?;
-                format!("{:032x}", u128::from_be_bytes(bytes))
+                new_site_id()?
             };
             if draft.use_ssl && draft.auto_ssl == Some(true) {
                 #[cfg(not(unix))]
@@ -849,7 +859,7 @@ impl Sites {
                     draft.cert = leaf.certificate;
                     draft.key = leaf.key;
                     draft.check_certificate_paths()?;
-                    staged = leaf.staged;
+                    staged.extend(leaf.staged);
                 }
             }
             if let Some(index) = position {
@@ -863,13 +873,14 @@ impl Sites {
                 doc.rows
                     .insert(first_regular, draft.into_row(None, &identity));
             }
+            doc.rows.splice(0..0, children);
             Ok(())
         });
         #[cfg(unix)]
-        if saved.is_ok()
-            && let Some(staged) = staged
-        {
-            let _ = staged.keep();
+        if saved.is_ok() {
+            for dir in staged {
+                let _ = dir.keep();
+            }
         }
         saved
     }
@@ -945,4 +956,80 @@ fn registration_names(rows: &[Value]) -> BTreeSet<String> {
         .filter(|name| !name.is_empty())
         .map(|name| name.trim_end_matches('.').to_ascii_lowercase())
         .collect()
+}
+
+fn new_site_id() -> Result<String> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).map_err(|error| Error::new("random", error))?;
+    Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
+}
+
+impl Sites {
+    // Host/index.ts doPark: one level, prefix each alias, never replace an
+    // existing child. Publish the whole registration before refreshing DNS.
+    fn subdomains(
+        &self,
+        parent: &SiteDraft,
+        rows: &[Value],
+        #[cfg(unix)] staged: &mut Vec<tempfile::TempDir>,
+    ) -> Result<Vec<Value>> {
+        let mut names: BTreeSet<_> = rows
+            .iter()
+            .filter_map(|v| v["name"].as_str())
+            .map(str::to_ascii_lowercase)
+            .collect();
+        let mut directories =
+            std::fs::read_dir(&parent.root)?.collect::<std::io::Result<Vec<_>>>()?;
+        directories.sort_by_key(|entry| entry.file_name());
+        let mut children = Vec::new();
+        for entry in directories {
+            if !entry.file_type()?.is_dir() {
+                continue;
+            }
+            let Ok(label) = entry.file_name().into_string() else {
+                continue;
+            };
+            let label = label.to_ascii_lowercase();
+            let name = format!("{label}.{}", parent.name);
+            if !names.insert(name.clone()) {
+                continue;
+            }
+            let mut child = parent.clone();
+            child.name = name;
+            child.alias = parent
+                .names()
+                .skip(1)
+                .map(|alias| format!("{label}.{alias}"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            child.root = entry.path();
+            child.nginx_rewrite = Some(String::new());
+            child.cert.clear();
+            child.key.clear();
+            if child.check_registration().is_err() {
+                continue;
+            }
+            child.validate()?;
+            if child.root.parent() != Some(&parent.root) || child.root != entry.path() {
+                return Err(Error::new("root", "The subdirectory changed while saving"));
+            }
+            let id = new_site_id()?;
+            #[cfg(unix)]
+            if child.use_ssl && child.auto_ssl == Some(true) {
+                let names = child.names().map(str::to_owned).collect::<BTreeSet<_>>();
+                let leaf = crate::certificates::leaf(
+                    &self.directory,
+                    &id,
+                    &names.into_iter().collect::<Vec<_>>(),
+                    None,
+                )?;
+                child.cert = leaf.certificate;
+                child.key = leaf.key;
+                child.check_certificate_paths()?;
+                staged.extend(leaf.staged);
+            }
+            children.push(child.into_row(None, &id));
+        }
+        Ok(children)
+    }
 }

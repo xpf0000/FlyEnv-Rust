@@ -13,7 +13,7 @@ import { SiteDns, dnsPending, type SiteDnsActions } from "./SiteDns"
 import { siteText } from "./lang"
 
 const emptySite = (): SiteDraft =>
-  ({ name: "", alias: "", root: "", httpPort: 80, httpsPort: 443, useSsl: false, cert: "", key: "", phpBin: null })
+  ({ name: "flyenv-test-" + Math.random().toString(36).slice(2,10).padEnd(8,"0") + ".test", alias: "", root: "", httpPort: 80, httpsPort: 443, useSsl: false, cert: "", key: "", phpBin: null })
 
 type Seed = { root: string; nginxRewrite: string }
 type Projects = { fromSite(): void; sitePicker(): JSX.Element; siteBusy(): boolean }
@@ -173,14 +173,14 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       }
       if (current() && snapshot()?.staged) notify("sites.stagedServers")
     }
-    const save = async (site: SiteDraft) => {
+    const save = async (site: SiteDraft, park = false) => {
       const editing = draft()
       if (!editing || busy()) return
       if (platform.os === "macos" && !editing.id && !site.phpBin) {
         if (!await confirm(siteText("warning"), siteText("noPhpWarning"))) return
         if (!current() || editing !== draft()) return
       }
-      if (await workflow(() => client.specific("saveSite", { id: editing.id, revision: editing.revision, site }))) {
+      if (await workflow(() => client.specific("saveSite", { id: editing.id, revision: editing.revision, site, ...(park ? {park} : {}) }))) {
         dirty.set(false)
         draft.set(undefined)
         const saved = snapshot()
@@ -250,6 +250,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       <Editor state={draft()!} busy={busy()} error={error()} versions={versions()} versionError={versionError()}
         lookup={lookup} close={close} save={save} change={change}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
+        openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
         siteCertificateTrust={() => client.specific("siteCertificateTrust", {})} />
     </If>
     return {
@@ -274,6 +275,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         } : undefined}
         siteBindings={() => client.specific("siteBindings", {})}
         copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
+        openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
         siteCertificateTrust={() => client.specific("siteCertificateTrust", {})}
         siteUrl={binding => client.specific("siteUrl", binding)}
         versions={versions()} versionError={versionError()} lookup={lookup}
