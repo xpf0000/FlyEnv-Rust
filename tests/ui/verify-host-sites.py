@@ -9,7 +9,8 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from site_window import show_site_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--nginx", type=Path, required=True)
@@ -40,8 +41,18 @@ def wait(id):
 
 
 def field(id, value):
-    return (f'await app.clear("id:{id}")\nawait app.type("id:{id}",{json.dumps(str(value))})\n'
+    return (f'await app.clear("id:{id}")\nawait app.paste("id:{id}",{{text:{json.dumps(str(value))}}})\n'
             f'expect(app.value("id:{id}")).toBe({json.dumps(str(value))})\n')
+
+
+def navigation(name, down=False):
+    axis = 360 if down else -360
+    return (f'for(let i=0;i<6 && !app.count("id:nav-{name}");i++) {{await app.scroll("id:sidebar",{axis}); await app.wait(450)}}\n'
+            + wait("nav-" + name) + click("nav-" + name))
+
+
+def registered(name):
+    return f'await app.waitUntil(()=>app.texts().join("").includes("://{name}"),{{timeout:15000}})\n'
 
 
 def text(value):
@@ -61,11 +72,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
     base = Path(temp).resolve()
     state = base / "app"
     state.mkdir()
-    show_node_navigation(state)
-    flags = state / "module-visibility.json"
-    config = json.loads(flags.read_text())
-    config["showItem"].update({"hosts": True, "nginx": True, "apache": bool(httpd), "node": False, "mongodb": False})
-    flags.write_text(json.dumps(config))
+    show_site_navigation(state, nginx=True, apache=bool(httpd))
     env = application_environment(base, base / "fnm", base / "nvm")
     env["PATH"] = os.pathsep.join([str(binary.parent), *([str(httpd.parent)] if httpd else []), env["PATH"]])
     project = base / "shared site directory"
@@ -97,7 +104,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         if httpd:
             fill += click("site-extra-web") + wait("site-apache-http-port") + field("site-apache-http-port", apache_http)
         if tls:
-            fill += click("site-tls") + wait("site-https-port") + field("site-https-port", secure)
+            steps(fill)
+            fill = click("site-tls") + wait("site-https-port") + field("site-https-port", secure)
             if httpd:
                 fill += field("site-apache-https-port", apache_tls)
             if args.generate_certificate:
@@ -112,15 +120,15 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
                 fill += field("site-certificate", crt) + field("site-key", key)
         fill += ('if (!app.count("id:site-runtime >> text:Static site")) { await app.press("id:site-runtime"); '
                  'await app.press("text:Static site") }\napp.onDialog(()=>"Confirm")\n')
-        steps(fill + click("site-save") + text(name)
+        steps(fill + click("site-save") + registered(name)
               + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n')
 
     def records():
         return json.loads((state / "hosts/host.json").read_text())
 
-    with live_window("App.tsx", state, env=env, startup_timeout=900) as steps:
-        steps(wait("sidebar") + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n'
-              + wait("nav-hosts") + click("nav-hosts") + text("No sites"))
+    with live_window("App.tsx", state, env=env, startup_timeout=900,
+                     reject_log=("rebuilt App.tsx", "Rust code changed")) as steps:
+        steps(wait("sidebar") + 'await app.wait(850)\n' + navigation("hosts") + text("No sites"))
         new_site(steps, "first.test", first, True)
         saved = records()[0]
         first_id = saved["id"]
@@ -135,14 +143,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         nginx_conf = state / "nginx/common/conf/nginx.conf"
         assert "include flyenv-sites.conf;" in nginx_conf.read_text()
         assert "127.0.0.1:18088" not in nginx_conf.read_text()
-        steps(wait("nav-nginx") + click("nav-nginx") + wait("nginx-tabs") + click("tab-service")
+        steps(navigation("nginx", True) + wait("nginx-tabs") + click("tab-service")
               + wait("select-" + target) + click("select-" + target)
               + wait("service-start-" + target) + click("service-start-" + target) + wait("service-stop-" + target))
         assert request("first.test", first) == "proof from private site directory"
         assert request("first.test", secure, crt) == "proof from private site directory"
         if httpd:
             settings = f"Listen 127.0.0.1:{apache_base}\nLogLevel info\n"
-            steps(click("nav-apache") + wait("apache-tabs") + click("tab-service")
+            steps(navigation("apache") + wait("apache-tabs") + click("tab-service")
                   + wait("select-" + apache_target) + click("select-" + apache_target)
                   + click("service-start-" + apache_target) + wait("service-stop-" + apache_target)
                   + click("service-stop-" + apache_target) + wait("service-start-" + apache_target)
@@ -154,7 +162,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
                   + click("service-start-" + apache_target) + wait("service-stop-" + apache_target))
             assert request("first.test", apache_http) == "proof from private site directory"
             assert request("first.test", apache_tls, crt) == "proof from private site directory"
-        steps(click("nav-hosts") + wait("site-row-" + first_id))
+        steps(navigation("hosts") + wait("site-row-" + first_id))
         new_site(steps, "second.test", second)
         second_id = next(row["id"] for row in records() if row["name"] == "second.test")
         assert request("second.test", second) == "proof from private site directory"
@@ -162,7 +170,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         check_trust = (('await app.scroll("id:site-auto-tls", 170)\n' + click("site-check-trust")
                         + text("macOS does not trust this root certificate.") + screenshot("host-trust.png"))
                        if args.generate_certificate else "")
-        steps(click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
+        steps(click("site-menu-" + first_id) + click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
               + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'
                  + f'expect(app.value("id:site-apache-https-port")).toBe("{apache_tls}")\n' if httpd else "")
               + 'await app.keyboard.press("Tab")\nawait app.wait(160)\n'
@@ -171,7 +179,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
                   + screenshot("apache-host-ports.png") + 'await app.scroll("id:site-edit-scroll", 1200)\nawait app.wait(550)\n'
                   + screenshot("apache-host-rewrite.png") + 'await app.scroll("id:site-edit-scroll", -5000)\nawait app.wait(550)\n')
                  if httpd and args.screenshots_dir else "") + check_trust
-              + click("site-save") + text("renamed.test"))
+              + click("site-save") + registered("renamed.test"))
         assert request("alias.test", secure, crt) == "proof from private site directory"
         if httpd:
             assert request("alias.test", apache_tls, crt) == "proof from private site directory"
@@ -183,13 +191,55 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         if args.original_fixture:
             args.original_fixture.parent.mkdir(exist_ok=True, parents=True)
             args.original_fixture.write_text(json.dumps({"before": before_edit, "saved": records()}, indent=2))
-        steps(screenshot("apache-host-sites.png" if httpd else "host-sites.png") + 'app.onDialog(()=>"Cancel")\n' + click("site-remove-" + first_id))
-        assert request("alias.test", secure, crt) == "proof from private site directory"
-        steps('app.onDialog(()=>"Confirm")\n' + click("site-remove-" + first_id)
+        nginx_logs = state / "hosts/vhost/logs"
+        for site_id in (first_id, second_id):
+            assert "GET /" in (nginx_logs / f"{site_id}.log").read_text()
+        steps(screenshot("apache-host-sites.png" if httpd else "host-sites.png")
+              + click("site-menu-" + first_id) + click("site-log-" + first_id)
+              + wait("site-log-nginx-access") + click("site-log-nginx-access")
+              + wait("site-log-editor")
+              + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("GET /")))\n'
+              + screenshot("host-nginx-logs.png")
+              + (click("site-log-apache-access")
+                 + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("GET /")))\n'
+                 + screenshot("host-apache-logs.png") if httpd else "")
+              + click("site-log-close"))
+        def replace_vhost(content):
+            return ('await app.paste("id:site-vhost-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
+                    + f'await app.paste("id:site-vhost-editor",{{text:{json.dumps(content)}}})\n'
+                    + 'await app.waitUntil(()=>app.enabled("id:config-save"))\n')
+
+        def configure(engine, statement):
+            steps(click("site-menu-" + first_id) + wait("site-config-" + engine + "-" + first_id)
+                  + screenshot("host-active-menu.png") + click("site-config-" + engine + "-" + first_id)
+                  + wait("site-vhost-editor") + replace_vhost(statement)
+                  + screenshot("host-vhost-" + engine + ".png") + click("config-save")
+                  + 'await app.waitUntil(()=>app.enabled("id:site-vhost-close") && !app.enabled("id:config-save"),{timeout:18000})\n'
+                  + click("site-vhost-close"))
+            specific = state / "hosts/vhost/managed" / engine / f"{first_id}.conf"
+            assert specific.read_text() == statement
+            return specific
+
+        (project / "custom.html").write_text("only this site")
+        vhosts = [configure("nginx", "index custom.html;\n")]
+        assert request("alias.test", secure, crt) == "only this site"
+        assert request("second.test", second) == "proof from private site directory"
+        if httpd:
+            assert request("alias.test", apache_tls, crt) == "proof from private site directory"
+            vhosts.append(configure("apache", "DirectoryIndex custom.html\n"))
+            assert request("alias.test", apache_tls, crt) == "only this site"
+            assert request("second.test", apache_http) == "proof from private site directory"
+        steps('app.onDialog(()=>"Cancel")\n' + click("site-menu-" + first_id) + click("site-remove-" + first_id))
+        assert request("alias.test", secure, crt) == "only this site"
+        steps('app.onDialog(()=>"Confirm")\n' + click("site-menu-" + first_id) + click("site-remove-" + first_id)
               + 'await app.waitUntil(()=>app.count("id:site-row-' + first_id + '")===0,{timeout:30000})\n'
               + wait("site-row-" + second_id))
         assert [(row["name"], row["id"]) for row in records()] == [("second.test", second_id)]
         assert (project / "index.html").exists() and crt.exists() and key.exists()
+        assert all(not f.exists() for f in vhosts)
+        for suffix in (".log", ".error.log"):
+            assert not (nginx_logs / f"{first_id}{suffix}").exists()
+            assert (nginx_logs / f"{second_id}{suffix}").is_file()
         with socket.socket() as peer:
             assert peer.connect_ex(("127.0.0.1", first)) != 0
         assert request("second.test", second) == "proof from private site directory"

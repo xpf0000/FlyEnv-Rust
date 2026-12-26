@@ -1,12 +1,13 @@
 import { TomcatPanel } from "flyenv-native"
+import { SiteActionMenu, SiteSort, siteTextColor, siteRow } from "../../components/SiteTable"
 import { UrlQr } from "../../components/UI/UrlQr"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
 import { cleanup, Image, Clipboard, openUrl, signal, Text, View, windowSize } from "nsh"
-import { Button, Dialog, HoverCard, Input, Popover, Sheet, Slider } from "nsh/base"
+import { Button, Dialog, HoverCard, Input, Sheet } from "nsh/base"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { LogView } from "../../components/Log"
-import { Action, button, font, Glyph, IconButton, Toggle } from "../../components/UI"
+import { Action, font, IconButton } from "../../components/UI"
 import { fail, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { Catalog, Operations, Site } from "./Wire"
@@ -41,7 +42,6 @@ export function SiteRow(p: {
   quick(site: Site): void
   move(isTop: boolean, index: number): void
 }) {
-  const menu = signal(false)
   const popup = signal("")
   const quick = signal<Site | undefined>(undefined)
   const top = signal(false)
@@ -82,9 +82,9 @@ export function SiteRow(p: {
           <UrlQr url={url()} openUrl={() => void openUrl(url()).catch(fail)}
             loadImage={() => p.client.specific("siteQr", { id: p.site.id, revision: p.catalog.revision, export: false })}
             saveImage={() => TomcatPanel.saveSiteQr(id, p.catalog.revision, url())}>
-            <View class="flex-row items-center gap-2" style={{ marginLeft: p.depth * 16 + (p.branch ? 0 : 20) }}>
-              <Image src={linkIcon} class="size-[18px] tint-foreground" />
-              <Text class={font + " shrink"} style={{ numberOfLines: 1 }}>{url()}</Text>
+            <View class="group flex-row items-center gap-2" style={{ marginLeft: p.depth * 16 + 8 }}>
+              <Image src={linkIcon} class="size-[18px] tint-foreground dark:tint-dialog-foreground group-hover:tint-primary" />
+              <Text class={siteTextColor + " shrink group-hover:text-primary"} style={{ numberOfLines: 1 }}>{url()}</Text>
             </View>
           </UrlQr>
         }</Each> : <HoverCard openDelay={800} placement="top"
@@ -101,10 +101,6 @@ export function SiteRow(p: {
           }} />
       </If>
     </View>
-  }
-  function Item(i: { name: string; title: string; run(): void }) {
-    return <Button class="h-9 justify-center px-4 hover:bg-accent" testID={"tc-" + i.name + "-" + id}
-      onPress={() => { menu.set(false); i.run() }}><Text class={font}>{i.title}</Text></Button>
   }
   function Logs() {
     const kind = "site:" + id + ":" + p.site.name.trim().toLowerCase()
@@ -124,9 +120,9 @@ export function SiteRow(p: {
       </View>
     </Sheet>
   }
-  return <View class={"min-h-[59px] flex-row items-center gap-3 border-b border-border px-3 py-2 " +
+  return <View class={siteRow +
     (popup() === "sort" ? "bg-accent" : p.site.isTop ? "bg-muted" : "")}>
-    <View class="flex-1 min-w-0 flex-row items-center">
+    <View class="flex-1 min-w-0 flex-row items-center px-3">
       <If when={p.branch}>
         <Button testID={"tc-tree-" + id} accessibilityLabel={label(p.collapsed ? "expand" : "collapse")}
           class="size-5 items-center justify-center" onPress={p.toggle}>
@@ -135,24 +131,27 @@ export function SiteRow(p: {
       </If>
       <Cell field="name" />
     </View>
-    <Cell field="mark" />
-    <Popover placement="bottom" align="end" offset={8} open={menu()} onOpenChange={e => menu.set(e.open)}
-      popupClass="rounded bg-popover py-1 border border-border shadow-md"
-      trigger={<Button testID={"tc-menu-" + id} accessibilityLabel={label("action")} disabled={p.busy}
-        class={button + " size-8"}><Glyph name="more1" size={20} /></Button>}>
-      <Item name="open" title={label("open")} run={() => void p.client.specific("revealSite",
-        { id: p.site.id, revision: p.catalog.revision }).catch(fail)} />
-      <Item name="edit" title={text("edit")} run={p.edit} />
-      <Item name="links" title={label("links")} run={() => popup.set("links")} />
-      <Item name="log" title={t("tomcat.log")} run={() => popup.set("log")} />
-      <Item name="sort" title={label("sort")} run={() => { top.set(p.site.isTop); index.set(original()); popup.set("sort") }} />
-      <Item name="delete" title={text("remove")} run={p.remove} />
-    </Popover>
+    <View class="flex-1 flex-row min-w-0 px-3"><Cell field="mark" /></View>
+    <SiteActionMenu id={"tc-menu-" + id} label={label("action")+" "+p.site.name} disabled={p.busy} editing={!!quick()}
+      entries={[
+        {id:"tc-open-"+id, icon:"folder", title:label("open"), run:() => void p.client.specific("revealSite",
+          { id: p.site.id, revision: p.catalog.revision }).catch(fail)},
+        {id:"tc-edit-"+id, icon:"edit", title:text("edit"), run:p.edit},
+        {id:"tc-links-"+id, icon:"link", title:label("links"), run:() => popup.set("links")},
+        {id:"tc-log-"+id, icon:"log", title:t("tomcat.log"), run:() => popup.set("log")},
+        {id:"tc-sort-"+id, icon:"sort", title:label("sort"), run:() => { top.set(p.site.isTop); index.set(original()); popup.set("sort") }},
+        {id:"tc-delete-"+id, icon:"trash", title:text("remove"), run:p.remove},
+      ]} />
     <If when={popup() === "log"}><Logs /></If>
-    <If when={popup() === "links" || popup() === "sort"}>
+    <If when={popup() === "sort"}>
+      <SiteSort prefix="tc" label={label("sort")} sticky={label("top")}
+        top={top()} index={index()} max={max()} close={close}
+        preview={(pinned, at) => { top.set(pinned); position(at) }} />
+    </If>
+    <If when={popup() === "links"}>
       <Dialog accessibilityLabel={label(popup())} backdropClass="bg-overlay" onOpenChange={e => { if (!e.open) close() }}
         class="m-auto rounded-lg border border-border bg-card p-4 shadow-lg"
-        style={{ width: Math.min(popup() === "sort" ? 280 : 600, windowSize().width - 32) }}>
+        style={{ width: Math.min(600, windowSize().width - 32) }}>
         <View class="gap-3">
           <View class="flex-row items-center">
             <Text class={font + " flex-1"}>{label(popup())}</Text>
@@ -165,16 +164,6 @@ export function SiteRow(p: {
                 notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")).catch(fail)} />
               <Action label={label("open")} onPress={() => void openUrl(links()).catch(fail)} />
             </View>
-          </If>
-          <If when={popup() === "sort"}>
-            <View class="flex-row items-center gap-3">
-              <Text class={font}>{label("top")}</Text>
-              <Toggle id="tc-sticky" label={label("top")} checked={top()} onChange={() => { top.set(!top()); position(0) }} />
-            </View>
-            <Slider accessibilityLabel={label("sort")} min={0} max={Math.max(1,max())} step={1} disabled={!max()}
-              value={max() - index()} trackClass="h-8 justify-center" indicatorClass="h-1.5 rounded-full bg-border"
-              rangeClass="rounded-full bg-primary" thumbClass="size-5 rounded-full border-2 border-primary bg-card"
-              onChange={({ value }) => { if (typeof value === "number") position(max() - value) }} />
           </If>
         </View>
       </Dialog>

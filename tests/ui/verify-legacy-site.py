@@ -9,7 +9,8 @@ import subprocess
 import tempfile
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from site_window import show_site_navigation
 
 
 def press(id):
@@ -41,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-legacy-site-") as temporary, Exi
     base = Path(temporary).resolve()
     home = base / "app"
     home.mkdir()
-    show_node_navigation(home)
+    show_site_navigation(home)
     visible = home / "module-visibility.json"
     flags = json.loads(visible.read_text())
     flags["showItem"]["hosts"] = True
@@ -67,9 +68,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-legacy-site-") as temporary, Exi
     }]))
     initial = stored.read_bytes()
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
-        steps(wait("nav-hosts") + press("nav-hosts") + wait("site-edit-231"))
+        steps(wait("nav-hosts") + press("nav-hosts") + wait("site-menu-231"))
         assert stored.read_bytes() == initial
-        steps(press("site-edit-231") + wait("site-legacy-php") +
+        steps(press("site-menu-231") + press("site-edit-231") + wait("site-legacy-php") +
               'await app.waitUntil(()=>app.texts().some(s=>s.includes("Inherited PHP")&&s.includes(' + json.dumps(str(fpm)) + ')))\n' +
               f'expect(app.value("id:site-frankenphp-http-port")).toBe("{old}")\n' +
               fill("site-caddy-http-port", new) +
@@ -78,12 +79,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-legacy-site-") as temporary, Exi
               f'expect(app.value("id:site-frankenphp-http-port")).toBe("{own}")\n' +
               'app.onDialog(()=>"Confirm")\n' + press("site-cancel"))
         assert stored.read_bytes() == initial
-        steps(press("site-edit-231") + wait("site-caddy-http-port") + fill("site-caddy-http-port", new) +
+        steps(press("site-menu-231") + press("site-edit-231") + wait("site-caddy-http-port") + fill("site-caddy-http-port", new) +
               press("site-save") + 'await app.waitUntil(()=>app.count("id:site-save")===0)\n')
         row = json.loads(stored.read_text())[0]
         assert row["port"]["caddy"] == new and "frankenphp" not in row["port"]
         assert row["phpVersion"] == minor and row["mark"] == "preserve"
-        steps(press("site-edit-231") + wait("site-runtime") +
+        steps(press("site-menu-231") + press("site-edit-231") + wait("site-runtime") +
               shot +
               press("site-runtime") + 'await app.press("text:Static site")\n' + press("site-save") +
               'await app.waitUntil(()=>app.count("id:site-save")===0)\n')

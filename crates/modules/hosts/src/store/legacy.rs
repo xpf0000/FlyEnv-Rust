@@ -46,6 +46,8 @@ struct Entry {
     name: String,
     status: Status,
     custom_rewrite: bool,
+    archived_vhost: bool,
+    ambiguous_vhost: bool,
 }
 
 #[derive(Serialize)]
@@ -188,7 +190,27 @@ fn candidate(row: &mut Value) -> std::result::Result<Site, Status> {
         Some(Value::String(_)) => return Err(Status::Unsupported),
         _ => return Err(Status::Invalid),
     }
-    fields.remove("phpBin");
+    for (field, archived) in [("flyenvVhost", false), ("flyenvArchivedVhost", true)] {
+        if let Some(map) = fields.get(field) {
+            let values = map.as_object().ok_or(Status::Invalid)?;
+            for (kind, content) in values {
+                let text = content.as_str().ok_or(Status::Invalid)?;
+                let valid = if archived {
+                    matches!(kind.as_str(), "nginx" | "apache" | "rewrite")
+                } else {
+                    super::vhost::Engine::accepts(kind, text)
+                };
+                if !valid {
+                    return Err(Status::Invalid);
+                }
+            }
+        }
+    }
+    fields.remove("flyenvAmbiguousVhost");
+    // Never activate the path from an imported file. Preserve a review
+    // requirement when a native backup lacks a portable PHP series.
+    let had_runtime = fields.remove("phpBin").is_some_and(|bin| !bin.is_null())
+        || fields.get("flyenvUnresolvedPhp").is_some_and(|v| v == true);
     fields.remove("legacyReview");
     for key in ["name", "alias", "root"] {
         if !row[key].is_string() {
@@ -219,6 +241,10 @@ fn candidate(row: &mut Value) -> std::result::Result<Site, Status> {
         }
     }
     let mut site = Site::from_row(row).ok_or(Status::Invalid)?;
+    if had_runtime && site.draft.php_runtime().is_none() {
+        row["flyenvUnresolvedPhp"] = json!(true);
+        site.legacy_review = true;
+    }
     let draft = &mut site.draft;
     draft.name = draft.name.trim().to_ascii_lowercase();
     draft.alias = draft.alias.trim().to_ascii_lowercase();
@@ -290,6 +316,8 @@ fn merge(doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Vec<Entry>) {
                 name: row["name"].as_str().unwrap_or_default().to_owned(),
                 status: Status::Invalid,
                 custom_rewrite: false,
+                archived_vhost: row["flyenvArchivedVhost"].is_object(),
+                ambiguous_vhost: row["flyenvAmbiguousVhost"] == true,
             };
             match candidate(&mut row) {
                 Err(status) => entry.status = status,
@@ -345,6 +373,48 @@ mod tests {
                 "ssl": {}
             })],
         }
+    }
+
+    #[test]
+    fn native_php_backups_keep_the_portable_series_without_trusting_executable_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let sites = Sites::open(dir.path()).unwrap();
+        let mut row = backup().rows.remove(0);
+        row["root"] = json!(dir.path());
+        row["phpBin"] = json!("/verified/sbin/php-fpm");
+        let path = sites.directory.path.join("host.json");
+        std::fs::write(&path, serde_json::to_vec(&[&row]).unwrap()).unwrap();
+        let stable = std::fs::read(&path).unwrap();
+        let mut unverified: Vec<Value> =
+            serde_json::from_str(&sites.export_sites(&|| None).unwrap()).unwrap();
+        let site = candidate(&mut unverified[0])
+            .unwrap_or_else(|_| panic!("unexpected invalid registration"));
+        assert!(site.legacy_review && site.draft.php_bin.is_none());
+        assert!(unverified[0]["phpBin"].is_null());
+        assert!(candidate(&mut unverified[0]).ok().unwrap().legacy_review);
+
+        let list = || {
+            Some(Arc::from([flyenv_module_api::service::Installation {
+                bin: "/verified/sbin/php-fpm".into(),
+                version: "8.4.15".into(),
+                source: "local".into(),
+                aliases: vec![],
+                components: Default::default(),
+                paths: Default::default(),
+                in_path: false,
+                in_environment: false,
+                install_dir: "/verified".into(),
+            }]))
+        };
+        let mut exported: Vec<Value> =
+            serde_json::from_str(&sites.export_sites(&list).unwrap()).unwrap();
+        assert_eq!(exported[0]["phpVersion"], 84);
+        assert_eq!(exported[0]["phpVersionFull"], "8.4.15");
+        let site = candidate(&mut exported[0]).ok().unwrap();
+        assert!(!site.legacy_review);
+        assert!(site.draft.php_bin.is_none());
+        assert_eq!(site.draft.php_version, Some(84));
+        assert_eq!(stable, std::fs::read(&path).unwrap());
     }
 
     #[test]

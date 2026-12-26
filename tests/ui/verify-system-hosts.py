@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from site_window import nav, prepare
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshot", type=Path, help="Capture only the test site's entries")
@@ -28,21 +28,14 @@ def click(widget):
 with tempfile.TemporaryDirectory(prefix="flyenv-system-hosts-") as temp:
     base = Path(temp).resolve()
     home = base / "app"
-    home.mkdir()
-    show_node_navigation(home)
-    flags = home / "module-visibility.json"
-    settings = json.loads(flags.read_text())
-    settings["showItem"].update({"hosts": True, "node": False})
-    flags.write_text(json.dumps(settings))
+    env = prepare(home,base)
     sites = home / "hosts"
     private = sites / "host.json"
     rows = [{"id":"preview", "name":"flyenv-preview.invalid", "type":"tomcat",
              "alias":"alias.flyenv-preview.invalid\nsub.localhost"}]
-    env = application_environment(base, base / "fnm", base / "nvm")
     before = identity()
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
-        steps('await app.waitFor("id:sidebar")\nawait app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n'
-              + click("nav-hosts") + 'await app.waitFor("text:No sites")\n')
+        steps(nav + 'await app.waitFor("text:No sites")\n')
         private.write_text(json.dumps(rows))
         steps(click("site-open-hosts")
               + 'await app.waitFor("id:hosts-content")\n'

@@ -6,8 +6,11 @@ from pathlib import Path
 import runpy
 import subprocess
 import tempfile
+import time
 
 from native_window import live_window
+from nginx_window import host_pid
+from site_window import nav, show_site_navigation
 from node_window import application_environment
 
 HERE = Path(__file__).resolve().parent
@@ -30,7 +33,40 @@ def enter_import(step, helper, source):
 
 
 def open_sites(step):
-    step(wait("nav-startup-group") + wait("nav-hosts") + press("nav-hosts") + wait("site-add"))
+    step(nav)
+
+
+def export_sites(base, env, helper, output):
+    home = base / "export-app"
+    managed = home / "hosts/vhost/managed/nginx"
+    managed.mkdir(parents=True)
+    (home / "hosts/initialized").touch()
+    show_site_navigation(home)
+    registration = [dict(id=51, type="php", name="restore.test", root=str(base), alias="", useSSL=False,
+                         ssl={}, nginx=dict(rewrite=""), port=dict(nginx=18151))]
+    source = home / "hosts/host.json"
+    source.write_text(json.dumps(registration))
+    (managed / "51.conf").write_text("index home.html;\n")
+    dest = base / "Host-Export"
+    dest.mkdir()
+    saved, attached = dest / "hosts-custom.json", dest / "restore.test.nginx.conf"
+    with live_window("App.tsx", home, env=env, startup_timeout=900, background=False) as step:
+        open_sites(step)
+        step(wait("site-menu-51") + press("site-more") + wait("site-export"))
+        with subprocess.Popen([helper, host_pid(), PREFERENCES["HOST"], "export-private-sites", dest]) as panel:
+            step(press("site-export"))
+            assert panel.wait(timeout=25) == 0, "Site backup native Save dialog did not complete"
+        for _ in range(100):
+            if saved.is_file() and attached.is_file():
+                break
+            time.sleep(.1)
+        assert attached.read_text() == "index home.html;\n"
+        assert json.loads(saved.read_text()) == [
+            dict(registration[0], flyenvBackupVersion=1, flyenvVhost=dict(nginx=attached.read_text()))
+        ]
+        assert json.loads(source.read_text()) == registration
+        step(screenshot(output, "site-export-saved"))
+        print("AppKit Save produced hosts-custom.json plus restore.test.nginx.conf from ID 51.")
 
 
 def run(original, output):
@@ -44,11 +80,7 @@ def run(original, output):
         base = Path(raw).resolve()
         app_home = base / "app"
         app_home.mkdir()
-        visibility = app_home / "module-visibility.json"
-        visibility.write_text('{"showItem":{"hosts":true,"nginx":false},"onboardingVersion":1}')
-        assert json.loads(visibility.read_text()) == {
-            "showItem": {"hosts": True, "nginx": False}, "onboardingVersion": 1
-        }
+        show_site_navigation(app_home)
         fixture_env = dict(os.environ, NODE_PATH=str(original / "node_modules"))
         subprocess.run(["node", HERE.parent / "parity/legacy-sites/OriginalHostFile.mjs",
                         original, base], check=True, timeout=90, env=fixture_env)
@@ -64,7 +96,6 @@ def run(original, output):
         stored = app_home / "hosts" / "host.json"
 
         with live_window("App.tsx", app_home, env=env, startup_timeout=900, background=False) as step:
-            print("module-visibility.json after startup:", visibility.read_bytes().decode(), flush=True)
             step(viewport(1200, 800))
             open_sites(step)
             step(screenshot(output, "legacy-site-import-entry"))
@@ -91,12 +122,13 @@ def run(original, output):
             step('app.onDialog(() => "Confirm")\n' + press("sidebar-exit"), expect_exit=True)
 
         with live_window("App.tsx", app_home, env=env, startup_timeout=900, background=False) as step:
-            step(viewport(800, 640))
             open_sites(step)
+            step(viewport(800, 640))
             step(wait("site-row-1731234567890") + wait("site-row-park-fixture-0001")
                  + screenshot(output, "legacy-site-import-reopened-800"))
             assert json.loads(stored.read_text()) == rows
             assert source.read_bytes() == before
+        export_sites(base, env, helper, output)
         print(f"Confirmed persisted imported records after relaunch at 800x640. Screenshots: {output}", flush=True)
 
 

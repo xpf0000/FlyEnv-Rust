@@ -124,7 +124,11 @@ fn reveal_root(sites: &Sites, target: &Target) -> Result<std::path::PathBuf> {
 
 #[cfg(target_os = "macos")]
 pub(super) fn reveal(sites: &Sites, target: Target) -> Result<bool> {
-    let root = reveal_root(sites, &target)?;
+    show_in_finder(reveal_root(sites, &target)?)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn show_in_finder(root: std::path::PathBuf) -> Result<bool> {
     let output = flyenv_platform::command::command_output(
         std::process::Command::new("/usr/bin/open")
             .arg("-R")
@@ -132,10 +136,7 @@ pub(super) fn reveal(sites: &Sites, target: Target) -> Result<bool> {
         std::time::Duration::from_secs(10),
     )?;
     if !output.status.success() {
-        return Err(Error::new(
-            "open",
-            "Finder could not reveal the site directory",
-        ));
+        return Err(Error::new("open", "Finder could not reveal this item"));
     }
     Ok(true)
 }

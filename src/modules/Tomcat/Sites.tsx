@@ -1,4 +1,4 @@
-import { Scroll, signal, Text, View, windowSize, type JSX, type ScrollRef } from "nsh"
+import { Scroll, signal, Text, View, windowSize, type ScrollRef } from "nsh"
 import { Sheet, Input } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -6,6 +6,7 @@ import type { Installation } from "../../bridge"
 import { Action, confirm, Field, font, IconButton, panel, Toggle } from "../../components/UI"
 import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
+import { SiteHeader, SiteCard, type SiteToolbarSlot } from "../../components/SiteTable"
 import { SiteRow } from "./SiteRow"
 import type { Action as Operation, Catalog, Context, Operations, Site } from "./Wire"
 
@@ -213,30 +214,25 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
       </View>
     </Sheet>
   }
-  function Page(p: { selector: () => JSX.Element; add(count: () => number, disabled: () => boolean, open: () => void): JSX.Element; sync(): Promise<boolean> }) {
+  function Page(p: { selector: SiteToolbarSlot; sync(): Promise<boolean> }) {
     let table!: ScrollRef
     let height = 0
     const preview = (id: number, top: boolean, index: number) => {
       sorting.set({ id, top, index })
       const at = items().findIndex(row => row.site.id === id)
-      if (at >= 0) table.scrollTo({ y: Math.max(0, 40 + (at + 0.5) * 59 - height / 2), animated: true })
+      if (at >= 0) table.scrollTo({ y: Math.max(0, (at + 0.5) * 55 - height / 2), animated: true })
     }
-    return <View class={panel}>
-      <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
-        {p.selector()}
-        <View class="flex-1"><Field id="tc-search" value={query()} placeholder={text("search")} onChange={query.set} /></View>
-        <IconButton id="tc-refresh" name="icon_refresh" label={t("refresh")} disabled={busy()} onPress={() => void load()} />
-        {p.add(() => (snapshot()?.items.length ?? 0) + (snapshot()?.otherNames.length ?? 0),
-          () => busy() || !snapshot(), () => open())}
-      </View>
+    return <View class="min-h-0 min-w-0 flex-1">
+      {p.selector({
+        total: () => (snapshot()?.items.length ?? 0) + (snapshot()?.otherNames.length ?? 0),
+        disabled: () => busy() || !snapshot(), add: () => open(), refresh: () => void load(), loading: busy,
+      })}
+      <SiteCard>
+      <SiteHeader id="tc-search" site={t("tcRow.site")} comment={text("comment")} action={t("tcRow.action")}
+        value={query()} placeholder={text("search")} onChange={query.set} />
       <Errors />
-      <Scroll ref={table} onLayout={({ bounds }) => { height = bounds.size.height }} class="min-h-0 flex-1">
-        <If when={!busy() && !items().length}><Text class={font + " p-4"}>{text("empty")}</Text></If>
-        <View class="flex-row items-center gap-3 border-b border-border px-3 py-2">
-          <Text class={font + " flex-1"}>{t("tcRow.site")}</Text>
-          <Text class={font + " flex-1"}>{text("comment")}</Text>
-          <Text class={font}>{t("tcRow.action")}</Text>
-        </View>
+      <Scroll ref={table} bounces={false} onLayout={({ bounds }) => { height = bounds.size.height }} class="min-h-0 flex-1">
+        <If when={!busy() && !items().length}><Text class={font + " p-4 text-center"}>{text("empty")}</Text></If>
         <Each of={items()} key={row => row.site.id}>{row =>
           <SiteRow client={client} site={row().site} depth={row().depth} catalog={snapshot()!} busy={busy()}
             branch={row().branch} collapsed={folded().includes(row().site.id)}
@@ -250,6 +246,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
             move={(top, index) => void move(row().site.id, top, index)} quick={row => void save("edit", row, p.sync)} />
         }</Each>
       </Scroll>
+      </SiteCard>
       <If when={!!draft()}><Editor sync={p.sync} /></If>
     </View>
   }

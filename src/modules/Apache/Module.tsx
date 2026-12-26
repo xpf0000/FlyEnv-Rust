@@ -97,7 +97,7 @@ export function createApacheModule(sessions: TerminalSessions) {
     }
     return {
       page: () => <ModulePage id="apache-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
-      service: {running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
+      service: {installed: () => !!list.installations().length, running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
         toggle: list.toggleService},
       groupControl: list.groupControl,

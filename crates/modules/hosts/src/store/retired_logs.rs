@@ -5,16 +5,18 @@ use std::collections::BTreeSet;
 
 #[derive(Clone, Copy)]
 pub enum SiteLogOwner {
+    Nginx,
     Apache,
     Caddy,
     FrankenPhp,
 }
 
 impl SiteLogOwner {
-    pub(super) const ALL: [Self; 3] = [Self::Apache, Self::Caddy, Self::FrankenPhp];
+    pub(super) const ALL: [Self; 4] = [Self::Nginx, Self::Apache, Self::Caddy, Self::FrankenPhp];
 
     pub(super) fn directory(self) -> &'static str {
         match self {
+            Self::Nginx => "hosts/vhost/logs",
             Self::Apache => "apache",
             Self::Caddy => "caddy",
             Self::FrankenPhp => "frankenphp",
@@ -23,6 +25,7 @@ impl SiteLogOwner {
 
     pub(super) fn label(self) -> &'static str {
         match self {
+            Self::Nginx => "Nginx",
             Self::Apache => "Apache",
             Self::Caddy => "Caddy",
             Self::FrankenPhp => "FrankenPHP",
@@ -31,6 +34,7 @@ impl SiteLogOwner {
 
     fn journal(self) -> &'static str {
         match self {
+            Self::Nginx => "removed-nginx-site-logs.json",
             Self::Apache => "removed-site-logs.json",
             Self::Caddy => "removed-caddy-site-logs.json",
             Self::FrankenPhp => "removed-frankenphp-site-logs.json",

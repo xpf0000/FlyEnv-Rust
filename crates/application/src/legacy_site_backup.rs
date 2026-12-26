@@ -1,6 +1,6 @@
 //! Decode the fixed original Site registry without loading the old Electron owner.
 use base64::{Engine, engine::general_purpose::STANDARD};
-use flyenv_hosts::LegacySiteBackup;
+use flyenv_hosts::{LegacySiteBackup, MAX_SITE_BACKUP as MAX_JSON};
 use flyenv_shared::{Error, Result};
 use rsa::{RsaPublicKey, pkcs8::DecodePublicKey, traits::PublicKeyParts};
 use serde_json::Value;
@@ -8,7 +8,6 @@ use sha2::{Digest, Sha256};
 use std::{path::Path, sync::OnceLock};
 
 const PUBLIC_KEY: &str = include_str!("legacy-site-public.pub");
-const MAX_JSON: usize = 5 * 1024 * 1024;
 // Original NodeRSA splits private-encryption input at 86 bytes for this 1024-bit key.
 const MAX_ENCODED: usize = (MAX_JSON.div_ceil(86) * 128).div_ceil(3) * 4;
 static KEY: OnceLock<Option<RsaPublicKey>> = OnceLock::new();
@@ -63,16 +62,250 @@ fn rows(source: &str) -> Result<Vec<Value>> {
 
 pub(crate) fn read(root: &Path, path: &Path) -> Result<LegacySiteBackup> {
     let source = crate::settings::legacy::read_copy(root, path)?;
-    Ok(LegacySiteBackup {
+    let mut backup = LegacySiteBackup {
         digest: format!("{:x}", Sha256::digest(source.as_bytes())),
         rows: rows(&source)?,
-    })
+    };
+    backup.read_companions(path, |p| crate::settings::legacy::read_copy(root, p))?;
+    Ok(backup)
+}
+
+impl crate::AppContext {
+    /// Called only with a path returned by the app's native Save dialog.
+    pub fn export_site_backup(&self, path: &Path) -> Result<usize> {
+        let response = self.request("hosts.ext.exportSites", "{}")?;
+        let source: String = serde_json::from_str(&response).map_err(|_| invalid())?;
+        self.admission.request(false, || {
+            flyenv_hosts::export_site_backup(&self.root, path, &source)
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    fn registration(id: u64, name: &str, port: u16, root: &Path) -> Value {
+        serde_json::json!({
+            "id":id, "type":"php", "name":name, "alias":"", "root":root, "useSSL":false,
+            "port":{"nginx":port, "nginx_ssl":0}, "nginx":{"rewrite":""}, "ssl":{}
+        })
+    }
+
+    #[test]
+    fn exported_site_fragments_round_trip_by_id_and_do_not_replace_companions() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let root = home.path();
+        let output = dir.path().join("hosts-custom.json");
+        let managed = root.join("hosts/vhost/managed/nginx");
+        std::fs::create_dir_all(&managed).unwrap();
+        std::fs::write(root.join("hosts/initialized"), "").unwrap();
+        let rows = vec![
+            registration(11, "same.test", 18081, dir.path()),
+            registration(12, "Same.test", 18082, dir.path()),
+            registration(13, "other.test", 18083, dir.path()),
+        ];
+        std::fs::write(
+            root.join("hosts/host.json"),
+            serde_json::to_vec(&rows).unwrap(),
+        )
+        .unwrap();
+        for n in 11..=13 {
+            std::fs::write(
+                managed.join(format!("{n}.conf")),
+                format!("index page-{n}.html;"),
+            )
+            .unwrap();
+        }
+        let app = crate::AppContext::open(root.into()).unwrap();
+        assert!(app.export_site_backup(&root.join("other.json")).is_err());
+        assert_eq!(app.export_site_backup(&output).unwrap(), 2);
+        assert!(!dir.path().join("same.test.nginx.conf").exists());
+        let other = dir.path().join("other.test.nginx.conf");
+        assert_eq!(
+            std::fs::read_to_string(&other).unwrap(),
+            "index page-13.html;"
+        );
+        std::fs::write(&other, "index preserved.htm;").unwrap();
+        assert_eq!(app.export_site_backup(&output).unwrap(), 3);
+        assert_eq!(
+            std::fs::read_to_string(&other).unwrap(),
+            "index preserved.htm;"
+        );
+        let next = tempfile::tempdir().unwrap();
+        let app = crate::AppContext::open(next.path().into()).unwrap();
+        let call = |route: &str, body: Value| -> Value {
+            serde_json::from_str(
+                &app.request(&format!("hosts.ext.{route}"), &body.to_string())
+                    .unwrap(),
+            )
+            .unwrap()
+        };
+        let preview = call("previewLegacySites", serde_json::json!({"path": output}));
+        assert_eq!(preview["count"], 3);
+        assert_eq!(preview["entries"][2]["ambiguousVhost"], true);
+        let list = call(
+            "applyLegacySites",
+            serde_json::json!({"token":preview["token"]}),
+        );
+        for n in 11..=13 {
+            let text = call(
+                "readSiteVhost",
+                serde_json::json!({"engine":"nginx","site":{"id":n.to_string(),"revision":list["revision"]}}),
+            );
+            assert_eq!(text["file"]["text"], format!("index page-{n}.html;"));
+        }
+    }
+
+    #[test]
+    fn backup_preview_tracks_added_changed_and_removed_companions_and_rejects_links() {
+        let home = tempfile::tempdir().unwrap();
+        let input = tempfile::tempdir().unwrap();
+        let path = input.path().join("hosts-custom.json");
+        let name = "probe.test";
+        let mut row = registration(31, name, 18180, input.path());
+        let write =
+            |row: &Value| std::fs::write(&path, serde_json::to_vec(&[row]).unwrap()).unwrap();
+        write(&row);
+        let nginx = input.path().join("probe.test.nginx.conf");
+        let apache = input.path().join("probe.test.apache.conf");
+        let rewrite = input.path().join("probe.test.rewrite.conf");
+        let app = crate::AppContext::open(home.path().into()).unwrap();
+        let preview = || -> Value {
+            let source = serde_json::json!({"path":path});
+            serde_json::from_str(
+                &app.request("hosts.ext.previewLegacySites", &source.to_string())
+                    .unwrap(),
+            )
+            .unwrap()
+        };
+        let apply = |p: &Value| {
+            app.request(
+                "hosts.ext.applyLegacySites",
+                &serde_json::json!({"token":p["token"]}).to_string(),
+            )
+        };
+        let initial = preview();
+        std::fs::write(&nginx, "index home.html;").unwrap();
+        assert_eq!(apply(&initial).unwrap_err().code, "importConflict");
+        let before = preview();
+        std::fs::write(&nginx, "index changed.html;").unwrap();
+        assert_eq!(apply(&before).unwrap_err().code, "importConflict");
+        let before = preview();
+        std::fs::remove_file(&nginx).unwrap();
+        assert_eq!(apply(&before).unwrap_err().code, "importConflict");
+        std::os::unix::fs::symlink(&path, &nginx).unwrap();
+        assert!(read(home.path(), &path).is_err());
+        std::fs::remove_file(&nginx).unwrap();
+        std::fs::hard_link(&path, &nginx).unwrap();
+        assert!(read(home.path(), &path).is_err());
+        std::fs::remove_file(&nginx).unwrap();
+        row["flyenvVhost"] = serde_json::json!({"nginx":"include example.conf;"});
+        write(&row);
+        assert_eq!(preview()["count"], 0);
+        row.as_object_mut().unwrap().remove("flyenvVhost");
+        write(&row);
+        std::fs::write(&nginx, "index home.html;").unwrap();
+        std::fs::write(&apache, "<VirtualHost *:80>\n</VirtualHost>").unwrap();
+        std::fs::write(&rewrite, "location / { try_files $uri /other.php; }").unwrap();
+        let plan = preview();
+        assert_eq!(plan["entries"][0]["archivedVhost"], true);
+        assert_eq!(plan["entries"][0]["customRewrite"], true);
+        assert_eq!(plan["entries"][0]["status"], "needsReview");
+        apply(&plan).unwrap();
+        let data: Value =
+            serde_json::from_slice(&std::fs::read(home.path().join("hosts/host.json")).unwrap())
+                .unwrap();
+        assert_eq!(data[0]["flyenvVhost"]["nginx"], "index home.html;");
+        assert!(data[0]["flyenvVhost"]["apache"].is_null());
+        assert_eq!(
+            data[0]["flyenvArchivedVhost"]["apache"],
+            std::fs::read_to_string(&apache).unwrap()
+        );
+        assert_eq!(
+            data[0]["nginx"]["rewrite"],
+            std::fs::read_to_string(&rewrite).unwrap()
+        );
+        assert_eq!(preview()["count"], 0);
+    }
+
+    #[test]
+    fn native_export_does_not_rebind_missing_settings_to_stale_files() {
+        let home = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let folder = external.path();
+        let path = folder.join("hosts-custom.json");
+        let source =
+            serde_json::to_string(&[registration(51, "old.test", 18080, home.path())]).unwrap();
+        std::fs::write(folder.join("old.test.nginx.conf"), "index wrong.html;").unwrap();
+        std::fs::write(folder.join("old.test.rewrite.conf"), "wordpress").unwrap();
+        std::os::unix::fs::symlink(&path, folder.join("old.test.apache.conf")).unwrap();
+        flyenv_hosts::export_site_backup(home.path(), &path, &source).unwrap();
+        let backup = read(home.path(), &path).unwrap();
+        let row = &backup.rows[0];
+        assert_eq!(row["nginx"]["rewrite"], "");
+        assert!(row["flyenvVhost"].is_null());
+        assert!(row["flyenvArchivedVhost"].is_null());
+        assert!(row["flyenvBackupVersion"].is_null());
+        assert_eq!(
+            std::fs::read_to_string(folder.join("old.test.nginx.conf")).unwrap(),
+            "index wrong.html;"
+        );
+    }
+
+    #[test]
+    fn export_checks_the_final_json_limit_before_writing_any_file() {
+        let home = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let path = external.path().join("hosts-custom.json");
+        let mut row = registration(51, "huge.test", 18080, home.path());
+        row["flyenvVhost"] = serde_json::json!({"nginx": "index safe.html;"});
+        row["mark"] = Value::String(String::new());
+        let empty = serde_json::to_string(&[&row]).unwrap().len();
+        row["mark"] = Value::String("x".repeat(MAX_JSON - empty));
+        let source = serde_json::to_string(&[row]).unwrap();
+        assert_eq!(source.len(), MAX_JSON);
+        // Adding the snapshot marker pushes the actual UTF-8 file over 5 MiB.
+        let error = flyenv_hosts::export_site_backup(home.path(), &path, &source).unwrap_err();
+        assert_eq!(error.code, "legacySitesLimit");
+        assert!(external.path().read_dir().unwrap().next().is_none());
+        std::fs::write(&path, "unchanged").unwrap();
+        let error =
+            flyenv_hosts::export_site_backup(home.path(), &path, &(source + " ")).unwrap_err();
+        assert_eq!(error.code, "legacySitesLimit");
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "unchanged");
+    }
+
+    #[test]
+    fn plain_site_backup_limit_is_inclusive_and_names_cannot_escape_the_folder() {
+        let home = tempfile::tempdir().unwrap();
+        let external = tempfile::tempdir().unwrap();
+        let folder = external.path().join("dir");
+        std::fs::create_dir(&folder).unwrap();
+        let path = folder.join("hosts-custom.json");
+        let mut body = String::from("[]");
+        body.push_str(&" ".repeat(MAX_JSON - 2));
+        assert!(rows(&body).is_ok());
+        body.push(' ');
+        assert_eq!(rows(&body).unwrap_err().code, "legacySitesLimit");
+        let mut row = registration(12, "../escape", 18080, home.path());
+        row["flyenvVhost"] = serde_json::json!({"nginx":"index safe.html;"});
+        let body = serde_json::to_string(&[row]).unwrap();
+        assert_eq!(
+            flyenv_hosts::export_site_backup(home.path(), &path, &body).unwrap(),
+            1
+        );
+        assert!(!external.path().join("escape.nginx.conf").exists());
+        std::fs::write(
+            external.path().join("escape.apache.conf"),
+            "DirectoryIndex hello.php",
+        )
+        .unwrap();
+        let data = read(home.path(), &path).unwrap();
+        assert!(data.rows[0]["flyenvVhost"]["apache"].is_null());
+    }
 
     #[test]
     #[ignore = "run through tests/parity/legacy-sites/run.py with original fixtures"]

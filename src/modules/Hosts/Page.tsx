@@ -1,15 +1,14 @@
-import { cleanup, computed, effect, openUrl, platform, Scroll, signal, Text, View, windowSize } from "nsh"
-import { Button, Input, Popover, Sheet, Switch, Tooltip } from "nsh/base"
+import { cleanup, computed, effect, openUrl, platform, Scroll, signal, Text, View, windowSize, type ScrollRef } from "nsh"
+import { Button, Input, Popover, Sheet, Switch } from "nsh/base"
 import templates from "../../../contracts/php-templates.json"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { fail } from "../../core/Notification"
-import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, panel, confirm, Tip } from "../../components/UI"
+import { button, Glyph, Action, ChoiceField, Empty, Field, font, IconButton, confirm, Tip } from "../../components/UI"
 import { t } from "../../lang"
-import { SiteCells, SiteLinks, siteRows, type SiteActions } from "./SiteRows"
+import { SiteCells, siteRows, type SiteActions } from "./SiteRows"
 import { siteText as text } from "./lang"
-import { hasActiveLicense } from "../../store/License"
-import { LegacySiteImport, type LegacySiteActions } from "./LegacySiteImport"
+import { SiteHeader, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
 import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateTrust, SiteEngine, SiteProtocol } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
@@ -40,10 +39,12 @@ export interface Draft {
 interface PageProps {
   mapped: boolean
   actions?: SiteActions
-  selector?: () => import("nsh").JSX.Element
+  selector: SiteToolbarSlot
   snapshot?: SiteList
   draft?: Draft
   busy: boolean
+  loading?: boolean
+  runningPhp?: string[]
   nginxRunning: boolean
   apacheRunning: boolean
   caddyRunning: boolean
@@ -52,8 +53,12 @@ interface PageProps {
   versions: Installation[]
   versionError: string
   lookup(): void
-  createProject?: () => void
-  legacyImport?: LegacySiteActions
+  deleting: string
+  park(site: Site): void
+  config: import("./SiteVhost").SiteConfigMenu
+  log(site:Site):void
+  cron?(site: Site):void
+  position(revision: string, id: string, top: boolean, index: number): void
   quick(revision: string, id: string, site: SiteDraft): Promise<boolean>
   edit(site?: Site): void
   close(): void
@@ -61,7 +66,6 @@ interface PageProps {
   remove(site: Site): void
   apply(): void
   change(patch: Partial<Draft>): void
-  openLicense?: () => void
   siteBindings(): Promise<SiteBinding[]>
   siteUrl(binding: SiteBinding): Promise<string | null>
   openTemplates?(target?: RewriteTarget): void
@@ -70,57 +74,36 @@ interface PageProps {
   refresh(): void
 }
 
-export function AddSite(p: { id: string; total: number; disabled: boolean; add(): void; openLicense?: () => void }) {
-  const licensed = signal<boolean | undefined>(undefined)
-  let generation = 0
-  cleanup(() => { generation++ })
-  effect(() => {
-    const request = ++generation
-    if (p.total < 3) return
-    licensed.set(undefined)
-    void hasActiveLicense().then(
-      active => { if (request === generation) licensed.set(active) },
-      error => { if (request === generation) { licensed.set(false); fail(error) } },
-    )
-  })
-  const locked = () => p.total >= 3 && licensed() === false
-  return <Button testID={p.id} class={button + " h-8 flex-row gap-2 items-center px-5 border border-border"}
-    accessibilityLabel={text(locked() ? "licenseTips" : "add")}
-    disabled={p.disabled || (p.total >= 3 && licensed() === undefined)}
-    tooltip={<Tooltip placement="right" class="rounded bg-popover border border-border p-3">
-      <Text class={font}>{text(locked() ? "licenseTips" : "add")}</Text>
-    </Tooltip>}
-    onPress={() => locked() ? p.openLicense?.() : p.add()}>
-    <If when={locked()}><Glyph name="lock" size={16} /></If>
-    <Text class={font}>{text("add")}</Text>
-  </Button>
-}
-
-function SiteMenu(p: { project?: () => void; importSites?: () => void; disabled: boolean }) {
-  const menu = signal(false)
-  return <Popover placement="bottom" align="end" offset={8} open={menu()} onOpenChange={e => menu.set(e.open)}
-    popupClass="rounded bg-popover py-1 border border-border shadow-md"
-    trigger={<Button testID="site-more" accessibilityLabel={text("more")} disabled={p.disabled}
-      class={button + " size-8 border border-border"}><Glyph name="more1" size={18} /></Button>}>
-    <If when={!!p.importSites}><Button testID="site-import-backup" accessibilityLabel={text("importBackup")}
-      class="h-9 px-4 justify-center hover:bg-accent" onPress={() => { menu.set(false); p.importSites?.() }}>
-      <Text class={font}>{text("importBackup")}</Text>
-    </Button></If>
-    <If when={!!p.project}><Button testID="site-create-project" accessibilityLabel={text("newProject")}
-      tooltip={<Tooltip placement="bottom" delay={600} class="rounded bg-popover border border-border p-3">
-        <Text class="max-w-[400px] text-sm text-popover-foreground">{text("projectTip")}</Text>
-      </Tooltip>}
-      class="h-9 px-4 justify-center hover:bg-accent" onPress={() => { menu.set(false); p.project?.() }}>
-      <Text class={font}>{text("newProject")}</Text>
-    </Button></If>
-  </Popover>
-}
-
 export function Page(p: PageProps) {
   const search = signal("")
-  const importOpen = signal(false)
   const folded = signal(new Set<string>())
-  const rows = computed(() => siteRows(p.snapshot?.items ?? [], search(), folded()))
+  let table!: ScrollRef
+  let height = 0
+  const sort = signal<{ revision:string; id:string; top:boolean; index:number } | undefined>(undefined)
+  const rows = computed(() => {
+    const items = p.snapshot?.items ?? []
+    const move = sort()
+    if (!move || p.snapshot?.revision !== move.revision) return siteRows(items, search(), folded())
+    const sorted = items.filter(site => !site.legacyReview && site.id !== move.id)
+    const row = items.find(site => site.id === move.id)
+    if (!row) return siteRows(items, search(), folded())
+    const first = move.top ? 0 : sorted.filter(item => item.isTop).length
+    sorted.splice(first + move.index, 0, row)
+    let at = 0
+    return siteRows(items.map(site => site.legacyReview ? site : sorted[at++]), search(), folded())
+  })
+  const preview = (revision: string, id: string, top: boolean, index: number) => {
+    sort.set({revision, id, top, index})
+    const at = rows().findIndex(row => row.site.id === id)
+    if (at >= 0) table.scrollTo({y:Math.max(0,(at+.5)*55 - height/2), animated:true})
+  }
+  const endSort = () => {
+    const move = sort()
+    sort.set(undefined)
+    if (!move || !p.snapshot || p.snapshot.revision !== move.revision) return
+    const group = p.snapshot.items.filter(site => !site.legacyReview && !!site.isTop === move.top)
+    if (group[move.index]?.id !== move.id) p.position(move.revision, move.id, move.top, move.index)
+  }
   const toggle = (id: string) => {
     const next = new Set(folded())
     if (next.has(id)) next.delete(id)
@@ -197,34 +180,14 @@ export function Page(p: PageProps) {
       visit: () => managed ? void visitBound(site, managed, scheme) : visit(site, tls, selected),
     }
   }
-  return <View class={panel}>
-    <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
-      {p.selector ? p.selector() : <Text class="text-base font-semibold text-foreground">{text("title")}</Text>}
-      <View class="flex-1" />
-      <IconButton id="site-refresh" name="icon_refresh" label={t("refresh")} disabled={p.busy} onPress={p.refresh} />
-      <If when={!!p.snapshot?.items.some(site => !site.legacyReview) && !p.snapshot?.applyError}>
-        <Action id="site-apply" label={text(multiple() ? "applyServers" : "apply")} disabled={p.busy} onPress={p.apply} />
-      </If>
-      <View class="flex-row items-center gap-1">
-        <AddSite id="site-add" total={p.snapshot?.total ?? p.snapshot?.items.length ?? 0}
-          disabled={p.busy || !p.snapshot} add={() => p.edit()} openLicense={p.openLicense} />
-        <If when={!!p.createProject || !!p.legacyImport}>
-          <SiteMenu project={p.createProject} importSites={p.legacyImport ? () => importOpen.set(true) : undefined}
-            disabled={p.busy || !!p.draft || !p.snapshot} />
-        </If>
-      </View>
-    </View>
-    <View class="flex-row items-center gap-2 border-b border-border px-3 py-2">
-      <View class="flex-[2] flex-row items-center gap-2">
-        <Text class={font}>{text("title")}</Text>
-        <View class="min-w-0 flex-1 max-w-[220px]">
-          <Field id="site-search" value={search()} placeholder={text("search")} onChange={search.set} />
-        </View>
-      </View>
-      <Text class={font + " w-[98px] text-center"}>{text("phpVersion")}</Text>
-      <Text class={font + " flex-1"}>{text("mark")}</Text>
-      <Text class={font + (windowSize().width >= 980 ? " w-[216px] text-center" : "")}>{text("actions")}</Text>
-    </View>
+  return <View class="min-w-0 min-h-0 flex-1">
+    {p.selector({
+      total: () => p.snapshot?.total ?? 0, disabled: () => p.busy || !p.snapshot,
+      add: () => p.edit(), refresh: p.refresh, loading: () => !!p.loading,
+    })}
+    <SiteCard>
+    <SiteHeader id="site-search" site={text("title")} php={text("phpVersion")} comment={text("mark")}
+      action={text("actions")} placeholder={text("search")} value={search()} onChange={search.set} />
     <If when={!!p.snapshot?.applyError}>
       <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
         <Text class="select-text flex-1 text-sm text-destructive" accessibilityLiveRegion="polite">{p.snapshot?.applyError}</Text>
@@ -237,20 +200,16 @@ export function Page(p: PageProps) {
     <If when={!!p.error && !p.draft}>
       <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{p.error}</Text>
     </If>
-    <Scroll class="min-h-0 flex-1">
+    <Scroll ref={table} bounces={false} onLayout={({bounds}) => {height = bounds.size.height}} class="min-h-0 flex-1">
       <If when={rows().length > 0} else={
         <Empty label={!p.snapshot ? (p.error || t("loading")) : text(search() ? "noMatch" : "empty")} />
       }>
         <Each of={rows()} key={row => row.site.id}>{row => <View testID={"site-row-" + row().site.id}
-          class="min-h-[59px] flex-row flex-wrap items-center gap-3 border-b border-border px-3 py-2">
-          <SiteCells row={row()} actions={p.actions} primary={primary(row().site)} snapshot={p.snapshot!} busy={p.busy}
+          class={siteRow + (sort()?.id === row().site.id ? "bg-accent shadow-sm" : row().site.isTop ? "bg-muted" : "")}>
+          <SiteCells row={row()} runningPhp={p.runningPhp} config={p.config} log={p.log} cron={p.cron} sort={{preview, close:endSort}} actions={p.actions} primary={primary(row().site)} snapshot={p.snapshot!} busy={p.busy || !!p.loading}
             folded={folded().has(row().site.id)} toggle={() => toggle(row().site.id)}
-            versions={p.versions} lookup={p.lookup} save={p.quick} />
-          <View class="flex-row flex-wrap items-center gap-2">
-            <If when={!row().site.legacyReview}><SiteLinks site={row().site} /></If>
-            <Action id={"site-edit-" + row().site.id} label={text("editAction")} disabled={p.busy} onPress={() => p.edit(row().site)} />
-            <Action id={"site-remove-" + row().site.id} label={t("remove")} disabled={p.busy} onPress={() => p.remove(row().site)} />
-          </View>
+            versions={p.versions} lookup={p.lookup} save={p.quick} deleting={p.deleting === row().site.id}
+            edit={() => p.edit(row().site)} park={() => p.park(row().site)} remove={() => p.remove(row().site)}>
           <If when={!row().site.legacyReview}>
             <View class="w-full flex-row flex-wrap items-center gap-2">
               <Action id={"site-http-" + row().site.id} label={"HTTP " + row().site.httpPort} onPress={() => visit(row().site)} />
@@ -278,12 +237,11 @@ export function Page(p: PageProps) {
               </If>
             </View>
           </If>
+          </SiteCells>
         </View>}</Each>
       </If>
     </Scroll>
-    <If when={importOpen() && !!p.legacyImport}>
-      <LegacySiteImport actions={p.legacyImport!} close={() => importOpen.set(false)} />
-    </If>
+    </SiteCard>
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change}
@@ -555,7 +513,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
         </Button>
         <Button testID="site-save" onPress={save} disabled={p.busy}
           class={button+" h-8 flex-row gap-1 border border-form-border bg-card px-[15px]"}>
-          <If when={p.busy}><Glyph name="icon_refresh" spinning size={14} /></If>
+          <If when={p.busy}><SiteSpinner size={14} /></If>
           <Text class="text-sm font-medium text-foreground">{t("save")}</Text>
         </Button>
       </View>

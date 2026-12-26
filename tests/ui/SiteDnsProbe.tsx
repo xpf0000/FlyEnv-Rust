@@ -11,7 +11,7 @@ function Probe() {
   let release: (() => void) | undefined
   let attempts = 0
   let state: SiteDnsStatus = {
-    available: false, enabled: false, writeHosts: false, running: false, ipv6: true, port: 1053, revision: "0",
+    available: false, helper: "unavailable", enabled: false, writeHosts: false, running: false, ipv6: true, port: 1053, revision: "0",
     domains: ["test", "demo.invalid"], installed: [], conflicts: [], error: null,
   }
   if (dnsPending({ ...state, enabled: true, domains: [] })) throw Error("Last site should release the listener")
@@ -26,7 +26,7 @@ function Probe() {
       return state
     },
     install: async () => {
-      state = { ...state, available: true }
+      state = { ...state, available: true, helper: "ready" }
       result.set("installed")
       return state
     },

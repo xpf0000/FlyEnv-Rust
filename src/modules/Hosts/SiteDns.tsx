@@ -1,6 +1,7 @@
 import { cleanup, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Sheet } from "nsh/base"
 import { Action, confirm, font, IconButton, Toggle } from "../../components/UI"
+import { SiteRefresh } from "../../components/SiteTable"
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import type { SiteDnsRequest, SiteDnsStatus } from "./Wire"
@@ -9,7 +10,7 @@ export interface SiteDnsActions {
   status(): Promise<SiteDnsStatus>
   configure(request: SiteDnsRequest): Promise<SiteDnsStatus>
   install(): Promise<SiteDnsStatus>
-  working?(busy: boolean): void
+  state?(): SiteDnsStatus | undefined
 }
 
 export function dnsPending(state: SiteDnsStatus) {
@@ -48,14 +49,15 @@ export function SiteDns(p: { actions: SiteDnsActions; close(): void }) {
   const execute = async (action: () => Promise<SiteDnsStatus>, detail?: string) => {
     if (busy()) return
     saving.set(true)
-    p.actions.working?.(true)
     error.set("")
     try {
       if ((detail && !await confirm(text("dns"), detail)) || !mounted) return
       receive(await action())
-    } catch (cause) { report(cause) }
-    finally {
-      p.actions.working?.(false)
+    } catch (cause) {
+      const latest = p.actions.state?.()
+      if (latest) receive(latest)
+      report(cause)
+    } finally {
       if (mounted) saving.set(false)
     }
   }
@@ -74,25 +76,27 @@ export function SiteDns(p: { actions: SiteDnsActions; close(): void }) {
   }
   void load()
   return <Sheet open side="right" accessibilityLabel={text("dns")}
-    backdropClass="bg-overlay" popupClass="bg-card" popupStyle={{ width: Math.min(480, windowSize().width - 20) }}
+    backdropClass="bg-overlay" popupClass="bg-form-surface" popupStyle={{ width: Math.min(480, windowSize().width - 20) }}
     onOpenChange={event => { if (!event.open) close() }}>
     <View class="min-h-0 flex-1">
-      <View class="flex-row items-center gap-3 border-b border-border p-3">
+      <View class="h-[55px] shrink-0 flex-row items-center gap-3 bg-form-nav pl-3 pr-5">
         <IconButton name="close" id="site-dns-close" label={t("close")} disabled={saving()} onPress={close} />
         <Text class="flex-1 text-base font-semibold text-foreground">{text("dns")}</Text>
-        <IconButton id="site-dns-refresh" name="icon_refresh" label={t("refresh")} loading={loading()}
-          disabled={busy()} onPress={() => void load()} />
+        <SiteRefresh id="site-dns-refresh" loading={loading()} disabled={busy()} refresh={() => void load()} />
       </View>
       <Scroll class="min-h-0 flex-1"><View class="gap-4 p-4">
         <Text class="text-sm text-muted-foreground">{text("dnsScope")}</Text>
         <View class="gap-2">
           <If when={!!status()}>
             <Text testID="site-helper-state" class={font}>{text(status()?.available ? "helperReady" : "helperUnavailable")}</Text>
+            <If when={status()?.helper === "outdated" || status()?.helper === "otherRoot"}>
+              <Text class="text-sm text-muted-foreground">{text(status()?.helper === "outdated" ? "helperOutdated" : "helperOtherRoot")}</Text>
+            </If>
           </If>
-          <View class="flex-row">
+          <If when={!status()?.available}><View class="flex-row">
             <Action id="site-helper-install" label={text("helperInstall")} disabled={busy()}
               onPress={() => void execute(p.actions.install, text("helperConfirm"))} />
-          </View>
+          </View></If>
         </View>
         <If when={!!status()}>
           <View class="flex-row items-center gap-3">
@@ -121,12 +125,12 @@ export function SiteDns(p: { actions: SiteDnsActions; close(): void }) {
           <If when={!!status()?.error}>
             <Text class="select-text text-sm text-destructive">{status()?.error}</Text>
           </If>
-          <If when={!!status() && (status()?.enabled || status()?.writeHosts || !!status()?.installed.length) && dnsPending(status()!)}>
-            <View class="flex-row"><Action id="site-dns-sync" label={text(status()?.enabled ? "dnsSync" : status()?.installed.length ? "dnsRemove" : "syncHosts")}
+          <If when={!!status() && (status()?.enabled || status()?.writeHosts || status()?.running || !!status()?.installed.length) && dnsPending(status()!)}>
+            <View class="flex-row"><Action id="site-dns-sync" label={text(status()?.enabled ? "dnsSync" : status()?.running || status()?.installed.length ? "dnsRemove" : "syncHosts")}
               disabled={busy()} onPress={() => void apply({})} /></View>
           </If>
         </If>
-        <If when={!!error()}>
+        <If when={!!error() && error() !== status()?.error}>
           <Text testID="site-dns-error" accessibilityLiveRegion="assertive" class="select-text text-sm text-destructive">{error()}</Text>
         </If>
       </View></Scroll>

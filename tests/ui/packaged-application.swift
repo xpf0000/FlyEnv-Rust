@@ -129,6 +129,13 @@ let legacySitesPicker = CommandLine.arguments[3] == "import-private-legacy-sites
         return source.lastPathComponent == "generated-host-plain.json"
             && isPrivateFixture(source.deletingLastPathComponent(), prefix: "flyenv-legacy-sites-import-")
     }()
+let siteBackupPicker = CommandLine.arguments[3] == "export-private-sites"
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let folder = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        return folder.lastPathComponent == "Host-Export"
+            && isPrivateFixture(folder.deletingLastPathComponent(), prefix: "flyenv-legacy-sites-import-")
+    }()
 let legacyToolsPicker = CommandLine.arguments[3] == "import-private-legacy-tools"
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && {
@@ -225,7 +232,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || phpClassicTray || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || phpClassicTray || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || siteBackupPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -602,10 +609,10 @@ func exportPrivateConfig() -> Int32 {
     focusApachePanel("Save")
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     guard qdrantFixture != nil || (isPrivateFixture(folder.deletingLastPathComponent())
-           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || base64Picker || jsonConverterPicker || imagePicker || qrPicker,
+           && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || base64Picker || jsonConverterPicker || imagePicker || qrPicker || siteBackupPicker,
           (try? folder.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if qdrantFixture != nil || base64Picker || jsonConverterPicker || imagePicker || qrPicker {
+    if qdrantFixture != nil || base64Picker || jsonConverterPicker || imagePicker || qrPicker || siteBackupPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -1036,6 +1043,7 @@ if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
 if action == "import-private-config" { exit(openPrivateConfig()) }
 if action == "import-private-legacy-preferences" && legacyPreferencesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-versions" && legacyVersionsPicker { exit(openPrivateConfig()) }
+if action == "export-private-sites" && siteBackupPicker { exit(exportPrivateConfig()) }
 if action == "import-private-legacy-sites" && legacySitesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-tools" && legacyToolsPicker { exit(openPrivateConfig()) }
 if action == "import-private-json-converter" && jsonConverterPicker { exit(openPrivateConfig()) }

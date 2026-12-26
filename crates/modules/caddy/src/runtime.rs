@@ -12,6 +12,25 @@ use std::{
     time::Duration,
 };
 
+fn explicit_site_tls(content: &mut String) {
+    if content
+        .lines()
+        .any(|line| line.split_whitespace().next() == Some("auto_https"))
+    {
+        return;
+    }
+    // Only the FlyEnv global block. Leave custom global directives and
+    // templates without a global block to the existing strict validator.
+    let text = content.trim_start();
+    if text
+        .lines()
+        .next()
+        .is_some_and(|line| line.trim_end() == "{")
+    {
+        content.insert_str(content.len() - text.len() + 1, "\n  auto_https off");
+    }
+}
+
 pub(super) struct Plan {
     pub observed: [u8; 32],
     pub pending: Option<[u8; 32]>,
@@ -53,6 +72,16 @@ impl Plan {
                 import.unwrap_or(content.len()),
                 &format!("\n{site_content}\n"),
             );
+        }
+        // Caddy 2.8 defers TLS policy generation to Automatic HTTPS. This
+        // private runtime already disables that phase in prepare_routes.
+        // Do it before adaptation for registered TLS sites so the adapter
+        // emits explicit policies for the exact listeners we later verify.
+        if !sites.tls.is_empty()
+            && import.is_some()
+            && (storage_name == "ssl" || module.engine == Engine::FrankenPhp)
+        {
+            explicit_site_tls(&mut content);
         }
         fs::write(&original, content)?;
         let output = execute(
@@ -441,4 +470,27 @@ pub(super) fn responds(address: SocketAddr, probe: &str) -> bool {
         }))
     };
     exchange().unwrap_or(false)
+}
+
+#[test]
+fn registered_tls_adapter_keeps_explicit_settings_and_existing_global_block() {
+    for original in [
+        "{}\n",
+        "{\n auto_https disable_redirects\n}",
+        "http://localhost:8000 {\n}",
+    ] {
+        let mut text = original.to_owned();
+        explicit_site_tls(&mut text);
+        assert_eq!(text, original);
+    }
+    for original in [
+        include_str!("Caddyfile"),
+        include_str!("frankenphp.Caddyfile"),
+        include_str!("frankenphp.zh.Caddyfile"),
+    ] {
+        let mut text = original.to_owned();
+        explicit_site_tls(&mut text);
+        explicit_site_tls(&mut text);
+        assert_eq!(text, original.replacen('{', "{\n  auto_https off", 1));
+    }
 }

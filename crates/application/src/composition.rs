@@ -96,8 +96,13 @@ pub(crate) fn register(
                 if !path.is_symlink() && !path.try_exists()? {
                     return Ok(None);
                 }
-                let list = open_sites(&sites, &root)?.list()?;
-                let rendered = flyenv_hosts::render_nginx(&list, |bin| {
+                let registered = open_sites(&sites, &root)?;
+                let list =
+                    registered.for_web_server(flyenv_hosts::VhostEngine::Nginx, |_| false)?;
+                let logs = (!list.items.is_empty())
+                    .then(|| registered.nginx_site_logs())
+                    .transpose()?;
+                let rendered = flyenv_hosts::render_nginx(&list, logs.as_deref(), |bin| {
                     let registry = registry
                         .get()
                         .and_then(Weak::upgrade)
@@ -213,7 +218,12 @@ pub(crate) fn register(
                         .and_then(Weak::upgrade)
                         .ok_or_else(|| Error::new("siteServer", "Nginx is unavailable"))?;
                     modules.with_service_control("nginx", || {
-                        modules.with_restart(|| server.apply_sites())
+                        let mut applied = modules.with_restart(|| server.apply_sites())?;
+                        #[cfg(unix)]
+                        if let Err(e) = registered.retire_nginx_logs() {
+                            applied.0.push(format!("Nginx site logs: {}", e.message));
+                        }
+                        Ok(applied)
                     })
                 })();
                 #[cfg(not(unix))]
@@ -312,7 +322,20 @@ pub(crate) fn register(
                     Ok((warnings, staged))
                 }
             }),
-        ).with_entitlement(move || entitlement.active());
+        )
+        .with_entitlement(move || entitlement.active());
+        #[cfg(unix)]
+        let host_module = {
+            let source = hosts_registry.clone();
+            host_module.with_php_versions(move || {
+                use crate::installed::{ListStatus, QueryMode};
+                // Export may consult the verified cache. It must not run
+                // anything specified by the file being backed up.
+                let registry = source.get()?.upgrade()?;
+                let list = php_site_installations(&registry, QueryMode::Cached).ok()?;
+                (list.state == ListStatus::Ready).then_some(list.items)
+            })
+        };
         #[cfg(target_os = "macos")]
         let host_module = {
             let app_root = hosts_root.clone();
@@ -480,7 +503,8 @@ pub(crate) fn register(
                     if !path.is_symlink() && !path.try_exists()? {
                         return Ok(Default::default());
                     }
-                    let list = open_sites(&sites, &root)?.list()?;
+                    let list = open_sites(&sites, &root)?
+                        .for_web_server(flyenv_hosts::VhostEngine::Apache, |_| false)?;
                     let rendered = flyenv_hosts::render_apache(&list, logs, |bin| {
                         let registry = source_registry
                             .get()
@@ -558,8 +582,8 @@ pub(crate) fn register(
                     if !path.is_symlink() && !path.try_exists()? {
                         return Ok(flyenv_caddy::SiteConfiguration::default());
                     }
-                    let mut sites = open_sites(&store, &root)?.list()?;
-                    sites.items.retain(|site| !imported.contains(&site.id));
+                    let sites = open_sites(&store, &root)?
+                        .for_web_server(engine.vhost_engine(), |id| imported.contains(id))?;
                     let rendered = flyenv_hosts::render_caddy(&sites, engine, logs, |bin| {
                         let registry = modules
                             .get()
@@ -1487,32 +1511,40 @@ fn open_sites(slot: &Mutex<Option<Arc<Sites>>>, root: &Path) -> Result<Arc<Sites
 }
 
 #[cfg(unix)]
+fn php_site_installations(
+    registry: &ModuleRegistry,
+    mode: crate::installed::QueryMode,
+) -> Result<crate::installed::InstalledList> {
+    use crate::installed::{InstalledQuery, ListTarget};
+    let module = registry.get("php")?;
+    let prefs = module
+        .preferences()
+        .ok_or_else(|| Error::new("selection", "PHP-FPM preferences are unavailable"))?;
+    InstalledQuery {
+        mode,
+        targets: vec![ListTarget {
+            module: "php".into(),
+            dirs: prefs.get_preferences()?.dirs,
+        }],
+    }
+    .run(registry)?
+    .pop()
+    .ok_or_else(|| Error::new("selection", "PHP-FPM list is unavailable"))
+}
+
+#[cfg(unix)]
 fn php_site_socket(
     registry: &ModuleRegistry,
     runtime: flyenv_hosts::SitePhp<'_>,
 ) -> Result<PathBuf> {
-    use crate::installed::{InstalledQuery, ListTarget, QueryMode};
+    use crate::installed::QueryMode;
     let module = registry.get("php")?;
     let operations = module.operations();
     let target = operations
         .iter()
         .find(|op| op.name == "documentTarget")
         .ok_or_else(|| Error::new("selection", "PHP-FPM configuration is unavailable"))?;
-    let candidates = |mode| -> Result<crate::installed::InstalledList> {
-        let prefs = module
-            .preferences()
-            .ok_or_else(|| Error::new("selection", "PHP-FPM preferences are unavailable"))?;
-        InstalledQuery {
-            mode,
-            targets: vec![ListTarget {
-                module: "php".into(),
-                dirs: prefs.get_preferences()?.dirs,
-            }],
-        }
-        .run(registry)?
-        .pop()
-        .ok_or_else(|| Error::new("selection", "PHP-FPM list is unavailable"))
-    };
+    let candidates = |mode| php_site_installations(registry, mode);
     let bin = match runtime {
         flyenv_hosts::SitePhp::Bin(bin) => bin.to_owned(),
         flyenv_hosts::SitePhp::LegacyMinor(code) => {

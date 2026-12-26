@@ -1,11 +1,33 @@
 use super::*;
 
-/// Only a registered site's QR snapshot can be saved, to a native destination.
+/// Native destination selection for registered web and Tomcat sites.
 #[module]
 pub struct TomcatPanel;
 
 #[module]
 impl TomcatPanel {
+    /// No paths or file contents are accepted from the script. AppKit appends .json.
+    #[cfg(target_os = "macos")]
+    pub async fn export_web_sites() -> Result<Option<u32>, String> {
+        let dialog = nsh_core::file_dialog::SaveDialog::new()
+            .file_name("hosts-custom")
+            .filter(nsh_core::file_dialog::FileFilter::new(
+                "JSON File",
+                ["json"],
+            ));
+        let Some(path) = pick_save_path(dialog).await? else {
+            return Ok(None);
+        };
+        blocking(move || {
+            context()?
+                .export_site_backup(&path)
+                .map(|skipped| Some(skipped as u32))
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?
+    }
+
     /// Save the registered web site URL as a PNG after native destination selection.
     pub async fn save_web_site_qr(id: String, revision: String, url: String) -> Result<(), String> {
         let response = FlyEnv::request(

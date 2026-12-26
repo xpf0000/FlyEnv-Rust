@@ -15,7 +15,7 @@ fn draft(root: &Path) -> serde_json::Result<SiteDraft> {
 }
 
 fn render(list: &SiteList) -> String {
-    let sites = render_nginx(list, |_| {
+    let sites = render_nginx(list, None, |_| {
         Err(Error::new(
             "unexpected",
             "a preset must not select a PHP runtime",
@@ -38,6 +38,7 @@ fn only_the_seven_original_frameworks_replace_the_default_location() {
     let think = "location / {\n\tif (!-e $request_filename){\n\t\trewrite  ^(.*)$  /index.php?s=$1  last;   break;\n\t}\n}";
     let mut site = Site {
         id: "existing".into(),
+        is_top: false,
         legacy_review: false,
         draft: draft(&root).unwrap(),
     };
@@ -53,7 +54,8 @@ fn only_the_seven_original_frameworks_replace_the_default_location() {
         assert_eq!(catalog[framework]["rootSuffix"], subdir);
         assert_eq!(catalog[framework]["rewrite"], rule);
         site.draft.nginx_rewrite = Some(rule.into());
-        let text = site_config(&site, None).unwrap();
+        let text =
+            site_config(&site, None, None, crate::VhostEngine::Nginx.default_text()).unwrap();
         assert!(text.contains(rule));
         assert!(!text.contains(DEFAULT));
         assert_eq!(text.matches("location /").count(), 1);
@@ -121,10 +123,16 @@ fn reject_unlisted_directives_on_save_and_direct_render_preserving_custom_legacy
     assert!(sites.list().unwrap().items.is_empty());
     let fake = Site {
         id: "direct".into(),
+        is_top: false,
         legacy_review: false,
         draft: invalid,
     };
-    assert_eq!(site_config(&fake, None).unwrap_err().code, "rewrite");
+    assert_eq!(
+        site_config(&fake, None, None, crate::VhostEngine::Nginx.default_text())
+            .unwrap_err()
+            .code,
+        "rewrite"
+    );
 
     let document = root.join("hosts/host.json");
     for nginx in [

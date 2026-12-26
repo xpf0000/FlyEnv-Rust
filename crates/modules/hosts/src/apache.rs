@@ -129,7 +129,8 @@ pub fn render_apache(
             }
             writeln!(
                 config,
-                "<Directory {root}>\nOptions None\nAllowOverride None\nRequire all granted\nDirectoryIndex index.php index.html index.htm default.php default.html default.htm\n</Directory>"
+                "<Directory {root}>\nOptions None\nAllowOverride None\nRequire all granted\n{}</Directory>",
+                list.directives(&site.id, crate::VhostEngine::Apache)
             )?;
             config.push_str("<LocationMatch \"(?i)(?:^|/)(?:\\.git|\\.svn)(?:/|$)\">\nRequire all denied\n</LocationMatch>\n<FilesMatch \"(?i)^(?:\\.user\\.ini|\\.htaccess|\\.project|LICENSE|README\\.md)$\">\nRequire all denied\n</FilesMatch>\n");
             if let Some(socket) = &socket {

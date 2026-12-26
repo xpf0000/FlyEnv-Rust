@@ -1,6 +1,6 @@
 import { visibleIni } from "../../components/Log/VisibleIni"
 import { editorFamily, editorSize } from "../../store/Editor"
-import { cleanup, effect, signal, Text, View, windowSize } from "nsh"
+import { cleanup, effect, keymap, signal, Text, View, windowSize } from "nsh"
 import { Editor, Sheet, type EditorRef } from "nsh/base"
 import { Action, confirm, editorLook, Empty, IconButton } from "../../components/UI"
 import { t } from "../../lang"
@@ -11,6 +11,7 @@ import type {
 
 export interface HostsWriter {
   stateChanged?(dirty: boolean, busy: boolean): void
+  enable?(): Promise<boolean>
   status(): Promise<HostsWriterStatus>
   prepare(args: HostsPreparation): Promise<HostsConfirmation>
   commit(id: string): Promise<HostsApplied>
@@ -18,7 +19,7 @@ export interface HostsWriter {
 }
 type Tab = "currentFile" | "plannedEntries" | "mergedFile"
 
-export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: HostsWriter; close(): void; onSynced?(): void }) {
+export function SystemHosts(p: { reveal?():Promise<boolean>; read(): Promise<SystemHostsPreview>; writer?: HostsWriter; close(): void; onSynced?(): void }) {
   const tab = signal<Tab>(p.onSynced ? "mergedFile" : "currentFile")
   const data = signal<SystemHostsPreview | undefined>(undefined)
   const status = signal<HostsWriterStatus | undefined>(undefined)
@@ -66,6 +67,25 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: H
       if (active) loading.set(false)
     }
   }
+  const enable = async () => {
+    if (busy() || loading() || !p.writer?.enable) return
+    busy.set(true)
+    error.set("")
+    try {
+      if (!await p.writer.enable() || !active) return
+      const [access, source] = await Promise.all([p.writer.status(), p.read()])
+      if (active) {
+        status.set(access)
+        data.set(source)
+        draft.set(source.content)
+        if (!access.available) error.set(access.reason ?? text("helperUnavailable"))
+      }
+    } catch (cause) {
+      if (active) error.set(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      if (active) busy.set(false)
+    }
+  }
   const write = async (action: HostsWriteAction) => {
     const source = data()
     const writer = p.writer
@@ -104,6 +124,8 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: H
       if (active) busy.set(false)
     }
   }
+  const canSave = () => dirty() && !busy() && !loading() && tab() === "currentFile" && !!status()?.available
+  keymap.bind("mod+s", () => { if (canSave()) void write("replace") })
   const value = () => {
     const result = data()
     if (!result) return ""
@@ -120,15 +142,23 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: H
   }
   void refresh()
   return <Sheet open side="right" accessibilityLabel={text("openHosts")} backdropClass="bg-overlay"
-    popupClass="bg-card" popupStyle={{width: Math.min(windowSize().width, Math.max(320, windowSize().width * .75))}}
+    popupClass="bg-form-surface" popupStyle={{width: Math.min(windowSize().width, Math.max(320, windowSize().width * .75))}}
     onOpenChange={event => { if (!event.open) void close() }}>
     <View class="min-h-0 flex-1">
-      <View class="flex-row flex-wrap items-center gap-3 border-b border-border p-3">
+      <View class="h-[55px] shrink-0 flex-row items-center gap-3 bg-form-nav pl-3 pr-5">
         <IconButton name="close" id="hosts-close" label={t("close")} disabled={busy()} onPress={() => void close()} />
-        <Text class="flex-1 text-base font-semibold text-foreground">{text("openHosts")}</Text>
+        <Text class="flex-1 text-base text-foreground">{text("hostsTitle")}</Text>
+        <If when={!!p.reveal}>
+          <IconButton id="hosts-reveal" name="folder" label={text("open")} disabled={busy()}
+            onPress={() => void p.reveal?.().catch(reason => { if (active) error.set(String(reason)) })} />
+        </If>
         <Action id="hosts-refresh" label={t("refresh")} disabled={loading() || busy()} onPress={() => void refresh()} />
       </View>
-      <If when={!status()?.available}>
+      <If when={!loading() && !status()?.available}>
+        <If when={!!p.writer?.enable}>
+          <View class="flex-row px-3 pt-3"><Action id="hosts-install" label={text("helperInstall")} disabled={busy()}
+            onPress={() => void enable()} /></View>
+        </If>
         <Text class="px-3 pt-2 text-sm text-muted-foreground">{text(p.writer ? "writerUnavailable" : "hostsReadOnly")}</Text>
       </If>
       <If when={!!data()}>
@@ -165,7 +195,7 @@ export function SystemHosts(p: { read(): Promise<SystemHostsPreview>; writer?: H
       </If>
       <If when={!!data() && status()?.available}>
         <View class="flex-row flex-wrap gap-2 border-t border-border p-3">
-          <Action id="hosts-save" label={text("replaceHosts")} disabled={!dirty() || busy() || loading() || tab() !== "currentFile"} onPress={() => void write("replace")} />
+          <Action id="hosts-save" label={text("replaceHosts")} disabled={!canSave()} onPress={() => void write("replace")} />
           <Action id="hosts-sync" label={text("syncHosts")} disabled={dirty() || busy() || loading() || data()?.merged == null} onPress={() => void write("sync")} />
           <Action id="hosts-clear" label={text("clearHosts")} disabled={dirty() || busy() || loading()} onPress={() => void write("clear")} />
         </View>

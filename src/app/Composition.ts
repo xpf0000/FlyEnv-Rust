@@ -108,7 +108,11 @@ const siteVersions = async () => {
   if (list.error) throw new Error(list.error.message)
   return list.items
 }
+const cron = createCronModule()
 const hosts = createHostsModule(siteVersions, {
+  cron: (site, items) => cron.openSite(site, items, () => modules.openRelated("cron")),
+  runningPhp: () => modules.get("php-fpm")?.service?.runningVersions?.() ?? [],
+  installed: engine => modules.isVisible(engine) && !!modules.get(engine)?.service?.installed?.(),
   running: engine => !!modules.get(engine)?.service?.running(),
   firstCaddySite: async revision => {
     const owner = modules.get("caddy")
@@ -135,7 +139,7 @@ const mcp = createMcpModule(change => {
   })
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, createCronModule(), createToolsModule(), createGitModule(), hosts, createMkCertModule(sessions), createDnsModule(),
+  buildNavigation([startup.definition, cron, createToolsModule(), createGitModule(), hosts, createMkCertModule(sessions), createDnsModule(),
     ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
       (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
     createHttpServeModule({

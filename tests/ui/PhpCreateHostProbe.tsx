@@ -18,7 +18,7 @@ function Probe() {
     const result = await new ModuleClient("php").scanReport([], false)
     if (result.error) throw result.error
     return result.items
-  }, { running: () => false, refresh() {} }, () => creator)
+  }, { running: () => false, installed: () => false, refresh() {} }, () => creator)
   const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor, state)
   const done = () => {
     // A Site-originated receipt belongs to the active PHP segment.

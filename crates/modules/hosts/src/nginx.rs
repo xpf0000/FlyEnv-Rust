@@ -49,7 +49,12 @@ fn argument(path: &Path) -> Result<String> {
     ))
 }
 
-fn site_config(site: &Site, socket: Option<&Path>) -> Result<String> {
+fn site_config(
+    site: &Site,
+    socket: Option<&Path>,
+    logs: Option<&Path>,
+    directives: &str,
+) -> Result<String> {
     let draft = &site.draft;
     draft.check_render_paths()?;
     let paths = std::iter::once(&draft.root)
@@ -72,10 +77,24 @@ fn site_config(site: &Site, socket: Option<&Path>) -> Result<String> {
         writeln!(config, "    ssl_certificate_key {};", argument(&draft.key)?)?;
         config.push_str("    ssl_protocols TLSv1.2 TLSv1.3;\n");
     }
+    if let Some(logs) = logs {
+        if !crate::store::valid_id(&site.id) || logs.canonicalize()? != logs {
+            return Err(Error::new("ownership", "Invalid Nginx site log owner"));
+        }
+        for (directive, suffix) in [("access_log", ".log"), ("error_log", ".error.log")] {
+            let path = logs.join(format!("{}{suffix}", site.id));
+            if path.try_exists()? || path.is_symlink() {
+                flyenv_core::files::checked_private_file(&path, logs)?;
+            }
+            writeln!(config, "    {directive} {};", argument(&path)?)?;
+        }
+    }
     let names = draft.names().collect::<Vec<_>>().join(" ");
     writeln!(config, "    server_name {names};")?;
     writeln!(config, "    root {};", argument(&draft.root)?)?;
-    config.push_str("    index index.php index.html index.htm default.html;\n");
+    for directive in directives.lines() {
+        writeln!(config, "    {directive}")?;
+    }
     config.push_str("    location ~ /\\.(?!well-known/) { return 404; }\n");
     if let Some(value) = draft
         .nginx_rewrite
@@ -118,6 +137,7 @@ fn site_config(site: &Site, socket: Option<&Path>) -> Result<String> {
 
 pub fn render_nginx(
     list: &SiteList,
+    logs: Option<&Path>,
     socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> VirtualHosts {
     let mut hosts = VirtualHosts {
@@ -132,7 +152,12 @@ pub fn render_nginx(
         }
         let rendered = (|| {
             let socket = site.draft.php_runtime().map(&socket_for).transpose()?;
-            site_config(site, socket.as_deref())
+            site_config(
+                site,
+                socket.as_deref(),
+                logs,
+                list.directives(&site.id, crate::VhostEngine::Nginx),
+            )
         })();
         match rendered {
             Ok(config) => {

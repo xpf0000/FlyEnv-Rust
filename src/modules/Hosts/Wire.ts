@@ -59,6 +59,7 @@ export interface SiteDraft {
 }
 export interface Site {
   id: string
+  isTop?: boolean
   legacyReview?: boolean
   name: string
   alias: string
@@ -101,6 +102,8 @@ export interface LegacySiteEntry {
   name: string
   status: LegacySiteStatus
   customRewrite: boolean
+  archivedVhost: boolean
+  ambiguousVhost: boolean
 }
 export interface LegacySitesPreview {
   token: string
@@ -114,6 +117,65 @@ export interface SystemHostsPreview {
   entries: string | null
   merged: string | null
   error: string | null
+}
+export type SiteProject = "php" | "tomcat"
+export interface SiteProjectRequest {
+  project?: SiteProject
+}
+export type VhostEngine = "nginx" | "apache" | "caddy" | "frankenphp"
+export interface VhostSite {
+  id: string
+  revision: string
+}
+export interface VhostTarget {
+  engine: VhostEngine
+  site?: VhostSite
+  ssl?: boolean
+}
+export interface VhostSave {
+  target: VhostTarget
+  revision: string
+  text: string
+}
+export interface VhostFile {
+  path: string
+  revision: string
+  text: string
+}
+export interface VhostReply {
+  file: VhostFile
+  defaultText: string
+  applyError: string | null
+  staged: boolean
+}
+export type SiteLogKind = "caddy" | "frankenphp" | "nginx-access" | "nginx-error" | "apache-access" | "apache-error"
+export type SiteLogAction = "read" | "clear" | "reveal"
+export interface SiteLogCursor {
+  id: string
+  kind: string
+  offset: number
+  anchor: string
+}
+export interface SiteLogChunk {
+  path: string
+  text: string
+  reset: boolean
+  exists: boolean
+  cursor: SiteLogCursor | null
+}
+export interface SiteLogRequest {
+  id: string
+  revision: string
+  kind: SiteLogKind
+  action: SiteLogAction
+  cursor?: SiteLogCursor
+  remember?: boolean
+}
+export interface SitePosition {
+  revision: string
+  id: string
+  isTop: boolean
+  index: number
 }
 export interface SaveSite {
   revision: string
@@ -151,9 +213,12 @@ export interface HostsApplied {
 }
 export interface SiteHelperInstall {
   install: boolean
+  revision?: string
 }
+export type SiteHelperState = "ready" | "outdated" | "otherRoot" | "unavailable"
 export interface SiteDnsStatus {
   available: boolean
+  helper: SiteHelperState
   writeHosts: boolean
   enabled: boolean
   ipv6: boolean
@@ -197,6 +262,17 @@ export interface Operations {
   siteBindings: { args: NoArgs; result: SiteBinding[] }
   siteUrl: { args: SiteBinding; result: string | null }
   sites: { args: NoArgs; result: SiteList }
+  siteProject: { args: SiteProjectRequest; result: SiteProject }
+  readSiteVhost: { args: VhostTarget; result: VhostReply }
+  saveSiteVhost: { args: VhostSave; result: VhostReply }
+  revealSiteVhost: { args: VhostTarget; result: boolean }
+  siteLogKind: { args: NoArgs; result: SiteLogKind }
+  siteLog: { args: SiteLogRequest; result: SiteLogChunk }
+  positionSite: { args: SitePosition; result: SiteList }
+  copySiteMappings: { args: NoArgs; result: string }
+  exportSites: { args: NoArgs; result: string }
+  revealSiteMappings: { args: NoArgs; result: boolean }
+  revealSystemHosts: { args: NoArgs; result: boolean }
   saveSite: { args: SaveSite; result: SiteList }
   removeSite: { args: RemoveSite; result: SiteList }
   applySites: { args: NoArgs; result: SiteList }

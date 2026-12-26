@@ -37,6 +37,7 @@ test("a hosts write takes one visible confirmation and cancel preserves the draf
   await app.press("id:hosts-clear")
   await app.waitFor("text:private cleared")
   await app.paste("id:hosts-content", {text:"draft "})
+  expect(app.value("id:hosts-content")?.startsWith("draft ")).toBe(true)
   await app.waitUntil(() => app.accessibility("id:hosts-save")?.disabled === false)
   app.onDialog(() => "Cancel")
   await app.press("id:hosts-save")

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
   const edited = rows.find(row => row.name === "renamed.test")
   assert.equal(before.find(row => row.name === "first.test").id, edited.id)
   assert.equal(rows.length, 2)
@@ -17,6 +17,33 @@ module.exports = async ({ root, w, js, until, wait }) => {
   await until("document.querySelectorAll('.el-table__row').length === 2")
   for (const row of rows) assert.ok((await js("document.body.innerText")).includes(row.name))
   await capture("sites")
+  if (main) {
+    const load = async query => {
+      await w.loadFile(path.join(root, "capture-build", "index.html"), { query })
+      await until("document.querySelectorAll('.el-table__row').length === 2")
+    }
+    for (const [lang, theme] of [["en","light"], ["zh","dark"]]) {
+      w.setContentSize(1200, 800)
+      await load({lang, theme})
+      await capture(lang+"-list")
+      await js("document.querySelector('.el-table__row .right').dispatchEvent(new MouseEvent('mouseenter'))")
+      await until("[...document.querySelectorAll('.host-list-menu')].some(e=>e.clientHeight>0)")
+      await capture(lang+"-actions")
+      await load({lang,theme})
+      await js("document.querySelector('.top-tab .el-button-group .el-dropdown button').click()")
+      await until("[...document.querySelectorAll('.el-dropdown-menu')].some(e=>e.clientHeight>0)")
+      await capture(lang+"-more")
+      await load({lang,theme})
+      await js("(() => {const input = document.querySelector('.name-cell input'); input.value='renamed'; input.dispatchEvent(new Event('input',{bubbles:true}))})()")
+      await until("document.querySelectorAll('.el-table__row').length === 1")
+      await capture(lang+"-filtered")
+      w.setContentSize(800, 800)
+      await load({lang,theme,narrow:"1"})
+      await capture(lang+"-narrow")
+    }
+    console.log("Real Host components rendered at 1200 and 800 with folded and expanded sidebar geometry")
+    return
+  }
   await w.loadFile(path.join(root, "capture-build", "index.html"), { query: { edit: "add" } })
   await until("document.querySelector('.host-edit input')")
   await capture("add")

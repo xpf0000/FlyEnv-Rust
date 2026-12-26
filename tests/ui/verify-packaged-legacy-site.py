@@ -123,11 +123,13 @@ def verify(app, nginx, caddy, fpm, replacement, base):
             php_pids.append(fpm_pid(replacement))
             assert php_pids[0] != php_pids[1]
         drive(child, 'press', 'nav-hosts')
+        drive(child, 'press', 'site-menu-231')
         drive(child, 'press', 'site-edit-231')
         drive(child, 'wait-label', f'Inherited PHP {version} · {fpm}')
         drive(child, 'press', 'site-cancel')
         drive(child, 'absent', 'site-save')
         assert file.read_bytes() == original
+        drive(child, 'press', 'site-more')
         drive(child, 'press', 'site-apply')
         await_result(lambda: 'include flyenv-sites.conf;' in nginx_conf.read_text(), 'Nginx did not stage the site include')
         assert '127.0.0.1:18088' not in nginx_conf.read_text()
@@ -144,11 +146,13 @@ def verify(app, nginx, caddy, fpm, replacement, base):
         verify_responses(version)
         assert file.read_bytes() == original
         drive(child, 'press', 'nav-hosts')
+        drive(child, 'press', 'site-menu-231')
         drive(child, 'press', 'site-remove-231')
         drive(child, 'press-title', 'Cancel')
         verify_responses(version)
         assert file.read_bytes() == original
         if replacement:
+            drive(child, 'press', 'site-menu-231')
             drive(child, 'press', 'site-edit-231')
             drive(child, 'press-combo', 'PHP-FPM version')
             drive(child, 'click-visible-choice', f'{replacement_version} · {replacement}')
@@ -164,6 +168,7 @@ def verify(app, nginx, caddy, fpm, replacement, base):
             verify_responses(replacement_version)
             assert [fpm_pid(fpm), fpm_pid(replacement)] == php_pids
             print(f'Both servers switched to PHP-FPM {replacement_version} (PID {php_pids[1]}).', flush=True)
+        drive(child, 'press', 'site-menu-231')
         drive(child, 'press', 'site-remove-231')
         drive(child, 'press-title', 'Confirm')
         await_result(lambda: port_closed(nginx_site) and port_closed(caddy_site), 'Removed site still had an HTTP listener')

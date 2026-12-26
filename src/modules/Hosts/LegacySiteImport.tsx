@@ -86,6 +86,12 @@ export function LegacySiteImport(p: { actions: LegacySiteActions; close(): void 
               <Each of={plan()?.entries ?? []}>{entry => <View class="gap-1 rounded border border-border p-2">
                 <Text class="text-sm font-medium text-foreground">{entry().name || entry().id || text("unnamedBackupSite")}</Text>
                 <Text class="text-xs text-muted-foreground">{text("backupStatus." + entry().status)}</Text>
+                <If when={entry().archivedVhost}>
+                  <Text class="text-xs text-muted-foreground">{text("archivedVhost")}</Text>
+                </If>
+                <If when={entry().ambiguousVhost}>
+                  <Text class="text-xs text-warning">{text("ambiguousVhost")}</Text>
+                </If>
                 <If when={entry().customRewrite}>
                   <Text class="text-xs text-muted-foreground">{text("customRewriteBackup")}</Text>
                 </If>

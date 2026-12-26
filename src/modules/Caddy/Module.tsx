@@ -136,6 +136,7 @@ export function createCaddyModule(sessions: TerminalSessions) {
     return {
       page: () => <ModulePage id="caddy-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        installed: () => !!list.installations().length,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

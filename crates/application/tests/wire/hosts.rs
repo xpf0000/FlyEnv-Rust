@@ -71,6 +71,15 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     );
     let dns = call("siteDnsStatus", &json!({}));
     assert_eq!(dns["domains"], json!(["test"]));
+    assert!(!dns["available"].as_bool().unwrap());
+    // A stale user action must never reach system authorization.
+    assert!(
+        app.request(
+            "hosts.ext.installSiteHelper",
+            r#"{"install":true,"revision":"stale"}"#
+        )
+        .is_err()
+    );
     let probe = json!({"install":false});
     let helper = call("installSiteHelper", &probe);
     let request =
@@ -83,7 +92,51 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     );
     let applied = call("applySites", &json!({}));
     assert_eq!(applied["revision"], saved["revision"]);
-    let remove = json!({"id":saved["items"][0]["id"],"revision":applied["revision"]});
+    assert_eq!(call("siteProject", &json!({})), "php");
+    let project = call("siteProject", &json!({"project":"tomcat"}));
+    assert_eq!(call("siteProject", &json!({})), project);
+    let vhost = json!({"engine":"nginx","site":{"id":saved["items"][0]["id"],"revision":applied["revision"]}});
+    let source = call("readSiteVhost", &vhost);
+    let edit = json!({"target":vhost,"revision":source["file"]["revision"],"text":"index home.html index.html;\n"});
+    let updated = call("saveSiteVhost", &edit);
+    assert_eq!(updated["file"]["text"], edit["text"]);
+    assert!(
+        app.request("hosts.ext.saveSiteVhost", &edit.to_string())
+            .is_err()
+    );
+    assert!(
+        app.request(
+            "hosts.ext.revealSiteVhost",
+            r#"{"engine":"nginx","path":"/tmp"}"#
+        )
+        .is_err()
+    );
+    let log_kind = call("siteLogKind", &json!({}));
+    let request_log = json!({"id":saved["items"][0]["id"], "revision":applied["revision"], "kind":log_kind, "action":"read"});
+    let log = call("siteLog", &request_log);
+    assert_eq!(log["exists"], false);
+    let position =
+        json!({"id":saved["items"][0]["id"],"revision":applied["revision"],"isTop":true,"index":0});
+    let moved = call("positionSite", &position);
+    assert_eq!(moved["items"][0]["isTop"], true);
+    assert!(
+        app.request("hosts.ext.positionSite", &position.to_string())
+            .is_err()
+    );
+    let copied = call("copySiteMappings", &json!({}));
+    assert_eq!(copied, "127.0.0.1     wire.test local.wire.test");
+    let exported = call("exportSites", &json!({}));
+    let rows: Value = serde_json::from_str(exported.as_str().unwrap()).unwrap();
+    assert_eq!(rows[0]["id"], moved["items"][0]["id"]);
+    assert_eq!(rows[0]["isTop"], true);
+    // No Finder windows in the wire suite. Only fixed destinations are legal.
+    for method in ["revealSystemHosts", "revealSiteMappings"] {
+        assert!(
+            app.request(&format!("hosts.ext.{method}"), r#"{"path":"/tmp"}"#)
+                .is_err()
+        );
+    }
+    let remove = json!({"id":saved["items"][0]["id"],"revision":moved["revision"]});
     let removed = call("removeSite", &remove);
     assert_eq!(removed["items"], json!([]));
     let binding =
@@ -111,6 +164,17 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "configureSiteDns":{"args":request,"result":configured},
         "sites":{"args":{},"result":initial},
         "applySites":{"args":{},"result":applied},
+        "siteProject":{"args":{"project":"tomcat"},"result":project},
+        "readSiteVhost":{"args":vhost,"result":source},
+        "saveSiteVhost":{"args":edit,"result":updated},
+        "revealSiteVhost":{"args":vhost,"result":true},
+        "siteLogKind":{"args":{},"result":log_kind},
+        "siteLog":{"args":request_log,"result":log},
+        "positionSite":{"args":position,"result":moved},
+        "copySiteMappings":{"args":{},"result":copied},
+        "exportSites":{"args":{},"result":exported},
+        "revealSiteMappings":{"args":{},"result":true},
+        "revealSystemHosts":{"args":{},"result":true},
         "saveSite":{"args":args,"result":saved},
         "removeSite":{"args":remove,"result":removed}
     })

@@ -9,7 +9,8 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from site_window import show_site_navigation
 
 
 def click(key):
@@ -44,10 +45,10 @@ def main():
         base = Path(temp).resolve()
         home = base / "app"
         home.mkdir()
-        show_node_navigation(home)
+        show_site_navigation(home)
         visibility = home / "module-visibility.json"
         settings = json.loads(visibility.read_text())
-        settings["showItem"].update(tomcat=True, hosts=True, node=False)
+        settings["showItem"].update({"tomcat": True, "hosts": True, "node": False, "startup-group": True})
         visibility.write_text(json.dumps(settings))
         env = application_environment(base, base / "fnm", base / "nvm")
         binary = args.distribution.resolve() / "bin/catalina.sh"
@@ -90,7 +91,7 @@ def main():
                      + 'await app.wait(450)\n' + shot("sort")
                      + 'expect(app.texts().includes("Sticky")).toBe(true)\n'
                      + 'expect(app.layout("id:tc-menu-3").y<app.layout("id:tc-menu-1").y).toBe(true)\n'
-                     + click("tc-popup-close") + 'await app.wait(800)\n'
+                     + 'await app.keyboard.press("Escape")\n' + 'await app.wait(800)\n'
                      'expect(app.layout("id:tc-menu-3").y<app.layout("id:tc-menu-1").y).toBe(true)\n'
                      + shot("sticky"))
                 result = json.loads(registry.read_text())
@@ -185,7 +186,7 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                 assert registry.read_bytes() == original and registry.stat().st_mtime_ns == stamp
                 print("PASS cross-type duplicate name reverted without writing or opening DNS setup")
                 return
-            step(f'await app.hover("label:{url}")\nawait app.waitFor("id:url-qr-image")\n'
+            step(f'await app.hover("label:{url}")\nawait app.wait(2200)\nawait app.waitFor("id:url-qr-image",{{timeout:12000}})\n'
                  + shot("qr") + 'await app.hover("id:site-dns")\nawait app.wait(700)\n')
             if args.qr_panel:
                 from tomcat_qr_panel import verify
@@ -196,7 +197,7 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                  + f'expect(app.count("text:{url}")).toBe(0)\n'
                  + click("site-project") + 'await app.press("text:Tomcat Projects")\n')
             assert json.loads(registry.read_text()) == [row]
-            step(click("tc-menu-" + ident) + click("tc-sort-" + ident) + click("tc-sticky") + click("tc-popup-close")
+            step(click("tc-menu-" + ident) + click("tc-sort-" + ident) + click("tc-sticky") + 'await app.keyboard.press("Escape")\n'
                  + click("tc-menu-" + ident) + click("tc-links-" + ident) + shot("links") + click("tc-popup-close"))
             assert json.loads(registry.read_text())[0]["isTop"]
             step(click("tc-menu-" + ident) + click("tc-edit-" + ident) + fill("mark", "edited") + click("tc-save") + saved

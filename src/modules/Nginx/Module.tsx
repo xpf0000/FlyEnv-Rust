@@ -42,6 +42,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean) {
     startupTargets: serviceTargets(installed, () => profileLoaded() ? scan(false) : loadProfile(current), { switchVersion: true }),
     page: () => <NginxPage versions={versions} />,
     service: {
+      installed: () => !!installed.installations().length,
       running,
       disabled: () => (!running() && !selected()) || serviceBusy() || !service(),
       disabledReason: () => serviceBusy() ? "busy" : !selected() ? "notSelected" : "serviceStatusUnavailable",

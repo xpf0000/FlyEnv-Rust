@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from site_window import nav, prepare
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--screenshot", type=Path, help="Capture the resolver panel")
@@ -27,17 +27,10 @@ def click(widget):
 with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
     base = Path(temp).resolve()
     home = base / "app"
-    home.mkdir()
-    show_node_navigation(home)
-    flags = home / "module-visibility.json"
-    settings = json.loads(flags.read_text())
-    settings["showItem"].update({"hosts": True, "node": False})
-    flags.write_text(json.dumps(settings))
-    private = home / "hosts" / "host.json"
-    env = application_environment(base, base / "fnm", base / "nvm")
+    env = prepare(home, base)
+    private = home / "hosts/host.json"
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
-        steps('await app.waitFor("id:sidebar")\nawait app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n'
-              + click("nav-hosts") + 'await app.waitFor("text:No sites")\n'
+        steps(nav + 'await app.waitFor("text:No sites")\n'
               + 'expect(app.count("id:site-open-hosts")).toBe(1)\n'
               + click("site-dns") + 'await app.waitFor("id:site-dns-enable")\n'
               + 'expect(app.count("id:site-dns-ipv6")).toBe(0)\n'
@@ -55,10 +48,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
         before = private.read_bytes()
         row, = json.loads(before)
         assert row["name"] == "demo.test" and row["port"]["nginx"] == 18083 and row["mark"] == "Probe comment"
-        steps(shot("-list") + 'await app.hover("label:http://demo.test:18083")\n'
-              + 'await app.waitFor("id:url-qr-image")\n'
+        steps('await app.wait(800)\n' + shot("-list"))
+        steps('await app.hover("label:http://demo.test:18083")\nawait app.wait(2200)\n'
+              + 'await app.waitFor("id:url-qr-image",{timeout:12000})\n'
               + shot("-qr")
               + 'await app.hover("id:site-add")\nawait app.wait(700)\n'
+              )
+        steps(click("site-menu-" + str(row["id"]))
               + f'expect(app.count("id:site-reveal-{row["id"]}")).toBe(1)\n'
               + click("site-links-" + str(row["id"]))
               + 'await app.waitFor("text:http://api.demo.invalid:18083/")\n'

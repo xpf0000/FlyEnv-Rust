@@ -1,5 +1,10 @@
+#[cfg(target_os = "macos")]
+pub(crate) mod backup;
+mod catalog;
+mod logs;
 #[cfg(unix)]
 mod tomcat;
+pub(crate) mod vhost;
 use flyenv_core::files;
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use serde::{Deserialize, Serialize};
@@ -85,6 +90,8 @@ pub struct SiteProxy {
 #[derive(Serialize)]
 pub struct Site {
     pub id: String,
+    #[serde(rename = "isTop", skip_serializing_if = "std::ops::Not::not")]
+    pub is_top: bool,
     #[serde(rename = "legacyReview", skip_serializing_if = "std::ops::Not::not")]
     pub legacy_review: bool,
     #[serde(flatten)]
@@ -93,6 +100,8 @@ pub struct Site {
 
 #[derive(Serialize)]
 pub struct SiteList {
+    #[serde(skip)]
+    directives: std::collections::BTreeMap<String, (vhost::Engine, String)>,
     pub total: usize,
     #[serde(rename = "otherNames")]
     pub other_names: Vec<String>,
@@ -158,6 +167,24 @@ pub(super) fn valid_id(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+}
+
+fn valid_name(name: &str) -> bool {
+    let host = name.strip_prefix("*.").unwrap_or(name);
+    host.len() <= 253
+        && host
+            .strip_suffix('.')
+            .unwrap_or(host)
+            .split('.')
+            .all(|label| {
+                !label.is_empty()
+                    && label.len() <= 63
+                    && !label.starts_with('-')
+                    && !label.ends_with('-')
+                    && label
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+            })
 }
 
 fn id(row: &Value) -> Option<String> {
@@ -272,23 +299,6 @@ impl SiteDraft {
     }
 
     pub(super) fn check_registration(&self) -> Result<()> {
-        let valid_name = |name: &str| {
-            let host = name.strip_prefix("*.").unwrap_or(name);
-            host.len() <= 253
-                && host
-                    .strip_suffix('.')
-                    .unwrap_or(host)
-                    .split('.')
-                    .all(|label| {
-                        !label.is_empty()
-                            && label.len() <= 63
-                            && !label.starts_with('-')
-                            && !label.ends_with('-')
-                            && label
-                                .bytes()
-                                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
-                    })
-        };
         if self.name.starts_with('*')
             || !valid_name(&self.name)
             || self.names().count() > 32
@@ -392,6 +402,7 @@ impl SiteDraft {
         row["phpBin"] = json!(self.php_bin);
         if let Some(fields) = row.as_object_mut() {
             fields.remove("legacyReview");
+            fields.remove("flyenvUnresolvedPhp");
         }
         row
     }
@@ -447,6 +458,7 @@ impl Site {
     fn from_row(row: &Value) -> Option<Self> {
         Some(Self {
             id: id(row)?,
+            is_top: row["isTop"] == true,
             legacy_review: row["legacyReview"] == true,
             draft: SiteDraft {
                 details: SiteDetails::read(row),
@@ -493,6 +505,7 @@ impl Document {
 
     fn list(&self) -> SiteList {
         SiteList {
+            directives: Default::default(),
             total: self.rows.len(),
             other_names: self
                 .rows
@@ -814,7 +827,7 @@ impl Sites {
                     "The requested ports conflict with an existing hostname or site protocol",
                 ));
             }
-            let children = if park {
+            let mut children = if park {
                 self.subdomains(
                     &draft,
                     &doc.rows,
@@ -870,8 +883,12 @@ impl Sites {
                     .iter()
                     .position(|row| row["isTop"] != true)
                     .unwrap_or(doc.rows.len());
-                doc.rows
-                    .insert(first_regular, draft.into_row(None, &identity));
+                let mut row = draft.into_row(None, &identity);
+                self.template_snapshot(&mut row)?;
+                doc.rows.insert(first_regular, row);
+            }
+            for child in &mut children {
+                self.template_snapshot(child)?;
             }
             doc.rows.splice(0..0, children);
             Ok(())
@@ -886,7 +903,8 @@ impl Sites {
     }
 
     pub fn remove(&self, revision: &str, key: &str) -> Result<SiteList> {
-        self.update(Some(revision), |doc| {
+        #[allow(unused_mut)]
+        let mut saved = self.update(Some(revision), |doc| {
             let index = doc.position(key)?;
             #[cfg(unix)]
             for owner in SiteLogOwner::ALL {
@@ -900,7 +918,12 @@ impl Sites {
             }
             doc.rows.remove(index);
             Ok(())
-        })
+        })?;
+        #[cfg(unix)]
+        if let Err(e) = self.remove_vhosts(key) {
+            saved.apply_error = Some(e.message);
+        }
+        Ok(saved)
     }
 }
 

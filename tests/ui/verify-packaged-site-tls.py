@@ -102,6 +102,7 @@ def verify(app, nginx, caddy, base):
 
     with launch_workspace_app(helper, program, base, path_dirs=path_dirs) as pid:
         drive(pid, 'press', 'nav-hosts')
+        drive(pid, 'press', 'site-menu-231')
         drive(pid, 'press', 'site-edit-231')
         drive(pid, 'press', 'site-auto-tls')
         drive(pid, 'press', 'site-check-trust')
@@ -125,6 +126,7 @@ def verify(app, nginx, caddy, base):
         for port in (nginx_https, caddy_https):
             request(host, port, root, leaf_der)
         drive(pid, 'press', 'nav-hosts')
+        drive(pid, 'press', 'site-menu-231')
         drive(pid, 'press', 'site-edit-231')
         drive(pid, 'press', 'site-check-trust')
         drive(pid, 'wait-label', 'macOS does not trust this root certificate.')
@@ -134,6 +136,7 @@ def verify(app, nginx, caddy, base):
         assert root.read_bytes() == root_bytes and leaf.read_bytes() == leaf_bytes
         for port in (nginx_https, caddy_https):
             request(host, port, root, leaf_der)
+        drive(pid, 'press', 'site-menu-231')
         drive(pid, 'press', 'site-edit-231')
         drive(pid, 'type-new-site-alias', alias)
         drive(pid, 'press', 'site-save')
@@ -152,6 +155,7 @@ def verify(app, nginx, caddy, base):
     await_result(lambda: all(port_closed(port) for port in ports), 'The private TLS fixture still had a listener')
     with launch_packaged(program, base, home, path_dirs=path_dirs) as reopened:
         drive(reopened.pid, 'press', 'nav-hosts')
+        drive(reopened.pid, 'press', 'site-menu-231')
         drive(reopened.pid, 'press', 'site-edit-231')
         drive(reopened.pid, 'press', 'site-check-trust')
         drive(reopened.pid, 'wait-label', 'macOS does not trust this root certificate.')

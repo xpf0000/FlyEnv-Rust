@@ -318,6 +318,8 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       initialize: async () => (await Promise.all([scan(), runs.refresh()])).every(Boolean),
       service: {
         running,
+        runningVersions: () => list.installations()
+          .filter(row => runs.state(row.bin)?.state === "running").map(row => row.version),
         disabled: () => runs.groupBusy() || (!running() && (!runs.ready() || !list.installations().length)),
         disabledReason: () => runs.groupBusy() ? "busy" : !runs.ready() ? "serviceStatusUnavailable" : "notSelected",
         toggle: () => { void groupControl(running() ? "stop" : "start") },

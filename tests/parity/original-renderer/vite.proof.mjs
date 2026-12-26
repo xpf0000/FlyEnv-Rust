@@ -132,8 +132,9 @@ await build({
     name: "host-site-readonly-boundaries", enforce: "pre",
     resolveId(id, importer = "") {
       if (!importer.includes("/components/Host/")) return
+      if (importer.includes("/Host/VhostTmpl/") && id === "./edit.vue") return "\0closed-host-site-component"
       if (["./store", "./HostsSettingsController"].includes(id)) return resolve("apache-hosts-adapters.mjs")
-      if (["./Logs.vue", "./Vhost.vue", "./Link.vue", "./Hosts.vue", "./Tomcat/Edit.vue", "./Tomcat/ListTable.vue", "./VhostTmpl/index.vue",
+      if (["./Logs.vue", "./Vhost.vue", "./Link.vue", "./Hosts.vue", "./Tomcat/Edit.vue", "./Tomcat/ListTable.vue",
            "./CreateProject/new.vue", "./Sort/index.vue"].includes(id)) return "\0closed-host-site-component"
     },
     load(id) { if (id === "\0closed-host-site-component") return "export default {}" },

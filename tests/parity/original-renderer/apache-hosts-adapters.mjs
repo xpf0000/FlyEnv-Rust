@@ -1,14 +1,15 @@
 import { reactive } from "vue"
 import fixture from "./host-rows.json"
 export const rows = new URLSearchParams(location.search).has("edit") ? fixture.before : fixture.saved
-const dictionaries = import.meta.glob("./src/lang/en/{base,host,common}.json", { eager: true, import: "default" })
+const lang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en"
+const dictionaries = import.meta.glob("./src/lang/{en,zh}/{base,host,common,cron}.json", { eager: true, import: "default" })
 export function I18nT(key) {
   const [group, ...segments] = key.split(".")
-  return segments.reduce((dict, part) => dict?.[part], dictionaries["./src/lang/en/" + group + ".json"]) ?? key
+  return segments.reduce((dict, part) => dict?.[part], dictionaries["./src/lang/" + lang + "/" + group + ".json"]) ?? key
 }
-const store = reactive({ hosts: rows, config: { setup: { common: { showItem: { apache: true, nginx: true } }, hosts: {} } } })
+const store = reactive({ hosts: rows, config: { setup: { common: { showItem: { apache: true, nginx: true } }, hosts: { write: !!fixture.writeHosts } } } })
 export const AppStore = () => store
-export const BrewStore = () => ({ module: name => ({ installed: ["nginx", "apache"].includes(name) ? [{run:true}] : name === "php" ? [{version:"8.7", num:87, run:false}] : [] }) })
+export const BrewStore = () => ({ module: name => ({ installed: (fixture.engines ?? ["nginx", "apache"]).includes(name) ? [{run:true}] : name === "php" ? [{version:"8.7", num:87, run:false}] : [] }) })
 export const SetupStore = () => ({ isActive: false })
 export const HostStore = { tab: "php", index: 1, tabList: () => rows }
 export const ensureDataDirectoryReady = async () => false

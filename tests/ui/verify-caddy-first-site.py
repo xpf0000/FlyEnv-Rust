@@ -9,7 +9,8 @@ import tempfile
 import time
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from site_window import show_site_navigation
 
 
 def click(key):
@@ -36,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="caddy-first-") as temp, socket.socket()
     home = base / "app"
     owner = home / "caddy"
     owner.mkdir(parents=True)
-    show_node_navigation(home)
+    show_site_navigation(home)
     visibility = home / "module-visibility.json"
     flags = json.loads(visibility.read_text())
     flags["showItem"].update(hosts=True, caddy=True, node=False)
@@ -67,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix="caddy-first-") as temp, socket.socket()
         assert saved["port"]["caddy"] == target
         if args.conflict:
             held.close()
-            step(click("site-edit-" + str(saved["id"])) + 'app.onDialog(()=>"Confirm")\n' + click("site-save") + 'await app.waitFor("text:chosen.test")\nawait app.wait(2000)')
+            step(click("site-menu-" + str(saved["id"])) + click("site-edit-" + str(saved["id"])) + 'app.onDialog(()=>"Confirm")\n' + click("site-save") + 'await app.waitFor("text:chosen.test")\nawait app.wait(2000)')
             with socket.socket() as probe:
                 assert probe.connect_ex(("127.0.0.1", target)) != 0
             print("Conflict retained the site. Editing did not start it.")

@@ -24,6 +24,13 @@ impl CaddyEngine {
         }
     }
 
+    pub fn vhost_engine(self) -> crate::VhostEngine {
+        match self {
+            Self::Caddy => crate::VhostEngine::Caddy,
+            Self::FrankenPhp => crate::VhostEngine::Frankenphp,
+        }
+    }
+
     pub fn http_port(self, draft: &crate::SiteDraft) -> u16 {
         match self {
             Self::Caddy => draft.caddy_port,
@@ -137,14 +144,12 @@ pub fn render_caddy(
         let file = path(&logs.join(format!("{}.log", site.id)))?;
         let mut body = String::new();
         writeln!(body, " bind 127.0.0.1\n root * {root}")?;
-        let compression = if engine == CaddyEngine::FrankenPhp {
-            "zstd br gzip"
-        } else {
-            "zstd gzip"
-        };
+        for directive in list.directives(&site.id, engine.vhost_engine()).lines() {
+            writeln!(body, " {directive}")?;
+        }
         writeln!(
             body,
-            " encode {compression}\n log {{\n  output file {file} {{\n   roll_size 100mb\n   roll_keep 5\n   roll_keep_for 720h\n  }}\n }}"
+            " log {{\n  output file {file} {{\n   roll_size 100mb\n   roll_keep 5\n   roll_keep_for 720h\n  }}\n }}"
         )?;
         body.push_str(" route {\n");
         body.push_str("  @hidden path /.git /.git/* /.svn /.svn/* /.user.ini /.htaccess\n  respond @hidden 404\n");

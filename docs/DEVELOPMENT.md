@@ -126,6 +126,10 @@ Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。�
 
 [站点工作包](v1/modules/module.hosts.md) 使用[仓库内的 Go Helper](../helper-go/README.md)。macOS 沿用 com.flyenv.helper。应用启动后只为已注册数据根恢复自动解析，设置位于该根的 site-network.json。未注册的临时根可运行 `python3 tests/ui/verify-site-dns.py` 和下方只读测试。请勿与真实系统写入并行运行文件身份断言。会替换服务或写入系统文件的验证须单独授权，见[实测范围和恢复记录](v1/evidence/macos/hosts-v51/README.md)。
 
+主界面用 `python3 tests/ui/verify-site-main.py --screenshots-dir "$D/light"`，另加 `--zh-dark` 并换输出目录验证中文深色。按 [主界面工作包](v1/modules/module.hosts-main.md) 复现同状态对照。站点行内菜单的任务范围运行 `python3 tests/ui/verify-site-cron.py`。导出备份从站点的更多菜单进入，选择空目录。已有的同名文件不会被覆盖。模板和分站配置在站点私有目录保存，只有重新验证的引擎指令会进入服务配置。
+
+macOS 本机调试构建会用本仓库 Helper 源离线构建并固定摘要。运行应用不会自动安装。首次写入、启用或显式安装时，若缺少同根 v51，用户需在应用和系统内确认。真实系统探针 `tests/ui/verify-site-helper.py` 只适用于已授权且已独立备份、安排恢复的临时环境。它会替换同名系统服务、修改真实 hosts 并添加临时 resolver，不自行处理系统提权或恢复旧安装。请先查阅脚本的隔离根和标记条件。
+
 ### 验证系统 hosts 只读预览
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。授权状态、确认写入及私有 Unix Helper 的覆盖见[系统 hosts 写入](v1/modules/unix-hosts-writer.md)。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。

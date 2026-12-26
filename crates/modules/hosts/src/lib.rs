@@ -10,6 +10,9 @@ pub use apache::render_apache;
 pub use caddy::{CaddyEngine, CaddyHosts, render_caddy};
 mod split_dns;
 mod store;
+#[cfg(target_os = "macos")]
+pub use store::backup::{MAX_SITE_BACKUP, export_site_backup};
+pub use store::vhost::Engine as VhostEngine;
 mod system_hosts;
 mod writer;
 pub use nginx::{VirtualHosts, render_nginx};

@@ -30,7 +30,11 @@ pub struct SiteBinding {
 
 type Bindings = Arc<dyn Fn() -> Result<Vec<SiteBinding>> + Send + Sync>;
 
+type PhpVersions =
+    Arc<dyn Fn() -> Option<Arc<[flyenv_module_api::service::Installation]>> + Send + Sync>;
+
 pub struct HostModule {
+    php_versions: PhpVersions,
     entitled: Arc<dyn Fn() -> Result<bool> + Send + Sync>,
     bindings: Bindings,
     sites: Arc<Sites>,
@@ -72,6 +76,7 @@ impl HostModule {
     ) -> Self {
         let _ = sites.dns.refresh(&sites);
         Self {
+            php_versions: Arc::new(|| None),
             entitled: Arc::new(|| Ok(false)),
             bindings: Arc::new(|| Ok(Vec::new())),
             sites,
@@ -88,6 +93,17 @@ impl HostModule {
         entitled: impl Fn() -> Result<bool> + Send + Sync + 'static,
     ) -> Self {
         self.entitled = Arc::new(entitled);
+        self
+    }
+
+    pub fn with_php_versions(
+        mut self,
+        read: impl Fn() -> Option<Arc<[flyenv_module_api::service::Installation]>>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.php_versions = Arc::new(read);
         self
     }
 
@@ -162,7 +178,12 @@ impl HostModule {
         // The UI reads the network outcome separately via siteDnsStatus.
         // A failed resolver must not prompt the user to restart web servers.
         let _ = self.sites.dns.refresh(&self.sites);
-        result.apply_error = (!feedback.is_empty()).then_some(feedback);
+        if !feedback.is_empty() {
+            result.apply_error = Some(match result.apply_error {
+                Some(message) => format!("{message}\n{feedback}"),
+                None => feedback,
+            });
+        }
         result
     }
 }
@@ -266,6 +287,47 @@ impl SoftwareModule for HostModule {
                     }))
             }),
             ModuleOperation::new("sites", |_: Empty| self.sites.list_with_cleanup_status()),
+            ModuleOperation::new("readSiteVhost", |args| self.sites.read_vhost(args)),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("revealSiteVhost", |args| {
+                crate::links::show_in_finder(self.sites.read_vhost(args)?.file.path)
+            }),
+            ModuleOperation::new("saveSiteVhost", |args: crate::store::vhost::Save| {
+                let _edit = lock(&self.mutation)?;
+                let site = args.target.site.is_some();
+                let mut reply = self.sites.save_vhost(args)?;
+                if site {
+                    match (self.apply)() {
+                        Ok((warnings, staged)) => {
+                            reply.staged = staged;
+                            if !warnings.is_empty() {
+                                reply.apply_error = Some(warnings.join("\n"));
+                            }
+                        }
+                        Err(e) => reply.apply_error = Some(e.message),
+                    }
+                }
+                Ok(reply)
+            }),
+            ModuleOperation::new("siteProject", |args| self.sites.site_project(args)),
+            ModuleOperation::new("siteLogKind", |_: Empty| self.sites.log_kind()),
+            ModuleOperation::new("siteLog", |args| self.sites.site_log(args)),
+            ModuleOperation::new("positionSite", |args| {
+                let _edit = lock(&self.mutation)?;
+                self.sites.position_site(args)
+            }),
+            ModuleOperation::new("copySiteMappings", |_: Empty| self.sites.copy_mappings()),
+            ModuleOperation::new("exportSites", |_: Empty| {
+                self.sites.export_sites(&*self.php_versions)
+            }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("revealSiteMappings", |_: Empty| {
+                crate::links::show_in_finder(self.sites.mappings_file()?)
+            }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("revealSystemHosts", |_: Empty| {
+                crate::links::show_in_finder(std::path::PathBuf::from("/private/etc/hosts"))
+            }),
             ModuleOperation::new("saveSite", |args: Save| {
                 self.save_registration(&args.revision, args.id.as_deref(), args.site, args.park)
             }),

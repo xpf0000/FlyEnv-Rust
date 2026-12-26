@@ -1,5 +1,6 @@
 """Open one normal Site window and start both owners with actual loopback vhosts."""
 import argparse
+import gzip
 from contextlib import ExitStack
 from http.client import HTTPConnection, HTTPResponse
 import json
@@ -11,7 +12,8 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from site_window import show_site_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--caddy", type=Path, required=True)
@@ -44,22 +46,30 @@ def shot(name):
     return f'await app.screenshot({json.dumps(str((args.screenshots_dir / name).resolve()))})\n'
 
 
-def response(port, path, engine):
+def response(port, path, engine, *, compressed=False):
+    def result(answer):
+        data = answer.read()
+        if compressed:
+            assert answer.getheader("Content-Encoding") == "gzip", (engine, answer.status)
+            data = gzip.decompress(data)
+        return answer.status, data.decode()
+
+    accept = "gzip" if compressed else "identity"
     if args.https:
         ca = home / engine / ("ssl" if engine == "caddy" else "storage") / "pki" / "authorities" / "local" / "root.crt"
         context = ssl.create_default_context(cafile=ca)
         with socket.create_connection(("127.0.0.1", port), timeout=5) as connection:
             with context.wrap_socket(connection, server_hostname="chosen.test") as protected:
-                protected.sendall(f"GET {path} HTTP/1.0\r\nHost: chosen.test\r\nConnection: close\r\n\r\n".encode())
+                protected.sendall(f"GET {path} HTTP/1.1\r\nHost: chosen.test\r\nAccept-Encoding: {accept}\r\nConnection: close\r\n\r\n".encode())
                 answer = HTTPResponse(protected)
                 answer.begin()
-                return answer.status, answer.read().decode()
+                return result(answer)
 
     connection = HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        connection.request("GET", path, headers={"Host": "chosen.test"})
+        connection.request("GET", path, headers={"Host": "chosen.test", "Accept-Encoding": accept})
         answer = connection.getresponse()
-        return answer.status, answer.read().decode()
+        return result(answer)
     finally:
         connection.close()
 
@@ -71,8 +81,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
     # Exercise manual starts with an existing read-only project. The first-site
     # auto-start path is exercised separately in verify-caddy-first-site.py.
     (home / "hosts").mkdir()
+    (home / "hosts/initialized").touch()
     (home / "hosts/host.json").write_text(json.dumps([dict(id="other", type="node")]))
-    show_node_navigation(home)
+    show_site_navigation(home)
     flags_path = home / "module-visibility.json"
     flags = json.loads(flags_path.read_text())
     flags["showItem"].update({"hosts": True, "caddy": True, "frankenphp": True, "node": False, "mongodb": False})
@@ -82,6 +93,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
     project = base / "same local documents"
     project.mkdir()
     (project / "index.html").write_text("site fixture")
+    payload = "site compression test " * 350
+    (project / "large.html").write_text(payload)
     (project / "example.php").write_text("<?php echo PHP_SAPI;")
     held = [stack.enter_context(socket.socket()) for _ in range(5)]
     for reservation in held:
@@ -98,26 +111,32 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
 
     field = f"site-caddy-{scheme}-port"
     franken_field = f"site-frankenphp-{scheme}-port"
-    reveal_tls = 'await app.scroll("id:site-tls", 115)\n' if args.https else ""
+    reveal_tls = 'await app.scroll("id:site-tls", 125)\nawait app.wait(400)\n' if args.https else ""
     enable_scheme = (
-        click("site-extra-web") + click("site-tls") + wait(field) + 'await app.clear("id:site-https-port")\n'
+        click("site-extra-web") + 'await app.clear("id:site-caddy-http-port")\nawait app.clear("id:site-frankenphp-http-port")\n' + wait("site-tls") + click("site-tls") + wait(field) + 'await app.clear("id:site-https-port")\n'
         if args.https else click("site-extra-web")
     )
     stored_suffix = "_ssl" if args.https else ""
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(
             wait("sidebar") + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' +
-            wait("nav-hosts") + click("nav-hosts") + wait("site-add") + click("site-add") +
+            wait("nav-hosts") + click("nav-hosts") + wait("site-add") + 'await app.waitUntil(()=>app.enabled("id:site-add"))\n')
+        steps(click("site-add") +
             wait("site-name") + fill("site-name", "chosen.test") + fill("site-root", project) +
-            fill("site-http-port", nginx) + enable_scheme + reveal_tls +
-            fill(field, caddy) + fill(franken_field, frankenphp) +
             ('if (!app.count("id:site-runtime >> text:Static site")) { await app.press("id:site-runtime"); '
-                 'await app.press("text:Static site") }\napp.onDialog(()=>"Confirm")\n') +
+                 'await app.waitFor("text:Static site"); await app.press("text:Static site") }\napp.onDialog(()=>"Confirm")\n') +
+            fill("site-http-port", nginx))
+        steps(enable_scheme + reveal_tls)
+        steps(
+            'app.onDialog(()=>"Confirm")\n' +
+            fill(field, caddy) + fill(franken_field, frankenphp) +
             shot("caddy-frankenphp-site-edit.png") + click("site-save") +
             'await app.waitFor("text:chosen.test")\n'
         )
         [saved] = [row for row in json.loads((home / "hosts" / "host.json").read_text()) if row["id"] != "other"]
         identity = saved["id"]
+        if args.https:
+            assert not saved["port"].get("caddy") and not saved["port"].get("frankenphp")
         assert saved["port"]["caddy" + stored_suffix] == caddy
         assert saved["port"]["frankenphp" + stored_suffix] == frankenphp
         for module, local_port in [("caddy", caddy_home), ("frankenphp", franken_home)]:
@@ -141,28 +160,41 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
         assert response(caddy, "/", "caddy") == (200, "site fixture")
         assert response(caddy, "/example.php", "caddy")[0] == 404
         assert response(frankenphp, "/example.php", "frankenphp") == (200, "frankenphp")
+        menu = wait("site-menu-" + identity) + click("site-menu-" + identity)
+        links = menu + wait("site-links-" + identity) + click("site-links-" + identity)
+        close = click("site-links-close") + 'await app.waitUntil(()=>!app.count("id:site-links-dialog"))\n'
+        steps(click("nav-hosts") + wait("site-menu-" + identity))
+        for engine, port in [("caddy", caddy), ("frankenphp", frankenphp)]:
+            entry = f"site-config-{engine}-{identity}"
+            steps(menu + wait(entry) + click(entry) + wait("site-vhost-editor") +
+                  'await app.paste("id:site-vhost-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
+                  'await app.paste("id:site-vhost-editor",{text:"encode gzip\\n"})\n'
+                  'await app.waitUntil(()=>app.enabled("id:config-save"))\n' + click("config-save")
+                  + 'await app.waitUntil(()=>app.enabled("id:site-vhost-close") && !app.enabled("id:config-save"),{timeout:18000})\n'
+                  + shot("host-vhost-" + engine + ".png") + click("site-vhost-close"))
+            assert response(port, "/large.html", engine, compressed=True) == (200, payload)
         steps(
-            click("nav-hosts") + wait(f"site-caddy-{scheme}-{identity}") + wait(f"site-frankenphp-{scheme}-{identity}") +
+            links + wait(f"site-caddy-{scheme}-{identity}") + wait(f"site-frankenphp-{scheme}-{identity}") +
             f'await app.waitUntil(()=>app.enabled("id:site-caddy-{scheme}-{identity}") && app.enabled("id:site-frankenphp-{scheme}-{identity}"))\n' +
             shot("caddy-frankenphp-site-running.png")
         )
         caddy_link = f"site-caddy-{scheme}-{identity}"
         franken_link = f"site-frankenphp-{scheme}-{identity}"
         steps(
-            click(f"site-edit-{identity}") + wait(field) + reveal_tls +
+            close + menu + click(f"site-edit-{identity}") + wait(field) + reveal_tls +
             fill(field, foreign_port) + click("site-save") +
             'await app.waitUntil(()=>app.texts().some(s=>s.includes("Caddy: Cannot bind")))\n' +
-            f'await app.waitUntil(()=>!app.enabled("id:{caddy_link}") && app.enabled("id:{franken_link}"))\n' +
+            links + wait(caddy_link) + f'await app.waitUntil(()=>!app.enabled("id:{caddy_link}") && app.enabled("id:{franken_link}"))\n' +
             shot("caddy-frankenphp-site-partial.png")
         )
         assert response(caddy, "/", "caddy") == (200, "site fixture")
         assert response(frankenphp, "/example.php", "frankenphp") == (200, "frankenphp")
-        steps(click("site-refresh") +
-              f'await app.waitUntil(()=>!app.enabled("id:{caddy_link}") && app.enabled("id:{franken_link}"))\n')
+        steps(close + click("site-refresh") + 'await app.waitUntil(()=>app.enabled("id:site-refresh"))\n' +
+              links + wait(caddy_link) + f'await app.waitUntil(()=>!app.enabled("id:{caddy_link}") && app.enabled("id:{franken_link}"))\n')
         [updated] = [row for row in json.loads((home / "hosts" / "host.json").read_text()) if row["id"] == identity]
         assert updated["port"]["caddy" + stored_suffix] == foreign_port
 
-        steps('app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)
+        steps(close + 'app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)
     for port in [caddy, frankenphp, caddy_home, franken_home]:
         with socket.socket() as probe:
             assert probe.connect_ex(("127.0.0.1", port)) != 0
@@ -170,7 +202,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
 
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(wait("sidebar") + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' +
-            wait("nav-hosts") + click("nav-hosts") + wait(caddy_link) +
+            wait("nav-hosts") + click("nav-hosts") + links + wait(caddy_link) +
               f'expect(app.enabled("id:{caddy_link}")).toBe(false)\n' +
               f'expect(app.enabled("id:{franken_link}")).toBe(false)\n')
     try:

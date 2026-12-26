@@ -126,6 +126,7 @@ export function createFrankenPhpModule(sessions: TerminalSessions) {
         navigation.choose(id)
       }} />,
       service: {
+        installed: () => !!list.installations().length,
         running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
         toggle: list.toggleService,
