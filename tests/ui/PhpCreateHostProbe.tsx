@@ -14,13 +14,18 @@ function Probe() {
   applyAppearance("light", "blue", undefined, "vs-dark")
   const path = signal("")
   const hostPage = signal(false)
+  let refreshDuringSave = false
   const state = new Creation()
-  const hosts = createHostsModule(async () => {
+  const hosts: ReturnType<typeof createHostsModule> = createHostsModule(async () => {
     const result = await new ModuleClient("php").scanReport([], false)
     if (result.error) throw result.error
     return result.items
-  }, { running: () => false, installed: () => false, refresh() {} }, () => creator,
-    () => createTomcatSites(async () => {}, () => {}))
+  }, {
+    running: () => false, installed: id => refreshDuringSave && id === "nginx" ? undefined : false,
+    owner: () => undefined, refresh() { if (refreshDuringSave) hosts.tick?.() },
+  }, () => creator, () => createTomcatSites(async () => {
+    if (refreshDuringSave) await new ModuleClient("tomcat").scan([], false)
+  }, () => {}))
   const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor, state)
   const done = () => {
     // The same PHP receipt can originate in either Site project group.
@@ -36,6 +41,7 @@ function Probe() {
     <View class="h-9 flex-row gap-2">
       <Field id="dir" placeholder="Fixture" value={path()} onChange={path.set} />
       <Action id="done" label="Laravel" onPress={done} />
+      <Action id="invalidate" label="Refresh on save" onPress={() => { refreshDuringSave = true }} />
       <Action id="sites" label="Site" onPress={async () => {
         if (await hosts.initialize?.()) hostPage.set(true)
       }} />

@@ -213,6 +213,14 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         dirty.set(false)
         draft.set(undefined)
         const saved = snapshot()
+        const fromProject = seeded()
+        if (fromProject) {
+          // A concurrent list reload can supersede first-site discovery. The
+          // committed registration still belongs to both project tables.
+          seeded.set(false)
+          if (project() === "tomcat") await sites?.load()
+          if (!current() || draft()) return
+        }
         if (platform.os === "macos" && server.owner && !editing.id && saved?.total === 1 &&
             saved.items.length === 1 && !saved.applyError && !saved.items[0].legacyReview) {
           const matches = () => current() && saved === snapshot() && !busy()
@@ -224,11 +232,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
             messageError).catch(messageError)
           if (!current() || saved !== snapshot()) return
         }
-        if (seeded()) {
-          seeded.set(false)
-          if (project() === "tomcat") await sites?.load()
-          await reportApplication()
-        }
+        if (fromProject && !draft() && saved?.revision === snapshot()?.revision) await reportApplication()
       }
     }
     const remove = async (row: Site) => {

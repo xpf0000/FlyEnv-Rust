@@ -81,10 +81,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
     (project / "index.html").write_text("proof from private site directory")
     crt = base / "cert.pem"
     key = base / "key.pem"
-    if not args.generate_certificate:
+
+    def issue_test_pair():
         subprocess.run([args.openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                         "-subj", "/CN=first.test", "-addext", "subjectAltName=DNS:first.test,DNS:renamed.test,DNS:alias.test",
                         "-keyout", key, "-out", crt], env=env, check=True, capture_output=True)
+
+    if not args.generate_certificate:
+        issue_test_pair()
     first, second, secure, apache_http, apache_tls, apache_base = (port() for _ in range(6))
     assert len({first, second, secure, apache_http, apache_tls, apache_base}) == 6
 
@@ -207,6 +211,24 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             assert request("second.test", apache_http) == "proof from private site directory"
         renamed = next(row for row in records() if row["name"] == "renamed.test")
         assert renamed["id"] == first_id
+        if not args.generate_certificate:
+            # The ordinary six-command Site menu has no manual Web apply
+            # button. An unchanged edit must still pick up a replaced pair.
+            previous = crt.read_bytes()
+            issue_test_pair()
+            assert crt.read_bytes() != previous
+            steps(click("site-menu-" + first_id) + click("site-edit-" + first_id)
+                  + wait("site-save") + 'expect(app.enabled("id:site-save")).toBe(true)\n'
+                  + click("site-save") + 'await app.waitUntil(()=>!app.count("id:site-save"),{timeout:20000})\n'
+                  + 'expect(app.count("id:site-apply")).toBe(0)\n')
+            assert next(row for row in records() if row["id"] == first_id) == renamed
+            for number in ([secure, apache_tls] if httpd else [secure]):
+                assert request("alias.test", number, crt) == "proof from private site directory"
+                peer = subprocess.run([args.openssl, "s_client", "-connect", f"127.0.0.1:{number}",
+                                       "-servername", "alias.test", "-CAfile", crt, "-verify_return_error"],
+                                      input=b"", capture_output=True, timeout=10, check=True)
+                assert crt.read_bytes().strip() in peer.stdout and previous.strip() not in peer.stdout
+                print("PASS same paths and registration, live replacement certificate on", number, flush=True)
         if initial_leaf:
             assert Path(renamed["ssl"]["cert"]) != initial_leaf and initial_leaf.is_file()
         if args.original_fixture:
