@@ -238,6 +238,56 @@ fn private_peer_unknown_outcome_stays_consumed_and_manual_edits_do_not_enroll_cl
     assert!(!peer.events().contains(&"clear".into()));
 }
 #[test]
+fn private_peers_keep_tickets_and_inflight_writes_local_to_each_target() {
+    let first = Peer::new();
+    let second = Peer::new();
+    first.add("held.test", 18131);
+    second.add("independent.test", 18132);
+    let held = first.prepare(Action::Sync, None);
+    let other = second.prepare(Action::Sync, None);
+    assert_eq!(
+        second
+            .writer
+            .commit(&second.sites, &held.id)
+            .err()
+            .unwrap()
+            .code,
+        "hostsTicket"
+    );
+    assert!(second.events().is_empty());
+    fs::write(first.root.join("lag"), "").unwrap();
+    thread::scope(|scope| {
+        let pending = scope.spawn(|| first.writer.commit(&first.sites, &held.id));
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while !first.root.join("received").exists() {
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(
+            second
+                .writer
+                .commit(&second.sites, &other.id)
+                .unwrap()
+                .changed
+        );
+        assert!(second.content().contains("independent.test"));
+        assert_eq!(first.content(), "127.0.0.1 localhost\n");
+        assert!(!pending.is_finished());
+        fs::remove_file(first.root.join("lag")).unwrap();
+        assert!(pending.join().unwrap().unwrap().changed);
+    });
+    assert!(first.content().contains("held.test"));
+    first.writer.shutdown().unwrap();
+    assert!(second.content().contains("independent.test"));
+    second.writer.shutdown().unwrap();
+    for peer in [first, second] {
+        assert_eq!(peer.content(), "127.0.0.1 localhost\n");
+        assert_eq!(peer.events().iter().filter(|op| *op == "sync").count(), 1);
+        assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+    }
+}
+
+#[test]
 fn private_peer_shutdown_drains_already_dispatched_write_then_clears() {
     let peer = Peer::new();
     peer.add("drain.test", 18123);
