@@ -45,7 +45,10 @@ fn site_provider_preserves_identity_partial_ports_mask_and_failure_feedback() {
     .unwrap();
     assert_eq!(created["created"], "old.test");
     assert_eq!(created["data"]["staged"], true);
-    assert_eq!(created["data"]["warnings"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        created["data"]["warnings"],
+        json!(["Web server configuration could not be fully applied"])
+    );
     assert!(!created.to_string().contains("private.key"));
     assert!(call("delete_site", json!({"siteName":"alias.test"}), true).is_err());
     let updated = call(
@@ -233,4 +236,39 @@ fn stale_site_approval_cannot_mutate_a_newer_document() -> Result<()> {
         assert_eq!(std::fs::read_to_string(&path)?, current);
     }
     Ok(())
+}
+
+#[test]
+fn network_warnings_describe_the_saved_state_without_exposing_paths() {
+    let mut state = json!({"available":false, "enabled":false, "writeHosts":false, "running":false,
+        "domains":["test","one.dev"], "installed":[], "conflicts":[], "error":null});
+    let check = |state: &Value| network_warning(Ok(state.clone()));
+    assert_eq!(check(&state), None);
+    state["writeHosts"] = json!(true);
+    assert_eq!(check(&state), Some(NETWORK_PENDING));
+    state["available"] = json!(true);
+    assert_eq!(check(&state), None);
+    state["enabled"] = json!(true);
+    assert_eq!(check(&state), Some(NETWORK_PENDING));
+    state["running"] = json!(true);
+    state["installed"] = json!(["one.dev", "test"]);
+    assert_eq!(check(&state), None);
+    state["installed"] = json!(["one.dev", "wrong.dev"]);
+    assert_eq!(check(&state), Some(NETWORK_PENDING));
+    state["conflicts"] = json!(["test"]);
+    state["error"] = json!("private path: /private/example");
+    assert_eq!(check(&state), Some(NETWORK_CONFLICT));
+    state["conflicts"] = json!([]);
+    assert_eq!(check(&state), Some(NETWORK_PENDING));
+    assert_eq!(
+        network_warning(Err(Error::new("siteNetwork", "private"))),
+        Some(NETWORK_UNKNOWN)
+    );
+    assert_eq!(network_warning(Ok(json!({}))), Some(NETWORK_UNKNOWN));
+    state["error"] = Value::Null;
+    state["domains"] = json!([]);
+    assert_eq!(check(&state), Some(NETWORK_PENDING));
+    state["installed"] = json!([]);
+    state["running"] = json!(false);
+    assert_eq!(check(&state), None);
 }

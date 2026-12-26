@@ -181,9 +181,50 @@ fn dispatch(
             }
         }
     };
-    // System hosts has a second, digest-bound GUI confirmation. Never mint a ticket here.
-    warnings.push("Confirm system hosts changes in Sites to apply them".into());
+    if let Some(warning) = network_warning(hosts(registry, "siteDnsStatus", json!({}))) {
+        warnings.push(warning.into());
+    }
     Ok(json!({(action):target,"data":{"host":host,"staged":saved["staged"],"warnings":warnings}}))
+}
+
+const NETWORK_UNKNOWN: &str = "Could not check site network settings. Review them in Sites.";
+const NETWORK_PENDING: &str = "Site network changes are pending. Review them in Sites.";
+const NETWORK_CONFLICT: &str =
+    "Some DNS routes conflict with existing rules. Review them in Sites.";
+
+// Hosts has already applied the saved preferences. A follow-up here is
+// read-only: an MCP client cannot install the helper or approve a hosts edit.
+fn network_warning(status: Result<Value>) -> Option<&'static str> {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Status {
+        available: bool,
+        enabled: bool,
+        write_hosts: bool,
+        running: bool,
+        domains: std::collections::BTreeSet<String>,
+        installed: std::collections::BTreeSet<String>,
+        conflicts: Vec<String>,
+        error: Option<String>,
+    }
+    let Some(state) = status
+        .ok()
+        .and_then(|value| serde_json::from_value::<Status>(value).ok())
+    else {
+        return Some(NETWORK_UNKNOWN);
+    };
+    if state.enabled && !state.conflicts.is_empty() {
+        return Some(NETWORK_CONFLICT);
+    }
+    let matches = if state.enabled && !state.domains.is_empty() {
+        state.running && state.domains == state.installed
+    } else {
+        !state.running && state.installed.is_empty()
+    };
+    (state.error.is_some()
+        || ((state.enabled || state.write_hosts) && !state.available)
+        || !matches)
+        .then_some(NETWORK_PENDING)
 }
 
 fn reload<'a>(
