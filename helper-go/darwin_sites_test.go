@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -142,6 +143,7 @@ func TestSiteHostsCASRejectsStaleOrDifferentPreviews(t *testing.T) {
 
 func TestSiteNetworkAutomaticDomainChanges(t *testing.T) {
 	s := privateSiteHosts(t, siteUserLines+siteBlockBegin+"old"+siteBlockEnd+"# tail\n")
+	s.siteEntries = "old" // a previously published, known block
 	req := siteNetworkRequest{Names: []string{"b.test", "A.test", "a.test", "*.b.test", "localhost", "a.localhost", "127.0.0.1", "::1"}, Enabled: true, IPv6: true, WriteHosts: true, Inspect: true}
 	refreshes := 0
 	refresh := func() error { refreshes++; return nil }
@@ -208,8 +210,12 @@ func TestSiteNetworkIndependentFailures(t *testing.T) {
 		return siteDNSStatus{}, errors.New("resolver conflict")
 	}
 	out, err := req.apply(s, resolve, refresh)
-	if err != nil || !out.HostsChanged || out.Failure != "resolver conflict" || out.Warning != "refresh refused" || refreshes != 1 {
+	if err != nil || !out.HostsChanged || !out.HostsApplied || out.DNSApplied || out.Failure != "resolver conflict" || out.Warning != "refresh refused" || refreshes != 1 {
 		t.Fatal(out, err)
+	}
+	data, err := json.Marshal(out)
+	if err != nil || !strings.Contains(string(data), `"installed":[]`) || !strings.Contains(string(data), `"conflicts":[]`) || len(out.HostsReceipt) != 64 {
+		t.Fatalf("lost partial receipt: %s, %v", data, err)
 	}
 	checkSiteFile(t, s, siteUserLines+siteBlockBegin+"127.0.0.1     shop.test"+siteBlockEnd)
 	broken := siteUserLines + siteBlockBegin + "missing end marker"
@@ -218,7 +224,7 @@ func TestSiteNetworkIndependentFailures(t *testing.T) {
 		return siteDNSStatus{Changed: true, Running: true}, nil
 	}
 	out, err = req.apply(s, resolve, refresh)
-	if err != nil || out.HostsChanged || !out.Running || !strings.Contains(out.Failure, "ambiguous") || out.Warning != "refresh refused" || refreshes != 2 {
+	if err != nil || out.HostsChanged || out.HostsApplied || !out.DNSApplied || !out.Running || !strings.Contains(out.Failure, "ambiguous") || out.Warning != "refresh refused" || refreshes != 2 {
 		t.Fatal(out, err)
 	}
 	checkSiteFile(t, s, broken)
@@ -258,4 +264,109 @@ func TestSiteCleanupKeepsIndependentEdits(t *testing.T) {
 		t.Fatal(e, out)
 	}
 	checkSiteFile(t, s, changed)
+}
+
+func TestSiteNetworkPreviousReceiptSurvivesHelperRestart(t *testing.T) {
+	resolve := func([]string, bool, bool, bool) (siteDNSStatus, error) { return siteDNSStatus{}, nil }
+	refresh := func() error { return nil }
+	for _, change := range []string{"unchanged", "managed-edit", "outside-edit", "missing", "duplicate"} {
+		t.Run(change, func(t *testing.T) {
+			s := privateSiteHosts(t, siteUserLines)
+			req := siteNetworkRequest{WriteHosts: true, Names: []string{"shop.test"}}
+			out, err := req.apply(s, resolve, refresh)
+			if err != nil || !out.HostsApplied || len(out.HostsReceipt) != 64 {
+				t.Fatal(out, err)
+			}
+			block := siteBlockBegin + "127.0.0.1     shop.test" + siteBlockEnd
+			input := siteUserLines + block
+			expected := siteUserLines
+			conflict := false
+			switch change {
+			case "managed-edit":
+				input = strings.Replace(input, "shop.", "external.", 1)
+				conflict = true
+			case "duplicate":
+				input += block
+				conflict = true
+			case "missing":
+				input = siteUserLines
+			case "outside-edit":
+				input += "# keep\n"
+				expected += "# keep\n"
+			}
+			if err := os.WriteFile(s.path, []byte(input), 0640); err != nil {
+				t.Fatal(err)
+			}
+			restarted := &hostsStore{path: s.path}
+			clear := siteNetworkRequest{ClearHosts: true, Names: []string{}, PreviousHosts: out.HostsReceipt}
+			next, err := clear.apply(restarted, resolve, refresh)
+			if err != nil || !next.DNSApplied || (next.Failure != "") != conflict || next.HostsApplied == conflict {
+				t.Fatal(next, err)
+			}
+			if conflict {
+				expected = input
+			}
+			checkSiteFile(t, restarted, expected)
+		})
+	}
+}
+
+func TestSiteColdStartAndRebindingDoNotClaimUnknownBlocks(t *testing.T) {
+	resolve := func([]string, bool, bool, bool) (siteDNSStatus, error) { return siteDNSStatus{}, nil }
+	refresh := func() error { return nil }
+	old := "127.0.0.1     old.test"
+	next := "127.0.0.1     new.test"
+	block := siteHostBlock(old)
+	for _, body := range []string{block, block + "\n" + block, strings.ReplaceAll(block, "\n", "\r\n")} {
+		initial := siteUserLines + body + "\n"
+		s := privateSiteHosts(t, initial)
+		for _, names := range [][]string{{}, {"new.test"}} {
+			out, err := (siteNetworkRequest{WriteHosts: true, Names: names}).apply(s, resolve, refresh)
+			if err != nil || out.HostsApplied || out.HostsChanged || out.Failure == "" || s.siteEntries != "" {
+				t.Fatal(out, err)
+			}
+			checkSiteFile(t, s, initial)
+		}
+	}
+	s := privateSiteHosts(t, siteUserLines+block+"\n")
+	req := siteNetworkRequest{WriteHosts: true, Names: []string{"old.test"}}
+	prior, err := req.apply(s, resolve, refresh)
+	if err != nil || !prior.HostsApplied || prior.HostsChanged || prior.HostsReceipt != digest(block) {
+		t.Fatal(prior, err)
+	}
+	req.Names = []string{"new.test"}
+	req.PreviousHosts = prior.HostsReceipt
+	published, err := req.apply(s, resolve, refresh)
+	if err != nil || !published.HostsChanged || !published.HostsApplied {
+		t.Fatal(published, err)
+	}
+	for _, clear := range []bool{false, true} {
+		stale := siteNetworkRequest{WriteHosts: !clear, ClearHosts: clear, PreviousHosts: prior.HostsReceipt, Names: []string{"other.test"}}
+		out, err := stale.apply(s, resolve, refresh)
+		if err != nil || out.HostsApplied || out.HostsChanged || out.Failure == "" {
+			t.Fatal(out, err)
+		}
+		checkSiteFile(t, s, siteUserLines+siteHostBlock(next)+"\n")
+	}
+}
+
+func TestSiteConfirmedManualSyncCanReconcileAColdBlock(t *testing.T) {
+	s := privateSiteHosts(t, siteUserLines+siteBlockBegin+"previous"+siteBlockEnd)
+	entries := "127.0.0.1     new.test"
+	expected := siteUserLines + siteHostBlock(entries) + "\n"
+	sync := previewSiteEdit(t, s, "sync", expected)
+	sync.Entries = &entries
+	if changed, err := sync.commit(s); err != nil || !changed || s.siteEntries != entries {
+		t.Fatal(changed, err)
+	}
+	resolve := func([]string, bool, bool, bool) (siteDNSStatus, error) { return siteDNSStatus{}, nil }
+	req := siteNetworkRequest{WriteHosts: true, Names: []string{"new.test"}}
+	out, err := req.apply(s, resolve, func() error { return nil })
+	if err != nil || !out.HostsApplied || out.HostsChanged || out.HostsReceipt != digest(siteHostBlock(entries)) {
+		t.Fatal(out, err)
+	}
+	clear := previewSiteEdit(t, s, "clear", siteUserLines)
+	if changed, err := clear.commit(s); err != nil || !changed || s.siteEntries != "" {
+		t.Fatal(changed, err)
+	}
 }

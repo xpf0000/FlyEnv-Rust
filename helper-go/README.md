@@ -15,7 +15,9 @@ macOS 归档脚本默认从本目录构建本机架构，使用本地 ad hoc 签
 
 ## 从当前项目运行开发版
 
-在仓库根执行以下命令即可准备本机调试构建。命令本身不安装系统服务。
+在 macOS 本机运行 `nsh run --target macos` 时，调试构建通过 [平台构建脚本](../crates/platform/build.rs) 将本目录的 Go 代码离线编译到 Cargo 的输出目录，生成本地签名，并将 SHA-256 编入 Rust 客户端。需要本机 Go、SDK 和已缓存的 Go 依赖。准备失败时见 Cargo 构建警告。整个构建过程不会安装系统服务。
+
+需要核对特定开发产物时，仍可以在仓库根显式指定编译期摘要，使用固定的 dist 路径。
 
 ```sh
 (cd helper-go && CGO_ENABLED=1 go build -mod=readonly -trimpath -o dist/flyenv-helper .)
@@ -24,12 +26,14 @@ export FLYENV_DEV_SITE_HELPER_SHA256="$(shasum -a 256 helper-go/dist/flyenv-help
 nsh run --target macos
 ```
 
-开发模式沿用原版 AppHelper 的显式开发授权路径。仅调试构建在编译时读取上述摘要，只接受仓库内固定路径的本机程序。安装前和管理员暂存后分别比对摘要。用户在站点的域名解析面板确认安装并通过系统授权，才会替换原服务并绑定当前数据根。切换数据根会改变服务绑定，避免对临时调试根执行长期安装。发布构建忽略开发摘要，校验应用、原团队、协议和 Helper 签名。
+开发模式沿用原版 AppHelper 的显式开发授权路径。安装前和管理员暂存后分别比对摘要，运行时的环境和桥参数均不能另选程序或摘要。第一次启用系统 hosts、保存系统文件或开启 DNS 时，如需安装，先确认替换原服务、绑定当前数据根，再请求系统授权。也可在 DNS 面板单独安装。健康的同根 v51 复用现有授权。切换根会改变服务绑定，避免对临时调试根执行长期安装。发布构建忽略开发摘要，校验应用、原团队、协议和 Helper 签名。
 
 ## 站点协议 v51
 
-沿用 `com.flyenv.helper`、`/private/var/run/flyenv-helper/helper.sock` 和 `#X-HOSTS-BEGIN#`、`#X-HOSTS-END#`。使用已安装的 UID、数据根、请求鉴权及原受保护写入边界。旧版 v50 缺少两个站点操作。Rust 公共客户端位于 `crates/platform/src/helper.rs`。
+沿用 `com.flyenv.helper`、`/private/var/run/flyenv-helper/helper.sock` 和 `#X-HOSTS-BEGIN#`、`#X-HOSTS-END#`。使用已安装的 UID、数据根、请求鉴权及原受保护写入边界。旧版 v50 缺少两个站点操作。早期 v51 不能区分部分成功。站点客户端通过健康响应的 `siteNetworkRevision = 2` 识别这些能力，不影响其他模块的版本判断。Rust 公共客户端位于 `crates/platform/src/helper.rs`。
 
 - `host.siteNetwork` 接收完整的已登记域名集合与三个开关。inspect 仅读取。系统 hosts 忽略通配名。分域 DNS 为 .test 共享一条规则，其余主域和别名单独配置，通配名使用去掉星号的后缀。仅在 127.0.0.1 的 1053 端口处理 TCP 和 UDP。外来 resolver 保留并报告冲突。退出撤销本次托管资源，常驻服务保留。
+- 响应的 `dnsApplied`、`hostsApplied` 独立报告应用结果。客户端保存成功的开关，部分失败会提示并允许重试。客户端持有本次自动托管块的 `hostsReceipt`，Helper 重启后可按回执核对内容再清理。外部改动不随退出覆盖。
+- 应用和 Helper 同时重启、或更换绑定根后，若没有上次回执，只有完全相同的托管块可以自动接续。遇到旧块与登记不符，先打开 hosts 文件，核对合并预览，确认应用站点条目后再启用。取消会保留原文件。
 - `host.commitSiteHosts` 在文件锁内检查预览摘要、设备、inode、有效期和结果摘要。Rust 消费一次性确认，变更成功后通过原 Helper 接口刷新 DNS。
 - 真实系统测试见 `crates/application/tests/site_network.rs`。仅在单独批准的可丢弃注册根运行，测试会改动系统解析与 hosts，需要事先备份并在结束后恢复原有配置。

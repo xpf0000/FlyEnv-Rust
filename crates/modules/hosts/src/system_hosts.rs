@@ -68,12 +68,30 @@ fn size_error() -> Error {
     Error::new("hostsSize", "The hosts file exceeds the 1 MiB limit")
 }
 
+pub(super) fn managed_block(entries: &str) -> String {
+    format!("{BEGIN}\n{entries}\n{END}")
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(super) fn matches_block(content: &str, receipt: &str) -> bool {
+    let mut found = None;
+    reconcile_with(content, "", |block| {
+        found = Some(found.is_none() && format!("{:x}", Sha256::digest(block)) == receipt)
+    })
+    .is_ok()
+        && found == Some(true)
+}
+
 // Only complete marker lines claim ownership. Comments and end-of-line examples
 // must not let the preview remove unrelated records.
 pub(super) fn reconcile(content: &str, entries: &str) -> Result<String> {
+    reconcile_with(content, entries, |_| {})
+}
+
+fn reconcile_with(content: &str, entries: &str, mut visit: impl FnMut(&str)) -> Result<String> {
     let text = content.strip_prefix('\u{feff}').unwrap_or(content);
     let mut output = content[..content.len() - text.len()].to_owned();
-    let mut block = (!entries.is_empty()).then(|| format!("{BEGIN}\n{entries}\n{END}"));
+    let mut block = (!entries.is_empty()).then(|| managed_block(entries));
     let markers = || {
         Error::new(
             "hostsMarkers",
@@ -92,6 +110,7 @@ pub(super) fn reconcile(content: &str, entries: &str) -> Result<String> {
             BEGIN => return Err(markers()),
             END => {
                 let first = begin.take().ok_or_else(markers)?;
+                visit(&text[first..start + END.len()]);
                 output.push_str(&text[copied..first]);
                 if let Some(replacement) = block.take() {
                     output.push_str(&replacement);

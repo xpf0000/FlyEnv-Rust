@@ -211,7 +211,18 @@ impl Writer {
                 "The helper reported an unexpected result. Refresh the hosts file.",
             ));
         }
-        let result = receipt(changed, &self.endpoint, sites.application_root());
+        let mut result = receipt(changed, &self.endpoint, sites.application_root());
+        if let Err(error) = sites.dns.manual_commit(
+            plan.action,
+            plan.entries.as_deref(),
+            plan.replacement.as_deref(),
+        ) {
+            result.warning = Some(
+                format!("{}\n{}", result.warning.unwrap_or_default(), error.message)
+                    .trim()
+                    .to_owned(),
+            );
+        }
         match plan.action {
             Action::Sync => {
                 state.cleanup = plan

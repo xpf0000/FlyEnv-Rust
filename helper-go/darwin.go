@@ -27,6 +27,7 @@ func dispatchDarwin(info TaskItem, p darwinPolicy) (interface{}, error) {
 			health["policyVersion"] = p.Version
 			health["policyUID"] = p.UID
 			health["siteRoot"] = digest(p.DataRoot)
+			health["siteNetworkRevision"] = 2
 			health["healthy"] = true
 			return health, nil
 		}

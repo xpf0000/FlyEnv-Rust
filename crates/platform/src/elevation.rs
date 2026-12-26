@@ -32,7 +32,7 @@ fn run(script: &'static str, arguments: &[String]) -> Result<()> {
     Err(Error::new(code, message.trim()))
 }
 
-// Only debug builds can opt in, at compile time. Neither runtime env nor
+// Only debug builds accept a development Helper. Neither runtime env nor
 // bridge input can nominate an executable or change the pinned digest.
 fn installer_source() -> Result<(std::path::PathBuf, &'static str)> {
     #[cfg(debug_assertions)]
@@ -40,6 +40,13 @@ fn installer_source() -> Result<(std::path::PathBuf, &'static str)> {
         let local = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../helper-go/dist/flyenv-helper")
             .canonicalize()?;
+        check_development_pin(&local, pin)?;
+        return Ok((local, pin));
+    }
+
+    #[cfg(debug_assertions)]
+    if let Some(pin) = option_env!("FLYENV_BUILT_HELPER_PIN") {
+        let local = std::path::Path::new(env!("OUT_DIR")).join("flyenv-helper");
         check_development_pin(&local, pin)?;
         return Ok((local, pin));
     }
@@ -99,7 +106,9 @@ mod tests {
     #[test]
     fn development_installation_rejects_changed_bytes_and_empty_pins() {
         #[cfg(debug_assertions)]
-        if option_env!("FLYENV_DEV_SITE_HELPER_SHA256").is_some() {
+        if option_env!("FLYENV_DEV_SITE_HELPER_SHA256").is_some()
+            || option_env!("FLYENV_BUILT_HELPER_PIN").is_some()
+        {
             assert_ne!(installer_source().unwrap().1, "production");
         }
         let file = tempfile::NamedTempFile::new().unwrap();
