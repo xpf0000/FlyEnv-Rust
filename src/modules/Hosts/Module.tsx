@@ -35,13 +35,14 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
   cron?(site: Site, items: Site[]): void
 }, projects?: () => Projects, alternate?: () => {
   Page(p: { selector: SiteToolbarSlot; sync(): Promise<boolean> }): JSX.Element
-  load(): Promise<void>
+  load(): Promise<boolean>
   dirty(): boolean
   busy(): boolean
 }, openLicense?: () => void) {
   let start: ((seed: Seed) => boolean) | undefined
   const seeded = signal(false)
   const error = signal("")
+  const readError = signal("")
   let external: (() => JSX.Element) | undefined
   const owner = lazyModule({
     typeFlag: "hosts", moduleType: "site", label: { en: "Site", zh: "站点" }, asideIndex: 0,
@@ -90,19 +91,19 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         void load()
       }
     }
-    const load = (): Promise<boolean> => {
+    const load = (toolbar = false): Promise<boolean> => {
       if (reading) return reading
       return reading = client.specific("sites", {})
         .then(data => {
           if (!current()) return false
-          if (!dns.state() && !dnsBusy() && platform.os === "macos") void dns.status().catch(() => undefined)
+          if (!toolbar && !dns.state() && !dnsBusy() && platform.os === "macos") void dns.status().catch(() => undefined)
           snapshot.set(data)
           if (data.items.some(item => item.phpBin && !versions().some(v => v.bin === item.phpBin))) void lookup()
-          error.set("")
+          readError.set("")
           return true
         })
         .catch(cause => {
-          if (current()) error.set(cause instanceof Error ? cause.message : String(cause))
+          if (current()) readError.set(cause instanceof Error ? cause.message : String(cause))
           return false
         })
         .finally(() => { reading = undefined; if (invalidated) refreshSnapshot() })
@@ -160,6 +161,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         server.refresh()
         if (current()) {
           snapshot.set(result)
+          readError.set("")
           if (registration && platform.os === "macos" && server.reloadTomcat) {
             try {
               const state = await services(result.revision)
@@ -170,7 +172,12 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         }
         return current()
       } catch (cause) {
-        if (current()) error.set(cause instanceof Error ? cause.message : String(cause))
+        if (current()) {
+          const detail = cause instanceof Error ? cause.message : String(cause)
+          const reason = detail === "Sites changed. Reload before saving." ? siteText("changed") : detail
+          if (draft()) messageError(reason)
+          else error.set(reason)
+        }
         return false
       } finally {
         if (current()) busy.set(false)
@@ -355,12 +362,12 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     const hasWebSites = () => !!snapshot()?.items.some(item => !item.legacyReview)
     const refreshList = () => {
       engines.observe(hasWebSites(), true)
-      void load()
+      return load(true)
     }
     function WebSites() {
       effect(() => engines.observe(hasWebSites()))
       cleanup(() => engines.observe(false))
-      return <Page selector={selector} mapped={mapped()} park={park} position={position} deleting={deleting()} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
+      return <Page selector={selector} mapped={mapped()} park={park} position={position} deleting={deleting()} readError={readError()} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         runningPhp={server.runningPhp?.()}
         config={{installed:engines.installed, show:vhost.set}}
         log={row => logs.set({id:row.id,name:row.name,revision:snapshot()!.revision})}
@@ -424,7 +431,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     ...owner,
     async fromProject(seed: Seed) {
       if (!await owner.initialize?.()) {
-        fail(error() || t("operationFailed"))
+        fail(readError() || error() || t("operationFailed"))
         return false
       }
       if (!start?.(seed)) {

@@ -6,6 +6,7 @@ import type { Installation } from "../../bridge"
 import { fail } from "../../core/Notification"
 import { button, Glyph, Action, ChoiceField, Empty, font, IconButton, confirm, Tip } from "../../components/UI"
 import { t } from "../../lang"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { SiteCells, siteRows, type SiteActions } from "./SiteRows"
 import { siteText as text } from "./lang"
 import { SiteHeader, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
@@ -71,7 +72,8 @@ interface PageProps {
   openTemplates?(target?: RewriteTarget): void
   copyCertificateAuthority(): void
   siteCertificateStatus(): Promise<SiteCertificateStatus>
-  refresh(): void
+  readError: string
+  refresh(): Promise<boolean>
 }
 
 export function Page(p: PageProps) {
@@ -197,12 +199,19 @@ export function Page(p: PageProps) {
     <If when={!!p.snapshot?.staged && (!p.nginxRunning || (apache() && !p.apacheRunning) || (caddy() && !p.caddyRunning) || (frankenphp() && !p.frankenphpRunning)) && !p.snapshot?.applyError}>
       <Text class="px-3 py-2 text-sm text-muted-foreground">{text(multiple() ? "stagedServers" : "staged")}</Text>
     </If>
+    <If when={!!p.readError && !p.draft}>
+      <Text testID="site-list-error" class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">
+        {text("readFailed") + " · " + p.readError}
+      </Text>
+    </If>
     <If when={!!p.error && !p.draft}>
       <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{p.error}</Text>
     </If>
     <Scroll ref={table} bounces={false} onLayout={({bounds}) => {height = bounds.size.height}} class="min-h-0 flex-1">
       <If when={rows().length > 0} else={
-        <Empty label={!p.snapshot ? (p.error || t("loading")) : text(search() ? "noMatch" : "empty")} />
+        <If when={!p.readError}>
+          <Empty label={!p.snapshot ? t("loading") : text(search() ? "noMatch" : "empty")} />
+        </If>
       }>
         <Each of={rows()} key={row => row.site.id}>{row => <View testID={"site-row-" + row().site.id}
           class={siteRow + (sort()?.id === row().site.id ? "bg-accent shadow-sm" : row().site.isTop ? "bg-muted" : "")}>
@@ -663,6 +672,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
       <If when={!!message() || !!p.error}>
         <Text class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">{message() || p.error}</Text>
       </If>
+      <MessageLayer modal />
     </View>
   </Sheet>
 }

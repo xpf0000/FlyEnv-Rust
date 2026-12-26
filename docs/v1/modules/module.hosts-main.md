@@ -48,3 +48,9 @@ HostModule 和 Rust Controller 串行处理安装、设置、发布、退出。�
 - 独立后审发现 UI 未打开时可能错过由 MCP 启动的 Tomcat。当前 siteServices 只询问 registry.loaded，经同一正式服务查询、登记修订和 restartSaved 代次校验再重启。Tomcat 自己的变更保留同步失败警告，失败不恢复重启。MCP、手动应用与一般登记分开处理，不重复启动。Rust 独立启动实测覆盖冷状态，正式窗口覆盖 UI 增删、重启及响应，两条证据分开。静态站点及 PHP 首站在未使用 Tomcat 时均未生成其 initialized 文件。
 - 发现与运行态不同。原版 ServerPath.ts:67–99、NginxConf.ts:31–39 会准备基础目录，可见服务发起安装发现。Rust 的 Preferences.get 和 application.installed(load) 可触发已有 owner 的常规初始化，例如 Apache 公共目录和首页、缺省 Nginx 配置和受管临时项清理、Caddy 租约与标记、PHP 的私有临时目录和安装缓存。直接观察运行中版本不选择、不启动。siteServices 读取 owner 状态仍保留已有退出回收和日志故障监管。
 - 首站实窗原先卡在 Nginx 未启动。修复后 Nginx 和 Apache 各自静态、PHP 8.4.23，Caddy 成功和占用不改选，Tomcat 10.1.63 与 JSP 实测通过。第一轮真实运行和后审增量见[证据](../evidence/macos/hosts-main/README.md)。82 个 DTO 或枚举及 632 个方法、完整架构边界和反例、工作树与暂存快照类型、NSH、6 个受影响库的 Clippy 通过。全局迁移检查停在 Apache 旧后审摘要，未签其他目标。
+
+## H01、H03 读取恢复与保存提示
+
+- 正式入口以私有 host.json 为故障点。旧版 AppKit 的初读错误和通知各占一处，刷新又触发网络状态加载。读取、提交失败分别记录。刷新仅在列表可用后读取网络，失败保留原行和编辑内容。共享工具栏传回完成状态，Tomcat 仍由自己的列表持有错误。
+- 同时改动文件后尝试保存，修订校验拒绝写入。错误在当前抽屉顶端显示一次。手动关闭或自动消失后可继续编辑。模板失败时由文档读取统一报错，默认值取首次成功结果，重试不必关闭抽屉。Web 服务生效失败继续显示在编辑器，避免重复通知。
+- 新增 verify-site-main.py 的 --recovery、--messages。中英文 AppKit 初读、重试、刷新、恢复、并发写入及模板路径拒绝均已覆盖。先发现错误和加载默认值的重复提示，再确认单条提示与重试后恢复默认按钮有效。单独的暂存快照检查还发现工作区已有 recordNotice 尚未进历史，改用已提交的通知记录接口，未带入其他模块的用户改动。

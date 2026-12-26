@@ -127,6 +127,8 @@ registerMessages("sites", {
   editAction: ["Edit", "编辑"],
   remove: ["Remove site", "移除站点"],
   search: ["Search", "搜索"],
+  changed: ["Sites changed. Reload before saving.", "站点列表已变更，请刷新后再保存。"],
+  readFailed: ["Could not read sites", "无法读取站点列表"],
   empty: ["No sites", "暂无站点"],
   noMatch: ["No matching sites", "没有匹配的站点"],
   invalidHost: ["Enter a valid hostname.", "请输入有效域名。"],

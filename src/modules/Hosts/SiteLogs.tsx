@@ -4,6 +4,7 @@ import { IconButton } from "../../components/UI"
 import { LogView } from "../../components/Log"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { siteText } from "./lang"
 import type { SiteLogChunk, SiteLogKind, SiteLogRequest } from "./Wire"
 
@@ -68,6 +69,7 @@ export function SiteLogs(p: {
         </Button>)}
       </View>
       <Each of={selected() ? [selected()!] : []} key={kind => kind}>{kind => <Log kind={kind()} />}</Each>
+      <MessageLayer modal />
     </View>
   </Sheet>
 }

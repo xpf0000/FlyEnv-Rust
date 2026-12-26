@@ -5,11 +5,12 @@ import type { Installation } from "../../bridge"
 import { Configuration } from "../../components/Conf"
 import { confirm, editorLook, Empty, IconButton } from "../../components/UI"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { fail, notify } from "../../core/Notification"
+import { fail, message, messageError, notices, notify } from "../../core/Notification"
 import { t } from "../../lang"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { editorFamily, editorSize } from "../../store/Editor"
 import { siteText } from "./lang"
-import type { Operations, VhostEngine, VhostReply, VhostTarget } from "./Wire"
+import type { Operations, VhostEngine, VhostTarget } from "./Wire"
 
 export const serverLabels = {nginx:"Nginx", caddy:"Caddy", apache:"Apache", frankenphp:"FrankenPHP"}
 export type VhostEditor = { target:VhostTarget; title:string }
@@ -35,14 +36,25 @@ export function SiteVhost(p: {
   const engine = target.engine
   const source = signal("")
   const error = signal("")
+  // The drawer already presents this error. Keep it in history without
+  // replacing an unrelated operation's active notification.
+  const inlineError = (detail: string, key?: string) => {
+    const event = { key, detail, bad: true, time: new Date().toLocaleTimeString() }
+    notices.update(items => [event, ...items].slice(0, 60))
+    return message(event)
+  }
   let alive = true
-  let pending:Promise<VhostReply> | undefined
-  const read = () => pending ??= p.client.specific("readSiteVhost",target).finally(() => {pending = undefined})
+  // One reply provides both the file and reset text. Only the file load reports
+  // errors, and a successful retry enables Reset in the same drawer.
+  let setDefault!: (text: string | null) => void
+  const defaults = new Promise<string | null>(resolve => { setDefault = resolve })
   const reveal = async () => {await p.client.specific("revealSiteVhost",target)}
   const document = new DocumentController({
     read: async () => {
       error.set("")
-      return (await read()).file
+      const reply = await p.client.specific("readSiteVhost",target)
+      setDefault(reply.defaultText)
+      return reply.file
     },
     save: async (text,revision) => {
       const saved = await p.client.specific("saveSiteVhost",{target,text,revision})
@@ -50,15 +62,19 @@ export function SiteVhost(p: {
         source.set(saved.applyError ?? "")
         error.set("")
         if (target.site) p.refresh()
-        if (saved.applyError) notify(undefined, saved.applyError, true)
+        if (saved.applyError) inlineError(saved.applyError)
         else notify(saved.staged ? "sites.stagedServers" : "saved")
       }
       return saved.file
     },
     fail(cause) {
       if (!alive) return
-      error.set(cause instanceof Error ? cause.message : String(cause))
-      fail(cause)
+      if (document.file()) {
+        messageError(cause)
+        return
+      }
+      const detail = cause instanceof Error ? cause.message : String(cause)
+      error.set(inlineError(detail, "operationFailed"))
     },
     discard: () => confirm(t("modified"), t("discard")),
     saved: () => {},
@@ -73,13 +89,13 @@ export function SiteVhost(p: {
     } finally {closing.set(false)}
   }
   effect(() => p.stateChanged(document.dirty(), document.saving() || closing()))
-  cleanup(() => {alive = false; p.stateChanged(false,false)})
-  const tools = {...p.client.configTools, reveal, defaults:async () => (await read()).defaultText}
+  cleanup(() => {alive = false; setDefault(null); p.stateChanged(false,false)})
+  const tools = {...p.client.configTools, reveal, defaults:() => defaults}
   function SiteFile() {
     keymap.bind("mod+s", () => void document.save())
     void document.load()
     return <View class="min-h-0 flex-1">
-      <If when={!!document.file()} else={<Empty label={document.loading() ? t("loading") : error()} />}>
+      <If when={!!document.file()} else={<If when={document.loading()}><Empty label={t("loading")} /></If>}>
         <Editor testID="site-vhost-editor" value={document.draft()} onChange={e => document.draft.set(e.value)}
           lineNumbers softWrap={false} {...editorLook} language="ini" fontFamily={editorFamily()}
           fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight} />
@@ -104,9 +120,10 @@ export function SiteVhost(p: {
         {siteText(target.site ? "managedSite" : "templateEffect") + " " + siteText("directives-"+engine)}
       </Text>
       <If when={!!(error() || source())}>
-        <Text accessibilityLiveRegion="assertive" class="px-5 pb-2 select-text text-sm text-destructive">{error() || source()}</Text>
+        <Text testID="site-vhost-error" accessibilityLiveRegion="assertive" class="px-5 pb-2 select-text text-sm text-destructive">{error() || source()}</Text>
       </If>
       {target.site ? <SiteFile /> : <Configuration drawer editorId="site-vhost-editor" document={document} tools={tools} language="ini" />}
+      <MessageLayer modal />
     </View>
   </Sheet>
 }

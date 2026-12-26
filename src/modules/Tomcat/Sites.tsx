@@ -47,13 +47,17 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
   let action: Operation = "add"
   const report = (e: unknown) => error.set(e instanceof Error ? e.message : String(e))
   const load = async () => {
-    if (busy() || draft()) return
+    if (busy() || draft()) return false
     busy.set(true)
-    error.set("")
     try {
       await initialize()
       snapshot.set(await client.specific("sites", {}))
-    } catch (e) { report(e) }
+      error.set("")
+      return true
+    } catch (e) {
+      error.set(t("operationFailed") + " · " + (e instanceof Error ? e.message : String(e)))
+      return false
+    }
     finally { busy.set(false) }
   }
   const open = (site?: Site) => {
@@ -235,14 +239,14 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
     return <View class="min-h-0 min-w-0 flex-1">
       {p.selector({
         total: () => (snapshot()?.items.length ?? 0) + (snapshot()?.otherNames.length ?? 0),
-        disabled: () => busy() || !snapshot(), add: () => open(), refresh: () => void load(), loading: busy,
+        disabled: () => busy() || !snapshot(), add: () => open(), refresh: load, loading: busy,
       })}
       <SiteCard>
       <SiteHeader id="tc-search" site={t("tcRow.site")} comment={text("comment")} action={t("tcRow.action")}
         value={query()} placeholder={text("search")} onChange={query.set} />
-      <Errors />
+      <If when={!draft()}><Errors /></If>
       <Scroll ref={table} bounces={false} onLayout={({ bounds }) => { height = bounds.size.height }} class="min-h-0 flex-1">
-        <If when={!busy() && !items().length}><Text class={font + " p-4 text-center"}>{text("empty")}</Text></If>
+        <If when={!busy() && !error() && !items().length}><Text class={font + " p-4 text-center"}>{text("empty")}</Text></If>
         <Each of={items()} key={row => row.site.id}>{row =>
           <SiteRow client={client} site={row().site} depth={row().depth} catalog={snapshot()!} busy={busy()}
             branch={row().branch} collapsed={folded().includes(row().site.id)}

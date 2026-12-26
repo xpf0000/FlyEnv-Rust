@@ -49,7 +49,98 @@ def drawers(step, width, locale, shot):
          + discard)
 
 
-def run(base, output, locale, theme, *, aside=False, drawer_width=None):
+def recover(step, store, original, locale, shot):
+    detail = "expected a sequence"
+    localized = "无法读取站点列表" if locale == "zh-CN" else "Could not read sites"
+    report = f"""
+await app.waitUntil(()=>app.texts().some(t=>t.includes("{detail}")))
+await app.wait(450)
+const warnings = app.texts().filter(t=>t.includes("{detail}"))
+expect(warnings.length).toBe(1)
+expect(warnings[0].includes("{localized}")).toBe(true)
+expect(app.count("id:notice-error")).toBe(0)
+expect(app.count("id:message-error")).toBe(0)
+expect(app.layout("id:site-list-error").y>82).toBe(true)
+"""
+    refresh = press("site-refresh")
+    recovered = ('await app.waitFor("text:second.test")\n'
+                 'await app.waitUntil(()=>!app.count("id:site-list-error"))\n'
+                 'expect(app.texts().some(t=>t.includes("expected a sequence"))).toBe(false)\n')
+    step(report + shot("read-error"))
+    assert store.read_text() == "{"
+    step(refresh + report + shot("read-retry"))
+    assert store.read_text() == "{"
+    store.write_bytes(original)
+    step(refresh + recovered)
+    store.write_text("{")
+    step(refresh + report + 'expect(app.count("text:second.test")).toBe(1)\n' + shot("refresh-error"))
+    assert store.read_text() == "{"
+    store.write_bytes(original)
+    step(refresh + recovered + shot("read-restored"))
+    assert store.read_bytes() == original
+    print(f"PASS {locale} single localized read error, safe retry, retained rows and clean recovery")
+
+
+def messages(step, store, initial, locale, shot):
+    changed = "站点列表已变更" if locale == "zh-CN" else "Sites changed"
+    discard = "确定" if locale == "zh-CN" else "Confirm"
+    key = "site-name"
+    step(press("site-menu-102") + press("site-edit-102") + wait(key)
+         + 'await app.clear("id:site-name")\nawait app.paste("id:site-name",{text:"draft.test"})\n')
+    # A real concurrent write to the private file forces a revision mismatch.
+    current = json.loads(initial)
+    current[0].update(mark="concurrent edit")
+    store.write_text(json.dumps(current))
+    newer = store.read_bytes()
+    error = press("site-save") + wait("message-error") + """
+await app.wait(250)
+const placement=app.layout("id:message-error")
+console.log("site save",app.texts().slice(-1),placement)
+expect(app.count("id:message-error")).toBe(1)
+expect(app.count("id:notice-error")).toBe(0)
+expect(placement.y).toBe(16)
+expect(Math.abs(placement.x+placement.width/2-600)<=1).toBe(true)
+expect(placement.clipped).toBe(false)
+expect(app.value("id:site-name")).toBe("draft.test")
+""" + f'expect(app.texts().filter(s=>s.includes("{changed}")).length).toBe(1)\n'
+    cleared = ('await app.waitUntil(()=>!app.count("id:message-error"),{timeout:6500})\n'
+               + 'expect(app.value("id:site-name")).toBe("draft.test")\n'
+               + f'expect(app.texts().some(s=>s.includes("{changed}"))).toBe(false)\n')
+    step(error + press("message-close") + cleared)
+    assert store.read_bytes() == newer
+    step(error + shot("save-error") + 'await app.hover("id:site-name")\n' + cleared + 'await app.wait(2350)\n'
+         + 'expect(app.count("id:message-error")).toBe(0)\n' + shot("save-retained")
+         + f'app.onDialog(()=>"{discard}")\n' + press("site-cancel") + press("site-refresh")
+         + 'await app.waitFor("text:concurrent edit")\n')
+    assert store.read_bytes() == newer
+    template = store.parent / "VhostTemplate/nginx.vhost"
+    template.parent.mkdir(parents=True, exist_ok=True)
+    if template.exists():
+        template.unlink()
+    other = store.parent / "unrelated"
+    other.write_text("not a template")
+    template.symlink_to(other)
+    open_template = press("site-more") + press("site-vhost-templates") + press("site-template-nginx")
+    step(open_template + wait("site-vhost-error") + shot("template-error")
+         + 'expect(app.count("id:site-vhost-error")).toBe(1)\n'
+         + 'expect(app.count("id:notice-error")).toBe(0)\n'
+         + 'expect(app.count("id:message-error")).toBe(0)\n')
+    assert template.is_symlink() and other.read_text() == "not a template"
+    template.unlink()
+    retry = "重试" if locale == "zh-CN" else "Retry"
+    template.write_text("index try-again.html;\n")
+    step(f'await app.press("text:{retry}")\n' + wait("site-vhost-editor") + wait("config-default")
+         + 'await app.waitUntil(()=>app.enabled("id:config-default"))\n'
+         + 'expect(app.count("id:site-vhost-error")).toBe(0)\n'
+         + 'expect(app.texts().some(s=>s.includes("try-again.html"))).toBe(true)\n'
+         + press("config-default") + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("index.php")))\n'
+         + shot("template-retry") + f'app.onDialog(()=>"{discard}")\n' + press("site-vhost-close"))
+    assert template.read_text() == "index try-again.html;\n"
+    assert template.is_file() and not template.is_symlink() and store.read_bytes() == newer
+    print(f"PASS {locale} stale save, localized single modal message, manual/automatic dismissal, template retry")
+
+
+def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery=False, check_messages=False):
     home = base / "app"
     env = prepare(home, base)
     project = base / "shared"
@@ -69,6 +160,8 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None):
     before = [rows[0], dict(rows[1], name="first.test", alias="")]
     store.write_text(json.dumps(before if drawer_width else rows))
     initial = store.read_bytes()
+    if recovery:
+        store.write_text("{")
     fixture = dict(main=not drawer_width, engines=[], before=before, saved=rows, aside=aside)
     if drawer_width:
         fixture["drawer"] = dict(width=drawer_width, lang=locale.split("-")[0], theme=theme)
@@ -80,6 +173,10 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None):
     frozen = ("rebuilt App.tsx", "Rust code changed")
     with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as step:
         step(nav)
+        if check_messages:
+            return messages(step, store, initial, locale, shot)
+        if recovery:
+            return recover(step, store, initial, locale, shot)
         if drawer_width:
             drawers(step, drawer_width, locale, shot)
             assert initial == store.read_bytes() and not (home / "site-network.json").exists()
@@ -154,6 +251,8 @@ if __name__ == "__main__":
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--zh-dark", action="store_true")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--messages", action="store_true", help="Check stale saves and bad templates")
+    mode.add_argument("--recovery", action="store_true", help="Exercise malformed data and retry")
     mode.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
     mode.add_argument("--drawer-width", type=int, choices=[800, 1200, 1440], help="Check Site editors at this width")
     args = parser.parse_args()
@@ -161,4 +260,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="flyenv-site-main-") as temp:
         run(Path(temp).resolve(), args.screenshots_dir.resolve(),
             *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside,
-            drawer_width=args.drawer_width)
+            drawer_width=args.drawer_width, recovery=args.recovery, check_messages=args.messages)

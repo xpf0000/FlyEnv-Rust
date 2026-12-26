@@ -77,9 +77,10 @@ export function SiteToolbar(p: {
       else if (result[key] !== before[key]) notify("sites.hostsSaved")
     } catch (cause) { fail(cause) }
   }
-  const refresh = () => {
-    p.controls.refresh()
-    if (platform.os === "macos") void p.network.status().catch(fail)
+  const refresh = async () => {
+    // DNS reads the same registration file. A rejected load owns its error.
+    if (await p.controls.refresh() && platform.os === "macos" && !p.network.busy())
+      await p.network.status().catch(fail)
   }
   function Setting(q: { name: "ipv6" | "writeHosts"; label: string }) {
     return <View class="flex-row items-center gap-3" tooltip={q.name === "writeHosts" ?

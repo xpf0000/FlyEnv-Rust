@@ -15,7 +15,7 @@ export interface SiteToolbarSlot {
     loading(): boolean
     disabled(): boolean
     add(): void
-    refresh(): void
+    refresh(): Promise<boolean>
   }): JSX.Element
 }
 
