@@ -45,3 +45,23 @@ test("reinstall restores previously saved network choices once", async () => {
   await app.press("id:repair")
   await app.waitFor("text:events enroll-v50,apply-v51")
 })
+
+test("a delayed network read cannot replace a newer response", async () => {
+  const app = await open("./SiteNetworkProbe.tsx", {width: 840, height: 600, platform: "macos"})
+  await app.waitFor("text:v50")
+  await app.press("id:late")
+  await app.waitFor("text:late-v50")
+  expect(app.shows("text:v51")).toBe(true)
+  expect(app.shows("text:idle")).toBe(true)
+})
+
+test("releasing the owner during preflight prevents both enrollment and publication", async () => {
+  const app = await open("./SiteNetworkProbe.tsx", {width: 840, height: 600, platform: "macos"})
+  await app.waitFor("text:v50")
+  app.onDialog(() => { throw new Error("released owner requested enrollment") })
+  await app.press("id:release")
+  await app.waitFor("text:unchanged")
+  expect(app.shows("text:v50")).toBe(true)
+  expect(app.shows("text:idle")).toBe(true)
+  expect(app.texts().some(s => s.includes("enroll-") || s.includes("apply-"))).toBe(false)
+})

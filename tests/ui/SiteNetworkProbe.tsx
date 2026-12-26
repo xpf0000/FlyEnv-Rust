@@ -13,8 +13,18 @@ function Probe() {
   const result = signal("initial")
   const mark = (what: string) => requests.set([...requests(), what])
   let fail = true
+  let current = true
+  let holdRead = false
+  let resume: (() => void) | undefined
   const network = createSiteNetwork({
-    read: async () => status,
+    read: async () => {
+      const snapshot = status
+      if (holdRead) {
+        holdRead = false
+        await new Promise<void>(resolve => { resume = resolve })
+      }
+      return snapshot
+    },
     enroll: async revision => {
       mark("enroll-" + revision)
       status = { ...status, available: true, helper: "ready", revision: "v51" }
@@ -29,7 +39,7 @@ function Probe() {
       status = { ...status, ...args, revision: "saved" }
       return status
     },
-  }, () => true)
+  }, () => current)
   const configure = (revision: string) => {
     result.set("pending")
     void network.configure({ revision, enabled: true, ipv6: true, writeHosts: false })
@@ -41,6 +51,23 @@ function Probe() {
     <Text>{result()}</Text>
     <Text>{network.state()?.revision ?? "loading"}</Text>
     <Text>{"events " + requests().join(",")}</Text>
+    <Text>{network.busy() ? "busy" : "idle"}</Text>
+    <Button testID="late" onPress={() => {
+      holdRead = true
+      const pending = network.status()
+      status = { ...status, available: true, helper: "ready", revision: "v51" }
+      void network.status().then(async () => {
+        resume!()
+        result.set("late-" + (await pending).revision)
+      })
+    }}><Text>Late status</Text></Button>
+    <Button testID="release" onPress={() => {
+      holdRead = true
+      status = { ...status, revision: "detached" }
+      configure("detached")
+      current = false
+      resume!()
+    }}><Text>Release during change</Text></Button>
     <Button testID="repair" onPress={() => {
       status = {...status, enabled:true}
       fail = false
