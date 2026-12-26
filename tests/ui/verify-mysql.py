@@ -20,8 +20,12 @@ parser.add_argument("output", type=Path)
 parser.add_argument("--mysql", type=Path, default=Path("/opt/homebrew/opt/mysql/bin/mysqld"))
 parser.add_argument("--mariadb", type=Path)
 parser.add_argument("--php", type=Path)
+parser.add_argument("--site-network-pending", action="store_true",
+                    help="Check phpMyAdmin completion in a fresh, unenrolled root with DNS enabled")
 parser.add_argument("--scenario", choices=["toast", "transition", "management", "site", "packages", "install", "versions", "switch", "reset"], default="management")
 args = parser.parse_args()
+if args.site_network_pending and args.scenario != "site":
+    parser.error("--site-network-pending requires --scenario site")
 args.output.mkdir(parents=True, exist_ok=True)
 family = "mariadb" if args.mariadb else "mysql"
 if args.mariadb and args.scenario not in ("management", "site", "reset", "packages", "toast", "install"):
@@ -87,6 +91,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
     root = Path(tmp).resolve()
     home, backups = root / "data", root / "backups"
     home.mkdir()
+    if args.site_network_pending:
+        (home / "site-network.json").write_text(json.dumps(dict(enabled=True, writeHosts=False, ipv6=True)))
+        (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN" if args.mariadb else "en", theme="light", accent="#409eff")))
     backups.mkdir()
     show_node_navigation(home)
     visibility = home / "module-visibility.json"
@@ -280,7 +287,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   shot("defaults") + edit_socket + edit_port +
                   'await app.paste("id:common-port",{text:"0"})\nawait app.keyboard.press("mod+a")\n' +
                   paste("common-port", str(port)) + shot("common") + press("config-save") +
-                  'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved") || s.includes("保存") || s.includes("已存")), {timeout:20000})\n' +
+                  (wait("notice-success") if args.scenario == "site" else
+                   'await app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved") || s.includes("保存") || s.includes("已存")), {timeout:20000})\n') +
                   press("notice-close") + press("tab-service") + press("service-start-" + key) + wait("service-stop-" + key) + (shot("service") if args.scenario == "management" else ""))
             assert f"port = {port}" in config.read_text()
             assert address.is_socket()
@@ -308,11 +316,19 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
             steps(press("service-stop-" + alt_key) + wait("service-start-" + alt_key))
             eventually(lambda: not alt_pid.exists())
         if args.scenario == "site":
-            steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") + shot("site-confirm") +
-                  press("mysql-admin-cancel") + press("mysql-phpmyadmin") + press("mysql-admin-confirm") + shot("download"))
+            steps(press("mysql-phpmyadmin") + wait("mysql-admin-dialog") +
+                  'expect(app.texts().some(t=>t.includes("according to your site settings") || t.includes("按站点设置同步"))).toBe(true)\n' +
+                  shot("site-confirm") + press("mysql-admin-cancel") +
+                  'await app.waitUntil(()=>!app.count("id:mysql-admin-dialog"))\n')
+            assert not list((home/family).glob("phpMyAdmin-*"))
+            assert not any("phpmyadmin.test" in p.read_text() for p in home.rglob("host.json"))
+            steps(press("mysql-phpmyadmin") + press("mysql-admin-confirm") + shot("download"))
             eventually(lambda: any((home/family).glob("phpMyAdmin-*/index.php")), 95)
             eventually(lambda: any("phpmyadmin.test" in p.read_text() for p in home.rglob("host.json")), 30)
-            steps(press("mysql-admin-confirm"))
+            steps('await app.waitFor("text:100%")\n' +
+                  f'expect(app.count("id:mysql-site-warning")).toBe({int(args.site_network_pending)})\n' +
+                  shot("site-registration") + press("mysql-admin-confirm"))
+            stored = (home / "hosts/host.json").read_bytes()
             cfg = next((home/family).glob("phpMyAdmin-*/config.inc.php"))
             eventually(lambda: "FlyEnv MySQL socket" in cfg.read_text())
             php = args.php.parent.parent / "bin/php"
@@ -330,6 +346,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-mysql-appkit-") as tmp:
                   'await app.waitUntil(()=>app.texts().some(t=>t.includes("Custom phpMyAdmin configuration preserved")))\n'
                   + shot("site-preserve"))
             assert cfg.read_bytes() == custom
+            assert (home / "hosts/host.json").read_bytes() == stored
             steps(press("notice-close") + press("service-stop-" + key) + wait("service-start-" + key))
             eventually(lambda: not pid.exists())
             assert "stopped" in login()

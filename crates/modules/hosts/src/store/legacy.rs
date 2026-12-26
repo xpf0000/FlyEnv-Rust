@@ -442,6 +442,45 @@ mod tests {
     }
 
     #[test]
+    fn import_keeps_network_errors_separate_from_web_application() {
+        use flyenv_module_api::module::SoftwareModule;
+
+        let home = tempfile::tempdir().unwrap();
+        let sites = Arc::new(Sites::open(home.path()).unwrap());
+        let host = crate::HostModule::new(sites.clone(), Arc::new(|| panic!("no Web restart")))
+            .with_legacy_backup(Arc::new(|_| Ok(backup())));
+        let methods = host.operations();
+        let call = |name: &str, args: &Value| -> Result<Value> {
+            let raw = methods
+                .iter()
+                .find(|op| op.name == name)
+                .unwrap()
+                .invoke(&args.to_string())?;
+            Ok(serde_json::from_str(&raw).unwrap())
+        };
+        let preview = call(
+            "previewLegacySites",
+            &json!({"path":"/backup/hosts-custom.json"}),
+        )
+        .unwrap();
+        let token = json!({"token":preview["token"]});
+        // This disposable data root is not enrolled with the system Helper.
+        std::fs::write(
+            home.path().join("site-network.json"),
+            r#"{"writeHosts":false,"enabled":true,"ipv6":true}"#,
+        )
+        .unwrap();
+        let imported = call("applyLegacySites", &token).unwrap();
+        assert_eq!(imported["items"][0]["name"], "example.test");
+        assert_eq!(imported["applyError"], Value::Null);
+        let status = call("siteDnsStatus", &json!({})).unwrap();
+        assert_eq!(status["available"], false);
+        assert!(status["error"].is_string());
+        assert!(call("applyLegacySites", &token).is_err());
+        assert_eq!(sites.list().unwrap().items.len(), 1);
+    }
+
+    #[test]
     fn imported_park_flag_cannot_skip_the_manual_certificate_review() {
         let home = tempfile::tempdir().unwrap();
         let sites = Sites::open(home.path()).unwrap();

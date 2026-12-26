@@ -3,6 +3,7 @@ import { Dialog } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import { BackendError } from "../../bridge"
 import { Action } from "../../components/UI"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { t } from "../../lang"
 import { siteText as text } from "./lang"
 import type { LegacySitesPreview } from "./Wire"
@@ -115,6 +116,7 @@ export function LegacySiteImport(p: { actions: LegacySiteActions; close(): void 
           <Action id="site-import-confirm" label={text("confirmBackup")} primary disabled={busy()} onPress={() => void apply()} />
         </If>
       </View>
+      <MessageLayer modal />
     </View>
   </Dialog>
 }

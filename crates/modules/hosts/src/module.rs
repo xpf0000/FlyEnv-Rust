@@ -251,14 +251,14 @@ impl SoftwareModule for HostModule {
             #[cfg(target_os = "macos")]
             ModuleOperation::new("applyLegacySites", |args| {
                 let _edit = lock(&self.mutation)?;
-                let mut list = self
+                let list = self
                     .legacy
                     .as_ref()
                     .ok_or_else(legacy_unavailable)?
                     .apply(&self.sites, args)?;
-                if let Err(error) = self.sites.dns.refresh(&self.sites) {
-                    list.apply_error = Some(error.message);
-                }
+                // Registration is already committed. As for saveSite, network
+                // feedback belongs to siteDnsStatus, not the Web retry action.
+                let _ = self.sites.dns.refresh(&self.sites);
                 Ok(list)
             }),
             ModuleOperation::new("systemHostsPreview", |_: Empty| {

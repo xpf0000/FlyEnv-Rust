@@ -1,6 +1,8 @@
 import { registerMessages, t } from "../../lang"
 
 registerMessages("sites", {
+  networkPending: ["Site saved. Check hosts and DNS settings in Sites to finish syncing.", "站点已保存。请到站点页面检查 hosts 和 DNS 设置，完成同步。"],
+  networkUnknown: ["Site saved. Could not check hosts and DNS settings. Review them in Sites.", "站点已保存。无法读取 hosts 和 DNS 设置，请到站点页面检查。"],
   formPhpVersion: ["PHP Version", "PHP版本"],
   formSelectPhpVersion: ["Select PHP Version", "请选择PHP版本"],
   formParkTitle: ["Resolve subdomains to subfolders", "子站"],

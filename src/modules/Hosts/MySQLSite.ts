@@ -1,12 +1,26 @@
+import { platform } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation } from "../../bridge"
+import { dnsPending } from "./SiteDns"
+import { siteText } from "./lang"
 import type { Operations } from "./Wire"
 
-
 // Keep database operations independent of the host registry and web server modules.
-export function mysqlSite(php: () => Promise<Installation[]>, running: (engine: string) => boolean) {
-  const client = new ModuleClient<Installation, Operations>("hosts")
+export function mysqlSite(php: () => Promise<Installation[]>, running: (engine: string) => boolean,
+  client = new ModuleClient<Installation, Operations>("hosts")) {
   const name = "phpmyadmin.test"
+  // saveSite already published the new registration. Never enroll a Helper
+  // or replay a committed site because its DNS status could not be read.
+  const networkWarning = async () => {
+    if (platform.os !== "macos") return
+    try {
+      const state = await client.specific("siteDnsStatus", {})
+      if (!dnsPending(state) && (state.available || !(state.writeHosts || state.enabled))) return
+    } catch {
+      return siteText("networkUnknown")
+    }
+    return siteText("networkPending")
+  }
   return {
     php,
     async lookup() {
@@ -32,7 +46,9 @@ export function mysqlSite(php: () => Promise<Installation[]>, running: (engine: 
         apachePort: 8081, apacheHttpsPort: 8444, caddyPort: 8082, caddyHttpsPort: 8445,
         cert: "", key: "", useSsl, autoSsl: useSsl, details: { mark: "phpMyAdmin (FlyEnv)" },
       } })
-      if (result.applyError) throw new Error(result.applyError)
+      const warning = await networkWarning()
+      if (result.applyError) throw new Error([result.applyError, warning].filter(Boolean).join("\n"))
+      return warning
     },
   }
 }

@@ -8,8 +8,8 @@ import { registerMessages, t } from "../../lang"
 import type { Operations } from "./Wire"
 
 registerMessages("mysqlSite", {
-  install: ["Download verified phpMyAdmin 5.2.3 and create phpmyadmin.test with PHP {version} on port 8080? System hosts will stay unchanged.",
-    "下载并校验 phpMyAdmin 5.2.3，使用 PHP {version} 在 8080 端口创建 phpmyadmin.test？系统 hosts 将保持不变。"],
+  install: ["Download verified phpMyAdmin 5.2.3 and create phpmyadmin.test with PHP {version} on port 8080? System hosts and DNS will sync according to your site settings.",
+    "下载并校验 phpMyAdmin 5.2.3，使用 PHP {version} 在 8080 端口创建 phpmyadmin.test？系统 hosts 和 DNS 将按站点设置同步。"],
   php: ["Install PHP before creating the phpMyAdmin site.", "请先安装 PHP 再创建 phpMyAdmin 站点。"],
   running: ["Start this database instance to open phpMyAdmin.", "请先启动该数据库实例再打开 phpMyAdmin。"],
   external: ["This site has its own database settings. Verify its connection before signing in. Open it?", "现有站点使用自己的数据库设置，登录前请核实连接。是否打开？"],
@@ -20,13 +20,14 @@ registerMessages("mysqlSite", {
 export interface SiteOwner {
   lookup(): Promise<{revision: string; exists: boolean; root?: string; url?: string}>
   php(): Promise<Installation[]>
-  create(root: string, revision: string, phpBin: string): Promise<void>
+  create(root: string, revision: string, phpBin: string): Promise<string | undefined>
 }
 
-export function adminSite(sites: SiteOwner, current: () => boolean, family: "mysql" | "mariadb" = "mysql") {
-  const client = new ModuleClient<Installation, Operations>(family)
+export function adminSite(sites: SiteOwner, current: () => boolean, family: "mysql" | "mariadb" = "mysql",
+  client = new ModuleClient<Installation, Operations>(family)) {
   const busy = signal(false), percent = signal<number | undefined>(undefined)
   const message = signal(""), done = signal(false), committing = signal(false)
+  const warning = signal<string | undefined>(undefined)
   let answer: ((accept: boolean) => void) | undefined
   let cancelled = false
   const prompt = (text: string) => new Promise<boolean>(resolve => {
@@ -52,6 +53,9 @@ export function adminSite(sites: SiteOwner, current: () => boolean, family: "mys
           <Text class="text-center text-foreground">{percent()}%</Text>
           <Progress value={percent() ?? 0} accessibilityLabel="phpMyAdmin"
             trackClass="h-1.5 rounded-full bg-border" indicatorClass="h-full rounded-full bg-primary" />
+          <If when={done() && !!warning()}>
+            <Text testID="mysql-site-warning" accessibilityLiveRegion="polite" class="text-sm text-destructive">{warning()}</Text>
+          </If>
         </View>
       </If>
       <View class="flex-row justify-end gap-3">
@@ -84,7 +88,7 @@ export function adminSite(sites: SiteOwner, current: () => boolean, family: "mys
         }
         if (!current() || !result.root || cancelled) return
         committing.set(true)
-        await sites.create(result.root, site.revision, php.bin)
+        warning.set(await sites.create(result.root, site.revision, php.bin))
         site = await sites.lookup()
         committing.set(false)
         percent.set(100)
@@ -104,6 +108,7 @@ export function adminSite(sites: SiteOwner, current: () => boolean, family: "mys
     finally {
       answer = undefined
       message.set("")
+      warning.set(undefined)
       busy.set(false)
       committing.set(false)
       done.set(false)
