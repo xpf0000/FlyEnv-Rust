@@ -140,6 +140,134 @@ mod tests {
     }
 
     #[test]
+    fn parked_sites_keep_manual_ssl_settings_without_reusing_the_parent_key() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let sites = Sites::open(&root).unwrap();
+        let project = root.join("www");
+        fs::create_dir_all(project.join("api")).unwrap();
+        let mut parent = site(&project, 18080);
+        parent.use_ssl = true;
+        parent.auto_ssl = Some(false);
+        parent.https_port = 18443;
+        parent.apache_port = Some(19080);
+        parent.apache_https_port = Some(19443);
+        parent.caddy_port = Some(20080);
+        parent.caddy_https_port = Some(20443);
+        parent.cert = root.join("manual.crt");
+        parent.key = root.join("manual.key");
+        fs::write(&parent.cert, "manual").unwrap();
+        fs::write(&parent.key, "manual").unwrap();
+        let revision = sites.list().unwrap().revision;
+        let saved = sites
+            .save_with_entitlement(&revision, None, parent.clone(), || Ok(false), true)
+            .unwrap();
+        assert_eq!(saved.items.len(), 2);
+        let saved = sites.list().unwrap();
+        let child = &saved.items[0];
+        assert_eq!(child.draft.name, "api.localhost");
+        assert!(child.draft.use_ssl);
+        assert_eq!(child.draft.https_port, parent.https_port);
+        assert_eq!(child.draft.apache_https_port, parent.apache_https_port);
+        assert!(child.draft.cert.as_os_str().is_empty() && child.draft.key.as_os_str().is_empty());
+        assert_eq!(saved.items[1].draft.key, parent.key);
+        let nginx = render_nginx(&saved, None, |_| unreachable!());
+        assert!(nginx.warnings.is_empty(), "{:?}", nginx.warnings);
+        assert!(
+            nginx
+                .text
+                .include
+                .contains("server_name api.localhost api.alias.localhost")
+        );
+        assert_eq!(
+            nginx.text.include.matches("ssl_certificate_key ").count(),
+            1
+        );
+        let apache = render_apache(&saved, &root, |_| unreachable!()).unwrap();
+        assert!(apache.content.contains("ServerName api.localhost"));
+        assert_eq!(apache.certificates.len(), 1);
+        assert_eq!(apache.certificates[0].0, saved.items[1].id);
+        for engine in [CaddyEngine::Caddy, CaddyEngine::FrankenPhp] {
+            let config = render_caddy(&saved, engine, &root, |_| unreachable!()).unwrap();
+            assert!(config.content.contains("https://api.localhost:20443"));
+            assert_eq!(config.content.matches("tls internal").count(), 1);
+            assert_eq!(config.tls.len(), 2);
+        }
+        let mut edited = child.draft.clone();
+        edited.name = "app.localhost".into();
+        let changed = sites
+            .save(&saved.revision, Some(&child.id), edited.clone())
+            .unwrap();
+        edited.cert = parent.cert.clone();
+        assert_eq!(
+            sites
+                .save(&changed.revision, Some(&child.id), edited.clone())
+                .err()
+                .unwrap()
+                .code,
+            "certificate"
+        );
+        edited.key = parent.key;
+        let repaired = sites
+            .save(&changed.revision, Some(&child.id), edited)
+            .unwrap();
+        // Neither a previously repaired child nor a direct new request can drop the pair.
+        for key in [Some(child.id.as_str()), None] {
+            assert_eq!(
+                sites
+                    .save(&repaired.revision, key, child.draft.clone())
+                    .err()
+                    .unwrap()
+                    .code,
+                "certificate"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn park_checks_entitlement_before_issuing_distinct_certificates() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let sites = Sites::open(&root).unwrap();
+        let project = root.join("www");
+        for label in ["api", "dev", "www"] {
+            fs::create_dir_all(project.join(label)).unwrap();
+        }
+        let mut parent = site(&project, 18080);
+        parent.name = "park.test".into();
+        parent.alias = "alias.test".into();
+        parent.use_ssl = true;
+        parent.auto_ssl = Some(true);
+        parent.https_port = 18443;
+        let revision = sites.list().unwrap().revision;
+        let denied =
+            sites.save_with_entitlement(&revision, None, parent.clone(), || Ok(false), true);
+        assert_eq!(denied.err().unwrap().code, "limit");
+        assert_eq!(sites.list().unwrap().revision, revision);
+        assert!(!root.join("hosts/certificates").exists());
+        fs::remove_dir(project.join("dev")).unwrap();
+        fs::remove_dir(project.join("www")).unwrap();
+        let saved = sites
+            .save_with_entitlement(&revision, None, parent, || Ok(false), true)
+            .unwrap();
+        assert_eq!(saved.items.len(), 2);
+        let child = &saved.items[0].draft;
+        assert_ne!(child.cert, saved.items[1].draft.cert);
+        assert_ne!(child.key, saved.items[1].draft.key);
+        assert!(child.cert.is_file() && child.key.is_file());
+        let cert = std::process::Command::new("openssl")
+            .args(["x509", "-text", "-noout", "-in"])
+            .arg(&child.cert)
+            .output()
+            .unwrap();
+        assert!(cert.status.success());
+        let text = String::from_utf8(cert.stdout).unwrap();
+        assert!(text.contains("DNS:api.park.test") && text.contains("DNS:api.alias.test"));
+        assert!(!text.contains("DNS:park.test"));
+    }
+
+    #[test]
     fn named_sites_can_share_a_root_and_keep_identity_through_a_rename_and_removal() {
         let temp = tempfile::tempdir().unwrap();
         let project = temp.path().join("site");

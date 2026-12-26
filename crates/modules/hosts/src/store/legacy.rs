@@ -212,6 +212,11 @@ fn candidate(row: &mut Value) -> std::result::Result<Site, Status> {
     let had_runtime = fields.remove("phpBin").is_some_and(|bin| !bin.is_null())
         || fields.get("flyenvUnresolvedPhp").is_some_and(|v| v == true);
     fields.remove("legacyReview");
+    // Only a locally generated subdomain can retain the manual SSL settings
+    // with an intentionally empty key pair. A backup is an untrusted draft.
+    if let Some(ssl) = fields.get_mut("ssl").and_then(Value::as_object_mut) {
+        ssl.remove("parkedWithoutPair");
+    }
     for key in ["name", "alias", "root"] {
         if !row[key].is_string() {
             return Err(Status::Invalid);
@@ -434,6 +439,45 @@ mod tests {
                 .unwrap()
         );
         assert!(!sites.directory.path.join("host.json").exists());
+    }
+
+    #[test]
+    fn imported_park_flag_cannot_skip_the_manual_certificate_review() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let root = home.path().to_owned();
+        let importer = Import::new(Arc::new(move |_| {
+            let mut data = backup();
+            let row = &mut data.rows[0];
+            row["root"] = json!(root);
+            row["useSSL"] = json!(true);
+            row["autoSSL"] = json!(false);
+            row["port"]["nginx_ssl"] = json!(18443);
+            row["ssl"] = json!({"cert":"", "key":"", "parkedWithoutPair": true});
+            Ok(data)
+        }));
+        let preview = importer
+            .preview(
+                &sites,
+                Source {
+                    path: PathBuf::from("/backup/hosts-custom.json"),
+                },
+            )
+            .unwrap();
+        let list = importer
+            .apply(
+                &sites,
+                Confirmation {
+                    token: preview.token,
+                },
+            )
+            .unwrap();
+        let row = &list.items[0];
+        assert!(row.legacy_review);
+        let result = sites.save(&list.revision, Some(&row.id), row.draft.clone());
+        assert_eq!(result.err().unwrap().code, "certificate");
+        assert!(!row.parked_without_pair);
+        assert_eq!(sites.list().unwrap().revision, list.revision);
     }
 
     #[test]

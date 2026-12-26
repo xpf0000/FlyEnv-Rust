@@ -90,6 +90,9 @@ pub struct SiteProxy {
 #[derive(Serialize)]
 pub struct Site {
     pub id: String,
+    // Only the park operation can create this state. It is never a request field.
+    #[serde(skip)]
+    pub(super) parked_without_pair: bool,
     #[serde(rename = "isTop", skip_serializing_if = "std::ops::Not::not")]
     pub is_top: bool,
     #[serde(rename = "legacyReview", skip_serializing_if = "std::ops::Not::not")]
@@ -264,7 +267,15 @@ impl SiteDraft {
         ]
     }
 
-    fn validate(&mut self) -> Result<()> {
+    fn manual_pair_omitted(&self) -> bool {
+        self.use_ssl
+            && self.auto_ssl != Some(true)
+            && (self.https_port != 0 || self.apache_https_port.unwrap_or(0) != 0)
+            && self.cert.as_os_str().is_empty()
+            && self.key.as_os_str().is_empty()
+    }
+
+    fn validate(&mut self, parked: bool) -> Result<()> {
         if let Some(value) = &self.nginx_rewrite
             && !value.is_empty()
             && crate::nginx::preset(value).is_none()
@@ -275,7 +286,7 @@ impl SiteDraft {
         self.alias = self.alias.trim().to_ascii_lowercase();
         self.check_site_inputs()?;
         self.root = self.root.canonicalize()?;
-        if self.auto_ssl != Some(true) {
+        if self.auto_ssl != Some(true) && !(parked && self.manual_pair_omitted()) {
             self.check_certificate_paths()?;
             if self.use_ssl && !self.cert.as_os_str().is_empty() {
                 self.cert = self.cert.canonicalize()?;
@@ -283,11 +294,6 @@ impl SiteDraft {
             }
         }
         Ok(())
-    }
-
-    pub(super) fn check_render_paths(&self) -> Result<()> {
-        self.check_site_inputs()?;
-        self.check_certificate_paths()
     }
 
     fn check_site_inputs(&self) -> Result<()> {
@@ -351,6 +357,7 @@ impl SiteDraft {
     }
 
     fn into_row(self, before: Option<&Value>, id: &str) -> Value {
+        let pair_omitted = self.manual_pair_omitted();
         let mut row = before.cloned().unwrap_or_else(|| {
             json!({
                 "id":id,"type":"php","url":"","envFile":"","autoSSL":false,
@@ -385,6 +392,9 @@ impl SiteDraft {
         }
         row["ssl"]["cert"] = json!(self.cert);
         row["ssl"]["key"] = json!(self.key);
+        if !pair_omitted && let Some(ssl) = row["ssl"].as_object_mut() {
+            ssl.remove("parkedWithoutPair");
+        }
         if let Some(proxy) = self.reverse_proxy {
             row["reverseProxy"] = json!(proxy);
         }
@@ -455,9 +465,24 @@ impl SiteDetails {
 }
 
 impl Site {
+    // Host/index.ts clears both paths on park. Nginx and Apache omit their
+    // SSL listener; Caddy and FrankenPHP can still use their internal issuer.
+    pub(super) fn use_file_tls(&self) -> bool {
+        self.draft.use_ssl && !(self.parked_without_pair && self.draft.manual_pair_omitted())
+    }
+
+    pub(super) fn check_render_paths(&self) -> Result<()> {
+        self.draft.check_site_inputs()?;
+        if self.use_file_tls() {
+            self.draft.check_certificate_paths()?;
+        }
+        Ok(())
+    }
+
     fn from_row(row: &Value) -> Option<Self> {
         Some(Self {
             id: id(row)?,
+            parked_without_pair: row["ssl"]["parkedWithoutPair"] == true,
             is_top: row["isTop"] == true,
             legacy_review: row["legacyReview"] == true,
             draft: SiteDraft {
@@ -796,7 +821,13 @@ impl Sites {
                     }
                 }
             }
-            draft.validate()?;
+            let parked = previous
+                .filter(|row| {
+                    row["ssl"]["parkedWithoutPair"] == true && row["legacyReview"] != true
+                })
+                .and_then(Site::from_row)
+                .is_some_and(|site| site.draft.manual_pair_omitted());
+            draft.validate(parked)?;
             let requested = draft.ports();
             if requested.iter().any(|(http, tls)| *http > 0 && http == tls) {
                 return Err(Error::new(
@@ -827,13 +858,8 @@ impl Sites {
                     "The requested ports conflict with an existing hostname or site protocol",
                 ));
             }
-            let mut children = if park {
-                self.subdomains(
-                    &draft,
-                    &doc.rows,
-                    #[cfg(unix)]
-                    &mut staged,
-                )?
+            let children = if park {
+                self.subdomains(&draft, &doc.rows)?
             } else {
                 Vec::new()
             };
@@ -863,16 +889,7 @@ impl Sites {
                                 && row.draft.auto_ssl == Some(true)
                         })
                         .map(|row| &row.draft);
-                    let leaf = crate::certificates::leaf(
-                        &self.directory,
-                        &identity,
-                        &names.into_iter().collect::<Vec<_>>(),
-                        previous,
-                    )?;
-                    draft.cert = leaf.certificate;
-                    draft.key = leaf.key;
-                    draft.check_certificate_paths()?;
-                    staged.extend(leaf.staged);
+                    self.issue_certificate(&mut draft, &identity, names, previous, &mut staged)?;
                 }
             }
             if let Some(index) = position {
@@ -887,10 +904,23 @@ impl Sites {
                 self.template_snapshot(&mut row)?;
                 doc.rows.insert(first_regular, row);
             }
-            for child in &mut children {
-                self.template_snapshot(child)?;
+            let mut rows = Vec::with_capacity(children.len());
+            for mut child in children {
+                let id = new_site_id()?;
+                #[cfg(unix)]
+                if child.use_ssl && child.auto_ssl == Some(true) {
+                    let names = child.names().map(str::to_owned).collect::<BTreeSet<_>>();
+                    self.issue_certificate(&mut child, &id, names, None, &mut staged)?;
+                }
+                let omitted = child.manual_pair_omitted();
+                let mut row = child.into_row(None, &id);
+                if omitted {
+                    row["ssl"]["parkedWithoutPair"] = json!(true);
+                }
+                self.template_snapshot(&mut row)?;
+                rows.push(row);
             }
-            doc.rows.splice(0..0, children);
+            doc.rows.splice(0..0, rows);
             Ok(())
         });
         #[cfg(unix)]
@@ -988,14 +1018,31 @@ fn new_site_id() -> Result<String> {
 }
 
 impl Sites {
+    #[cfg(unix)]
+    fn issue_certificate(
+        &self,
+        draft: &mut SiteDraft,
+        id: &str,
+        names: BTreeSet<String>,
+        previous: Option<&SiteDraft>,
+        staged: &mut Vec<tempfile::TempDir>,
+    ) -> Result<()> {
+        let leaf = crate::certificates::leaf(
+            &self.directory,
+            id,
+            &names.into_iter().collect::<Vec<_>>(),
+            previous,
+        )?;
+        draft.cert = leaf.certificate;
+        draft.key = leaf.key;
+        draft.check_certificate_paths()?;
+        staged.extend(leaf.staged);
+        Ok(())
+    }
+
     // Host/index.ts doPark: one level, prefix each alias, never replace an
     // existing child. Publish the whole registration before refreshing DNS.
-    fn subdomains(
-        &self,
-        parent: &SiteDraft,
-        rows: &[Value],
-        #[cfg(unix)] staged: &mut Vec<tempfile::TempDir>,
-    ) -> Result<Vec<Value>> {
+    fn subdomains(&self, parent: &SiteDraft, rows: &[Value]) -> Result<Vec<SiteDraft>> {
         let mut names: BTreeSet<_> = rows
             .iter()
             .filter_map(|v| v["name"].as_str())
@@ -1032,26 +1079,11 @@ impl Sites {
             if child.check_registration().is_err() {
                 continue;
             }
-            child.validate()?;
+            child.validate(true)?;
             if child.root.parent() != Some(&parent.root) || child.root != entry.path() {
                 return Err(Error::new("root", "The subdirectory changed while saving"));
             }
-            let id = new_site_id()?;
-            #[cfg(unix)]
-            if child.use_ssl && child.auto_ssl == Some(true) {
-                let names = child.names().map(str::to_owned).collect::<BTreeSet<_>>();
-                let leaf = crate::certificates::leaf(
-                    &self.directory,
-                    &id,
-                    &names.into_iter().collect::<Vec<_>>(),
-                    None,
-                )?;
-                child.cert = leaf.certificate;
-                child.key = leaf.key;
-                child.check_certificate_paths()?;
-                staged.extend(leaf.staged);
-            }
-            children.push(child.into_row(None, &id));
+            children.push(child);
         }
         Ok(children)
     }

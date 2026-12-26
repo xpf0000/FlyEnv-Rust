@@ -40,7 +40,7 @@ pub fn render_apache(
     for site in list.items.iter().filter(|site| !site.legacy_review) {
         let draft = &site.draft;
         let mut http = draft.apache_port.unwrap_or(0);
-        let mut https = if draft.use_ssl {
+        let mut https = if site.use_file_tls() {
             draft.apache_https_port.unwrap_or(0)
         } else {
             0
@@ -57,7 +57,7 @@ pub fn render_apache(
         if http == 0 && https == 0 {
             continue;
         }
-        draft.check_render_paths()?;
+        site.check_render_paths()?;
         let root = quoted(&draft.root)?;
         if draft.root.canonicalize()? != draft.root {
             return Err(Error::new(

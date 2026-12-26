@@ -124,7 +124,7 @@ pub fn render_caddy(
         if http < 1024 && https < 1024 {
             continue;
         }
-        draft.check_render_paths()?;
+        site.check_render_paths()?;
         if draft.root.canonicalize()? != draft.root {
             return Err(Error::new(
                 "ownership",

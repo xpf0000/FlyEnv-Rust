@@ -56,10 +56,11 @@ fn site_config(
     directives: &str,
 ) -> Result<String> {
     let draft = &site.draft;
-    draft.check_render_paths()?;
+    site.check_render_paths()?;
+    let tls = site.use_file_tls() && draft.https_port != 0;
     let paths = std::iter::once(&draft.root)
-        .chain((draft.use_ssl && draft.https_port != 0).then_some(&draft.cert))
-        .chain((draft.use_ssl && draft.https_port != 0).then_some(&draft.key));
+        .chain(tls.then_some(&draft.cert))
+        .chain(tls.then_some(&draft.key));
     for path in paths {
         if path.canonicalize()? != *path {
             return Err(Error::new(
@@ -71,7 +72,7 @@ fn site_config(
     let mut config = String::new();
     writeln!(config, "# FlyEnv site {}\nserver {{", site.id)?;
     writeln!(config, "    listen 127.0.0.1:{};", draft.http_port)?;
-    if draft.use_ssl && draft.https_port != 0 {
+    if tls {
         writeln!(config, "    listen 127.0.0.1:{} ssl;", draft.https_port)?;
         writeln!(config, "    ssl_certificate {};", argument(&draft.cert)?)?;
         writeln!(config, "    ssl_certificate_key {};", argument(&draft.key)?)?;
@@ -163,7 +164,7 @@ pub fn render_nginx(
             Ok(config) => {
                 hosts.text.include.push_str(&config);
                 hosts.ports.insert(site.draft.http_port);
-                if site.draft.use_ssl && site.draft.https_port != 0 {
+                if site.use_file_tls() && site.draft.https_port != 0 {
                     hosts.ports.insert(site.draft.https_port);
                 }
             }
