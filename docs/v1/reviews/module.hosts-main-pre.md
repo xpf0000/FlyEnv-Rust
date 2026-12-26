@@ -94,3 +94,7 @@ Edit.vue:721–776、util/Host.ts:13–43、61–78、util/Element.ts:5–26。�
 独立 reviewer 重新核对 c39c72df 的 Host 和 Tomcat/ListTable.vue、Main.vue、LanguageService、Element Plus table.mjs 的空行及中英文 locale、index.scss:879–907。空表与筛选零条是同一行，No Data / 暂无数据。保留读取态及本地单一错误。现有 8 个直接消费者验收脚本依赖旧文字，随控件调整，不放隐藏文字。Host/Index.vue:74–103、169 仅启用系统 hosts 后展示 IPv6，未显式禁用时默认开。提交时两个开关共同禁用并显示忙态。验证中英文、800 窗口和只读根。
 
 Host/Link.vue:1–20 与 index.scss:2604–2619，dark.scss:304。菜单和标题分别为“链接”和“站点链接”。600 宽，列表高不超过 50vh，间距 15。只读行末尾依次复制和打开。先 HTTP，再 HTTPS，每个名称按 Nginx、Apache 顺序，省略默认端口，末尾有斜杠。原版复制有专属反馈。保留当前受管入口和身份校验。m92 实图中提示顶部可见、可关闭，两个地址与系统剪贴板一致，但 NSH 将整个 Dialog 和消息标为受行滚动容器裁切。由页面持有弹层、按 ID 解析，核对实际显示与命中。
+
+## H08 链接访问补充前审
+
+独立 reviewer 再核 c39c72df Host/Link.vue:41–82、Tomcat/ListTable.vue:232–246、301 和 793c0b0c Page.tsx:189–211。5c6f89ed 的对照图下方仍有重复的主域 Nginx 和 Apache 访问入口，且逐行打开会绕过起点 Apache 小于 1024 的保护。采纳将原访问能力并入同行 Open。保持重复同端口行，按引擎区分保护，复制不受影响。原版不按 SSL 开关过滤预留的 HTTPS，不另加失败条件。Caddy 和 FrankenPHP 属于独立绑定，保留点击时复核。两项目共用弹窗视觉，按站点身份取最新登记。Tomcat 主 URL 仍用站点域名及 TLS，链接菜单仍取 127.0.0.1 与 projectPort。缺项目端口时原版和起点都会显示 undefined，导致该菜单地址不可用。不能擅改为另一个端口，另记建议。

@@ -11,7 +11,7 @@ const site = (id: string, name: string, port: number, mark: string): Site => ({
 })
 
 function Probe() {
-  const rows = [site("a", "a.b.test", 8080, "child"), site("b", "b.test", 80, "first"),
+  const rows = [site("a", "a.b.test", 8080, "child"), {...site("b", "b.test", 80, "first"), apachePort:80, apacheHttpsPort:443, useSsl:false},
     site("c", "b.test", 9090, "second"), site("d", "nested.a.b.test", 8082, "nested")]
   const folded = signal(new Set<string>())
   const query = signal("")
@@ -29,7 +29,7 @@ function Probe() {
         folded={folded().has(row().site.id)}
         toggle={() => folded.set(folded().has(row().site.id) ? new Set() : new Set([row().site.id]))} />
     </View>}</Each>
-    <If when={!!linked()}><SiteLinks site={linked()!} close={() => linked.set(undefined)} /></If>
+    <If when={!!linked()}><SiteLinks site={linked()!} apache={true} close={() => linked.set(undefined)} /></If>
   </View>
 }
 

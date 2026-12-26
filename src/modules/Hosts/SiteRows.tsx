@@ -1,13 +1,12 @@
 import { serverLabels, type SiteConfigMenu } from "./SiteVhost"
-import { Clipboard, Image, openUrl, Scroll, signal, Text, View, windowSize, type JSX } from "nsh"
-import { Button, Dialog, HoverCard, Input } from "nsh/base"
+import { Image, signal, Text, View, type JSX } from "nsh"
+import { Button, HoverCard, Input } from "nsh/base"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
 import { SiteActionMenu, SiteSort, siteTextColor, type SiteMenuEntry } from "../../components/SiteTable"
 import { UrlQr } from "../../components/UI/UrlQr"
-import { MessageLayer } from "../../components/UI/MessageLayer"
-import { button, ChoiceField, font, Glyph } from "../../components/UI"
-import { fail, notify } from "../../core/Notification"
-import { t } from "../../lang"
+import { SiteLinkDialog, type SiteLink } from "../../components/SiteLinkDialog"
+import { ChoiceField, font } from "../../components/UI"
+import { fail } from "../../core/Notification"
 import type { Installation } from "../../bridge"
 import { siteText as text } from "./lang"
 import type { Site, SiteDraft, SiteList } from "./Wire"
@@ -236,58 +235,32 @@ export function SiteCells(p: {
   </>
 }
 
-export function SiteLinks(p: { site: Site; close(): void; children?: JSX.Element }) {
+export function SiteLinks(p: { site: Site; apache: boolean; close(): void; children?: JSX.Element }) {
   const urls = () => {
     const row = p.site
     const names = [row.name, ...row.alias.split(/[\s,;]+/).filter(Boolean)]
-    const links: string[] = []
+    const links: SiteLink[] = []
     for (const tls of [false, true]) {
-      const ports = tls ? [row.httpsPort, row.apacheHttpsPort] : [row.httpPort, row.apachePort]
+      const ports = [
+        {port: tls ? row.httpsPort : row.httpPort, apache: false},
+        {port: tls ? row.apacheHttpsPort : row.apachePort, apache: true},
+      ]
       for (const name of names) {
-        for (const port of ports) {
+        for (const {port, apache} of ports) {
           if (!port) continue
           const suffix = port === (tls ? 443 : 80) ? "" : ":" + port
-          links.push((tls ? "https://" : "http://") + name + suffix + "/")
+          // Link.vue preserves both rows even when the two ports are equal.
+          // Apache's low-port restriction applies only to its own Open action.
+          links.push({
+            url: (tls ? "https://" : "http://") + name + suffix + "/",
+            disabled: apache && (!p.apache || port < 1024),
+          })
         }
       }
     }
     return links
   }
-  const copy = async (url: string) => {
-    const result = await Clipboard.writeText(url)
-    notify(result === "failed" ? "clipboardError" : "sites.linkCopied", undefined, result === "failed")
-  }
-  const action = "h-8 px-4 items-center justify-center hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-  return <Dialog testID="site-links-dialog" accessibilityLabel={text("linkTitle")} backdropClass="bg-black/50"
-    onOpenChange={change => { if (!change.open) p.close() }}
-    class="mx-auto rounded bg-form-surface p-4 shadow-lg"
-    style={{width:Math.min(600,windowSize().width-36), marginTop:windowSize().height*.15}}>
-    <View class="gap-4">
-      <View class="flex-row h-6 items-center">
-        <Text class="flex-1 text-lg text-foreground">{text("linkTitle")}</Text>
-        <Button testID="site-links-close" accessibilityLabel={t("close")} onPress={p.close}
-          class={button + " absolute -top-4 -right-4 size-12"}>
-          <Glyph name="close" size={14} />
-        </Button>
-      </View>
-      <Scroll testID="site-link-list" bounces={false} style={{maxHeight:windowSize().height*.5}}>
-        <View class="gap-[15px]">
-          <Each of={urls()}>{(url, index) => <View class="h-8 flex-row items-center rounded border border-form-border bg-site-control">
-            <Input testID={"site-link-url-" + index()} value={url()} readonly
-              class="flex-1 min-w-0 h-[30px] px-[10px] text-sm text-foreground" />
-            <View class="flex-row items-center h-[30px] border-l border-form-border bg-muted">
-              <Button testID={"site-link-copy-" + index()} class={action} onPress={() => void copy(url()).catch(fail)}>
-                <Text class="text-sm text-muted-foreground">{text("copy")}</Text>
-              </Button>
-              <Button testID={"site-link-open-" + index()} class={action} onPress={() => void openUrl(url()).catch(fail)}>
-                <Text class="text-sm text-muted-foreground">{text("open")}</Text>
-              </Button>
-            </View>
-          </View>}</Each>
-        </View>
-      </Scroll>
-      {p.children}
-      <MessageLayer modal />
-    </View>
-  </Dialog>
+  return <SiteLinkDialog prefix="site" closeId="site-links-close" links={urls()} close={p.close}>
+    {p.children}
+  </SiteLinkDialog>
 }

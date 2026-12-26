@@ -31,3 +31,20 @@ test("site URL hover opens a QR preview and allows reaching the download action"
   await app.hover("id:url-qr-save")
   expect(app.enabled("id:url-qr-save")).toBe(true)
 })
+
+test("equal default ports keep separate Nginx and Apache actions and permit copying both", async () => {
+  const app = await open("./SiteRowsProbe.tsx", { width: 1200, height: 900, platform: "macos" })
+  await app.waitFor("id:site-menu-b")
+  await app.press("id:site-menu-b")
+  await app.waitFor("id:site-links-b")
+  await app.press("id:site-links-b")
+  await app.waitFor("id:site-link-url-11")
+  for (const i of [0, 2, 4, 6, 8, 10]) {
+    expect(app.value("id:site-link-url-" + i)).toBe(app.value("id:site-link-url-" + (i + 1)))
+    expect(app.enabled("id:site-link-open-" + i)).toBe(true)
+    expect(app.enabled("id:site-link-open-" + (i + 1))).toBe(false)
+    expect(app.enabled("id:site-link-copy-" + (i + 1))).toBe(true)
+  }
+  expect(app.value("id:site-link-url-0")).toBe("http://b.test/")
+  expect(app.value("id:site-link-url-11")).toBe("https://second.test/")
+})

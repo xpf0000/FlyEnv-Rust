@@ -7,6 +7,7 @@ import { Action, confirm, Field, font, IconButton, panel, Toggle } from "../../c
 import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import { SiteHeader, SiteCard, SiteEmptyRow, type SiteToolbarSlot } from "../../components/SiteTable"
+import { SiteLinkDialog } from "../../components/SiteLinkDialog"
 import { SiteRow } from "./SiteRow"
 import type { Action as Operation, Catalog, Context, Operations, Site } from "./Wire"
 
@@ -40,6 +41,10 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
   const snapshot = signal<Catalog | undefined>(undefined)
   const query = signal("")
   const draft = signal<Site | undefined>(undefined)
+  // The alternate project page can be rebuilt while handling a row action.
+  // Keep the selected identity with the catalog, as for the edit drawer.
+  const linkId = signal<number | undefined>(undefined)
+  const linked = () => snapshot()?.items.find(site => site.id === linkId())
   const busy = signal(false)
   const dirty = signal(false)
   const error = signal("")
@@ -47,6 +52,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
   const report = (e: unknown) => error.set(e instanceof Error ? e.message : String(e))
   const load = async () => {
     if (busy() || draft()) return false
+    linkId.set(undefined)
     busy.set(true)
     try {
       await initialize()
@@ -254,12 +260,17 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
               folded.update(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id])
             }}
             preview={(top, index) => preview(row().site.id, top, index)}
-            endPreview={() => sorting.set(undefined)}
+            endPreview={() => sorting.set(undefined)} links={() => linkId.set(row().site.id)}
             edit={() => open(row().site)} remove={() => void save("del", row().site, p.sync)}
             move={(top, index) => void move(row().site.id, top, index)} quick={row => void save("edit", row, p.sync)} />
         }</Each>
       </Scroll>
       </SiteCard>
+      <If when={!!linked()}>
+        {/* Host/Link.vue uses projectPort here, unlike the row's QR and primary URL. */}
+        <SiteLinkDialog prefix="tc" closeId="tc-popup-close" close={() => linkId.set(undefined)}
+          links={[{url:"http://127.0.0.1:" + (linked()!.projectPort ?? "undefined") + "/"}]} />
+      </If>
       <If when={!!draft()}><Editor sync={p.sync} /></If>
     </View>
   }

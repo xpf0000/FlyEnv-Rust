@@ -231,32 +231,28 @@ export function Page(p: PageProps) {
     </Scroll>
     </SiteCard>
     <If when={!!linked()}>
-      <SiteLinks site={linked()!} close={() => linkId.set("")}>
-        <View class="w-full flex-row flex-wrap items-center gap-2">
-          <Action id={"site-http-" + linked()!.id} label={"HTTP " + linked()!.httpPort} onPress={() => visit(linked()!)} />
-          <If when={linked()!.useSsl && linked()!.httpsPort > 0}><Action id={"site-https-" + linked()!.id}
-            label={"HTTPS " + linked()!.httpsPort} onPress={() => visit(linked()!, true)} /></If>
-          <If when={supportsApache && !!linked()!.apachePort}><Action id={"site-apache-http-" + linked()!.id}
-            label={"Apache HTTP " + linked()!.apachePort} disabled={linked()!.apachePort! < 1024} onPress={() => visit(linked()!, false, linked()!.apachePort)} /></If>
-          <If when={supportsApache && linked()!.useSsl && !!linked()!.apacheHttpsPort}><Action id={"site-apache-https-" + linked()!.id}
-            label={"Apache HTTPS " + linked()!.apacheHttpsPort} disabled={linked()!.apacheHttpsPort! < 1024} onPress={() => visit(linked()!, true, linked()!.apacheHttpsPort)} /></If>
-          <If when={supportsCaddy && (linked()!.caddyPort ?? 0) >= 1024}>
-            <Action id={"site-caddy-http-" + linked()!.id} label={"Caddy HTTP " + linked()!.caddyPort}
-              disabled={!p.caddyRunning || !binding(linked()!, "caddy", "http")} onPress={() => void visitBound(linked()!, "caddy", "http")} />
-          </If>
-          <If when={supportsCaddy && frankenphpPort(linked()!) >= 1024}>
-            <Action id={"site-frankenphp-http-" + linked()!.id} label={"FrankenPHP HTTP " + frankenphpPort(linked()!)}
-              disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "http")} onPress={() => void visitBound(linked()!, "frankenphp", "http")} />
-          </If>
-          <If when={supportsCaddy && linked()!.useSsl && (linked()!.caddyHttpsPort ?? 0) >= 1024}>
-            <Action id={"site-caddy-https-" + linked()!.id} label={"Caddy HTTPS " + linked()!.caddyHttpsPort}
-              disabled={!p.caddyRunning || !binding(linked()!, "caddy", "https")} onPress={() => void visitBound(linked()!, "caddy", "https")} />
-          </If>
-          <If when={supportsCaddy && linked()!.useSsl && frankenphpHttpsPort(linked()!) >= 1024}>
-            <Action id={"site-frankenphp-https-" + linked()!.id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(linked()!)}
-              disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "https")} onPress={() => void visitBound(linked()!, "frankenphp", "https")} />
-          </If>
-        </View>
+      <SiteLinks site={linked()!} apache={supportsApache} close={() => linkId.set("")}>
+        <If when={supportsCaddy && ((linked()!.caddyPort ?? 0) >= 1024 || frankenphpPort(linked()!) >= 1024 ||
+          (linked()!.useSsl && ((linked()!.caddyHttpsPort ?? 0) >= 1024 || frankenphpHttpsPort(linked()!) >= 1024)))}>
+          <View class="w-full flex-row flex-wrap items-center gap-2">
+            <If when={(linked()!.caddyPort ?? 0) >= 1024}>
+              <Action id={"site-caddy-http-" + linked()!.id} label={"Caddy HTTP " + linked()!.caddyPort}
+                disabled={!p.caddyRunning || !binding(linked()!, "caddy", "http")} onPress={() => void visitBound(linked()!, "caddy", "http")} />
+            </If>
+            <If when={frankenphpPort(linked()!) >= 1024}>
+              <Action id={"site-frankenphp-http-" + linked()!.id} label={"FrankenPHP HTTP " + frankenphpPort(linked()!)}
+                disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "http")} onPress={() => void visitBound(linked()!, "frankenphp", "http")} />
+            </If>
+            <If when={linked()!.useSsl && (linked()!.caddyHttpsPort ?? 0) >= 1024}>
+              <Action id={"site-caddy-https-" + linked()!.id} label={"Caddy HTTPS " + linked()!.caddyHttpsPort}
+                disabled={!p.caddyRunning || !binding(linked()!, "caddy", "https")} onPress={() => void visitBound(linked()!, "caddy", "https")} />
+            </If>
+            <If when={linked()!.useSsl && frankenphpHttpsPort(linked()!) >= 1024}>
+              <Action id={"site-frankenphp-https-" + linked()!.id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(linked()!)}
+                disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "https")} onPress={() => void visitBound(linked()!, "frankenphp", "https")} />
+            </If>
+          </View>
+        </If>
       </SiteLinks>
     </If>
     <If when={!!p.draft}>

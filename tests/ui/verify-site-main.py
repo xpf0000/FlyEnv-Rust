@@ -154,12 +154,17 @@ def link_copy(step, store, initial, locale, shot):
          + f'expect(JSON.stringify(urls)).toBe(JSON.stringify({json.dumps(urls)}))\n'
          + shot("links") + 'console.log("links",app.layout("id:site-link-copy-0"),app.layout("id:site-link-list"))\n'
          + 'expect(app.count("id:site-link-url-8")).toBe(0)\n'
+         + 'expect(app.count("id:site-http-101")+app.count("id:site-apache-http-101")).toBe(0)\n'
+         + 'expect(app.count("id:site-https-101")+app.count("id:site-apache-https-101")).toBe(0)\n'
+         + 'for(let n=0;n<8;n++)expect(app.enabled("id:site-link-open-"+n)).toBe(true)\n'
          + 'expect(app.layout("id:site-link-copy-1").y-app.layout("id:site-link-copy-0").y).toBe(47)\n')
     for index in (0, 7):
         if index:
-            step('await app.setViewport(800,600)\nawait app.wait(700)\n'
-                 + 'await app.scroll("id:site-link-list",200)\nawait app.wait(700)\n'
-                 + 'expect(app.layout("id:site-link-copy-7").clipped).toBe(false)\n')
+            step('await app.setViewport(800,600)\n'
+                 + 'await app.waitUntil(()=>app.layout("id:site-link-list").height===300)\n'
+                 + 'await app.scroll("id:site-link-list",200)\n'
+                 + 'await app.waitUntil(()=>!app.layout("id:site-link-copy-7").clipped)\n'
+                 + 'console.log("scrolled",app.layout("id:site-link-copy-7"),app.layout("id:site-link-list"))\n')
         step(press("site-link-copy-" + str(index)) + wait("notice-success")
              + f'await app.waitFor("text:{copied}")\n'
              + 'await app.wait(280)\nexpect(app.count("id:notice-success")).toBe(1)\n'
@@ -275,7 +280,7 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
              + 'expect(app.count("id:site-http-101")).toBe(0)\n'
              + 'expect(app.layout("id:site-row-101").y - app.layout("id:site-row-102").y).toBe(55)\n')
         step(press("site-menu-102") + wait("site-edit-102") + shot("actions")
-             + press("site-links-102") + wait("site-http-102") + press("site-links-close"))
+             + press("site-links-102") + wait("site-link-open-0") + press("site-links-close"))
         step(press("site-more") + wait("site-import-backup") + shot("more")
              + press("site-vhost-templates") + wait("site-template-nginxSSL") + shot("templates")
              + press("site-template-nginx") + wait("site-vhost-editor") + wait("config-default")

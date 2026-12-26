@@ -30,7 +30,7 @@ def click(id):
 
 
 def wait(id):
-    return f'await app.waitFor("id:{id}",{{timeout:30000}})\n'
+    return f'await app.waitFor("id:{id}",{{timeout:16000}})\n'
 
 
 def fill(id, value):
@@ -111,11 +111,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
 
     field = f"site-caddy-{scheme}-port"
     franken_field = f"site-frankenphp-{scheme}-port"
-    reveal_tls = 'await app.scroll("id:site-tls", 125)\nawait app.wait(400)\n' if args.https else ""
-    enable_scheme = (
-        click("site-extra-web") + 'await app.clear("id:site-caddy-http-port")\nawait app.clear("id:site-frankenphp-http-port")\n' + wait("site-tls") + click("site-tls") + wait(field) + 'await app.clear("id:site-https-port")\n'
-        if args.https else click("site-extra-web")
-    )
+    reveal_tls = 'await app.scroll("id:site-tls",125)\nawait app.wait(400)\n' if args.https else ""
     stored_suffix = "_ssl" if args.https else ""
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps(
@@ -126,7 +122,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
             ('if (!app.count("id:site-runtime >> text:Static site")) { await app.press("id:site-runtime"); '
                  'await app.waitFor("text:Static site"); await app.press("text:Static site") }\napp.onDialog(()=>"Confirm")\n') +
             fill("site-http-port", nginx))
-        steps(enable_scheme + reveal_tls)
+        steps(click("site-extra-web") + wait("site-frankenphp-http-port"))
+        if args.https:
+            steps('await app.clear("id:site-caddy-http-port")\nawait app.clear("id:site-frankenphp-http-port")\n'
+                  'await app.keyboard.press("Tab")\nawait app.wait(500)\n' + wait("site-tls"))
+            steps(click("site-tls") + wait(field) + 'await app.clear("id:site-https-port")\n' + reveal_tls)
         steps(
             'app.onDialog(()=>"Confirm")\n' +
             fill(field, caddy) + fill(franken_field, frankenphp) +
@@ -154,9 +154,15 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
                 f'await app.paste("id:{editor}",{{text:" "}})\nawait app.keyboard.press("mod+a")\n'
                 f'await app.paste("id:{editor}",{{text:{json.dumps(new_config)}}})\n'
                 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(v=>v.startsWith("Saved")))\n' +
-                click("notice-close") + click("tab-service") + click(f"service-start-{row}") + wait(f"service-stop-{row}") +
-                f'await app.waitUntil(()=>app.enabled("id:service-stop-{row}"),{{timeout:30000}})\n'
+                click("notice-close") + click("tab-service") + wait(f"service-start-{row}") +
+                f'await app.waitUntil(()=>app.enabled("id:service-start-{row}"))\n'
             )
+            # Allow the instance to settle independently of the configuration
+            # save. An attached NSH step has a total limit of 30 seconds.
+            steps(click(f"service-start-{row}") +
+                  f'await app.waitUntil(()=>app.count("id:notice-error")>0 || (app.count("id:service-stop-{row}")>0 && '
+                  f'app.enabled("id:service-stop-{row}")),{{timeout:23000}})\n'
+                  'expect(app.count("id:notice-error")).toBe(0)\n')
         assert response(caddy, "/", "caddy") == (200, "site fixture")
         assert response(caddy, "/example.php", "caddy")[0] == 404
         assert response(frankenphp, "/example.php", "frankenphp") == (200, "frankenphp")
@@ -171,7 +177,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
                   'await app.paste("id:site-vhost-editor",{text:"encode gzip\\n"})\n'
                   'await app.waitUntil(()=>app.enabled("id:config-save"))\n' + click("config-save")
                   + 'await app.waitUntil(()=>app.enabled("id:site-vhost-close") && !app.enabled("id:config-save"),{timeout:18000})\n'
-                  + shot("host-vhost-" + engine + ".png") + click("site-vhost-close"))
+                  + wait("notice-success") + click("notice-close")
+                  + 'await app.waitUntil(()=>!app.count("id:notice-success"))\n'
+                  + 'expect(app.count("id:site-vhost-editor")).toBe(1)\n'
+                  + shot("host-vhost-" + engine + ".png") + click("site-vhost-close")
+                  + 'await app.waitUntil(()=>!app.count("id:site-vhost-editor"))\n')
             assert response(port, "/large.html", engine, compressed=True) == (200, payload)
         steps(
             links + wait(f"site-caddy-{scheme}-{identity}") + wait(f"site-frankenphp-{scheme}-{identity}") +

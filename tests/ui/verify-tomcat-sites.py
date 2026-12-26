@@ -74,13 +74,22 @@ def main():
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts"))
             if args.tree:
                 step('await app.waitFor("id:site-table-empty")')
-                rows = [dict(type="tomcat", name=name, id=i, mark="Comment-" + name,
+                rows = [dict(type="tomcat", name=name, id=i, mark="Comment-" + name, projectPort=19000+i,
                              root=str(folder), port=dict(tomcat=int(port), tomcat_ssl=443))
                         for i, name in enumerate(["base.test", "child.base.test", "peer.test"], 1)]
                 registry.write_text(json.dumps(rows))
                 step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
-                     'await app.waitFor("id:tc-menu-2")\n' + shot("tree")
-                     + click("tc-tree-1") + 'await app.waitUntil(()=>!app.count("id:tc-menu-2"))\n'
+                     'await app.waitFor("id:tc-menu-2")\n' + shot("tree"))
+                step('await app.hover("id:tc-menu-2")\nawait app.waitFor("id:tc-links-2")\n'
+                     + 'await app.wait(450)\n' + shot("project-menu") + click("tc-links-2")
+                     + 'await app.wait(500)\n' + shot("project-links")
+                     + 'await app.waitFor("id:tc-link-url-0")\nawait app.waitFor("text:Site Links")\n'
+                     + 'expect(app.value("id:tc-link-url-0")).toBe("http://127.0.0.1:19002/")\n'
+                     + 'expect(app.count("id:tc-link-url-1")).toBe(0)\n'
+                     + 'expect(app.layout("id:tc-link-copy-0").clipped).toBe(false)\n'
+                     + click("tc-popup-close")
+                     + 'await app.waitUntil(()=>!app.count("id:tc-links-dialog"))\n')
+                step(click("tc-tree-1") + 'await app.waitUntil(()=>!app.count("id:tc-menu-2"))\n'
                      'expect(app.count("id:tc-menu-3")).toBe(1)\n' + shot("fold")
                      + click("tc-tree-1") + 'await app.waitFor("id:tc-menu-2")\n'
                      'expect(app.layout("id:tc-mark-1").x).toBe(app.layout("id:tc-mark-2").x)\n'

@@ -2,20 +2,20 @@ import { TomcatPanel } from "flyenv-native"
 import { SiteActionMenu, SiteSort, siteTextColor, siteRow } from "../../components/SiteTable"
 import { UrlQr } from "../../components/UI/UrlQr"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
-import { cleanup, Image, Clipboard, openUrl, signal, Text, View, windowSize } from "nsh"
-import { Button, Dialog, HoverCard, Input, Sheet } from "nsh/base"
+import { cleanup, Image, openUrl, signal, Text, View, windowSize } from "nsh"
+import { Button, HoverCard, Input, Sheet } from "nsh/base"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { LogView } from "../../components/Log"
-import { Action, font, IconButton } from "../../components/UI"
-import { fail, notify } from "../../core/Notification"
+import { font, IconButton } from "../../components/UI"
+import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { Catalog, Operations, Site } from "./Wire"
 
 registerMessages("tcRow", {
   links: ["Links", "链接"], sort: ["Sort", "排序"], top: ["Sticky", "置顶"],
   expand: ["Expand subdomains", "展开子域名"], collapse: ["Collapse subdomains", "折叠子域名"],
-  action: ["Action", "操作"], site: ["Site", "站点"], open: ["Open", "打开"], copy: ["Copy", "复制"],
+  action: ["Action", "操作"], site: ["Site", "站点"], open: ["Open", "打开"],
 })
 const label = (key: string) => t("tcRow." + key)
 const text = (key: string) => t("tomcatSite." + key)
@@ -39,6 +39,7 @@ export function SiteRow(p: {
   busy: boolean
   edit(): void
   remove(): void
+  links(): void
   quick(site: Site): void
   move(isTop: boolean, index: number): void
 }) {
@@ -47,7 +48,6 @@ export function SiteRow(p: {
   const top = signal(false)
   const index = signal(0)
   const id = String(p.site.id)
-  const links = () => "http://127.0.0.1:" + (p.site.projectPort ?? "undefined") + "/"
   const max = () => p.catalog.items.filter(row => row.id !== p.site.id && row.isTop === top()).length
   const original = () => p.catalog.items.filter(row => row.isTop === p.site.isTop).findIndex(row => row.id === p.site.id)
   const close = () => {
@@ -137,7 +137,7 @@ export function SiteRow(p: {
         {id:"tc-open-"+id, icon:"folder", title:label("open"), run:() => void p.client.specific("revealSite",
           { id: p.site.id, revision: p.catalog.revision }).catch(fail)},
         {id:"tc-edit-"+id, icon:"edit", title:text("edit"), run:p.edit},
-        {id:"tc-links-"+id, icon:"link", title:label("links"), run:() => popup.set("links")},
+        {id:"tc-links-"+id, icon:"link", title:label("links"), run:p.links},
         {id:"tc-log-"+id, icon:"log", title:t("tomcat.log"), run:() => popup.set("log")},
         {id:"tc-sort-"+id, icon:"sort", title:label("sort"), run:() => { top.set(p.site.isTop); index.set(original()); popup.set("sort") }},
         {id:"tc-delete-"+id, icon:"trash", title:text("remove"), run:p.remove},
@@ -147,26 +147,6 @@ export function SiteRow(p: {
       <SiteSort prefix="tc" label={label("sort")} sticky={label("top")}
         top={top()} index={index()} max={max()} close={close}
         preview={(pinned, at) => { top.set(pinned); position(at) }} />
-    </If>
-    <If when={popup() === "links"}>
-      <Dialog accessibilityLabel={label(popup())} backdropClass="bg-overlay" onOpenChange={e => { if (!e.open) close() }}
-        class="m-auto rounded-lg border border-border bg-card p-4 shadow-lg"
-        style={{ width: Math.min(600, windowSize().width - 32) }}>
-        <View class="gap-3">
-          <View class="flex-row items-center">
-            <Text class={font + " flex-1"}>{label(popup())}</Text>
-            <IconButton name="close" id="tc-popup-close" label={t("close")} onPress={close} />
-          </View>
-          <If when={popup() === "links"}>
-            <View class="flex-row items-center gap-2">
-              <Text class={font + " flex-1 select-text"}>{links()}</Text>
-              <Action label={label("copy")} onPress={() => void Clipboard.writeText(links()).then(status =>
-                notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")).catch(fail)} />
-              <Action label={label("open")} onPress={() => void openUrl(links()).catch(fail)} />
-            </View>
-          </If>
-        </View>
-      </Dialog>
     </If>
   </View>
 }
