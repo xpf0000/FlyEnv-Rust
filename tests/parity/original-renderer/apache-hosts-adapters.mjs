@@ -7,7 +7,7 @@ export function I18nT(key) {
   const [group, ...segments] = key.split(".")
   return segments.reduce((dict, part) => dict?.[part], dictionaries["./src/lang/" + lang + "/" + group + ".json"]) ?? key
 }
-const store = reactive({ hosts: rows, config: { setup: { common: { showItem: { apache: true, nginx: true } }, hosts: { write: !!fixture.writeHosts } } } })
+const store = reactive({ currentPage: "/hosts", hosts: rows, config: { setup: { common: { showItem: { apache: true, nginx: true } }, hosts: { write: !!fixture.writeHosts } } } })
 export const AppStore = () => store
 export const BrewStore = () => ({ module: name => ({ installed: (fixture.engines ?? ["nginx", "apache"]).includes(name) ? [{run:true}] : name === "php" ? [{version:"8.7", num:87, run:false}] : [] }) })
 export const SetupStore = () => ({ isActive: false })

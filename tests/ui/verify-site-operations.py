@@ -1,0 +1,177 @@
+"""Test the PHP site row commands in an isolated macOS AppKit window."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+from native_window import live_window
+from site_window import nav, prepare, press, show_site_navigation, wait
+
+
+def shot(name):
+    path = args.screenshots_dir.resolve() / (name + ".png")
+    return f'await app.wait(450)\nawait app.screenshot({json.dumps(str(path))})\n'
+
+
+def type_text(key, value):
+    return (wait(key) + f'await app.clear("id:{key}")\nawait app.type("id:{key}",{json.dumps(value)})\n'
+            + f'expect(app.value("id:{key}")).toBe({json.dumps(value)})\n')
+
+
+def park(step, store, project):
+    contents = store.read_bytes()
+    menu = press("site-menu-101") + press("site-park-101")
+    step('app.onDialog(()=>"Cancel")\n' + menu + 'await app.wait(550)\n')
+    assert contents == store.read_bytes()
+    step('app.onDialog(()=>"Confirm")\n' + menu + wait("site-tree-101") + shot("park"))
+    child, parent = json.loads(store.read_text())
+    assert child["id"] != parent["id"] and parent["name"] == "shop.test"
+    assert child["name"] == "api.shop.test" and child["alias"] == "api.shop.invalid\napi.store.test"
+    assert Path(child["root"]) == project / "api" and child["nginx"]["rewrite"] == ""
+    assert child["useSSL"] and not child["ssl"]["key"] and not child["ssl"]["cert"]
+    assert parent["ssl"]["key"] and parent["ssl"]["cert"]
+    key = "site-menu-" + child["id"]
+    step(wait(key) + 'await app.waitFor("label:http://api.shop.test:18080")\n'
+         + 'await app.waitFor("label:https://shop.test:18443")\n' + press("site-tree-101")
+         + f'await app.waitUntil(()=>!app.count("id:{key}"))\n' + shot("folded")
+         + type_text("site-search", "api.") + wait(key)
+         + 'expect(app.count("id:site-menu-101")).toBe(0)\n'
+         + press("site-search-clear") + press("site-tree-101") + wait(key))
+    step('app.onDialog(()=>"Confirm")\n' + menu + 'await app.wait(700)\n' + wait(key))
+    assert json.loads(store.read_text()) == [child, parent]
+    print("PASS cancelled park, manual TLS, aliases, no symlinks, fold, filter and stable child on repeat")
+
+
+def logs(step, store, home):
+    contents = store.read_bytes()
+    owner = home / "hosts/vhost/logs"
+    owner.mkdir(exist_ok=True, parents=True)
+    path = owner / "101.log"
+    path.write_text("first request\n")
+    other = owner / "101.error.log"
+    other.write_text("error log of site 101\n")
+    step(press("site-menu-101") + press("site-log-101") + wait("site-log-nginx-access")
+         + press("site-log-nginx-access") + wait("site-log-editor")
+         + 'await app.waitUntil(()=>app.value("id:site-log-editor").includes("first request"))\n')
+    with path.open("a") as file:
+        file.write("later request\n")
+    step('await app.waitUntil(()=>app.value("id:site-log-editor").includes("later request"))\n' + shot("log"))
+    path.rename(owner / "101.log.1")
+    path.write_text("rotated\n")
+    step('await app.waitUntil(()=>app.value("id:site-log-editor")==="rotated\\n")\n'
+         + 'app.onDialog(()=>"Cancel")\n' + press("log-clear")
+         + 'await app.waitUntil(()=>app.enabled("id:log-clear"))\n')
+    assert path.read_text() == "rotated\n"
+    step('app.onDialog(()=>"Confirm")\n' + press("log-clear")
+         + 'await app.waitUntil(()=>app.value("id:site-log-editor")==="")\n'
+         + press("site-log-nginx-error")
+         + 'await app.waitUntil(()=>app.value("id:site-log-editor").includes("error log of site 101"))\n'
+         + shot("error-log") + press("site-log-close"))
+    assert path.read_bytes() == b"" and other.read_text() == "error log of site 101\n"
+    assert (owner / "101.log.1").read_text() == "first request\nlater request\n"
+    assert json.loads((home / "hosts/site-log-kind.json").read_text()) == "nginx-error"
+    assert store.read_bytes() == contents
+    print("PASS selected site file, append, rotation, cancel clear, confirm clear, tab identity and persistence")
+
+
+def cold(step, store, home):
+    # Visiting the Site list must not require a detour through the service tab.
+    contents = store.read_bytes()
+    step(press("site-menu-101") + 'await app.wait(900)\n' + shot("cold")
+         + 'await app.waitFor("id:site-config-caddy-101",{timeout:12000})\n'
+         + 'expect(app.count("id:site-config-apache-101")).toBe(0)\n'
+         + 'expect(app.count("id:site-config-nginx-101")).toBe(0)\n'
+         + 'expect(app.count("id:site-config-frankenphp-101")).toBe(0)\n'
+         + shot("cold-ready") + press("site-log-101"))
+    step(wait("site-log-editor")
+         + 'await app.waitUntil(()=>app.value("id:site-log-editor").includes("historical caddy request"))\n'
+         + shot("cold-log") + press("site-log-close"))
+    assert not json.loads((home / "caddy/preferences.json").read_text())["selected"]
+    assert json.loads((home / "hosts/site-log-kind.json").read_text()) == "caddy"
+    assert store.read_bytes() == contents
+    print("PASS cold configuration menu and initial site log without selecting or starting Caddy")
+
+
+def quick(step, store, base):
+    # This mode requires an unlocked desktop. Target only the child of this runner.
+    from nginx_window import host_pid
+    driver = base / "doubleclick"
+    subprocess.run(["swiftc", Path(__file__).with_name("nginx-double-click.swift"), "-o", driver], check=True)
+    name = "site-quick-name-101"
+    mark = "site-quick-mark-101"
+    def start():
+        step('await app.waitFor("text:Shop note")\nconst cell=app.layout("text:Shop note")\n'
+             + f'await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.width/2)+"-"+Math.round(cell.y+cell.height/2)+".png")\n')
+        frame, = base.glob("cell-*.png")
+        subprocess.run([driver, host_pid(), *frame.stem.split("-")[1:]], check=True)
+        frame.unlink()
+        step(wait(name) + press(name) + press(mark) + 'await app.wait(350)\n' + wait(name))
+    original = store.read_bytes()
+    stamp = store.stat().st_mtime_ns
+    start()
+    step(type_text(name, "other.test") + shot("quick-duplicate") + 'await app.keyboard.press("Enter")\n'
+         + 'await app.waitFor("text:shop.test")\nawait app.wait(550)\n')
+    assert original == store.read_bytes() and stamp == store.stat().st_mtime_ns
+    start()
+    step(type_text(name, "storefront.test") + type_text(mark, "New note")
+         + 'await app.press("id:site-search")\nawait app.waitFor("text:storefront.test")\n'
+         + 'await app.waitFor("text:New note")\n' + shot("quick"))
+    site, other = json.loads(store.read_text())
+    assert str(site["id"]) == "101" and site["name"] == "storefront.test" and site["mark"] == "New note"
+    assert other == json.loads(original)[1]
+    print("PASS double-click, internal focus, duplicate revert and leaving the row saves only its own entry")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("operation", choices=["park", "logs", "quick", "cold"])
+    parser.add_argument("--caddy", type=Path, help="Installed Caddy executable for cold discovery")
+    parser.add_argument("--screenshots-dir", type=Path, required=True)
+    args = parser.parse_args()
+    args.screenshots_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="flyenv-host-row-") as directory:
+        base = Path(directory).resolve()
+        home = base / "app"
+        env = prepare(home, base)
+        store = home / "hosts/host.json"
+        project = base / "web"
+        project.mkdir()
+        entry = dict(id=101, type="php", name="shop.test", mark="Shop note", root=str(project),
+                     alias="shop.invalid\nstore.test", nginx=dict(rewrite=""), useSSL=False,
+                     port=dict(nginx=18080, nginx_ssl=18443, apache=0, apache_ssl=0,
+                               caddy=0, caddy_ssl=0, frankenphp=0, frankenphp_ssl=0))
+        rows = [entry]
+        if args.operation == "park":
+            (project / "api").mkdir()
+            (project / "escape").symlink_to(base)
+            (project / "index.php").write_text("private fixture")
+            cert, key = base / "parent.crt", base / "parent.key"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                            "-subj", "/CN=shop.test", "-keyout", key, "-out", cert], check=True, stderr=subprocess.PIPE)
+            entry.update(useSSL=True, autoSSL=False, ssl=dict(cert=str(cert), key=str(key)))
+        elif args.operation == "quick":
+            rows.append(dict(id="102", type="tomcat", name="other.test", root=str(project)))
+        elif args.operation == "cold":
+            if not args.caddy:
+                parser.error("--caddy is required for cold discovery")
+            binary = args.caddy.resolve(strict=True)
+            show_site_navigation(home, caddy=True, nginx=False, apache=False, frankenphp=False)
+            owner = home / "caddy"
+            (owner / "logs").mkdir(parents=True)
+            (owner / "initialized").touch()
+            (owner / "preferences.json").write_text(json.dumps(dict(selected="", notes={}, dirs=[str(binary.parent)])))
+            (owner / "logs/101.log").write_text("historical caddy request\n")
+        store.write_text(json.dumps(rows))
+        with live_window("App.tsx", home, env=env, startup_timeout=900, background=args.operation != "quick",
+                         reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
+            step(nav + wait("site-menu-101"))
+            if args.operation == "park":
+                park(step, store, project)
+            elif args.operation == "logs":
+                logs(step, store, home)
+            elif args.operation == "cold":
+                cold(step, store, home)
+            else:
+                quick(step, store, base)
+            assert not (home / "site-network.json").exists()

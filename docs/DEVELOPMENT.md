@@ -128,6 +128,8 @@ Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。�
 
 主界面用 `python3 tests/ui/verify-site-main.py --screenshots-dir "$D/light"`，另加 `--zh-dark` 并换输出目录验证中文深色。按 [主界面工作包](v1/modules/module.hosts-main.md) 复现同状态对照。站点行内菜单的任务范围运行 `python3 tests/ui/verify-site-cron.py`。导出备份从站点的更多菜单进入，选择空目录。已有的同名文件不会被覆盖。模板和分站配置在站点私有目录保存，只有重新验证的引擎指令会进入服务配置。
 
+行菜单的独立验证使用 `python3 tests/ui/verify-site-operations.py park --screenshots-dir "$D/park"`。将 park 换成 logs 可检查站点日志轮转。使用 `cold --caddy /path/to/caddy` 验证仅从站点进入且不自动选版。quick 用受测窗口专属的双击驱动，需要已解锁的桌面。侧栏图标截图用主界面脚本的 `--aside`，对照原版时将导出的 rows.json 副本增加 `"aside": true` 并交给 `verify-original-renderer.py --views apache-hosts --apache-host-fixture`。
+
 macOS 本机调试构建会用本仓库 Helper 源离线构建并固定摘要。运行应用不会自动安装。首次写入、启用或显式安装时，若缺少同根 v51，用户需在应用和系统内确认。真实系统探针 `tests/ui/verify-site-helper.py` 只适用于已授权且已独立备份、安排恢复的临时环境。它会替换同名系统服务、修改真实 hosts 并添加临时 resolver，不自行处理系统提权或恢复旧安装。请先查阅脚本的隔离根和标记条件。
 
 ### 验证系统 hosts 只读预览

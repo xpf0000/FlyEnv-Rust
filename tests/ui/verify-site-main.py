@@ -9,7 +9,7 @@ from site_window import nav, prepare, press, wait
 
 
 
-def run(base, output, locale, theme):
+def run(base, output, locale, theme, *, aside=False):
     home = base / "app"
     env = prepare(home, base)
     project = base / "shared"
@@ -34,6 +34,14 @@ def run(base, output, locale, theme):
     frozen = ("rebuilt App.tsx", "Rust code changed")
     with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as step:
         step(nav)
+        if aside:
+            step(wait("site-menu-101") + wait("site-enable-hosts")
+                 + 'const cell = app.layout("id:nav-hosts")\n'
+                 + 'expect(cell.x).toBe(27)\nexpect(cell.height).toBe(45)\n'
+                 + 'expect(app.layout("id:sidebar").width).toBe(280)\n' + shot("aside"))
+            assert initial == store.read_bytes()
+            print(f"PASS {locale} {theme} selected site navigation and expanded list")
+            return
         step(wait("site-menu-101") + wait("site-enable-hosts") + shot("list")
              + 'expect(app.count("id:site-enable-ipv6")).toBe(0)\n'
              + 'expect(app.count("id:site-http-101")).toBe(0)\n'
@@ -94,7 +102,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--zh-dark", action="store_true")
+    parser.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
     args = parser.parse_args()
     args.screenshots_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-site-main-") as temp:
-        run(Path(temp).resolve(), args.screenshots_dir.resolve(), *(("zh-CN", "dark") if args.zh_dark else ("en", "light")))
+        run(Path(temp).resolve(), args.screenshots_dir.resolve(),
+            *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside)

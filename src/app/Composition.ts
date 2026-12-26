@@ -112,7 +112,10 @@ const cron = createCronModule()
 const hosts = createHostsModule(siteVersions, {
   cron: (site, items) => cron.openSite(site, items, () => modules.openRelated("cron")),
   runningPhp: () => modules.get("php-fpm")?.service?.runningVersions?.() ?? [],
-  installed: engine => modules.isVisible(engine) && !!modules.get(engine)?.service?.installed?.(),
+  installed: engine => {
+    const service = modules.get(engine)?.service
+    return service && modules.isVisible(engine) ? service.installed?.() : false
+  },
   running: engine => !!modules.get(engine)?.service?.running(),
   firstCaddySite: async revision => {
     const owner = modules.get("caddy")

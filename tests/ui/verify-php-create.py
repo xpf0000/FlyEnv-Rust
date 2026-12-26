@@ -193,14 +193,18 @@ if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
     with live_window("tests/ui/PhpCreateHostProbe.tsx", home, env=env, startup_timeout=900) as steps:
         def open_editor(from_site=False):
             source = wait("site-new-project") if from_site else ""
-            runtime = json.dumps(f"{v} · {php / 'sbin/php-fpm'}")
+            # Host/Edit shows the major.minor label. Verify the exact
+            # executable against the committed registration below.
+            minor = ".".join(v.split(".")[:2])
+            runtime = json.dumps(minor)
             steps(press("done") + source + label("Create Host") + press("php-create-confirm") + wait("site-root")
                   + 'expect(app.count("id:site-new-project")).toBe(0)\n'
                   + f'expect(app.value("id:site-root")).toBe({json.dumps(str(project / "public"))})\n'
                   + wait("site-rewrite") + wait("site-runtime")
-                  + f'if (!app.texts().includes({runtime})) {{ await app.press("id:site-runtime"); '
-                  + f'await app.press("text:" + {runtime}) }}\n'
-                  + label(f"{v} · {php / 'sbin/php-fpm'}")
+                  + 'await app.waitUntil(()=>!app.texts().includes("Select PHP Version"),{timeout:15000})\n'
+                  + f'if (!app.count("id:site-runtime >> text:" + {runtime})) {{ await app.press("id:site-runtime"); '
+                  + f'await app.press("text:{minor} >> nth=0") }}\n'
+                  + f'await app.waitUntil(()=>app.count("id:site-runtime >> text:" + {runtime})===1,{{timeout:5000}})\n'
                   + 'expect(app.layout("id:site-runtime").width).toBeGreaterThan(400)\n'
                   + 'expect(app.texts().some(x=>x.includes("$is_args$query_string"))).toBe(true)\n')
 
@@ -215,8 +219,14 @@ if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
         steps(press("sites") + label("project.test") + press("site-more") + press("site-create-project")
               + wait("site-new-project") + press("site-create-close"))
         open_editor(from_site=True)
-        steps(press("site-clear-rewrite") + 'expect(app.count("id:site-rewrite")).toBe(0)\n'
-              + field("site-name", "static.test") + field("site-http-port", port) + press("site-runtime")
+        steps(field("site-name", "static.test") + field("site-http-port", port)
+              + 'expect(app.value("id:site-name")).toBe("static.test")\n'
+              + 'await app.scroll("id:site-edit-scroll",650)\nawait app.wait(480)\n'
+              + press("site-clear-rewrite")
+              + 'await app.waitUntil(()=>!app.texts().some(x=>x.includes("$is_args$query_string")),{timeout:5000})\n'
+              + 'expect(app.texts().includes("Clear")).toBe(false)\n')
+        steps('await app.scroll("id:site-edit-scroll",-5000)\nawait app.wait(480)\n'
+              + 'expect(app.value("id:site-name")).toBe("static.test")\n' + press("site-runtime")
               + 'await app.press("text:Static site")\napp.onDialog(()=>"Cancel")\n' + press("site-save")
               + 'await app.wait(300)\nexpect(app.count("id:site-save")).toBe(1)\n')
         assert json.loads(stored.read_text()) == rows

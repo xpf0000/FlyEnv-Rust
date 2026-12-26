@@ -2,7 +2,7 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows, main} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main, aside} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
   const edited = rows.find(row => row.name === "renamed.test")
   assert.equal(before.find(row => row.name === "first.test").id, edited.id)
   assert.equal(rows.length, 2)
@@ -12,6 +12,17 @@ module.exports = async ({ root, w, js, until, wait }) => {
   const capture = async name => {
     await wait(350)
     fs.writeFileSync(path.join(root, "original-apache-host-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
+  }
+  if (aside) {
+    for (const [lang, theme] of [["en","light"], ["zh","dark"]]) {
+      await w.loadFile(path.join(root, "capture-build", "index.html"), {query: {lang, theme, aside: "1"}})
+      await until("document.querySelectorAll('.el-table__row').length === 2 && !!document.querySelector('.host-title')")
+      const active = await js("document.querySelector('.host-title').closest('li').outerHTML")
+      assert.ok(active.includes(" active") && active.includes("<use"), active)
+      await capture(lang+"-aside")
+      console.log(lang, "selected Host/aside.vue", await js(`[".active", ".active .icon-block", ".active svg", ".active .host-title"].map(s => document.querySelector(".aside "+s).getBoundingClientRect().toJSON())`))
+    }
+    return
   }
   await w.loadFile(path.join(root, "capture-build", "index.html"))
   await until("document.querySelectorAll('.el-table__row').length === 2")

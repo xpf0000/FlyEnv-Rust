@@ -1,4 +1,4 @@
-import { Clipboard, platform, signal, type JSX } from "nsh"
+import { cleanup, Clipboard, effect, platform, signal, type JSX } from "nsh"
 import { TomcatPanel } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -15,6 +15,7 @@ import { SystemHosts } from "./SystemHosts"
 import { SiteLogs, type SiteServer, type LogTarget } from "./SiteLogs"
 import { SiteDns, dnsPending } from "./SiteDns"
 import { SiteVhost, templateChoices, type VhostEditor } from "./SiteVhost"
+import { siteEngines } from "./SiteEngines"
 import { createSiteNetwork } from "./SiteNetwork"
 import { siteText } from "./lang"
 
@@ -25,7 +26,7 @@ type Seed = { root: string; nginxRewrite: string }
 type Projects = { fromSite(): void; sitePicker(): JSX.Element; siteBusy(): boolean }
 export function createHostsModule(loadPhp: () => Promise<Installation[]>, server: {
   running(engine: SiteServer): boolean
-  installed(engine: SiteServer): boolean
+  installed(engine: SiteServer): boolean | undefined
   runningPhp?(): string[]
   refresh(): void
   firstCaddySite?(revision: string): Promise<void>
@@ -42,7 +43,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
   let external: (() => JSX.Element) | undefined
   const owner = lazyModule({
     typeFlag: "hosts", moduleType: "site", label: { en: "Site", zh: "站点" }, asideIndex: 0,
-    icon: "host", isService: false, isTray: false, capabilities: [],
+    icon: "host", asideIcon: { size: 18, expandedEndPadding: 8 }, isService: false, isTray: false, capabilities: [],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("hosts")
     const snapshot = signal<SiteList | undefined>(undefined)
@@ -335,12 +336,18 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
         siteCertificateTrust={() => client.specific("siteCertificateTrust", {})} />
     </If>
-    return {
-      page: () => <>
-        <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} sync={reportDns} /> : null}</If>
-        <If when={project() === "php"}><Page selector={selector} mapped={mapped()} park={park} position={position} deleting={deleting()} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
+    const engines = siteEngines(engine => server.installed(engine) ?? (platform.os === "macos" ? undefined : false))
+    const hasWebSites = () => !!snapshot()?.items.some(item => !item.legacyReview)
+    const refreshList = () => {
+      engines.observe(hasWebSites(), true)
+      void load()
+    }
+    function WebSites() {
+      effect(() => engines.observe(hasWebSites()))
+      cleanup(() => engines.observe(false))
+      return <Page selector={selector} mapped={mapped()} park={park} position={position} deleting={deleting()} snapshot={snapshot()} draft={draft()} busy={busy()} error={error()} nginxRunning={server.running("nginx")} apacheRunning={server.running("apache")} caddyRunning={server.running("caddy")} frankenphpRunning={server.running("frankenphp")}
         runningPhp={server.runningPhp?.()}
-        config={{installed:server.installed, show:vhost.set}}
+        config={{installed:engines.installed, show:vhost.set}}
         log={row => logs.set({id:row.id,name:row.name,revision:snapshot()!.revision})}
         cron={server.cron ? row => server.cron!(row, snapshot()?.items.filter(item => !item.legacyReview) ?? []) : undefined}
         actions={platform.os === "macos" ? {
@@ -356,7 +363,12 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         versions={versions()} versionError={versionError()} lookup={lookup}
         quick={(revision, id, site) => workflow(() => client.specific("saveSite", {revision, id, site}))}
         edit={edit} close={close} save={save} remove={remove} apply={apply}
-        change={change} refresh={() => void load()} /></If>
+        change={change} refresh={refreshList} />
+    }
+    return {
+      page: () => <>
+        <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} sync={reportDns} /> : null}</If>
+        <If when={project() === "php"}><WebSites /></If>
         <If when={importOpen() && !!legacyImport}>
           <LegacySiteImport actions={legacyImport!} close={() => importOpen.set(false)} />
         </If>
@@ -366,7 +378,10 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
             refresh={server.refresh} />
         </If>
         <If when={!!logs()}>
-          <SiteLogs target={logs()!} installed={server.installed} kind={() => client.specific("siteLogKind", {})}
+          <SiteLogs target={logs()!} installed={engines.installed} kind={async () => {
+            const [kind] = await Promise.all([client.specific("siteLogKind", {}), engines.ready()])
+            return kind
+          }}
             request={args => client.specific("siteLog",args)} close={() => logs.set(undefined)} />
         </If>
         <If when={hostsOpen()}>

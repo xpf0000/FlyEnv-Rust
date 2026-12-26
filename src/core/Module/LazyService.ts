@@ -47,7 +47,9 @@ export function lazyModule(metadata: Metadata, create: (current: () => boolean) 
     startupTargets: metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices")
       ? async () => current() ? (get().startupTargets?.() ?? []) : [] : undefined,
     service: metadata.asideSwitch || metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices") ? {
-      installed: () => !!runtime()?.service?.installed?.(),
+      // An unopened owner has no observation yet. Reading it must not load
+      // the page, select a version, or conflate it with a known empty list.
+      installed: () => ready() ? runtime()?.service?.installed?.() : undefined,
       runningVersions: () => runtime()?.service?.runningVersions?.() ?? [],
       running: () => !!runtime()?.service?.running(),
       disabled: () => loading() || (ready() && !!runtime()?.service?.disabled()),

@@ -7,6 +7,7 @@ import runpy
 import tempfile
 
 from native_window import live_window
+from site_window import nav
 
 ui = runpy.run_path(str(Path(__file__).with_name("verify-ruby-perl.py")))
 wait, press, field, label = (ui[k] for k in ("wait", "press", "field", "label"))
@@ -59,7 +60,9 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-lang-app-") as tmp:
                   + shot(module + "-versions") + 'await app.keyboard.press("escape")\n'
                   + press(prefix + "cancel"))
             print(module, "real installed list, default and latest passed", flush=True)
-        steps(press("nav-hosts") + label("No sites") + more + wait("php-create-search"))
+        # The last language can leave Site outside the virtualized sidebar.
+        steps(nav + label("No sites"))
+        steps(more + wait("php-create-search"))
         for module, _, framework, _ in cases:
             prefix = module + "-create-"
             steps(press("site-create-tab-" + module) + wait(prefix + "card-" + framework)
