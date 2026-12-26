@@ -3,6 +3,7 @@ import { Window } from "nsh/desktop"
 import { Action, Field } from "../../src/components/UI"
 import { applyAppearance } from "../../src/theme"
 import { createHostsModule } from "../../src/modules/Hosts/Module"
+import { createTomcatSites } from "../../src/modules/Tomcat/Sites"
 import { projectCreation } from "../../src/modules/PHP/Create/Page"
 import { Creation } from "../../src/modules/PHP/Create/Controller"
 import { ModuleClient } from "../../src/bridge/ModuleClient"
@@ -18,10 +19,11 @@ function Probe() {
     const result = await new ModuleClient("php").scanReport([], false)
     if (result.error) throw result.error
     return result.items
-  }, { running: () => false, installed: () => false, refresh() {} }, () => creator)
+  }, { running: () => false, installed: () => false, refresh() {} }, () => creator,
+    () => createTomcatSites(async () => {}, () => {}))
   const creator: ReturnType<typeof projectCreation> = projectCreation(hosts.fromProject, hosts.projectEditor, state)
   const done = () => {
-    // A Site-originated receipt belongs to the active PHP segment.
+    // The same PHP receipt can originate in either Site project group.
     if (hostPage()) creator.fromSite()
     state.open("Laravel")
     state.change({ dir: path(), version: "12.*" })
@@ -34,7 +36,9 @@ function Probe() {
     <View class="h-9 flex-row gap-2">
       <Field id="dir" placeholder="Fixture" value={path()} onChange={path.set} />
       <Action id="done" label="Laravel" onPress={done} />
-      <Action id="sites" label="Site" onPress={() => hostPage.set(true)} />
+      <Action id="sites" label="Site" onPress={async () => {
+        if (await hosts.initialize?.()) hostPage.set(true)
+      }} />
     </View>
     <If when={hostPage()} else={<Workspace />}><Site /></If>
   </View>

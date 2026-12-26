@@ -39,7 +39,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
   dirty(): boolean
   busy(): boolean
 }, openLicense?: () => void) {
-  let start: ((seed: Seed) => boolean) | undefined
+  let start: ((seed: Seed) => Promise<boolean>) | undefined
   const seeded = signal(false)
   const error = signal("")
   const readError = signal("")
@@ -97,7 +97,13 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         .then(data => {
           if (!current()) return false
           if (!toolbar && !dns.state() && !dnsBusy() && platform.os === "macos") void dns.status().catch(() => undefined)
-          snapshot.set(data)
+          // Reading the registry cannot tell us whether a previous Web apply
+          // succeeded. Keep its retry action until the same revision is applied
+          // or the registration itself changes.
+          const previous = snapshot()
+          snapshot.set(previous?.applyError && data.revision === previous.revision && !data.applyError
+            ? {...data, staged: previous.staged, applyError: previous.applyError}
+            : data)
           if (data.items.some(item => item.phpBin && !versions().some(v => v.bin === item.phpBin))) void lookup()
           readError.set("")
           return true
@@ -220,6 +226,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         }
         if (seeded()) {
           seeded.set(false)
+          if (project() === "tomcat") await sites?.load()
           await reportApplication()
         }
       }
@@ -260,6 +267,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
             const result = await client.specific("applyLegacySites", { token })
             if (!current()) return
             snapshot.set(result)
+            if (project() === "tomcat") await sites?.load()
             await reportDns()
             if (reading) refreshSnapshot()
           },
@@ -346,8 +354,12 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       const {id, isTop: _top, legacyReview: _legacy, ...site} = row
       await workflow(() => client.specific("saveSite", { id, site, revision: base.revision, park:true }))
     }
-    start = seed => {
+    start = async seed => {
       if (!current() || busy() || !snapshot() || draft()) return false
+      // The Tomcat table edits the same registration without mounting WebSites.
+      // Take the current revision before creating this new Web draft.
+      if (project() === "tomcat" && !await load()) return false
+      if (!current() || busy() || draft()) return false
       edit(undefined, seed)
       return true
     }
@@ -390,6 +402,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     return {
       page: () => <>
         <If when={project() === "tomcat"}>{Alternate ? <Alternate selector={selector} sync={reportDns} /> : null}</If>
+        <If when={project() === "tomcat" && seeded()}><SeedEditor /></If>
         <If when={project() === "php"}><WebSites /></If>
         <If when={importOpen() && !!legacyImport}>
           <LegacySiteImport actions={legacyImport!} close={() => importOpen.set(false)} />
@@ -434,8 +447,9 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         fail(readError() || error() || t("operationFailed"))
         return false
       }
-      if (!start?.(seed)) {
-        notify("busy")
+      if (!await start?.(seed)) {
+        if (readError()) fail(readError())
+        else notify("busy")
         return false
       }
       return true

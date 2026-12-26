@@ -93,6 +93,35 @@ def cold(step, store, home):
     print("PASS cold configuration menu and initial site log without selecting or starting Caddy")
 
 
+def retry(step, store, home):
+    # The private registration commits before the web servers apply it.
+    witness = home / "nginx/unrelated"
+    retry_visible = ('expect(app.count("id:site-apply")).toBe(1)\n'
+                     'expect(app.texts().filter(s=>s.includes("Nginx:")).length).toBe(1)\n')
+    step(press("site-menu-101") + press("site-edit-101") + type_text("site-mark", "Committed")
+         + press("site-save") + 'await app.waitUntil(()=>!app.count("id:site-save"))\n'
+         + wait("site-apply") + shot("failed") + retry_visible)
+    saved = store.read_bytes()
+    assert json.loads(saved)[0]["mark"] == "Committed" and witness.read_text() == "preserved"
+    preview = home / "app.hosts.txt"
+    private = preview.read_bytes()
+    assert b"shop.test" in private
+    step(press("site-refresh") + 'await app.waitUntil(()=>app.enabled("id:site-refresh"))\n'
+         + shot("reloaded") + retry_visible)
+    step(press("site-project") + press("site-project-tomcat") + wait("tc-add")
+         + 'await app.waitUntil(()=>app.enabled("id:site-project"))\n'
+         + press("site-project") + press("site-project-php") + wait("site-menu-101")
+         + 'await app.waitUntil(()=>app.enabled("id:site-refresh"))\n' + retry_visible)
+    assert store.read_bytes() == saved and witness.read_text() == "preserved"
+    witness.rename(home / "unrelated")
+    step(press("site-apply") + 'await app.waitUntil(()=>!app.count("id:site-apply"))\n'
+         + 'expect(app.texts().some(s=>s.includes("Nginx:"))).toBe(false)\n' + shot("retried"))
+    assert store.read_bytes() == saved and (home / "unrelated").read_text() == "preserved"
+    assert preview.read_bytes() == private
+    assert "shop.test" in (home / "nginx/common/conf/flyenv-sites.conf").read_text()
+    print("PASS engine error separate from registration, same-revision retry after refresh and project switch, Nginx applied")
+
+
 def quick(step, store, base):
     # This mode requires an unlocked desktop. Target only the child of this runner.
     from nginx_window import host_pid
@@ -125,7 +154,7 @@ def quick(step, store, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["park", "logs", "quick", "cold"])
+    parser.add_argument("operation", choices=["park", "logs", "quick", "cold", "retry"])
     parser.add_argument("--caddy", type=Path, help="Installed Caddy executable for cold discovery")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     args = parser.parse_args()
@@ -150,6 +179,10 @@ if __name__ == "__main__":
             subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                             "-subj", "/CN=shop.test", "-keyout", key, "-out", cert], check=True, stderr=subprocess.PIPE)
             entry.update(useSSL=True, autoSSL=False, ssl=dict(cert=str(cert), key=str(key)))
+        elif args.operation == "retry":
+            entry.update(phpBin=None)
+            (home / "nginx").mkdir()
+            (home / "nginx/unrelated").write_text("preserved")
         elif args.operation == "quick":
             rows.append(dict(id="102", type="tomcat", name="other.test", root=str(project)))
         elif args.operation == "cold":
@@ -172,6 +205,8 @@ if __name__ == "__main__":
                 logs(step, store, home)
             elif args.operation == "cold":
                 cold(step, store, home)
+            elif args.operation == "retry":
+                retry(step, store, home)
             else:
                 quick(step, store, base)
             assert not (home / "site-network.json").exists()
