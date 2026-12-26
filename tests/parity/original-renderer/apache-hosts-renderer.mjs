@@ -1,5 +1,7 @@
 import { createApp, h } from "vue"
 import ElementPlus, { ElAside, ElScrollbar } from "element-plus"
+import zhCN from "element-plus/es/locale/lang/zh-cn.mjs"
+import en from "element-plus/es/locale/lang/en.mjs"
 import "element-plus/dist/index.css"
 import "./src/render/index.scss"
 import "./src/render/style/index.scss"
@@ -8,6 +10,7 @@ import "./src/render/style/dark.scss"
 import "./src/render/style/light.scss"
 import Host from "./src/render/components/Host/Index.vue"
 import HostAside from "./src/render/components/Host/aside.vue"
+import Link from "./src/render/components/Host/Link.vue"
 import Edit from "./src/render/components/Host/Edit.vue"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
 import Symbols from "./src/render/components/VueSvgIcon/svg.vue"
@@ -38,10 +41,11 @@ const app = createApp({
     h(Symbols),
     query.has("aside") ? aside() : null,
     h("div", { style: { marginLeft: sidebar, width: "calc(100% - " + sidebar + ")", height: "100%", padding: "18px 14px 0", display:"flex", flexDirection:"column" } },
-      [h(Host), mode ? h(Edit, { isEdit: editing, edit: editing ? rows.find(row => row.name === "first.test") : {} }) : null]),
+      [h(Host), mode ? h(Edit, { isEdit: editing, edit: editing ? rows.find(row => row.name === "first.test") : {} }) : null,
+        query.has("links") ? h(Link, { host: rows.find(row => row.name === "renamed.test") }) : null]),
   ]),
 })
 app.config.globalProperties.$t = I18nT
-app.use(ElementPlus)
+app.use(ElementPlus, {locale: query.get("lang") === "zh" ? zhCN : en})
 app.component("YbIcon", Icon)
 app.mount("#app")

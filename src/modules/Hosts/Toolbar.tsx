@@ -1,7 +1,7 @@
 import { cleanup, effect, platform, signal, Text, View, windowSize } from "nsh"
 import { Button, HoverCard, Popover, Switch, Tooltip } from "nsh/base"
 import { button, font, Glyph } from "../../components/UI"
-import { SiteRefresh, siteShadow, type SiteToolbarSlot } from "../../components/SiteTable"
+import { SiteRefresh, SiteSpinner, siteShadow, type SiteToolbarSlot } from "../../components/SiteTable"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import { hasActiveLicense } from "../../store/License"
@@ -12,7 +12,7 @@ const control = "h-8 flex-row items-center justify-center rounded border border-
 const popup = "rounded bg-popover py-[5px] border border-site-line shadow-md"
 const item = "h-8 px-4 justify-center hover:bg-accent focus-visible:bg-accent disabled:opacity-40"
 
-function AddSite(p: { id: string; total: number; disabled: boolean; add(): void; openLicense?: () => void }) {
+function AddSite(p: { id: string; total: number; compact: boolean; disabled: boolean; add(): void; openLicense?: () => void }) {
   const licensed = signal<boolean | undefined>(undefined)
   let generation = 0
   cleanup(() => { generation++ })
@@ -26,7 +26,7 @@ function AddSite(p: { id: string; total: number; disabled: boolean; add(): void;
     )
   })
   const locked = () => p.total >= 3 && licensed() === false
-  return <Button testID={p.id} class={control + "gap-2 px-[30px] rounded-r-none"}
+  return <Button testID={p.id} class={control + "gap-2 rounded-r-none " + (p.compact ? "px-3" : "px-[30px]")}
     accessibilityLabel={text(locked() ? "licenseTips" : "add")}
     disabled={p.disabled || (p.total >= 3 && licensed() === undefined)}
     tooltip={locked() ? <Tooltip placement="right" class="rounded bg-popover border border-border p-3">
@@ -64,6 +64,14 @@ export function SiteToolbar(p: {
   const templates = signal(false)
   const projects = signal(false)
   const state = p.network.state
+  const toolbarWidth = signal(0)
+  const toolsWidth = signal(0)
+  const folded = () => windowSize().width <= 960
+  // The expanded sidebar can leave less space than an 800 pt folded window.
+  // Keep both switches on the same line as the two trailing actions.
+  const compact = () => !!state()?.writeHosts && toolbarWidth() - (folded() ? 20 : 0)
+    < 698 + (p.tomcat ? 20 : 0) + (p.controls.total() >= 3 ? 22 : 0)
+  const shortDns = () => toolsWidth() < 104
   const saving = p.network.busy
   const locked = () => p.disabled || saving()
   const change = async (key: "ipv6" | "writeHosts") => {
@@ -88,20 +96,30 @@ export function SiteToolbar(p: {
         <Text class={font}>{text("hostsTip")}</Text>
       </Tooltip> : undefined}>
       <Text class="text-base text-foreground">{q.label + ":"}</Text>
-      <Switch testID={q.name === "ipv6" ? "site-enable-ipv6" : "site-enable-hosts"}
-        accessibilityLabel={q.name === "ipv6" ? q.label : text("writeHosts")}
-        checked={!!state()?.[q.name]} disabled={locked() || !state()} onChange={() => void change(q.name)}
-        class="justify-center disabled:opacity-60"
-        trackClass="h-5 w-10 p-0.5 rounded-full bg-site-switch checked:bg-primary transition-colors"
-        thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5" />
+      <View class="w-10 h-8 justify-center">
+        <Switch testID={q.name === "ipv6" ? "site-enable-ipv6" : "site-enable-hosts"}
+          accessibilityLabel={q.name === "ipv6" ? q.label : text("writeHosts")}
+          checked={!!state()?.[q.name]} disabled={locked() || !state()} onChange={() => void change(q.name)}
+          class="justify-center disabled:opacity-60"
+          trackClass="h-5 w-10 p-0.5 rounded-full bg-site-switch checked:bg-primary transition-colors"
+          thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5" />
+        <If when={saving()}>
+          <View testID={"site-saving-"+q.name} class="absolute top-[10px]"
+            style={{left:state()?.[q.name] ? 24 : 4, pointerEvents:"none"}}>
+            <SiteSpinner size={12} />
+          </View>
+        </If>
+      </View>
     </View>
   }
-  return <View class={"mt-[10px] flex-row flex-wrap items-center gap-2.5" + (windowSize().width <= 960 ? " pl-5" : "")}>
+  return <View onLayout={({bounds}) => toolbarWidth.set(bounds.size.width)}
+    class={"mt-[10px] flex-row flex-wrap items-center " + (compact() ? "gap-1.5" : "gap-2.5") + (folded() ? " pl-5" : "")}>
     <If when={p.hasTomcat}>
       <HoverCard placement="bottom" align="center" offset={12} openDelay={150} closeDelay={150}
         open={projects()} onOpenChange={e => {if (e.reason !== "triggerPress") projects.set(e.open)}}
         popupClass={popup} popupStyle={{boxShadow:siteShadow()}}
-        trigger={<Button testID="site-project" disabled={locked()} onPress={() => projects.set(true)} class={control + "px-[15px] gap-2"}>
+        trigger={<Button testID="site-project" disabled={locked()} onPress={() => projects.set(true)}
+          class={control + (compact() ? "px-1.5 gap-2" : "px-[15px] gap-2")}>
           <Text class={font}>{text(p.tomcat ? "tomcatProjects" : "phpProjects")}</Text>
           <View class="size-[8px] -mt-1 mr-[3px] rotate-45 border-r border-b border-foreground" />
         </Button>}>
@@ -113,7 +131,7 @@ export function SiteToolbar(p: {
       </HoverCard>
     </If>
     <View class="flex-row items-center">
-      <AddSite id={p.tomcat ? "tc-add" : "site-add"} total={p.controls.total()}
+      <AddSite id={p.tomcat ? "tc-add" : "site-add"} total={p.controls.total()} compact={compact()}
         disabled={locked() || p.controls.disabled()} add={p.controls.add} openLicense={p.openLicense} />
       <Popover placement="bottom" align="center" offset={12} open={menu()} onOpenChange={e => {menu.set(e.open); if (!e.open) templates.set(false)}}
         popupClass={popup} popupStyle={{boxShadow:siteShadow()}}
@@ -147,22 +165,27 @@ export function SiteToolbar(p: {
         </Each>
       </Popover>
     </View>
-    <Button testID="site-open-hosts" disabled={locked()} onPress={p.openHosts} class={control + "px-[15px]"}>
+    <Button testID="site-open-hosts" disabled={locked()} onPress={p.openHosts}
+      class={control + (compact() ? "px-1.5" : "px-[15px]")}>
       <Text class={font}>{text("openHosts")}</Text>
     </Button>
     <If when={platform.os === "macos"}>
       <View class="ml-2"><Setting name="writeHosts" label={text("enable")} /></View>
       <If when={!!state()?.writeHosts}><Setting name="ipv6" label="IPv6" /></If>
-      <Button testID="site-dns" accessibilityLabel={text("dns")} disabled={locked()} onPress={p.openDns}
-        class={button + " h-8 px-2 flex-row gap-1"} tooltip={<Tooltip placement="bottom" class={popup}>
-          <Text class={font + " px-2"}>{text("dns")}</Text>
-        </Tooltip>}>
-        <Glyph name="dns2" size={16} success={state()?.running} />
-        <Text class={font}>DNS</Text>
-      </Button>
     </If>
-    <View class="flex-1" />
-    <SiteRefresh id={p.tomcat ? "tc-refresh" : "site-refresh"}
-      loading={p.controls.loading()} disabled={locked()} refresh={refresh} />
+    <View class="flex-1 min-w-[60px] flex-row items-center" onLayout={({bounds}) => toolsWidth.set(bounds.size.width)}>
+      <If when={platform.os === "macos"}>
+        <Button testID="site-dns" accessibilityLabel={text("dns")} disabled={locked()} onPress={p.openDns}
+          class={button + (shortDns() ? " size-8" : " h-8 px-2 flex-row gap-1")} tooltip={<Tooltip placement="bottom" class={popup}>
+            <Text class={font + " px-2"}>{text("dns")}</Text>
+          </Tooltip>}>
+          <If when={!shortDns()}><Glyph name="dns2" size={16} success={state()?.running} /></If>
+          <Text class={shortDns() && state()?.running ? "text-sm text-success" : font}>DNS</Text>
+        </Button>
+      </If>
+      <View class="flex-1" />
+      <SiteRefresh id={p.tomcat ? "tc-refresh" : "site-refresh"} compact={shortDns()}
+        loading={p.controls.loading()} disabled={locked()} refresh={refresh} />
+    </View>
   </View>
 }

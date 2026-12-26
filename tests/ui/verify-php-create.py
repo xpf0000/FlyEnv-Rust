@@ -169,7 +169,7 @@ if (in_array($argv[1] ?? '', ['self-update', 'create-project'], true)) {
               + choose("version", "laravel 12") + shot("app-selected")
               + 'expect(app.enabled("id:php-create-confirm")).toBe(false)\n' + press("php-create-close"))
         steps('await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n'
-              + press("nav-hosts") + label("No sites") + press("site-more")
+              + press("nav-hosts") + wait("site-table-empty") + press("site-more")
               + wait("site-create-project") + 'await app.hover("id:site-create-project")\nawait app.wait(720)\n'
               + shot("app-more") + press("site-create-project") + wait("site-new-project") + wait(search)
               + 'expect(app.value("id:php-create-search")).toBe("Laravel")\n'

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows, main, aside, drawer} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main, aside, drawer, states} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
   const edited = rows.find(row => row.name === "renamed.test")
   assert.equal(before.find(row => row.name === "first.test").id, edited.id)
   assert.equal(rows.length, 2)
@@ -13,6 +13,39 @@ module.exports = async ({ root, w, js, until, wait }) => {
   const capture = async name => {
     await wait(350)
     fs.writeFileSync(path.join(root, "original-apache-host-" + name + ".png"), (await w.webContents.capturePage()).toPNG())
+  }
+  if (states) {
+    const bounds = selector => js(`[...document.querySelectorAll('${selector}')].map(e=>{
+        const {x,y,width,height}=e.getBoundingClientRect()
+        return [e.innerText || e.value, x,y,width,height]
+      })`)
+    for (const [lang, theme] of [["en","light"], ["zh","dark"]]) {
+      const load = state => w.loadFile(path.join(root, "capture-build", "index.html"), {query:{lang, theme, ...state}})
+      w.setContentSize(1200, 800)
+      await load({empty:"1"})
+      await until("document.querySelector('.el-table__empty-text')")
+      await capture(lang+"-empty")
+      console.log("empty", lang, await bounds(".el-table__empty-text"))
+      await load({})
+      await until("document.querySelectorAll('.el-table__row').length === 2")
+      await js("(() => {const e=document.querySelector('.name-cell input');e.value='no-match';e.dispatchEvent(new Event('input',{bubbles:true}))})()")
+      await until("document.querySelector('.el-table__empty-text')")
+      await capture(lang+"-no-match")
+      await load({enabled:"1"})
+      await until("document.querySelectorAll('.top-tab .el-switch.is-checked').length===2")
+      await capture(lang+"-enabled")
+      console.log("enabled", lang, await bounds(".top-tab .el-switch"))
+      w.setContentSize(800,800)
+      await load({enabled:"1",narrow:"1"})
+      await until("document.querySelectorAll('.top-tab .el-switch.is-checked').length===2")
+      await capture(lang+"-enabled-narrow")
+      w.setContentSize(1200, 800)
+      await load({links:"1"})
+      await until("document.querySelectorAll('.host-link input').length===8")
+      await capture(lang+"-links")
+      console.log("links", lang, await bounds(".host-link-dialog,.host-link-dialog .el-dialog__title,.host-link input,.host-link button"))
+    }
+    return
   }
   if (aside) {
     for (const [lang, theme] of [["en","light"], ["zh","dark"]]) {

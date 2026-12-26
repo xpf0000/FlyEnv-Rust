@@ -88,3 +88,9 @@ Edit.vue:721–776、util/Host.ts:13–43、61–78、util/Element.ts:5–26。�
 1e385a07 独立后审找出两处旧分支。双方再对照原版 Mysql/Index.vue:20–23、MariaDB/Index.vue:13–16、ServiceManager/setup.ts:151–196、Mysql/Manage/index.vue:199–244、ServiceManager/phpMyAdmin.vue:74–101 和 Host/Task.ts:105–119、206–214。历史 16288507、2897056a。两个数据库共用 phpMyAdmin 入口。原版创建读取 hosts 和 IPv6 设置，写后缓存刷新失败仍保留创建结果。没有“不改 hosts”承诺。沿用 Rust b7338706、c6f1f2ca、6ff8c94b 的下载校验、私有 socket、实例代次、二次确认及已存在站点分支。只修站点相关文案与反馈。登记后仅做一次状态读取，网络异常在已有结果框说明。保留独立 Web 错误，取消、重开现有站点不新增写入。不得暗中提权、启停服务或重放登记。
 
 原版 HostFile 的备份导入与 Host/index.ts 的网络处理分离。本项目旧导入逻辑误把 refresh 的错误塞给 Web 应用错误。沿用已提交登记、单次令牌和复核，保留原始应用状态，由网络状态单独报告。Host/Link.vue 的链接复制和导入结果要在当前对话框中可见。新增反例核对冲突归属和弹窗内点击。随机站点由原版 AI/Chat/tool.vue:133 的任务单独调用，Rust 当前无该入口，本次不添加 AI 功能。
+
+## H01、H02 和 H08 视觉与弹层补充前审
+
+独立 reviewer 重新核对 c39c72df 的 Host 和 Tomcat/ListTable.vue、Main.vue、LanguageService、Element Plus table.mjs 的空行及中英文 locale、index.scss:879–907。空表与筛选零条是同一行，No Data / 暂无数据。保留读取态及本地单一错误。现有 8 个直接消费者验收脚本依赖旧文字，随控件调整，不放隐藏文字。Host/Index.vue:74–103、169 仅启用系统 hosts 后展示 IPv6，未显式禁用时默认开。提交时两个开关共同禁用并显示忙态。验证中英文、800 窗口和只读根。
+
+Host/Link.vue:1–20 与 index.scss:2604–2619，dark.scss:304。菜单和标题分别为“链接”和“站点链接”。600 宽，列表高不超过 50vh，间距 15。只读行末尾依次复制和打开。先 HTTP，再 HTTPS，每个名称按 Nginx、Apache 顺序，省略默认端口，末尾有斜杠。原版复制有专属反馈。保留当前受管入口和身份校验。m92 实图中提示顶部可见、可关闭，两个地址与系统剪贴板一致，但 NSH 将整个 Dialog 和消息标为受行滚动容器裁切。由页面持有弹层、按 ID 解析，核对实际显示与命中。

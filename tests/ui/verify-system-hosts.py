@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-system-hosts-") as temp:
              "alias":"alias.flyenv-preview.invalid\nsub.localhost"}]
     before = identity()
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
-        steps(nav + 'await app.waitFor("text:No sites")\n')
+        steps(nav + 'await app.waitFor("id:site-table-empty")\n')
         private.write_text(json.dumps(rows))
         steps(click("site-open-hosts")
               + 'await app.waitFor("id:hosts-content")\n'

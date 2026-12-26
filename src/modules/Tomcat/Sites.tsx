@@ -6,7 +6,7 @@ import type { Installation } from "../../bridge"
 import { Action, confirm, Field, font, IconButton, panel, Toggle } from "../../components/UI"
 import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
-import { SiteHeader, SiteCard, type SiteToolbarSlot } from "../../components/SiteTable"
+import { SiteHeader, SiteCard, SiteEmptyRow, type SiteToolbarSlot } from "../../components/SiteTable"
 import { SiteRow } from "./SiteRow"
 import type { Action as Operation, Catalog, Context, Operations, Site } from "./Wire"
 
@@ -17,7 +17,6 @@ registerMessages("tomcatSite", {
   addContext: ["Add Context", "添加 Context"], file: ["File", "文件"], directory: ["Directory", "目录"],
   cert: ["Certificate", "证书"], key: ["Private key", "私钥"], port: ["Port", "端口"],
   skipped: ["Site saved. Domain resolution settings are pending. Tomcat was not restarted.", "站点已保存，域名解析设置尚未同步，Tomcat 未重启。"],
-  empty: ["No sites", "暂无站点"],
 })
 const text = (key: string) => t("tomcatSite." + key)
 const blank = (): Site => ({
@@ -246,7 +245,7 @@ export function createTomcatSites(initialize: () => Promise<void>, refresh: () =
         value={query()} placeholder={text("search")} onChange={query.set} />
       <If when={!draft()}><Errors /></If>
       <Scroll ref={table} bounces={false} onLayout={({ bounds }) => { height = bounds.size.height }} class="min-h-0 flex-1">
-        <If when={!busy() && !error() && !items().length}><Text class={font + " p-4 text-center"}>{text("empty")}</Text></If>
+        <If when={!busy() && !error() && !items().length}><SiteEmptyRow /></If>
         <Each of={items()} key={row => row.site.id}>{row =>
           <SiteRow client={client} site={row().site} depth={row().depth} catalog={snapshot()!} busy={busy()}
             branch={row().branch} collapsed={folded().includes(row().site.id)}

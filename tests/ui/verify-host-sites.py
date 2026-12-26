@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
 
     with live_window("App.tsx", state, env=env, startup_timeout=900,
                      reject_log=("rebuilt App.tsx", "Rust code changed")) as steps:
-        steps(wait("sidebar") + 'await app.wait(850)\n' + navigation("hosts") + text("No sites"))
+        steps(wait("sidebar") + 'await app.wait(850)\n' + navigation("hosts") + wait("site-table-empty"))
         new_site(steps, "first.test", first, True)
         saved = records()[0]
         first_id = saved["id"]

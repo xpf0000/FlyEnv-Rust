@@ -7,9 +7,9 @@ import { fail } from "../../core/Notification"
 import { button, Glyph, Action, ChoiceField, Empty, font, IconButton, confirm, Tip } from "../../components/UI"
 import { t } from "../../lang"
 import { MessageLayer } from "../../components/UI/MessageLayer"
-import { SiteCells, siteRows, type SiteActions } from "./SiteRows"
+import { SiteCells, SiteLinks, siteRows, type SiteActions } from "./SiteRows"
 import { siteText as text } from "./lang"
-import { SiteHeader, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
+import { SiteHeader, SiteEmptyRow, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
 import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateStatus, SiteEngine, SiteProtocol } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
@@ -79,6 +79,13 @@ interface PageProps {
 export function Page(p: PageProps) {
   const search = signal("")
   const folded = signal(new Set<string>())
+  // A dialog belongs to the window, outside the scrolling rows' clipping
+  // bounds. Resolve its target by stable ID when the registry refreshes.
+  const linkId = signal("")
+  const linked = computed(() => {
+    const id = linkId()
+    return id ? p.snapshot?.items.find(site => site.id === id && !site.legacyReview) : undefined
+  })
   let table!: ScrollRef
   let height = 0
   const sort = signal<{ revision:string; id:string; top:boolean; index:number } | undefined>(undefined)
@@ -210,7 +217,7 @@ export function Page(p: PageProps) {
     <Scroll ref={table} bounces={false} onLayout={({bounds}) => {height = bounds.size.height}} class="min-h-0 flex-1">
       <If when={rows().length > 0} else={
         <If when={!p.readError}>
-          <Empty label={!p.snapshot ? t("loading") : text(search() ? "noMatch" : "empty")} />
+          <If when={!!p.snapshot} else={<Empty label={t("loading")} />}><SiteEmptyRow /></If>
         </If>
       }>
         <Each of={rows()} key={row => row.site.id}>{row => <View testID={"site-row-" + row().site.id}
@@ -218,39 +225,40 @@ export function Page(p: PageProps) {
           <SiteCells row={row()} runningPhp={p.runningPhp} config={p.config} log={p.log} cron={p.cron} sort={{preview, close:endSort}} actions={p.actions} primary={primary(row().site)} snapshot={p.snapshot!} busy={p.busy || !!p.loading}
             folded={folded().has(row().site.id)} toggle={() => toggle(row().site.id)}
             versions={p.versions} lookup={p.lookup} save={p.quick} deleting={p.deleting === row().site.id}
-            edit={() => p.edit(row().site)} park={() => p.park(row().site)} remove={() => p.remove(row().site)}>
-          <If when={!row().site.legacyReview}>
-            <View class="w-full flex-row flex-wrap items-center gap-2">
-              <Action id={"site-http-" + row().site.id} label={"HTTP " + row().site.httpPort} onPress={() => visit(row().site)} />
-              <If when={row().site.useSsl && row().site.httpsPort > 0}><Action id={"site-https-" + row().site.id}
-                label={"HTTPS " + row().site.httpsPort} onPress={() => visit(row().site, true)} /></If>
-              <If when={supportsApache && !!row().site.apachePort}><Action id={"site-apache-http-" + row().site.id}
-                label={"Apache HTTP " + row().site.apachePort} disabled={row().site.apachePort! < 1024} onPress={() => visit(row().site, false, row().site.apachePort)} /></If>
-              <If when={supportsApache && row().site.useSsl && !!row().site.apacheHttpsPort}><Action id={"site-apache-https-" + row().site.id}
-                label={"Apache HTTPS " + row().site.apacheHttpsPort} disabled={row().site.apacheHttpsPort! < 1024} onPress={() => visit(row().site, true, row().site.apacheHttpsPort)} /></If>
-              <If when={supportsCaddy && (row().site.caddyPort ?? 0) >= 1024}>
-                <Action id={"site-caddy-http-" + row().site.id} label={"Caddy HTTP " + row().site.caddyPort}
-                  disabled={!p.caddyRunning || !binding(row().site, "caddy", "http")} onPress={() => void visitBound(row().site, "caddy", "http")} />
-              </If>
-              <If when={supportsCaddy && frankenphpPort(row().site) >= 1024}>
-                <Action id={"site-frankenphp-http-" + row().site.id} label={"FrankenPHP HTTP " + frankenphpPort(row().site)}
-                  disabled={!p.frankenphpRunning || !binding(row().site, "frankenphp", "http")} onPress={() => void visitBound(row().site, "frankenphp", "http")} />
-              </If>
-              <If when={supportsCaddy && row().site.useSsl && (row().site.caddyHttpsPort ?? 0) >= 1024}>
-                <Action id={"site-caddy-https-" + row().site.id} label={"Caddy HTTPS " + row().site.caddyHttpsPort}
-                  disabled={!p.caddyRunning || !binding(row().site, "caddy", "https")} onPress={() => void visitBound(row().site, "caddy", "https")} />
-              </If>
-              <If when={supportsCaddy && row().site.useSsl && frankenphpHttpsPort(row().site) >= 1024}>
-                <Action id={"site-frankenphp-https-" + row().site.id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(row().site)}
-                  disabled={!p.frankenphpRunning || !binding(row().site, "frankenphp", "https")} onPress={() => void visitBound(row().site, "frankenphp", "https")} />
-              </If>
-            </View>
-          </If>
-          </SiteCells>
+            edit={() => p.edit(row().site)} park={() => p.park(row().site)} remove={() => p.remove(row().site)} links={() => linkId.set(row().site.id)} />
         </View>}</Each>
       </If>
     </Scroll>
     </SiteCard>
+    <If when={!!linked()}>
+      <SiteLinks site={linked()!} close={() => linkId.set("")}>
+        <View class="w-full flex-row flex-wrap items-center gap-2">
+          <Action id={"site-http-" + linked()!.id} label={"HTTP " + linked()!.httpPort} onPress={() => visit(linked()!)} />
+          <If when={linked()!.useSsl && linked()!.httpsPort > 0}><Action id={"site-https-" + linked()!.id}
+            label={"HTTPS " + linked()!.httpsPort} onPress={() => visit(linked()!, true)} /></If>
+          <If when={supportsApache && !!linked()!.apachePort}><Action id={"site-apache-http-" + linked()!.id}
+            label={"Apache HTTP " + linked()!.apachePort} disabled={linked()!.apachePort! < 1024} onPress={() => visit(linked()!, false, linked()!.apachePort)} /></If>
+          <If when={supportsApache && linked()!.useSsl && !!linked()!.apacheHttpsPort}><Action id={"site-apache-https-" + linked()!.id}
+            label={"Apache HTTPS " + linked()!.apacheHttpsPort} disabled={linked()!.apacheHttpsPort! < 1024} onPress={() => visit(linked()!, true, linked()!.apacheHttpsPort)} /></If>
+          <If when={supportsCaddy && (linked()!.caddyPort ?? 0) >= 1024}>
+            <Action id={"site-caddy-http-" + linked()!.id} label={"Caddy HTTP " + linked()!.caddyPort}
+              disabled={!p.caddyRunning || !binding(linked()!, "caddy", "http")} onPress={() => void visitBound(linked()!, "caddy", "http")} />
+          </If>
+          <If when={supportsCaddy && frankenphpPort(linked()!) >= 1024}>
+            <Action id={"site-frankenphp-http-" + linked()!.id} label={"FrankenPHP HTTP " + frankenphpPort(linked()!)}
+              disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "http")} onPress={() => void visitBound(linked()!, "frankenphp", "http")} />
+          </If>
+          <If when={supportsCaddy && linked()!.useSsl && (linked()!.caddyHttpsPort ?? 0) >= 1024}>
+            <Action id={"site-caddy-https-" + linked()!.id} label={"Caddy HTTPS " + linked()!.caddyHttpsPort}
+              disabled={!p.caddyRunning || !binding(linked()!, "caddy", "https")} onPress={() => void visitBound(linked()!, "caddy", "https")} />
+          </If>
+          <If when={supportsCaddy && linked()!.useSsl && frankenphpHttpsPort(linked()!) >= 1024}>
+            <Action id={"site-frankenphp-https-" + linked()!.id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(linked()!)}
+              disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "https")} onPress={() => void visitBound(linked()!, "frankenphp", "https")} />
+          </If>
+        </View>
+      </SiteLinks>
+    </If>
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change}

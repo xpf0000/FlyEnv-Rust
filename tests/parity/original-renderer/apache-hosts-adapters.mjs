@@ -1,13 +1,14 @@
 import { reactive } from "vue"
 import fixture from "./host-rows.json"
-export const rows = fixture.drawer || new URLSearchParams(location.search).has("edit") ? fixture.before : fixture.saved
+const query = new URLSearchParams(location.search)
+export const rows = query.has("empty") ? [] : fixture.drawer || query.has("edit") ? fixture.before : fixture.saved
 const lang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en"
 const dictionaries = import.meta.glob("./src/lang/{en,zh}/{base,host,common,cron}.json", { eager: true, import: "default" })
 export function I18nT(key) {
   const [group, ...segments] = key.split(".")
   return segments.reduce((dict, part) => dict?.[part], dictionaries["./src/lang/" + lang + "/" + group + ".json"]) ?? key
 }
-const store = reactive({ currentPage: "/hosts", hosts: rows, config: { setup: { common: { showItem: { apache: true, nginx: true } }, hosts: { write: !!fixture.writeHosts } } } })
+const store = reactive({ currentPage: "/hosts", hosts: rows, initHost: async () => rows, config: { setup: { common: { showItem: { apache: true, nginx: true } }, hosts: { write: query.has("enabled") || !!fixture.writeHosts } } } })
 export const AppStore = () => store
 export const BrewStore = () => ({ module: name => ({ installed: (fixture.engines ?? ["nginx", "apache"]).includes(name) ? [{run:true}] : name === "php" ? [{version:"8.7", num:87, run:false}] : [] }) })
 export const SetupStore = () => ({ isActive: false })
@@ -31,4 +32,4 @@ export const HostNginxRewriteSetup = {
 export const EditorConfigMake = async () => ({})
 export const EditorCreate = () => undefined
 export const EditorDestroy = () => {}
-export const dialog = {}, clipboard = {}
+export const dialog = {}, clipboard = { writeText: unavailable }

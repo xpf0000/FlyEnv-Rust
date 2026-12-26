@@ -83,7 +83,7 @@ def verify(app, nginx, caddy, fpm, replacement, base):
 
     with launch_packaged(program, base, home, path_dirs=paths) as child:
         drive(child, 'press', 'nav-hosts')
-        drive(child, 'wait-label', 'No sites')
+        drive(child, 'wait-label', 'No Data')
         for module in ('nginx', 'caddy'):
             tab(child, module, 'service')
             drive(child, 'press', 'select-' + rows[module])

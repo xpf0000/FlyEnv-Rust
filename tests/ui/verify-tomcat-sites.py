@@ -73,7 +73,7 @@ def main():
                  + 'await app.waitFor("id:tomcat-base-directory")\n'
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts"))
             if args.tree:
-                step('await app.waitFor("text:No sites")')
+                step('await app.waitFor("id:site-table-empty")')
                 rows = [dict(type="tomcat", name=name, id=i, mark="Comment-" + name,
                              root=str(folder), port=dict(tomcat=int(port), tomcat_ssl=443))
                         for i, name in enumerate(["base.test", "child.base.test", "peer.test"], 1)]
@@ -154,7 +154,7 @@ def main():
                 print("PASS missing manual pair, automatic, narrow drawer, discard, reopen, registry unchanged")
                 return
             if args.quick:
-                step('await app.waitFor("text:No sites")')
+                step('await app.waitFor("id:site-table-empty")')
                 registry.write_text(json.dumps([{"type": "php", "id": 3, "name": "other.test"}]))
             step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
                  + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
@@ -247,7 +247,7 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                  + shot("access") + click("tc-log-close") + 'app.onDialog(()=>"Cancel")\n'  + click("tc-menu-" + ident) + click("tc-delete-" + ident))
             assert json.loads(registry.read_text())[0]["mark"] == "edited"
             step('app.onDialog(()=>"Confirm")\n' + click("tc-menu-" + ident) + click("tc-delete-" + ident)
-                 + saved + 'await app.waitFor("text:No sites")\n' + shot("removed"))
+                 + saved + 'await app.waitFor("id:site-table-empty")\n' + shot("removed"))
             assert json.loads(registry.read_text()) == []
             print("Tomcat add, edit, JSP, cancel and delete verified")
 

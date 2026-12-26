@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
     env = prepare(home, base)
     private = home / "hosts/host.json"
     with live_window("App.tsx", home, env=env, startup_timeout=600) as steps:
-        steps(nav + 'await app.waitFor("text:No sites")\n'
+        steps(nav + 'await app.waitFor("id:site-table-empty")\n'
               + 'expect(app.count("id:site-open-hosts")).toBe(1)\n'
               + click("site-dns") + 'await app.waitFor("id:site-dns-enable")\n'
               + 'expect(app.count("id:site-dns-ipv6")).toBe(0)\n'
@@ -54,10 +54,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
               + shot("-qr")
               + 'await app.hover("id:site-add")\nawait app.wait(700)\n'
               )
+        alias_index = 2 if row["port"].get("apache") else 1
         steps(click("site-menu-" + str(row["id"]))
               + f'expect(app.count("id:site-reveal-{row["id"]}")).toBe(1)\n'
               + click("site-links-" + str(row["id"]))
-              + 'await app.waitFor("text:http://api.demo.invalid:18083/")\n'
+              + f'await app.waitFor("id:site-link-url-{alias_index}")\n'
+              + f'expect(app.value("id:site-link-url-{alias_index}")).toBe("http://api.demo.invalid:18083/")\n'
               + click("site-links-close")
               + click("site-dns")
               + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("api.demo.invalid")&&s.includes("test")))\n'

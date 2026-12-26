@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 
 from native_window import live_window
@@ -140,7 +141,78 @@ expect(app.value("id:site-name")).toBe("draft.test")
     print(f"PASS {locale} stale save, localized single modal message, manual/automatic dismissal, template retry")
 
 
-def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery=False, check_messages=False):
+def link_copy(step, store, initial, locale, shot):
+    # Original Link.vue groups names by HTTP then HTTPS, Nginx then Apache.
+    urls = [f"{protocol}://{name}:{port}/" for protocol, ports in
+            (("http", (64319, 64322)), ("https", (64321, 64323)))
+            for name in ("renamed.test", "alias.test") for port in ports]
+    title, copied = (("站点链接", "链接已复制到剪贴板") if locale == "zh-CN" else
+                     ("Site Links", "Link URL copied to clipboard!"))
+    step(press("site-menu-101") + press("site-links-101") + wait("site-link-copy-7")
+         + f'await app.waitFor("text:{title}")\n'
+         + 'const urls=Array.from({length:8},(_,i)=>app.value("id:site-link-url-"+i))\n'
+         + f'expect(JSON.stringify(urls)).toBe(JSON.stringify({json.dumps(urls)}))\n'
+         + shot("links") + 'console.log("links",app.layout("id:site-link-copy-0"),app.layout("id:site-link-list"))\n'
+         + 'expect(app.count("id:site-link-url-8")).toBe(0)\n'
+         + 'expect(app.layout("id:site-link-copy-1").y-app.layout("id:site-link-copy-0").y).toBe(47)\n')
+    for index in (0, 7):
+        if index:
+            step('await app.setViewport(800,600)\nawait app.wait(700)\n'
+                 + 'await app.scroll("id:site-link-list",200)\nawait app.wait(700)\n'
+                 + 'expect(app.layout("id:site-link-copy-7").clipped).toBe(false)\n')
+        step(press("site-link-copy-" + str(index)) + wait("notice-success")
+             + f'await app.waitFor("text:{copied}")\n'
+             + 'await app.wait(280)\nexpect(app.count("id:notice-success")).toBe(1)\n'
+             + 'expect(app.layout("id:notice-success").y).toBe(16)\n'
+             + 'expect(app.layout("id:notice-success").clipped).toBe(false)\n'
+             + (shot("link-copied") if index == 7 else "") + press("notice-close")
+             + 'await app.waitUntil(()=>!app.count("id:notice-success"))\n'
+             + 'expect(app.count("id:site-links-dialog")).toBe(1)\n')
+        assert subprocess.check_output(["/usr/bin/pbpaste"]) == urls[index].encode()
+    step(press("site-links-close") + wait("site-menu-101"))
+    assert store.read_bytes() == initial
+    print(f"PASS {locale} eight links, system clipboard, single dismissible modal notice, unchanged sites")
+
+
+def states(step, store, initial, locale, shot):
+    empty = "暂无数据" if locale == "zh-CN" else "No Data"
+    expect_empty = wait("site-table-empty") + f'await app.waitFor("text:{empty}")\n'
+    step(expect_empty + shot("empty") + 'console.log("empty",app.layout("id:site-table-empty"))\n'
+         + 'expect(app.layout("id:site-table-empty").height).toBe(60)\n'
+         + 'expect(app.count("id:site-enable-ipv6")).toBe(0)\n')
+    assert store.read_bytes() == b"[]"
+    store.write_bytes(initial)
+    step(press("site-refresh") + wait("site-menu-101") + 'await app.paste("id:site-search",{text:"no-match"})\n'
+         + expect_empty + shot("no-match") + press("site-search-clear") + wait("site-menu-102"))
+    # A simulated saved preference in the disposable, unenrolled profile.
+    # No enrollment or configure request is permitted in this visual case.
+    prefs = store.parents[1] / "site-network.json"
+    pref = json.dumps(dict(enabled=False, writeHosts=True, ipv6=True))
+    prefs.write_text(pref)
+    layout = """
+const ids = ["site-enable-hosts","site-enable-ipv6","site-dns",app.count("id:tc-refresh")?"tc-refresh":"site-refresh"]
+for(const key of ids) console.log(key,app.layout("id:"+key))
+for(const key of ids.slice(0,2)) expect(app.accessibility("id:"+key)?.checked).toBe("true")
+const controls=ids.map(key=>app.layout("id:"+key))
+for(const control of controls) {
+  expect(control.clipped || control.hidden).toBe(false)
+  expect(control.y+control.height/2).toBe(46)
+}
+for(let i=1;i<controls.length;i++) expect(controls[i-1].x+controls[i-1].width<=controls[i].x).toBe(true)
+expect(app.texts().includes("DNS")).toBe(true)
+"""
+    step(press("site-refresh") + wait("site-enable-ipv6") + shot("enabled") + layout)
+    for width in (961, 960):
+        step(f'await app.setViewport({width},800)\nawait app.wait(700)\n' + shot("enabled-"+str(width)) + layout)
+    step('await app.setViewport(800,800)\nawait app.wait(700)\n' + shot("enabled-narrow") + layout)
+    step('await app.hover("id:site-project")\n' + press("site-project-tomcat") + wait("tc-add")
+         + expect_empty + shot("tomcat-empty") + layout)
+    assert prefs.read_text() == pref and store.read_bytes() == initial
+    print(f"PASS {locale} empty tables, filtered state and checked hosts and IPv6 switches at 1200 and 800")
+
+
+def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery=False,
+        check_messages=False, copy_links=False, check_states=False):
     home = base / "app"
     env = prepare(home, base)
     project = base / "shared"
@@ -162,7 +234,11 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
     initial = store.read_bytes()
     if recovery:
         store.write_text("{")
+    if check_states:
+        store.write_text("[]")
     fixture = dict(main=not drawer_width, engines=[], before=before, saved=rows, aside=aside)
+    if check_states:
+        fixture["states"] = True
     if drawer_width:
         fixture["drawer"] = dict(width=drawer_width, lang=locale.split("-")[0], theme=theme)
     (output / "rows.json").write_text(json.dumps(fixture))
@@ -173,6 +249,10 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
     frozen = ("rebuilt App.tsx", "Rust code changed")
     with live_window("App.tsx", home, env=env, startup_timeout=900, reject_log=frozen) as step:
         step(nav)
+        if check_states:
+            return states(step, store, initial, locale, shot)
+        if copy_links:
+            return link_copy(step, store, initial, locale, shot)
         if check_messages:
             return messages(step, store, initial, locale, shot)
         if recovery:
@@ -251,6 +331,8 @@ if __name__ == "__main__":
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     parser.add_argument("--zh-dark", action="store_true")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--states", action="store_true", help="Check empty rows, filtering, hosts and IPv6 layout")
+    mode.add_argument("--copy-links", action="store_true", help="Copy two test URLs to the macOS clipboard and verify them")
     mode.add_argument("--messages", action="store_true", help="Check stale saves and bad templates")
     mode.add_argument("--recovery", action="store_true", help="Exercise malformed data and retry")
     mode.add_argument("--aside", action="store_true", help="Capture just the selected sidebar and initial list")
@@ -260,4 +342,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="flyenv-site-main-") as temp:
         run(Path(temp).resolve(), args.screenshots_dir.resolve(),
             *(("zh-CN", "dark") if args.zh_dark else ("en", "light")), aside=args.aside,
-            drawer_width=args.drawer_width, recovery=args.recovery, check_messages=args.messages)
+            drawer_width=args.drawer_width, recovery=args.recovery, check_messages=args.messages, copy_links=args.copy_links,
+            check_states=args.states)

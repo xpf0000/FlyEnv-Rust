@@ -4,7 +4,8 @@ import { Button, Dialog, HoverCard, Input } from "nsh/base"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
 import { SiteActionMenu, SiteSort, siteTextColor, type SiteMenuEntry } from "../../components/SiteTable"
 import { UrlQr } from "../../components/UI/UrlQr"
-import { Action, ChoiceField, font, IconButton } from "../../components/UI"
+import { MessageLayer } from "../../components/UI/MessageLayer"
+import { button, ChoiceField, font, Glyph } from "../../components/UI"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Installation } from "../../bridge"
@@ -59,7 +60,7 @@ export function SiteCells(p: {
   cron?(site: Site): void
   park?(): void
   remove?(): void
-  children?: JSX.Element
+  links(): void
   primary?: { active: boolean; prefix: string; suffix: string; enabled: boolean; visit(): void }
   row: Entry
   snapshot: SiteList
@@ -75,7 +76,6 @@ export function SiteCells(p: {
   const row = () => p.row.site
   const id = row().id
   const href = () => p.primary!.prefix + row().name + p.primary!.suffix
-  const links = signal(false)
   const sorting = signal<{ revision:string; top:boolean; index:number } | undefined>(undefined)
   const group = (pinned: boolean) => p.snapshot.items.filter(site => !site.legacyReview && !!site.isTop === pinned)
   const sortStart = () => {
@@ -109,7 +109,7 @@ export function SiteCells(p: {
     if (p.edit) items.push({id:"site-edit-"+id, icon:"edit", title:text("editAction"), run:p.edit})
     if (!row().legacyReview) {
       if (p.park) items.push({id:"site-park-"+id, icon:"subsite", title:text("park"), run:p.park})
-      items.push({id:"site-links-"+id, icon:"link", title:text("links"), run:() => links.set(true)})
+      items.push({id:"site-links-"+id, icon:"link", title:text("links"), run:p.links})
       for (const engine of ["nginx","caddy","apache","frankenphp"] as const) {
         if (!p.config?.installed(engine)) continue
         const label = serverLabels[engine]
@@ -233,7 +233,6 @@ export function SiteCells(p: {
         max={group(!!sorting()?.top).filter(item => item.id !== id).length}
         preview={sortPreview} close={sortEnd} />
     </If>
-    <If when={links()}><SiteLinks site={row()} close={() => links.set(false)}>{p.children}</SiteLinks></If>
   </>
 }
 
@@ -256,25 +255,39 @@ export function SiteLinks(p: { site: Site; close(): void; children?: JSX.Element
   }
   const copy = async (url: string) => {
     const result = await Clipboard.writeText(url)
-    notify(result === "failed" ? "clipboardError" : "copied", undefined, result === "failed")
+    notify(result === "failed" ? "clipboardError" : "sites.linkCopied", undefined, result === "failed")
   }
-  return <Dialog testID="site-links-dialog" accessibilityLabel={text("links")} backdropClass="bg-overlay"
-        onOpenChange={change => { if (!change.open) p.close() }}
-        class="m-auto rounded-lg border border-border bg-card p-4 shadow-lg"
-        style={{ width: Math.min(600, windowSize().width - 36) }}>
-        <View class="gap-3">
-          <View class="flex-row items-center gap-3">
-            <Text class="flex-1 text-base font-semibold text-foreground">{text("links")}</Text>
-            <IconButton id="site-links-close" name="close" label={t("close")} onPress={p.close} />
-          </View>
-          {p.children}
-          <Scroll style={{ maxHeight: Math.max(140, windowSize().height - 200) }}>
-            <Each of={urls()}>{(url, index) => <View class="flex-row gap-2 items-center py-1">
-              <Text class={font + " flex-1 select-text"}>{url()}</Text>
-              <Action id={"site-link-copy-" + index()} label={text("copy")} onPress={() => void copy(url()).catch(fail)} />
-              <Action id={"site-link-open-" + index()} label={text("open")} onPress={() => void openUrl(url()).catch(fail)} />
-            </View>}</Each>
-          </Scroll>
+  const action = "h-8 px-4 items-center justify-center hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+  return <Dialog testID="site-links-dialog" accessibilityLabel={text("linkTitle")} backdropClass="bg-black/50"
+    onOpenChange={change => { if (!change.open) p.close() }}
+    class="mx-auto rounded bg-form-surface p-4 shadow-lg"
+    style={{width:Math.min(600,windowSize().width-36), marginTop:windowSize().height*.15}}>
+    <View class="gap-4">
+      <View class="flex-row h-6 items-center">
+        <Text class="flex-1 text-lg text-foreground">{text("linkTitle")}</Text>
+        <Button testID="site-links-close" accessibilityLabel={t("close")} onPress={p.close}
+          class={button + " absolute -top-4 -right-4 size-12"}>
+          <Glyph name="close" size={14} />
+        </Button>
+      </View>
+      <Scroll testID="site-link-list" bounces={false} style={{maxHeight:windowSize().height*.5}}>
+        <View class="gap-[15px]">
+          <Each of={urls()}>{(url, index) => <View class="h-8 flex-row items-center rounded border border-form-border bg-site-control">
+            <Input testID={"site-link-url-" + index()} value={url()} readonly
+              class="flex-1 min-w-0 h-[30px] px-[10px] text-sm text-foreground" />
+            <View class="flex-row items-center h-[30px] border-l border-form-border bg-muted">
+              <Button testID={"site-link-copy-" + index()} class={action} onPress={() => void copy(url()).catch(fail)}>
+                <Text class="text-sm text-muted-foreground">{text("copy")}</Text>
+              </Button>
+              <Button testID={"site-link-open-" + index()} class={action} onPress={() => void openUrl(url()).catch(fail)}>
+                <Text class="text-sm text-muted-foreground">{text("open")}</Text>
+              </Button>
+            </View>
+          </View>}</Each>
         </View>
-      </Dialog>
+      </Scroll>
+      {p.children}
+      <MessageLayer modal />
+    </View>
+  </Dialog>
 }

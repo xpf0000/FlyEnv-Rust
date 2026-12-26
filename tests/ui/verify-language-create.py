@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-lang-app-") as tmp:
                   + press(prefix + "cancel"))
             print(module, "real installed list, default and latest passed", flush=True)
         # The last language can leave Site outside the virtualized sidebar.
-        steps(nav + label("No sites"))
+        steps(nav + wait("site-table-empty"))
         steps(more + wait("php-create-search"))
         for module, _, framework, _ in cases:
             prefix = module + "-create-"

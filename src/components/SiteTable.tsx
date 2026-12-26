@@ -7,7 +7,15 @@ import { button, Tip, Toggle } from "./UI"
 import subsiteIcon from "../../assets/icons/host-create-subsite.svg"
 import linkIcon from "../../assets/icons/tomcat-link.svg"
 import { icon } from "./UI/icons"
-import { t } from "../lang"
+import { registerMessages, t } from "../lang"
+
+registerMessages("siteTable", { empty: ["No Data", "暂无数据"] })
+
+export function SiteEmptyRow() {
+  return <View testID="site-table-empty" class="h-[60px] items-center justify-center">
+    <Text class="text-sm text-disabled">{t("siteTable.empty")}</Text>
+  </View>
+}
 
 export interface SiteToolbarSlot {
   (controls: {
@@ -23,8 +31,8 @@ export function SiteSpinner(p: {size?: number}) {
   return <Image src={icon("icon_refresh")} style={{width:p.size ?? 18, height:p.size ?? 18}} class={"tint-foreground" + (reduceMotion() ? "" : " animate-spin")} />
 }
 
-export function SiteRefresh(p: {id:string; loading:boolean; disabled:boolean; refresh():void}) {
-  return <Button testID={p.id} class={button+" size-8"} accessibilityLabel={t("refresh")}
+export function SiteRefresh(p: {id:string; loading:boolean; disabled:boolean; compact?:boolean; refresh():void}) {
+  return <Button testID={p.id} class={button+(p.compact ? " h-8 w-7" : " size-8")} accessibilityLabel={t("refresh")}
     tooltip={<Tip text={t("refresh")} />} disabled={p.disabled || p.loading} busy={p.loading} onPress={p.refresh}>
     <If when={p.loading} else={<Image src={icon("icon_refresh")} class="size-[18px] tint-foreground" />}>
       <SiteSpinner />
