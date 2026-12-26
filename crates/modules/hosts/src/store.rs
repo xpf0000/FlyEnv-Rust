@@ -285,7 +285,10 @@ impl SiteDraft {
             && !value.is_empty()
             && crate::nginx::preset(value).is_none()
         {
-            return Err(Error::new("rewrite", "Select a PHP project rewrite preset"));
+            return Err(Error::new(
+                "rewrite",
+                "Select a built-in Nginx rewrite preset",
+            ));
         }
         self.name = self.name.trim().to_ascii_lowercase();
         self.alias = self.alias.trim().to_ascii_lowercase();
@@ -379,6 +382,8 @@ impl SiteDraft {
             row["autoSSL"] = json!(auto);
         }
         if let Some(rewrite) = self.nginx_rewrite {
+            #[cfg(target_os = "macos")]
+            crate::nginx::mark_site_rule(&mut row["nginx"], &rewrite);
             row["nginx"]["rewrite"] = json!(rewrite);
         }
         row["port"]["nginx"] = json!(self.http_port);
@@ -497,10 +502,7 @@ impl Site {
                 root: path(row, "root"),
                 http_port: port(row, "nginx", 80),
                 // Custom legacy snippets remain private in the source document.
-                nginx_rewrite: row["nginx"]["rewrite"]
-                    .as_str()
-                    .and_then(crate::nginx::preset)
-                    .map(str::to_owned),
+                nginx_rewrite: crate::nginx::stored(&row["nginx"]).map(str::to_owned),
                 https_port: port(row, "nginx_ssl", 443),
                 apache_port: optional_port(row, "apache"),
                 apache_https_port: optional_port(row, "apache_ssl"),
@@ -826,7 +828,7 @@ impl Sites {
                     if (!nginx.is_null() && !nginx.is_object())
                         || (!rewrite.is_null()
                             && !rewrite.as_str().is_some_and(|value| {
-                                value.is_empty() || crate::nginx::preset(value).is_some()
+                                value.is_empty() || crate::nginx::stored(nginx).is_some()
                             }))
                     {
                         return Err(Error::new(

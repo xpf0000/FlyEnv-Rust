@@ -1449,7 +1449,7 @@ fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
             .to_owned()
     };
     let id = save(site.name, None, Some("Laravel"));
-    save(sibling.name, None, None);
+    let sibling_id = save(sibling.name, None, None);
     fs::create_dir_all(project.join("vendor/laravel")).unwrap();
     let detected = Origin {
         name: "detected.test",
@@ -1500,5 +1500,52 @@ fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
     assert!(cleared["applyError"].is_null(), "{cleared}");
     assert_eq!(detected.http_status("/posts/24?q=auto"), "404");
     check();
+    // Host/Edit templates with prefix or regex locations must never take
+    // precedence over the managed PHP handler or private file protection.
+    let rules: Value =
+        serde_json::from_str(include_str!("../../../contracts/site-rewrites.json")).unwrap();
+    for dir in ["livewire", "filament"] {
+        let folder = project.join(dir);
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("server.php"), "<?php echo PHP_SAPI;").unwrap();
+        fs::write(folder.join("private.phtml"), "private").unwrap();
+        fs::write(folder.join(".env"), "private").unwrap();
+        fs::write(folder.join("public.txt"), "site asset").unwrap();
+    }
+    for key in ["laravel-livewire", "laravel-filamentphp"] {
+        for (name, id, php) in [
+            (site.name, &id, json!(fpm)),
+            (sibling.name, &sibling_id, Value::Null),
+        ] {
+            let old = call(&app, "hosts.ext.sites", json!({}));
+            let applied = call(
+                &app,
+                "hosts.ext.saveSite",
+                json!({
+                    "revision":old["revision"],"id":id,"site":{
+                        "name":name,"root":project,"alias":"","httpPort":http,"httpsPort":0,
+                        "cert":"","key":"","useSsl":false,"phpBin":php,"nginxRewrite":rules[key]
+                    }
+                }),
+            );
+            assert!(applied["applyError"].is_null(), "{applied}");
+        }
+        for dir in ["livewire", "filament"] {
+            let script = format!("/{dir}/server.php");
+            assert_eq!(site.request(&script), "fpm-fcgi");
+            assert_eq!(sibling.http_status(&script), "404");
+            for host in [&site, &sibling] {
+                assert_eq!(host.http_status(&format!("/{dir}/private.phtml")), "404");
+                assert_eq!(host.http_status(&format!("/{dir}/.env")), "404");
+                assert_eq!(host.request(&format!("/{dir}/public.txt")), "site asset");
+            }
+            assert_eq!(
+                site.request(&format!("/{dir}/article?q=test")),
+                format!("fpm-fcgi:/{dir}/article?q=test:test")
+            );
+        }
+        assert_eq!(detected.http_status("/posts/24?q=auto"), "404");
+        println!("Verified {key} static, PHP, hidden file and sibling boundaries on {http}");
+    }
     call(&app, "application.shutdown", json!({}));
 }

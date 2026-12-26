@@ -300,3 +300,87 @@ fn parked_document_root_does_not_follow_a_link_or_expose_the_framework_source() 
     assert_eq!(sites.list().unwrap().revision, before.revision);
     assert!(!dir.join("certificates").exists());
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn original_site_catalog_requires_a_compiled_match_and_does_not_adopt_legacy_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let sites = Sites::open(&root).unwrap();
+    let entries = SITE_RULES.as_ref().unwrap();
+    assert_eq!(entries.len(), 36);
+    assert_eq!(entries["default"], " ");
+    let mut list = sites.list().unwrap();
+    let mut body = draft(&root).unwrap();
+    for text in entries.values() {
+        body.nginx_rewrite = Some(text.clone());
+        list = sites
+            .save(
+                &list.revision,
+                list.items.first().map(|row| row.id.as_str()),
+                body.clone(),
+            )
+            .unwrap();
+        let saved = sites.list().unwrap();
+        assert_eq!(saved.items[0].draft.nginx_rewrite.as_ref(), Some(text));
+        let config = render(&saved);
+        assert!(config.contains("phtml|phar"));
+        assert!(!config.contains("location ^~ /livewire"));
+        if text == " " {
+            assert!(config.contains(DEFAULT));
+        }
+        assert!(preset(&format!("{text}\nreturn 302 /elsewhere;")).is_none());
+    }
+    let document = root.join("hosts/host.json");
+    for nginx in [
+        json!({"rewrite":entries["laravel-livewire"]}),
+        json!({"rewrite":entries["laravel-livewire"],"flyenvRewritePreset":"nette"}),
+        json!({"rewrite":"include something.conf;","flyenvRewritePreset":"laravel-livewire"}),
+    ] {
+        let old_bytes = json!([{"id":42,"name":"old.test","root":root,"nginx":nginx}]).to_string();
+        fs::write(&document, &old_bytes).unwrap();
+        let old = sites.list().unwrap();
+        assert!(old.items[0].draft.nginx_rewrite.is_none());
+        assert!(render(&old).contains(DEFAULT));
+        assert!(sites.save(&old.revision, Some("42"), body.clone()).is_err());
+        assert_eq!(fs::read_to_string(&document).unwrap(), old_bytes);
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires FLYENV_TEST_NGINX"]
+fn all_original_site_templates_pass_nginx_syntax_on_loopback() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let bin = std::env::var_os("FLYENV_TEST_NGINX").unwrap();
+    let mut config =
+        "error_log stderr; pid nginx.pid; events {} http { access_log off;\n".to_owned();
+    fs::create_dir(root.join("logs")).unwrap();
+    for (key, rule) in SITE_RULES.as_ref().unwrap() {
+        let mut draft = draft(&root).unwrap();
+        draft.name = format!("{key}.test").to_ascii_lowercase();
+        draft.nginx_rewrite = Some(rule.clone());
+        let site = Site {
+            id: key.to_owned(),
+            parked_without_pair: false,
+            is_top: false,
+            legacy_review: false,
+            draft,
+        };
+        config.push_str(
+            &site_config(&site, None, None, crate::VhostEngine::Nginx.default_text()).unwrap(),
+        );
+    }
+    config.push_str("}\n");
+    fs::write(root.join("sites.conf"), config).unwrap();
+    let output = std::process::Command::new(bin)
+        .arg("-p")
+        .arg(&root)
+        .args(["-e", "stderr", "-c", "sites.conf", "-t"])
+        .output()
+        .unwrap();
+    let trace = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{trace}");
+    println!("{trace}");
+}

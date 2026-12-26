@@ -264,7 +264,7 @@ fn candidate(row: &mut Value) -> std::result::Result<Site, Status> {
     row["name"] = json!(draft.name);
     row["alias"] = json!(draft.alias);
     if row["nginx"]["rewrite"].as_str().is_some_and(|rewrite| {
-        !rewrite.trim().is_empty() && crate::nginx::preset(rewrite).is_none()
+        !rewrite.trim().is_empty() && crate::nginx::stored(&row["nginx"]).is_none()
     }) {
         // Keep custom source text in the registry, but don't expose it as a live
         // site when the typed provider can only render compiled-in presets.
