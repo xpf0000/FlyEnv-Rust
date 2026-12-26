@@ -16,21 +16,25 @@ fn watch(id: &str, list: &SiteList) -> Watch {
     }
 }
 
-fn isolated() -> (tempfile::TempDir, Sites, SiteList) {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path().canonicalize().unwrap();
-    let sites = Sites::open(&root).unwrap();
-    let mut list = sites.list().unwrap();
+fn isolated() -> Result<(tempfile::TempDir, Sites, SiteList)> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().canonicalize()?;
+    let sites = Sites::open(&root)?;
+    let mut list = sites.list()?;
     for port in [19086, 19087] {
-        let draft=serde_json::from_value(json!({"name":"two.test","root":root,"alias":"","httpPort":port,"httpsPort":0,"useSsl":false,"cert":"","key":"","phpBin":null})).unwrap();
-        list = sites.save(&list.revision, None, draft).unwrap();
+        let draft = serde_json::from_value(json!({
+            "name": "two.test", "root": root, "alias": "", "httpPort": port,
+            "httpsPort": 0, "useSsl": false, "cert": "", "key": "", "phpBin": null
+        }))
+        .map_err(|e| Error::new("fixture", e))?;
+        list = sites.save(&list.revision, None, draft)?;
     }
-    (dir, sites, list)
+    Ok((dir, sites, list))
 }
 
 #[test]
 fn recursive_templates_are_read_only_on_selection_and_never_redirected() {
-    let (_temp, sites, _) = isolated();
+    let (_temp, sites, _) = isolated().unwrap();
     let get = || {
         sites
             .rewrite_files(Watch {
@@ -83,7 +87,7 @@ fn recursive_templates_are_read_only_on_selection_and_never_redirected() {
 
 #[test]
 fn only_explicit_open_creates_a_managed_file_and_rename_keeps_its_id() {
-    let (_temp, sites, list) = isolated();
+    let (_temp, sites, list) = isolated().unwrap();
     let site = &list.items[0];
     let sibling = &list.items[1];
     let key = &site.id;
@@ -146,7 +150,7 @@ fn only_explicit_open_creates_a_managed_file_and_rename_keeps_its_id() {
 
 #[test]
 fn a_redirected_rewrite_cannot_replace_an_unrelated_file() {
-    let (_temp, sites, list) = isolated();
+    let (_temp, sites, list) = isolated().unwrap();
     let key = &list.items[0].id;
     let managed = sites.open_rewrite(&query(key, &list)).unwrap();
     let other = sites
@@ -172,7 +176,7 @@ fn a_redirected_rewrite_cannot_replace_an_unrelated_file() {
 
 #[test]
 fn even_another_valid_rule_is_not_discarded_on_remove() {
-    let (_temp, sites, list) = isolated();
+    let (_temp, sites, list) = isolated().unwrap();
     let key = &list.items[0].id;
     let path = sites.open_rewrite(&query(key, &list)).unwrap();
     let external = "location / {\n    try_files $uri $uri/ /index.php?$args;\n}";
@@ -184,7 +188,7 @@ fn even_another_valid_rule_is_not_discarded_on_remove() {
 
 #[test]
 fn saved_selection_supersedes_the_seen_file_but_not_a_later_edit() {
-    let (_temp, sites, list) = isolated();
+    let (_temp, sites, list) = isolated().unwrap();
     let site = &list.items[0];
     let key = &site.id;
     let legacy = sites.application_root().join("vhost/rewrite");
@@ -241,7 +245,7 @@ fn saved_selection_supersedes_the_seen_file_but_not_a_later_edit() {
 
 #[test]
 fn registered_id_and_old_hostname_collisions_isolate_both_directions() {
-    let (_temp, sites, _) = isolated();
+    let (_temp, sites, _) = isolated().unwrap();
     let legacy = sites.application_root().join("vhost/rewrite");
     fs::create_dir_all(&legacy).unwrap();
     let path = sites.directory.path.join("host.json");
@@ -277,7 +281,7 @@ fn registered_id_and_old_hostname_collisions_isolate_both_directions() {
 
 #[test]
 fn idle_polls_skip_registry_catalog_and_payloads_then_revalidate_changes() {
-    let (_temp, sites, list) = isolated();
+    let (_temp, sites, list) = isolated().unwrap();
     let key = &list.items[0].id;
     let folder = template_root(&sites).unwrap();
     let nested = folder.join("nested");
@@ -318,7 +322,7 @@ fn idle_polls_skip_registry_catalog_and_payloads_then_revalidate_changes() {
 
 #[test]
 fn noneditable_and_expired_registrations_do_not_reparse_the_registry() {
-    let (_temp, sites, list) = isolated();
+    let (_temp, sites, list) = isolated().unwrap();
     let key = &list.items[0].id;
     let doc = sites.read_for_preview().unwrap();
     let initial = fs::read(&doc.path).unwrap();
@@ -355,7 +359,7 @@ fn noneditable_and_expired_registrations_do_not_reparse_the_registry() {
 
 #[test]
 fn conflicting_id_does_not_replace_or_remove_managed_files() {
-    let (_temp, sites, _) = isolated();
+    let (_temp, sites, _) = isolated().unwrap();
     let mut doc = sites.read_for_preview().unwrap();
     doc.rows[0]["id"] = json!("second");
     doc.rows[1]["id"] = json!("SECOND");

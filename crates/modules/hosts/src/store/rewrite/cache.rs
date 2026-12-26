@@ -9,7 +9,7 @@ pub(in crate::store) struct Cache {
     pub(super) preview_reads: usize,
     #[cfg(test)]
     pub(super) scans: usize,
-    pub(super) catalog: Option<Catalog>,
+    catalog: Option<Catalog>,
     pub(super) preview: Option<Preview>,
 }
 
@@ -44,7 +44,7 @@ impl Preview {
     }
 }
 
-pub(super) struct Catalog {
+struct Catalog {
     directories: Vec<(PathBuf, String)>,
     items: Vec<Template>,
     version: String,
@@ -129,19 +129,19 @@ impl Cache {
         root: &Path,
         known: Option<&str>,
     ) -> Result<(String, Option<Vec<Template>>)> {
-        if !self
-            .catalog
-            .as_mut()
-            .is_some_and(|cache| cache.unchanged(root))
+        let reply = |catalog: &Catalog| {
+            let items = (known != Some(&catalog.version)).then(|| catalog.items.clone());
+            (catalog.version.clone(), items)
+        };
+        if let Some(catalog) = self.catalog.as_mut()
+            && catalog.unchanged(root)
         {
-            #[cfg(test)]
-            {
-                self.scans += 1;
-            }
-            self.catalog = Some(Catalog::scan(root)?);
+            return Ok(reply(catalog));
         }
-        let catalog = self.catalog.as_ref().expect("catalog initialized");
-        let items = (known != Some(&catalog.version)).then(|| catalog.items.clone());
-        Ok((catalog.version.clone(), items))
+        #[cfg(test)]
+        {
+            self.scans += 1;
+        }
+        Ok(reply(self.catalog.insert(Catalog::scan(root)?)))
     }
 }
