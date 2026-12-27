@@ -2,6 +2,16 @@
 
 ## NOW · VERIFIED
 
+[自动 SSL、系统信任和 DNS 面板验收](../evidence/macos/hosts-ssl-dns/README.md)从 `04ccca78` 继续，原版 `c39c72df`，代码及驱动 `c3ed971c`。macOS arm64 正式窗口保存自动 SSL 时，经同名 Helper 处理固定公开根，系统要求时才显示授权。缺少签发者标识的旧 Web 叶在保存时换发。问号悬停显示原版说明，点击可检查系统信任。DNS 抽屉分组展示监听、开关和规则。[英文对照](../evidence/macos/hosts-ssl-dns/native-help-en.png) · [中文对照](../evidence/macos/hosts-ssl-dns/native-help-zh.png) · [DNS 实机](../evidence/macos/hosts-ssl-dns/actual-trust-dns.png)
+
+按授权保留同名 v51 和默认目录的根 `2360C698…E5AE7CCC`。系统信任该根签发的证书。另两张同名根、系统 hosts、原有分域设置均保留。三站均通过 macOS TLS 校验，Chrome 新配置访问截图中的站点成功。第三站无首页返回 403，临时文件返回 200 后已清理。该站重存时按原逻辑补记 PHP 8.7.0。再次保存不再申请授权，已启动的 Nginx 自动重启。
+
+另外在隔离窗口放入一张未受信的同名临时根，确认诊断为同名异证。点击“显示文件”，Finder 的辅助功能没有稳定提供目录 URL，改查本次临时目录唯一的见证文件与选中项。确认选中的是 `FlyEnv-Root-CA.crt`，与干扰文件区分。已关闭测试窗口并清理临时目录。对比操作前后，站点登记和公开证书内容未变。没有导入临时根。首次自动化在浮层显示过程中立即跨区移动，未定位到按钮。分别在英文浅色和中文深色窗口等待浮层显示后移入“显示文件”和“复制命令”，两个按钮均可操作。未生成根证书时均显示本地化错误，未改变登记。
+
+[独立前审](../reviews/module.hosts-ssl-dns-pre.md) · [独立后审](../reviews/module.hosts-ssl-dns-post.md) · [站点契约与证据](../acceptance/module.hosts.json)。CLOSED 6，DELTA 3，NEW 1。10 项行为，20 条双向与 21 条专项共 41 条断言。L1 复核当前目标，L2 覆盖 Helper、协议、平台、真实 Web 服务、MCP 与 MkCert。全仓默认迁移检查仍受原有 Apache 后审摘要失效影响，扩展检查全 wire 测试时另有原有 AI CLI Clippy 报错。Windows、Linux 与 L3 发行构建不在本次验收范围。本站关闭后停止。
+
+## 前次站点变更重启与停服提示验收
+
 [增删改后的重启与提示验收](../evidence/macos/hosts-restart/README.md)从 `ee88b365` 继续，代码与驱动 `322b634c`。正常保存或删除后直接显示站点列表。运行中的 Nginx、Apache、Caddy、FrankenPHP 和 Tomcat 自动重启，保留首站启动例外与真实失败重试。手工 vhost 成功时保留普通保存反馈。macOS arm64 验证了真实请求、PID、运行代际、撤销失败登记和手动更换实例。FrankenPHP 1.12.2 仍有[间歇退出 139](frankenphp-service.md)，已记录实测次数和恢复结果。Windows 和 Linux 未复测。
 
 [前审](../reviews/module.hosts-restart-pre.md) · [后审](../reviews/module.hosts-restart-post.md)。CLOSED 5，DELTA 4，NEW 0。9 项均复核共享文件，4 项引擎行为更新双向证据，更新首次建站和运行实例联动两项专项。站点目标共 39 条断言。全仓检查仍在原有 Apache 目标的独立后审记录处停止。

@@ -1,0 +1,14 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.macos-ca-trust-query",
+  "scope": "macOS 系统钥匙串 CA 查询",
+  "approvedBy": "user",
+  "source": "2026-12-27 用户对站点自动 SSL、Chrome 隐私错误和分域 DNS 三张截图的说明。",
+  "decision": "MODIFY",
+  "statement": "自动SSL不生效, 说明样式需要和原版对齐. DNS界面需要优化下, 现在基本没样式.",
+  "appliesTo": "从自动 SSL 问号的扩展操作复制公开路径、只读检查系统信任。普通浮层提供原版复制命令和定位公开根文件。",
+  "preservedRequirement": {
+    "path": "AGENTS.md",
+    "quote": "保留既有安全与数据保护"
+  }
+}

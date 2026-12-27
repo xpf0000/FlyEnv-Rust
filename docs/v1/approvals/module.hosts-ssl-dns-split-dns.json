@@ -1,0 +1,11 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.split-dns",
+  "scope": "macOS 站点主域和别名分域解析",
+  "approvedBy": "user",
+  "source": "2026-12-27 用户对站点自动 SSL、Chrome 隐私错误和分域 DNS 三张截图的说明。",
+  "decision": "MODIFY",
+  "statement": "自动SSL不生效, 说明样式需要和原版对齐. DNS界面需要优化下, 现在基本没样式.",
+  "appliesTo": "分域 DNS 面板按监听、同步开关、解析规则分组展示。因同根 Helper 升级而中断的已启用监听在等待信任授权前恢复。",
+  "priorApproval": "docs/v1/approvals/module.hosts-dns.json"
+}

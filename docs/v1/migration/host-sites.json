@@ -90,7 +90,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/host-sites.md",
@@ -100,7 +100,8 @@
       "docs/v1/evidence/macos/hosts-vhost/README.md",
       "docs/v1/evidence/macos/hosts-vhost/checks.md",
       "docs/v1/evidence/macos/hosts-nginx-include/README.md",
-      "docs/v1/evidence/macos/hosts-restart/README.md"
+      "docs/v1/evidence/macos/hosts-restart/README.md",
+      "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
     ],
     "platformRuns": {
       "macos": {
@@ -115,7 +116,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },
@@ -257,7 +258,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/apache-host-sites.md",
@@ -281,7 +282,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },
@@ -371,7 +372,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/system-hosts-preview.md",
@@ -391,7 +392,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },

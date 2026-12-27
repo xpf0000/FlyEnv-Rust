@@ -5,7 +5,8 @@
     "source": [
       "src/fork/module/Host/Host.ts",
       "src/fork/module/Host/SSL.ts",
-      "src/render/components/Host/Edit.vue"
+      "src/render/components/Host/Edit.vue",
+      "src/render/components/Host/SSLTips/index.vue"
     ],
     "implementation": [
       "crates/modules/hosts/src/certificates.rs",
@@ -14,7 +15,18 @@
       "crates/modules/hosts/src/store.rs",
       "crates/modules/hosts/src/nginx.rs",
       "crates/modules/hosts/src/apache.rs",
-      "crates/modules/hosts/src/store/legacy.rs"
+      "crates/modules/hosts/src/store/legacy.rs",
+      "src/modules/Hosts/SiteSslTips.tsx",
+      "src/modules/Hosts/SiteCertificates.ts",
+      "src/modules/Hosts/SiteForm.tsx",
+      "src/modules/Hosts/lang.ts",
+      "src/modules/Hosts/Wire.ts",
+      "src/modules/Hosts/contract.json",
+      "src/theme/tokens.json",
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/certificates/macos.rs",
+      "crates/modules/hosts/src/certificates/registered.rs",
+      "crates/modules/hosts/src/store/tomcat.rs"
     ],
     "acceptance": "docs/v1/modules/site-certificates.md",
     "depends": [
@@ -31,20 +43,21 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/site-auto-ssl.md",
       "docs/v1/evidence/macos/hosts-main/behaviors.md",
       "docs/v1/evidence/macos/hosts-main/README.md",
       "docs/v1/evidence/macos/hosts-main/checks.md",
-      "docs/v1/evidence/macos/hosts-nginx-include/README.md"
+      "docs/v1/evidence/macos/hosts-nginx-include/README.md",
+      "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
+        "command": "python3 -B tests/ui/verify-site-ssl-help.py --screenshots-dir \"$D/final-ui\"",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md"
+        "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
       }
     },
     "reviewDecisions": {
@@ -53,7 +66,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },
@@ -72,28 +85,33 @@
         "stage": "post",
         "resolution": "A8 复核共享的 Nginx 渲染与自动证书实际消费。用 443 请求更名后别名，另验缺证、缺钥和默认配置恢复重启，根证书与手工证书边界未变。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "S1、S9 补齐原版证书扩展并限制在 macOS Web。普通保存的回归检查根和第二次保存的叶不变，Tomcat 等共享路径不因此换代。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "串行签发受管站点证书，域名集合改变和任一文件缺失都重签。保持手工文件、证书路径、许可证及导入保护。",
+      "actual": "串行签发受管站点证书，域名集合改变和任一文件缺失都重签。保持手工文件、证书路径、许可证及导入保护。macOS Web 自动叶补齐签发者标识，旧叶仅在普通保存时按需换代。自动 SSL 说明按原版改为问号浮层。",
       "open": [],
       "proof": {
         "hosts.automatic-site-certificate.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
-          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
-          "quote": "别名改为 new.private.test 后网站证书更新、根证书字节不变。分别移走网站证书和私钥，两次均可重签，原 ID 保持不变，HTTPS 返回 certificate fixture。"
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S2–S3 三个登记站点换发带 AKI 的受管叶，严格证书链与主机名均验证通过，443 返回的公钥证书逐字节匹配登记。英文和中文均从问号打开原版两项操作。"
         },
         "hosts.automatic-site-certificate.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
-          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
-          "quote": "恢复 Nginx 默认配置并重启后原证书仍可用于 HTTPS 请求。正式窗口在 443 使用自动证书，修改主名及添加别名后通过主机名和信任链验证，删除该站释放 443，未删除旧站或手工资料。"
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S2–S4 再保存后登记摘要与叶保持不变。缺钥、错误 SAN、替换证书和外部父站不能据此写入信任。隔离窗口真实签发并删除两站，默认根、手工文件和旧版根均保留。"
         }
       },
-      "origin": "PROJECT_REQUIRED",
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "AGENTS.md",
-        "quote": "保留既有安全与数据保护"
+        "path": "docs/v1/approvals/module.hosts-ssl-dns-automatic-site-certificate.json",
+        "quote": "自动SSL不生效, 说明样式需要和原版对齐. DNS界面需要优化下, 现在基本没样式."
       }
     },
     "assertions": {
@@ -108,13 +126,24 @@
     "source": [
       "src/fork/module/Host/SSL.ts",
       "src/helper-go/darwin_ca.go",
-      "src/helper-go/unix_ca.go"
+      "src/helper-go/unix_ca.go",
+      "src/render/components/Host/Edit.vue",
+      "src/render/components/Host/SSLTips/index.vue"
     ],
     "implementation": [
       "crates/modules/hosts/src/certificates.rs",
       "src/modules/Hosts/Page.tsx",
       "crates/modules/hosts/src/certificates/macos.rs",
-      "crates/modules/hosts/src/module.rs"
+      "crates/modules/hosts/src/module.rs",
+      "src/modules/Hosts/Module.tsx",
+      "src/modules/Hosts/SiteSslTips.tsx",
+      "src/modules/Hosts/SiteCertificates.ts",
+      "src/modules/Hosts/SiteForm.tsx",
+      "src/modules/Hosts/lang.ts",
+      "src/modules/Hosts/Wire.ts",
+      "src/modules/Hosts/contract.json",
+      "src/theme/tokens.json",
+      "crates/modules/hosts/src/store.rs"
     ],
     "acceptance": "docs/v1/modules/site-certificates.md",
     "depends": [
@@ -130,18 +159,19 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/site-auto-ssl.md",
       "docs/v1/evidence/macos/hosts-main/behaviors.md",
-      "docs/v1/evidence/macos/hosts-main/README.md"
+      "docs/v1/evidence/macos/hosts-main/README.md",
+      "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-host-sites.py --generate-certificate --nginx NGINX --httpd APACHE --openssl OPENSSL --screenshots-dir OUTPUT",
+        "command": "python3 -B tests/ui/verify-host-sites.py --nginx /opt/homebrew/bin/nginx --httpd /opt/homebrew/bin/httpd --openssl /opt/homebrew/bin/openssl --generate-certificate --screenshots-dir \"$D/hosts-ui2\"",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
+        "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
       }
     },
     "reviewDecisions": {
@@ -150,7 +180,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },
@@ -164,33 +194,151 @@
         "stage": "post",
         "resolution": "同名不同证书不会被误报为信任。真实命令、故障分支与不修改系统状态分别核实。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "S1、S7 区分同名、精确入库和实际受信。剪贴板只接收命令文本或公开路径，定位只接受已验证的固定公开根。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "查询系统钥匙串并区分未找到和命令错误。按实际私有 CA 判断信任，保留拒绝软链接与只读查询。",
+      "actual": "查询系统钥匙串并区分未找到和命令错误。按实际私有 CA 判断信任，保留拒绝软链接与只读查询。从自动 SSL 问号的扩展操作复制公开路径、只读检查系统信任。普通浮层提供原版复制命令和定位公开根文件。",
       "open": [],
       "proof": {
         "hosts.macos-ca-trust-query.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "0dfe774d9f4c17b61486217e9f2de5851d275e50",
-          "quote": "查询同名 CA 时系统钥匙串存在同名条目，实际私有 CA 仍显示未受信。命令未找到和执行错误的分支分别验证。"
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S2–S3 原生编辑器的只读检查同时返回 macOS 已信任和系统钥匙串含此证书，另用实际域名验证 SNI 叶，系统工具返回成功。"
         },
         "hosts.macos-ca-trust-query.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "0dfe774d9f4c17b61486217e9f2de5851d275e50",
-          "quote": "使用本机系统钥匙串完成只读查询。替换查询对象为指向其他文件的软链接时拒绝操作，未导入、改信任或改写所指文件。"
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S1、S4 原先已有其他同名根仍按未受信处理。隔离窗口覆盖未生成与未受信，查询和打开说明不安装。带任意路径的定位请求被拒绝。"
         }
       },
-      "origin": "PROJECT_REQUIRED",
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "AGENTS.md",
-        "quote": "保留既有安全与数据保护"
+        "path": "docs/v1/approvals/module.hosts-ssl-dns-macos-ca-trust-query.json",
+        "quote": "自动SSL不生效, 说明样式需要和原版对齐. DNS界面需要优化下, 现在基本没样式."
       }
     },
     "assertions": {
       "hosts.macos-ca-trust-query.forward": "PASSED",
       "hosts.macos-ca-trust-query.reverse": "PASSED"
+    }
+  },
+  {
+    "id": "hosts.macos-ca-trust-install",
+    "owner": "Sites / macOS automatic certificate trust after explicit registration",
+    "source": [
+      "src/fork/module/Host/SSL.ts",
+      "src/render/components/Host/Edit.vue",
+      "src/render/components/Host/SSLTips/index.vue",
+      "src/fork/module/Host/Host.ts",
+      "src/fork/module/Host/index.ts",
+      "src/helper-go/darwin_ca.go",
+      "src/helper-go/unix_ca.go"
+    ],
+    "implementation": [
+      "src/modules/Hosts/Module.tsx",
+      "src/modules/Hosts/SiteForm.tsx",
+      "src/modules/Hosts/SiteCertificates.ts",
+      "src/modules/Hosts/lang.ts",
+      "src/modules/Hosts/Wire.ts",
+      "src/modules/Hosts/contract.json",
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/certificates.rs",
+      "crates/modules/hosts/src/certificates/macos.rs",
+      "crates/modules/hosts/src/certificates/registered.rs",
+      "crates/modules/hosts/src/certificates/trust.rs",
+      "crates/modules/hosts/src/split_dns.rs",
+      "crates/modules/hosts/src/split_dns/certificate.rs",
+      "crates/platform/src/helper.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/elevation.rs",
+      "crates/platform/src/elevation/trust.rs",
+      "crates/platform/src/command.rs",
+      "helper-go/darwin.go",
+      "helper-go/darwin_ca.go",
+      "helper-go/unix_ca.go",
+      "helper-go/darwin_site_ca.go"
+    ],
+    "acceptance": "docs/v1/modules/site-certificates.md",
+    "depends": [
+      "committed automatic web site and matching leaf",
+      "fixed public CA and authenticated Helper with the same data root",
+      "macOS local trust evaluation and system authorization"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/module.hosts-ssl-dns-pre.md",
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "nsh test App.tsx --attach=8790",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-ssl-dns-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-ssl-dns-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "S8–S9 用户授权正式保存经 Helper 设置信任与本机保留，图形授权仅限已入库且无既有策略的同一未受信根。"
+      },
+      {
+        "stage": "post",
+        "resolution": "S2、S5 在系统守护进程无法交互时，仅对确认已导入的同一未受信根完成一次授权。拒绝、已有规则和不确定结果不重放，最终复验实际系统信任。同步的 helper-go/contract/helper-contract.json 记录 host.trustSiteAuthority 与 siteCARevision，运行实现见 helper-go/darwin.go 和 darwin_site_ca.go。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "macOS 站点显式保存自动 SSL 时，使用登记后的固定根和同名 Helper 完成系统信任，仅在系统要求时进行图形授权。安装失败不撤销站点。",
+      "open": [],
+      "proof": {
+        "hosts.macos-ca-trust-install.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S2–S3 用户在正式窗口保存并完成系统授权，新增的根指纹为 2360C698…E5AE7CCC。Admin 的 trustRoot 结果为 1，系统验证和 Chrome 默认校验成功，截图中的域名返回 200。"
+        },
+        "hosts.macos-ca-trust-install.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S2–S5 另两张同名根保留，再保存未新增授权请求。非交互错误以外的失败、旧客户端、错误指纹、未绑定临时根和手工证书均不能触发这次图形授权。"
+        }
+      },
+      "origin": "USER_APPROVED",
+      "change": "ADD",
+      "authority": {
+        "path": "docs/v1/approvals/module.hosts-ssl-dns-macos-ca-trust-install.json",
+        "quote": "按原版自动调用 Helper，仅保留系统要求的授权"
+      }
+    },
+    "assertions": {
+      "hosts.macos-ca-trust-install.forward": "PASSED",
+      "hosts.macos-ca-trust-install.reverse": "PASSED"
     }
   }
 ]

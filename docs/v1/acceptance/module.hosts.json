@@ -368,9 +368,9 @@
       "result": "PASSED",
       "behavior": "hosts.automatic-site-certificate",
       "assertion": "H03-drawer-state",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "1e385a077cb55f143df4cf736f1c8350d31a9123",
-      "quote": "MAIN08、13 抽屉宽 500 pt。切换代理、修改、删除、重开，丢弃确认选择取消保留草稿。并发保存提示关闭不点穿。WEB07 单独验证实际证书链。"
+      "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+      "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+      "quote": "S1、S3 原生 500 pt 站点抽屉内用 12 pt 问号打开 480 pt 说明，英文与中文核对浮层和端口位置。点击查看诊断后 Escape 收起，保留站点草稿。480 pt DNS 抽屉验证了空态、运行与冲突。"
     },
     "config.persist": {
       "result": "PASSED",
@@ -408,17 +408,17 @@
       "result": "PASSED",
       "behavior": "hosts.split-dns",
       "assertion": "H07-independent-results",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "552e8ed056bbbf7627ec1b931f991efd656b6a91",
-      "quote": "NET04–06、DATA04、WEB15。模拟一个发布目标出错仍保留另一个目标收据与刷新警告。重试不重复安装，退出已清理只重试 DNS。实际 Web 失败后的登记保留，不会用重新导入来恢复应用。"
+      "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+      "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+      "quote": "S2、S5 系统已入库但未受信时站点仍登记，网络和 Web 独立返回结果。修复授权后复查，不再次导入同名旧根。模拟单侧失败保留另一侧结果，已启用解析在同根升级时恢复。"
     },
     "wire.contract": {
       "result": "PASSED",
       "behavior": "hosts.nginx-sites",
       "assertion": "H07-protocol",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "d09f23ff1fb59630c2186aae4344f564048f139c",
-      "quote": "协议自测匹配 82 个 DTO 或枚举和 634 个模块方法。MAIN25 普通、旧格式及混合登记无菜单标志和 MAIN28–30 模板读取含旧请求与反例。模块发现、反向依赖与注册反例通过，MCP 建站和网络状态分开核对，Tomcat 经应用路由查询真实运行实例。"
+      "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+      "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+      "quote": "S4 协议自测匹配 82 个 DTO 或枚举和 635 个模块方法。保留旧版无 trustCertificate 请求，验证可选 certificateError 和无参 revealSiteAuthority，拒绝定位任意路径。MCP 和 MkCert 消费者回归通过。"
     }
   },
   "probes": "docs/v1/evidence/macos/module.hosts-probes.json"

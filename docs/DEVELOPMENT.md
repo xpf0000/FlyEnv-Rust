@@ -126,6 +126,10 @@ Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。�
 
 [站点工作包](v1/modules/module.hosts.md) 使用[仓库内的 Go Helper](../helper-go/README.md)。macOS 沿用 com.flyenv.helper。应用启动后只为已注册数据根恢复自动解析，设置位于该根的 site-network.json。未注册的临时根可运行 `python3 tests/ui/verify-site-dns.py` 和下方只读测试。请勿与真实系统写入并行运行文件身份断言。会替换服务或写入系统文件的验证须单独授权，见[当前站点网络验证](v1/evidence/macos/hosts-main/network.md)和[早期恢复记录](v1/evidence/macos/hosts-v51/README.md)。
 
+macOS 站点表单保存自动 SSL 时会尝试使已登记的受管根获得系统信任。默认数据目录可能首次安装 Helper，绑定同一数据根的旧服务可能升级。仅在获准的环境验证这条路径。系统信任会影响该根签发的其他证书。诊断时点击自动 SSL 旁的问号，分别核对系统信任和钥匙串中的实际证书。随后按域名检查运行中服务返回的叶证书，不要跳过 TLS 校验。见[真实授权、升级、Chrome 核验与回归命令](v1/evidence/macos/hosts-ssl-dns/README.md)。
+
+不改系统的视觉回归运行 `python3 -B tests/ui/verify-site-ssl-help.py --screenshots-dir "$D/ssl"`。脚本自建临时根，分别检查英文浅色和中文深色。原版驱动使用[双站样例](v1/evidence/macos/hosts-ssl-dns/example.json)。完整签发、改别名和清理运行 `tests/ui/verify-host-sites.py --generate-certificate`，参数见上方回归命令。使用未登记的隔离目录，不把测试 CA 导入系统。真实窗口测试期间请串行执行构建与检查，应用热重载会使本次窗口证据失效。
+
 主界面用 `python3 tests/ui/verify-site-main.py --screenshots-dir "$D/light"`，另加 `--zh-dark` 并换输出目录验证中文深色。按 [主界面工作包](v1/modules/module.hosts-main.md) 复现同状态对照。站点行内菜单的任务范围运行 `python3 tests/ui/verify-site-cron.py`。导出备份从站点的更多菜单进入，选择空目录。已有的同名文件不会被覆盖。
 
 站点行菜单可读写 Nginx、Apache、Caddy 和 FrankenPHP 的完整配置。模板位于数据目录下的 `hosts/VhostTemplate`，单站文件为 `hosts/vhost/<engine>/<id>.conf`。手工保存允许监听、路径、证书及脚本等指令，只应使用可信内容。文件保存后由已运行的引擎校验和应用，失败可重开原文修正。外来备份的整份配置只归档。普通站点编辑按协议分别维护 Caddy 和 FrankenPHP 反代，删除最后一条规则时发送空数组。用[四引擎实测与复现](v1/evidence/macos/hosts-vhost/README.md)的 V01、V02、V05 和 V06 检查模板、实际请求、原版窗口对照及保存结果。

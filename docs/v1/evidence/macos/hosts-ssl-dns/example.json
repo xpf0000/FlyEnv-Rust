@@ -1,0 +1,120 @@
+{
+  "sslHelp": true,
+  "engines": [],
+  "before": [
+    {
+      "id": 101,
+      "type": "php",
+      "name": "first.test",
+      "mark": "",
+      "root": "/tmp/ssl-example/web",
+      "alias": "",
+      "phpBin": null,
+      "nginx": {
+        "rewrite": ""
+      },
+      "useSSL": true,
+      "autoSSL": true,
+      "ssl": {
+        "cert": "",
+        "key": ""
+      },
+      "port": {
+        "nginx": 18080,
+        "nginx_ssl": 18443,
+        "apache": 18080,
+        "apache_ssl": 18443,
+        "caddy": 18080,
+        "caddy_ssl": 18443,
+        "frankenphp": 18080,
+        "frankenphp_ssl": 18443
+      }
+    },
+    {
+      "id": 102,
+      "type": "php",
+      "name": "second.test",
+      "mark": "",
+      "root": "/tmp/ssl-example/web",
+      "alias": "",
+      "phpBin": null,
+      "nginx": {
+        "rewrite": ""
+      },
+      "useSSL": true,
+      "autoSSL": true,
+      "ssl": {
+        "cert": "",
+        "key": ""
+      },
+      "port": {
+        "nginx": 18080,
+        "nginx_ssl": 18443,
+        "apache": 18080,
+        "apache_ssl": 18443,
+        "caddy": 18080,
+        "caddy_ssl": 18443,
+        "frankenphp": 18080,
+        "frankenphp_ssl": 18443
+      }
+    }
+  ],
+  "saved": [
+    {
+      "id": 101,
+      "type": "php",
+      "name": "first.test",
+      "mark": "",
+      "root": "/tmp/ssl-example/web",
+      "alias": "",
+      "phpBin": null,
+      "nginx": {
+        "rewrite": ""
+      },
+      "useSSL": true,
+      "autoSSL": true,
+      "ssl": {
+        "cert": "",
+        "key": ""
+      },
+      "port": {
+        "nginx": 18080,
+        "nginx_ssl": 18443,
+        "apache": 18080,
+        "apache_ssl": 18443,
+        "caddy": 18080,
+        "caddy_ssl": 18443,
+        "frankenphp": 18080,
+        "frankenphp_ssl": 18443
+      }
+    },
+    {
+      "id": 102,
+      "type": "php",
+      "name": "second.test",
+      "mark": "",
+      "root": "/tmp/ssl-example/web",
+      "alias": "",
+      "phpBin": null,
+      "nginx": {
+        "rewrite": ""
+      },
+      "useSSL": true,
+      "autoSSL": true,
+      "ssl": {
+        "cert": "",
+        "key": ""
+      },
+      "port": {
+        "nginx": 18080,
+        "nginx_ssl": 18443,
+        "apache": 18080,
+        "apache_ssl": 18443,
+        "caddy": 18080,
+        "caddy_ssl": 18443,
+        "frankenphp": 18080,
+        "frankenphp_ssl": 18443
+      }
+    }
+  ]
+}

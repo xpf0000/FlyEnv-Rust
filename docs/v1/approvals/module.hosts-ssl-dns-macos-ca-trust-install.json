@@ -1,0 +1,12 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.macos-ca-trust-install",
+  "scope": "macOS 站点正式保存触发受管自动证书根的系统信任",
+  "approvedBy": "user",
+  "source": "2026-12-27 站点三张截图后的用户授权答复。",
+  "decision": "ADD",
+  "statement": "按原版自动调用 Helper，仅保留系统要求的授权",
+  "appliesTo": "macOS 站点显式保存自动 SSL 时，使用登记后的固定根和同名 Helper 完成系统信任，仅在系统要求时进行图形授权。安装失败不撤销站点。",
+  "localVerification": "允许实测并保留，我可以处理系统授权弹窗",
+  "localScope": "只在必要时更新同名 Helper，保留默认数据根的 2360C698…E5AE7CCC，保留其他证书和现有 DNS 配置。"
+}

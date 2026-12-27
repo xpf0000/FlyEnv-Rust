@@ -36,7 +36,14 @@
       "src/modules/Hosts/MySQLSite.ts",
       "src/modules/Hosts/contract.json",
       "src/modules/Tomcat/Sites.tsx",
-      "crates/modules/hosts/src/writer/unix.rs"
+      "crates/modules/hosts/src/writer/unix.rs",
+      "src/modules/Hosts/Page.tsx",
+      "src/modules/Hosts/lang.ts",
+      "src/modules/Hosts/Wire.ts",
+      "src/theme/tokens.json",
+      "crates/platform/src/paths.rs",
+      "helper-go/darwin.go",
+      "crates/modules/hosts/src/split_dns/certificate.rs"
     ],
     "acceptance": "docs/v1/modules/module.hosts.md",
     "depends": [
@@ -53,41 +60,42 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/hosts-v51/README.md",
       "docs/v1/evidence/macos/hosts-main/behaviors.md",
       "docs/v1/evidence/macos/hosts-main/README.md",
       "docs/v1/evidence/macos/hosts-main/checks.md",
-      "docs/v1/evidence/macos/hosts-main/network.md"
+      "docs/v1/evidence/macos/hosts-main/network.md",
+      "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/hosts-main/network.md",
-        "command": "cargo test --locked --offline -p flyenv-application --test site_network -- --ignored live_site_network --nocapture",
-        "exitCode": 0
+        "command": "python3 -B tests/ui/verify-site-dns.py --screenshot \"$D/dns-final-empty.png\"",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md"
       }
     },
     "parity": {
-      "actual": "同一常驻 Helper 为登记主域和别名响应回环 DNS，.test 共享后缀。变更自动更新，按偏好独立同步系统 hosts。原有解析默认冲突，仅本机授权的 test 按原件备份并在关闭时恢复。",
+      "actual": "同一常驻 Helper 为登记主域和别名响应回环 DNS，.test 共享后缀。变更自动更新，按偏好独立同步系统 hosts。原有解析默认冲突，仅本机授权的 test 按原件备份并在关闭时恢复。分域 DNS 面板按监听、同步开关、解析规则分组展示。因同根 Helper 升级而中断的已启用监听在等待信任授权前恢复。",
       "open": [],
       "origin": "USER_APPROVED",
-      "change": "ADD",
+      "change": "MODIFY",
       "authority": {
-        "path": "docs/v1/approvals/module.hosts-dns.json",
-        "quote": "还是使用原版的常驻帮助程序方案吧. host同时支持分域 DNS和系统hosts, 站点域名有变动后, 自动刷新DNS, 全部在帮助程序里处理."
+        "path": "docs/v1/approvals/module.hosts-ssl-dns-split-dns.json",
+        "quote": "自动SSL不生效, 说明样式需要和原版对齐. DNS界面需要优化下, 现在基本没样式."
       },
       "proof": {
         "hosts.split-dns.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "f25f5d9d973d1bd47c5b288ef10dddad47da5b44",
-          "quote": "主域与别名经同一 Helper 的 UDP A、TCP AAAA 和系统查询生效。原生编辑器同时修改两者后旧名失效、新名生效。关闭 IPv6 后无 AAAA，删除最后一个站点撤销受管路由。"
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S1、S3、S5 正式界面显示 Helper 可用和 127.0.0.1:1053 正在监听。三个 .test 站点共用一条规则，UDP、TCP 的 A 和 AAAA 分别返回 127.0.0.1 与 ::1。"
         },
         "hosts.split-dns.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "d09f23ff1fb59630c2186aae4344f564048f139c",
-          "quote": "默认根仅开启 DNS 时系统 hosts 不含测试站，系统解析仍返回两个回环地址。关闭后原 21 字节 test 文件和 inode 恢复，双协议端口释放。第二次启用两开关无需重新授权。"
+          "artifact": "docs/v1/evidence/macos/hosts-ssl-dns/README.md",
+          "revision": "c3ed971c7ea91da8bedd93cc37fc26e130153749",
+          "quote": "S1、S5 已管理域不重复列为缺失，冲突保留自有状态和重试。关闭或非升级场景不强启监听。升级前后的 hosts、test 解析规则、策略及网络偏好逐字节相同。"
         }
       }
     },
@@ -97,7 +105,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },
@@ -110,6 +118,11 @@
       {
         "stage": "post",
         "resolution": "DNS 和文件清理各自记账，监听和策略由同根授权控制。无法接管外部规则时保留其他同步结果。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "S1、S5 复核授权与监听的先后，补充升级后的恢复条件测试。真实升级前后对比原设置、hosts、解析规则和双栈查询，未为时序测试重复安装。",
         "status": "RESOLVED"
       }
     ],

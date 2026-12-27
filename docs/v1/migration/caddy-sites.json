@@ -68,7 +68,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/caddy-sites-http.md",
@@ -92,7 +92,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },
@@ -211,7 +211,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-restart-post.md"
+      "post": "docs/v1/reviews/module.hosts-ssl-dns-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/caddy-sites-tls.md",
@@ -234,7 +234,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-restart-independent-post",
+        "reviewer": "hosts-ssl-dns-independent-post",
         "result": "APPROVED"
       }
     },
