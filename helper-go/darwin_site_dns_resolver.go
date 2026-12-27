@@ -17,14 +17,25 @@ import (
 const resolverOwner = "com.flyenv.site-dns.owner"
 
 type siteResolverDir struct {
-	file  *os.File
-	owner string
-	uid   uint32
-	port  int
+	file         *os.File
+	owner        string
+	uid          uint32
+	port         int
+	test         *testRoute
+	testStaging  bool
+	testReserved bool
+	recoverTest  bool
 }
 
 func (m *siteDNSManager) openResolver(owner string, create bool) (*siteResolverDir, error) {
 	f, err := openNoSymlinks(m.path, unix.O_RDONLY|unix.O_DIRECTORY, 0)
+	if os.IsNotExist(err) && m.testBackup != "" {
+		// A pinned original may still be in the vault. Never silently retire its
+		// listener or re-create the authorized directory under a different inode.
+		if _, e := os.Lstat(m.testBackup); !os.IsNotExist(e) {
+			return nil, fmt.Errorf("authorized test resolver directory missing")
+		}
+	}
 	if os.IsNotExist(err) && !create {
 		return nil, nil
 	}
@@ -50,7 +61,20 @@ func (m *siteDNSManager) openResolver(owner string, create bool) (*siteResolverD
 		f.Close()
 		return nil, err
 	}
+	if m.testBackup != "" {
+		if err = d.openTestRoute(m.testBackup); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
 	return d, nil
+}
+
+func (d *siteResolverDir) close() {
+	if d.test != nil {
+		d.test.vault.file.Close()
+	}
+	d.file.Close()
 }
 
 func (d *siteResolverDir) fd() int { return int(d.file.Fd()) }
@@ -84,7 +108,13 @@ func (d *siteResolverDir) stat(name string) (unix.Stat_t, error) {
 }
 
 func (d *siteResolverDir) contents(name string, ino uint64) string {
-	return fmt.Sprintf("# FlyEnv site DNS v1 %s %s %d\nnameserver 127.0.0.1\nport %d\n", d.owner, name, ino, d.port)
+	text := fmt.Sprintf("# FlyEnv site DNS v1 %s %s %d\nnameserver 127.0.0.1\nport %d\n", d.owner, name, ino, d.port)
+	// If an administrator removes the grant while in use, ordinary cleanup
+	// must not mistake a borrowed entry for one that can simply be unlinked.
+	if name == "test" && (d.test != nil || d.testStaging) {
+		text += "# original reserved by FlyEnv\n"
+	}
+	return text
 }
 
 type siteResolverState int
@@ -159,8 +189,35 @@ func (d *siteResolverDir) scan(target []string) ([]string, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	_, wantsTest := slices.BinarySearch(target, "test")
+	if d.testReserved && wantsTest {
+		conflicts = append(conflicts, "test")
+	}
+	if d.test != nil {
+		// A changed, idle original is foreign again. It can block a test
+		// request, but has no bearing on unrelated suffixes. A backed up or
+		// managed entry must always be reconciled, including on disable.
+		live, liveErr := d.entry("test")
+		_, backupErr := d.test.vault.stat("test")
+		if wantsTest || live != foreignResolver || (liveErr != nil && !os.IsNotExist(liveErr)) || !os.IsNotExist(backupErr) {
+			state, err := d.test.state(d)
+			if err != nil {
+				return nil, nil, err
+			}
+			d.recoverTest = state == lostManagedTest
+			if state == activeTest {
+				installed = append(installed, "test")
+			}
+		}
+	}
 	for _, name := range names {
 		key := strings.ToLower(name)
+		if key == "test" && d.test != nil {
+			if name != key && (wantsTest || d.recoverTest || slices.Contains(installed, "test")) {
+				conflicts = append(conflicts, key)
+			}
+			continue
+		}
 		if !validSiteSuffix(key) {
 			continue
 		}
@@ -182,6 +239,9 @@ func (d *siteResolverDir) scan(target []string) ([]string, []string, error) {
 func (d *siteResolverDir) create(name string) (err error) {
 	if err = d.verify(); err != nil {
 		return err
+	}
+	if name == "test" && d.test != nil {
+		return d.test.exchange(d, true)
 	}
 	var nonce [12]byte
 	if _, err = rand.Read(nonce[:]); err != nil {
@@ -241,6 +301,9 @@ func (d *siteResolverDir) remove(name string) error {
 	if err := d.verify(); err != nil {
 		return err
 	}
+	if name == "test" && d.test != nil {
+		return d.test.exchange(d, false)
+	}
 	state, err := d.entry(name)
 	if err != nil {
 		return err
@@ -252,6 +315,12 @@ func (d *siteResolverDir) remove(name string) error {
 }
 
 func (d *siteResolverDir) sync(installed, target []string) (err error) {
+	if d.recoverTest && d.test != nil {
+		if err = d.test.restoreMissing(d); err != nil {
+			return err
+		}
+		d.recoverTest = false
+	}
 	var added []string
 	defer func() {
 		if err != nil {

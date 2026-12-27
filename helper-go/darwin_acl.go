@@ -12,6 +12,13 @@ package main
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+// Darwin's renameatx_np is unavailable in the pinned Go unix package.
+// Only the literal test entry may move, and never clobber a new file.
+static int move_test(int from, int to, int exclusive) {
+ if (renameatx_np(from, "test", to, "test", exclusive ? RENAME_EXCL : RENAME_SWAP) == 0) return 0;
+ return errno;
+}
 // Generic protected resources may have deny ACEs but never delegated allow ACEs.
 static int protected_acl(int fd) {
  acl_t acl=acl_get_fd_np(fd,ACL_TYPE_EXTENDED); if(!acl)return errno==ENOENT?0:errno;
@@ -61,7 +68,19 @@ import "C"
 import (
 	"fmt"
 	"os"
+	"syscall"
 )
+
+func nativeMoveTest(from, to int, exclusive bool) error {
+	var flag C.int
+	if exclusive {
+		flag = 1
+	}
+	if rc := C.move_test(C.int(from), C.int(to), flag); rc != 0 {
+		return syscall.Errno(rc)
+	}
+	return nil
+}
 
 func nativeACLError(code C.int) error {
 	if code != 0 {

@@ -22,13 +22,14 @@ type siteDNSStatus struct {
 
 type siteDNSManager struct {
 	sync.Mutex
-	path   string
-	uid    uint32
-	port   int
-	server *siteDNSListener
+	path       string
+	testBackup string
+	uid        uint32
+	port       int
+	server     *siteDNSListener
 }
 
-var macSiteDNS = siteDNSManager{path: "/private/etc/resolver", port: 1053}
+var macSiteDNS = siteDNSManager{path: "/private/etc/resolver", testBackup: "/private/var/db/com.flyenv.helper.site-test", port: 1053}
 
 // Only the authenticated helper's installed policy determines ownership. No
 // filesystem location, listener address, port or marker comes from the RPC.
@@ -110,7 +111,7 @@ func (m *siteDNSManager) apply(owner string, names []string, ipv6, enabled, insp
 		return status, err
 	}
 	if dir != nil {
-		defer dir.file.Close()
+		defer dir.close()
 		status.Installed, status.Conflicts, err = dir.scan(target)
 		if err != nil {
 			return status, err
@@ -130,7 +131,7 @@ func (m *siteDNSManager) apply(owner string, names []string, ipv6, enabled, insp
 		status.Changed = true
 		status.Running = true
 	}
-	if dir != nil && !slices.Equal(status.Installed, target) {
+	if dir != nil && (!slices.Equal(status.Installed, target) || dir.recoverTest) {
 		if err = dir.sync(status.Installed, target); err != nil {
 			// Preserve previously active answers. An unsuccessful first
 			// launch does not leave a listener behind.

@@ -132,7 +132,10 @@ def run(home, output):
                  + 'await app.waitUntil(()=>app.enabled("id:site-enable-hosts"))\n'
                  + 'expect(app.count("id:site-enable-ipv6")).toBe(0)\n')
             assert settings(True, False) and hosts.read_bytes() == initial
-            step(press("site-open-hosts") + wait("hosts-sync") + press("hosts-mergedFile")
+            # The cold handover warning briefly covers the hosts toolbar.
+            step('await app.waitUntil(()=>!app.count("id:notice-error"),{timeout:15000})\nawait app.wait(800)\n')
+            step(press("site-open-hosts") + wait("hosts-close"))
+            step(wait("hosts-sync") + press("hosts-mergedFile")
                  + 'app.onDialog(()=>"Cancel")\n' + press("hosts-sync")
                  + 'await app.waitUntil(()=>app.enabled("id:hosts-close"))\n')
             assert hosts.read_bytes() == initial

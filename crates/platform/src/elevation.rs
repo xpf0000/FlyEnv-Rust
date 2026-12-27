@@ -15,6 +15,7 @@ end run"#;
 fn run(script: &'static str, arguments: &[String]) -> Result<()> {
     let result = isolated_output(
         Command::new("/usr/bin/osascript")
+            .current_dir("/")
             .args(["-e", RUN, "--", script, "flyenv"])
             .args(arguments),
         Duration::from_secs(120),
@@ -77,6 +78,21 @@ fn check_development_pin(path: &std::path::Path, pin: &str) -> Result<()> {
     Ok(())
 }
 
+// macOS may deny a privileged subprocess access to a checkout under
+// Desktop/Documents. Only the debug build can stage a pinned development
+// executable. The privileged installer independently checks its own copy.
+#[cfg(any(debug_assertions, test))]
+fn stage_development_helper(
+    source: &std::path::Path,
+    pin: &str,
+) -> Result<tempfile::NamedTempFile> {
+    let mut staged = tempfile::NamedTempFile::new_in("/private/tmp")?;
+    std::io::copy(&mut std::fs::File::open(source)?, staged.as_file_mut())?;
+    staged.as_file().sync_all()?;
+    check_development_pin(staged.path(), pin)?;
+    Ok(staged)
+}
+
 pub fn install_helper(root: &std::path::Path) -> Result<()> {
     let (helper, verification) = installer_source()?;
     if !helper.is_file() {
@@ -85,6 +101,12 @@ pub fn install_helper(root: &std::path::Path) -> Result<()> {
             "The signed FlyEnv Helper is missing from the application bundle.",
         ));
     }
+    #[cfg(debug_assertions)]
+    let staged = (verification != "production")
+        .then(|| stage_development_helper(&helper, verification))
+        .transpose()?;
+    #[cfg(debug_assertions)]
+    let helper = staged.as_ref().map_or(helper.as_path(), |file| file.path());
     // SAFETY: uid/gid are supplied by the calling OS, never by the UI.
     let role = unsafe { format!("{}:{}", libc::getuid(), libc::getgid()) };
     run(
@@ -103,6 +125,22 @@ pub fn install_helper(root: &std::path::Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn temporary_development_source_is_private_pinned_and_removed() {
+        use std::os::unix::fs::PermissionsExt;
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let pin = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        let copy = stage_development_helper(file.path(), pin).unwrap();
+        let path = copy.path().to_owned();
+        assert_eq!(path.parent(), Some(std::path::Path::new("/private/tmp")));
+        assert_eq!(path.metadata().unwrap().permissions().mode() & 0o077, 0);
+        std::fs::write(file.path(), b"modified").unwrap();
+        assert!(stage_development_helper(file.path(), pin).is_err());
+        check_development_pin(&path, pin).unwrap();
+        drop(copy);
+        assert!(!path.exists());
+    }
+
     #[test]
     fn development_installation_rejects_changed_bytes_and_empty_pins() {
         #[cfg(debug_assertions)]
