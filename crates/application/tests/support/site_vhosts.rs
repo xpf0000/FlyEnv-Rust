@@ -221,16 +221,22 @@ fn complete_documents_drive_four_owners_and_both_proxy_schemes() {
     let initial = call(&app, "hosts.ext.sites", json!({}));
     let created = save(&initial, "full.test", Some(&first));
     server(&app, "startVersion");
-    for i in 4..12 {
-        ready(origin(ports[i], i % 2 == 1), "/", "initial");
+    let site_ports = ports[4..12].as_chunks::<2>().0;
+    let registered = || {
+        site_ports
+            .iter()
+            .flat_map(|&[http, https]| [origin(http, false), origin(https, true)])
+    };
+    let caddy_family = || registered().skip(4);
+    for at in registered() {
+        ready(at, "/", "initial");
     }
     let proxy_check = |value: Option<&str>| {
-        for i in 8..12 {
-            let at = origin(ports[i], i % 2 == 1);
+        for at in caddy_family() {
             if let Some(value) = value {
                 ready(at, "/api", value);
             } else {
-                assert_eq!(at.http_status("/api"), "404", "port {}", ports[i]);
+                assert_eq!(at.http_status("/api"), "404", "port {}", at.port);
             }
         }
     };
@@ -266,11 +272,11 @@ fn complete_documents_drive_four_owners_and_both_proxy_schemes() {
     proxy_check(None);
     assert_eq!(first.requests.load(Ordering::SeqCst), first_count);
     assert_eq!(second.requests.load(Ordering::SeqCst), second_count);
-    for i in 8..12 {
-        ready(origin(ports[i], i % 2 == 1), "/", "initial");
+    for at in caddy_family() {
+        ready(at, "/", "initial");
     }
     println!(
-        "Caddy and FrankenPHP served both proxy schemes before and after rename, upstream change and removal"
+        "Caddy and FrankenPHP served both proxy schemes. Request counts stayed at {first_count} after switching and {second_count} after clearing."
     );
     for (i, (engine, _)) in engines.iter().enumerate() {
         let target = json!({"engine":engine,"site":{"id":id,"revision":cleared["revision"]}});
