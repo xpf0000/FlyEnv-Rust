@@ -20,17 +20,24 @@ PLATFORMS = {"macos", "windows", "linux"}
 RUN_STATES = {"OS_VERIFIED", "FIXTURE_VERIFIED", "COMPILED_ONLY"}
 # Bind the exact inputs embedded by include_str! or TSX imports to the
 # implementation digest. They cannot stand in for the consuming code.
-EMBEDDED_INPUTS = {
-    "hosts.split-dns": (
+EMBEDDED_INPUTS = (
+    (
+        "hosts.split-dns",
         {"crates/platform/src/elevation.rs"},
         {"crates/platform/src/install-helper.sh", "crates/platform/src/helper/flyenv-helper-init.sh",
          "crates/platform/src/helper/com.flyenv.helper.plist"},
     ),
-    "hosts.nginx-sites": (
+    (
+        "hosts.nginx-sites",
         {"crates/modules/hosts/src/nginx.rs", "src/modules/Hosts/SiteRewrite.tsx"},
         {"contracts/site-rewrites.json"},
     ),
-}
+    (
+        "hosts.nginx-sites",
+        {"crates/modules/nginx/src/prepare.rs"},
+        {"crates/modules/nginx/src/macos/nginx.conf.in", "crates/modules/nginx/src/macos/nginx-legacy.conf.in"},
+    ),
+)
 
 
 def require(condition, message):
@@ -165,8 +172,10 @@ def check_item(item, sources, root):
                 and approval.get("approvedBy") == "user" and nonblank(approval.get("source"))
                 and nonblank(approval.get("statement")), "missing scoped user deferral")
     require(strings(item["implementation"]), "invalid implementation list")
-    consumers, inputs = EMBEDDED_INPUTS.get(item["id"], (set(), set()))
-    embedded = inputs if consumers.issubset(item["implementation"]) else set()
+    embedded = set()
+    for behavior, consumers, inputs in EMBEDDED_INPUTS:
+        if item["id"] == behavior and consumers.issubset(item["implementation"]):
+            embedded.update(inputs)
     for path in item["implementation"]:
         artifact(root, path)
         rel = Path(path)

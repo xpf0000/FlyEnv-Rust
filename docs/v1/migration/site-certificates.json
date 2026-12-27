@@ -31,19 +31,20 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-nginx-include-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/site-auto-ssl.md",
       "docs/v1/evidence/macos/hosts-main/behaviors.md",
       "docs/v1/evidence/macos/hosts-main/README.md",
-      "docs/v1/evidence/macos/hosts-main/checks.md"
+      "docs/v1/evidence/macos/hosts-main/checks.md",
+      "docs/v1/evidence/macos/hosts-nginx-include/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-host-sites.py --generate-certificate --nginx NGINX --httpd APACHE --openssl OPENSSL --screenshots-dir OUTPUT",
+        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
+        "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md"
       }
     },
     "reviewDecisions": {
@@ -52,7 +53,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-nginx-include-independent-post",
         "result": "APPROVED"
       }
     },
@@ -66,6 +67,11 @@
         "stage": "post",
         "resolution": "先验限额，再签发。修复伪造子站标记绕过手工证书复核和缺失私钥未重签。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "A8 复核共享的 Nginx 渲染与自动证书实际消费。用 443 请求更名后别名，另验缺证、缺钥和默认配置恢复重启，根证书与手工证书边界未变。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
@@ -73,14 +79,14 @@
       "open": [],
       "proof": {
         "hosts.automatic-site-certificate.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "03967ad8651e7dd4f48a7a10a262716c44c2d3f5",
-          "quote": "主名和别名变化后签发新站点证书，私有根证书不动。分别缺失证书或私钥都能重签并恢复使用。"
+          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
+          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
+          "quote": "别名改为 new.private.test 后网站证书更新、根证书字节不变。分别移走网站证书和私钥，两次均可重签，原 ID 保持不变，HTTPS 返回 certificate fixture。"
         },
         "hosts.automatic-site-certificate.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "0dfe774d9f4c17b61486217e9f2de5851d275e50",
-          "quote": "实窗以 Nginx 59416、Apache 59418 验证 TLS，再修改和删除站点。显式证书、手工文件与其他站点由独立路径保护。"
+          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
+          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
+          "quote": "恢复 Nginx 默认配置并重启后原证书仍可用于 HTTPS 请求。正式窗口在 443 使用自动证书，修改主名及添加别名后通过主机名和信任链验证，删除该站释放 443，未删除旧站或手工资料。"
         }
       },
       "origin": "PROJECT_REQUIRED",

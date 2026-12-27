@@ -80,6 +80,8 @@ class BehaviorGateTests(unittest.TestCase):
               "crates/platform/src/helper/com.flyenv.helper.plist"]),
             ("hosts.nginx-sites", ["crates/modules/hosts/src/nginx.rs", "src/modules/Hosts/SiteRewrite.tsx"],
              ["contracts/site-rewrites.json"]),
+            ("hosts.nginx-sites", ["crates/modules/nginx/src/prepare.rs"],
+             ["crates/modules/nginx/src/macos/nginx.conf.in", "crates/modules/nginx/src/macos/nginx-legacy.conf.in"]),
         ]:
             for path in consumers + files:
                 self.write(path, "embedded fixture")
@@ -96,6 +98,22 @@ class BehaviorGateTests(unittest.TestCase):
             for path in (self.pre, self.post):
                 self.write(path, f"{self.name} reviewed by agent-a and agent-b")
             self.reject(self.item, implementation=consumers + files)
+
+    def test_nginx_profile_and_rewrite_inputs_do_not_authorize_each_other(self):
+        behavior = "hosts.nginx-sites"
+        profile = "crates/modules/nginx/src/prepare.rs"
+        rules = ["crates/modules/hosts/src/nginx.rs", "src/modules/Hosts/SiteRewrite.tsx"]
+        catalog = "contracts/site-rewrites.json"
+        templates = ["crates/modules/nginx/src/macos/nginx.conf.in",
+                     "crates/modules/nginx/src/macos/nginx-legacy.conf.in"]
+        for path in [profile, *rules, catalog, *templates]:
+            self.write(path, "embedded fixture")
+        for path in (self.pre, self.post):
+            self.write(path, f"{behavior} reviewed by agent-a and agent-b")
+        item = dict(self.item, id=behavior, implementation=[profile, *rules, catalog, *templates])
+        self.check(item)
+        for missing in [profile, *rules]:
+            self.reject(item, implementation=[p for p in item["implementation"] if p != missing])
 
     def test_fixed_original(self):
         gate.check_baseline(gate.BASELINE)

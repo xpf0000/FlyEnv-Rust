@@ -20,9 +20,9 @@
       "result": "PASSED",
       "behavior": "hosts.nginx-sites",
       "assertion": "H04-first-site",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "58ddecdbaa202ecff9ed445ed3de9ed226c06005",
-      "quote": "WEB08–09 从正式站点页首次保存。未访问服务页即可通过回环访问 Nginx 和 PHP 8.4.23，修改和删除登记后核对响应及退出。"
+      "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
+      "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
+      "quote": "A1、A3–A5 从站点页向原版旧配置直接添加首站，无需手动添加引用或先打开服务页，HTTP 与已校验证书的 HTTPS 均可访问。A8 新增第三个 PHP 站点后，原有两站和新站在默认端口均可访问。"
     },
     "core.failure": {
       "result": "PASSED",

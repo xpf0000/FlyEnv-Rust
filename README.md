@@ -39,6 +39,8 @@ macOS 归档还需要 Go 1.24.5 或兼容版本及 macOS SDK。脚本默认从�
 
 启动后进入 Nginx 服务标签。扫描结果列出从磁盘找到的二进制。版本页从 FlyEnv 数据源获取安装包。配置页读取当前数据目录的 nginx.conf，可编辑、保存、运行配置检查。服务页可选择二进制并启动、停止和重启。macOS 空数据根默认不监听端口。配置站点或在 http 块中添加 server 后，监听地址由该配置决定。日志页按增量读取 error.log 和 access.log。
 
+在 macOS 站点页保存后，FlyEnv 会自动将站点接入可识别的原版 Nginx 默认配置。原有站点在新版启动或检查 Nginx 时也会载入。**默认 HTTP 80 和启用 SSL 后的 HTTPS 443 监听所有 IPv4 接口，局域网设备可能访问。** 如需仅限本机，使用回环高端口，例如 HTTP 8080 和 HTTPS 8443。手工配置的监听地址以配置文件为准。详见[站点配置与升级](docs/v1/modules/host-sites.md)。
+
 Homebrew 的版本检测运行 brew --version。版本库还会读取配方、已安装版本及更新状态，预览更新时检查依赖与受管服务。安装、卸载、更新和清理旧版本会修改 Homebrew 环境，确认后在内嵌 PTY 中运行。终端面板可返回现有会话，结束按钮关闭所属会话。尚未迁移的模块通过导航入口显示迁移状态。
 
 正式侧栏中的 Redis 按所选主版本管理配置、服务日志和数据库。Redis 的第二模块验证另有独立 AppKit 入口，设置 `FLYENV_ARCH_REDIS=1` 后使用临时配置和回环端口验证它与 Nginx 同时运行。范围与运行结果见[第二模块验收](docs/architecture/SECOND-MODULE-VALIDATION.md)。

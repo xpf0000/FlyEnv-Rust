@@ -2,7 +2,13 @@
 
 ## NOW · VERIFIED
 
-最新增量为[站点完整 vhost](module.hosts-vhost.md)。从 `98beb1cd` 继续，生产代码 `39f92ae6`，请求计数与原版缺段反例冻结在 `9eee6cd8`。CLOSED 5，DELTA 4，NEW 0。四种引擎均按 ID 编辑完整配置。Caddy 和 FrankenPHP 按 HTTP、HTTPS 各自维护反代，支持修复原版普通编辑遗漏的一段。用户明确允许手写配置，不再用旧指令白名单拦截。系统权限、导入隔离和文件归属仍按现有规则处理。
+最新增量为[原版 Nginx 主配置自动接入与默认端口实测](../evidence/macos/hosts-nginx-include/README.md)。从 `42860e25` 继续，`5c33d71c` 补齐原版两代工厂配置及启动后版本，`1f38d305` 保持默认 HTTP 80 与启用 TLS 的 HTTPS 443 按原版监听所有 IPv4 接口。**局域网设备可能访问，已登记站点下次应用时同样生效。** 其他默认端口仍走回环。两种旧配置恢复、运行中增删改、同端口旧站、占用重试、三站 PHP 和六个请求均已核对。未改动个人主配置或系统权限。macOS 以外及局域网其他设备未实测。
+
+[主配置前审](../reviews/module.hosts-nginx-include-pre.md) · [默认端口前审](../reviews/module.hosts-nginx-ports-pre.md) · [独立后审](../reviews/module.hosts-nginx-include-post.md)。CLOSED 7，DELTA 2，NEW 0。增量覆盖 Nginx 站点和共享渲染的自动证书，更新双向 4 条和首次建站专项 1 条。9 个行为与 39 条断言通过。默认全仓迁移检查仍有范围外的既有审查差异，见实测记录。
+
+## 前次站点 vhost 验收
+
+[站点完整 vhost](module.hosts-vhost.md)。从 `98beb1cd` 继续，生产代码 `39f92ae6`，请求计数与原版缺段反例冻结在 `9eee6cd8`。CLOSED 5，DELTA 4，NEW 0。四种引擎均按 ID 编辑完整配置。Caddy 和 FrankenPHP 按 HTTP、HTTPS 各自维护反代，支持修复原版普通编辑遗漏的一段。用户明确允许手写配置，不再用旧指令白名单拦截。系统权限、导入隔离和文件归属仍按现有规则处理。
 
 [增量前审](../reviews/module.hosts-vhost-pre.md) · [独立后审](../reviews/module.hosts-vhost-post.md) · [同状态截图、复现与限制](../evidence/macos/hosts-vhost/README.md) · [本次更新 8 条双向、5 条专项证据](../evidence/macos/hosts-vhost/checks.md)。站点库 84 项通过。仍为 9 个行为、39 条断言，保留其余有效证据。FrankenPHP 1.12.2 间歇退出以及全仓检查差异见 V09。未验 Windows、Linux 与发行包。下文保留首次迁移及主界面验收时的统计。
 

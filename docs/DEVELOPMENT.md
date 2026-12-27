@@ -146,6 +146,10 @@ macOS 本机调试构建会用本仓库 Helper 源离线构建并固定摘要。
 
 macOS 上用 `python3 tests/ui/verify-first-web-site.py --nginx /opt/homebrew/bin/nginx --fpm "$FLYENV_TEST_FPM"` 检查从站点页首次保存，直接执行 PHP 文件并核对版本。将 Nginx 换成 `--httpd /opt/homebrew/bin/httpd` 验证 Apache，不给 `--fpm` 则检查静态站点。使用独立根、可用高端口和本机已有发行版。Caddy 使用 `verify-caddy-first-site.py --caddy /path/to/caddy`，附加 `--conflict` 可验证首选失败不另启服务。完整的 `verify-host-sites.py` 先核实首站自动启动 Nginx，再执行手动启停和多站流程。
 
+macOS 旧版 Nginx 升级回归使用 `python3 -B tests/ui/verify-host-sites.py --legacy-nginx ../FlyEnv --nginx /opt/homebrew/bin/nginx --openssl /opt/homebrew/bin/openssl --generate-certificate --screenshots-dir "$D/upgrade"`。脚本在临时 HOME 中从原版 Git 对象提取两代配置，以已启动的旧文件和一条旧站验证自动接入。不要给测试预先添加 `include flyenv-sites.conf;`。
+
+**默认 80、443 会监听所有 IPv4 接口，局域网设备可能访问。** 在获准的隔离环境显式追加 `--default-ports`，用另一截图目录。该模式先启动旧站，占用 443 验证失败和原进程不变，释放后重试、同端口增删改并检查监听回收。默认使用高端口回环测试。[实测结果与命令](v1/evidence/macos/hosts-nginx-include/README.md)。
+
 `JAVA_HOME="$(/usr/libexec/java_home)" python3 tests/ui/verify-tomcat-sites.py --distribution /path/to/disposable-tomcat --screenshots-dir "$D/tomcat" --web-change` 会在独立 Tomcat 运行时增删 Web 登记，核对 PID 和 JSP 响应。当前站点服务检查只询问已经持有的服务。站点菜单发现已安装的引擎会使用模块原有的安装扫描、目录准备、租约与缓存机制，不主动选择或启动服务。
 
 ### 验证同根 Apache 与 Nginx 站点

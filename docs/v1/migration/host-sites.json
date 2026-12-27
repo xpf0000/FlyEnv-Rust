@@ -14,7 +14,12 @@
       "src/fork/module/Host/Host.ts",
       "src/fork/module/Host/vhostName.ts",
       "static/tmpl/macOS/nginx.vhost",
-      "static/tmpl/macOS/nginxSSL.vhost"
+      "static/tmpl/macOS/nginxSSL.vhost",
+      "src/main/utils/NginxConf.ts",
+      "src/fork/module/Nginx/index.ts",
+      "src/render/util/Host.ts",
+      "src/render/util/Service.ts",
+      "static/zip/macOS/nginx-common.zip"
     ],
     "implementation": [
       "crates/modules/hosts/src/store.rs",
@@ -58,7 +63,14 @@
       "crates/modules/hosts/src/store/vhost/render.rs",
       "crates/modules/hosts/src/store/vhost/edit.rs",
       "crates/modules/hosts/src/store/vhost/proxy.rs",
-      "crates/modules/hosts/src/store/vhost/batch.rs"
+      "crates/modules/hosts/src/store/vhost/batch.rs",
+      "crates/modules/nginx/src/files.rs",
+      "crates/modules/nginx/src/lib.rs",
+      "crates/modules/nginx/src/module.rs",
+      "crates/modules/nginx/src/prepare.rs",
+      "crates/modules/nginx/src/service.rs",
+      "crates/modules/nginx/src/macos/nginx.conf.in",
+      "crates/modules/nginx/src/macos/nginx-legacy.conf.in"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -75,7 +87,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-nginx-include-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/host-sites.md",
@@ -83,13 +95,14 @@
       "docs/v1/evidence/macos/hosts-main/README.md",
       "docs/v1/evidence/macos/hosts-main/checks.md",
       "docs/v1/evidence/macos/hosts-vhost/README.md",
-      "docs/v1/evidence/macos/hosts-vhost/checks.md"
+      "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "docs/v1/evidence/macos/hosts-nginx-include/README.md"
     ],
     "platformRuns": {
       "macos": {
         "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/hosts-vhost/README.md"
+        "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md"
       }
     },
     "reviewDecisions": {
@@ -98,7 +111,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-nginx-include-independent-post",
         "result": "APPROVED"
       }
     },
@@ -117,28 +130,33 @@
         "stage": "post",
         "resolution": "VHOST 旧片段融合、路径和文件修订、ID 归属、旧档与现文并存，根反代避免重复 location。相邻站、回退、重开和真实 PHP 回归见 V01–V09。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "A1–A8 的两代 macOS 原版配置、首次接入、恢复预览、主动移除保护及默认 80、443 的冲突和重试见增量报告。保持先登记再应用。完整手写 vhost 的既有用户决定仍在 module.hosts-vhost-nginx-sites.json。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "按 ID 保存原版 Nginx 整份 vhost，手写监听、位置、索引和脚本交引擎处理。保留旧片段、受管套接字、重写和未受信备份隔离。",
+      "actual": "按 ID 保存原版 Nginx 整份 vhost，手写监听、位置、索引和脚本交引擎处理。保留旧片段、受管套接字、重写和未受信备份隔离。已确认的原版主配置自动接入受管站点，保留旧通配文件。按用户决定，macOS 默认 HTTP 80 与启用的 HTTPS 443 保持 IPv4 通配，核对地址和实际进程归属。",
       "open": [],
       "proof": {
         "hosts.nginx-sites.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "原版 HTTP、SSL 模板和三种生成结果逐字节一致。真实窗口保存专属 index，目标 HTTPS 返回自定义首页，同根相邻站保留旧首页。PHP-FPM 版本与文件中被选中的 include 一致。"
+          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
+          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
+          "quote": "两代已发布主配置及启动后的完整变体都能自动接入。原版旧站与新站同用 80，新增及编辑后按主机名返回各自内容，第三个 PHP 站点按默认 80、443 保存无额外对话框，六个请求均按域名响应。"
         },
         "hosts.nginx-sites.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "同一文件改监听和根反代后，请求命中本地上游。非法指令先落盘并收到引擎错误，恢复配置、重新扫描和重启后 /hand 仍返回 nginx。登记仅大小写冲突时未读取或覆盖歧义文件。"
+          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
+          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
+          "quote": "关掉受管引用或改动一个字符时不自动改写。真实外部进程占用 443 时旧主进程与已有站点继续工作，释放端口后原登记可重试。删除末站只清空本应用生成的内容，旧通配的站点保持可达。"
         }
       },
       "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "docs/v1/approvals/module.hosts-vhost-nginx-sites.json",
-        "quote": "完全对齐原版, 不需要保护的阻止."
+        "path": "docs/v1/approvals/module.hosts-nginx-ports.json",
+        "quote": "按原版监听所有 IPv4 接口，局域网也可能访问。允许用临时测试站实测 80、443"
       }
     },
     "assertions": {

@@ -1,0 +1,12 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.nginx-sites",
+  "scope": "Nginx 站点增删改、重写与 PHP",
+  "approvedBy": "user",
+  "source": "2026-12-27 针对 macOS Nginx 默认低端口监听范围的用户选择。",
+  "decision": "MODIFY",
+  "statement": "按原版监听所有 IPv4 接口，局域网也可能访问。允许用临时测试站实测 80、443",
+  "request": "添加站点后, 提示这个, 不应该是自动配置各个web服务器的配置吗? 原版是没有这个提示的.",
+  "appliesTo": "macOS Nginx 站点默认 HTTP 80 与启用 TLS 时的 HTTPS 443，限对应的原版裸端口指令。既有默认站点重新应用后同样可能被局域网访问。其他默认端口、引擎和平台维持原范围，不改防火墙。个人数据与证书不用于开放监听的临时测试。",
+  "priorApproval": "docs/v1/approvals/module.hosts-vhost-nginx-sites.json"
+}
