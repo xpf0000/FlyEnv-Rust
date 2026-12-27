@@ -10,7 +10,11 @@
     "implementation": [
       "crates/modules/hosts/src/certificates.rs",
       "src/modules/Hosts/Module.tsx",
-      "src/modules/Hosts/Page.tsx"
+      "src/modules/Hosts/Page.tsx",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/nginx.rs",
+      "crates/modules/hosts/src/apache.rs",
+      "crates/modules/hosts/src/store/legacy.rs"
     ],
     "acceptance": "docs/v1/modules/site-certificates.md",
     "depends": [
@@ -19,17 +23,21 @@
       "matching key and subject alternative names"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/site-auto-ssl-pre.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/site-auto-ssl.md"
+      "docs/v1/evidence/macos/site-auto-ssl.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md",
+      "docs/v1/evidence/macos/hosts-main/checks.md"
     ],
     "platformRuns": {
       "macos": {
@@ -37,6 +45,55 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。站点自动签发及别名更新按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "先验限额，再签发。修复伪造子站标记绕过手工证书复核和缺失私钥未重签。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "串行签发受管站点证书，域名集合改变和任一文件缺失都重签。保持手工文件、证书路径、许可证及导入保护。",
+      "open": [],
+      "proof": {
+        "hosts.automatic-site-certificate.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "03967ad8651e7dd4f48a7a10a262716c44c2d3f5",
+          "quote": "主名和别名变化后签发新站点证书，私有根证书不动。分别缺失证书或私钥都能重签并恢复使用。"
+        },
+        "hosts.automatic-site-certificate.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "0dfe774d9f4c17b61486217e9f2de5851d275e50",
+          "quote": "实窗以 Nginx 59416、Apache 59418 验证 TLS，再修改和删除站点。显式证书、手工文件与其他站点由独立路径保护。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.automatic-site-certificate.forward": "PASSED",
+      "hosts.automatic-site-certificate.reverse": "PASSED",
+      "H03-drawer-state": "PASSED"
     }
   },
   {
@@ -49,7 +106,9 @@
     ],
     "implementation": [
       "crates/modules/hosts/src/certificates.rs",
-      "src/modules/Hosts/Page.tsx"
+      "src/modules/Hosts/Page.tsx",
+      "crates/modules/hosts/src/certificates/macos.rs",
+      "crates/modules/hosts/src/module.rs"
     ],
     "acceptance": "docs/v1/modules/site-certificates.md",
     "depends": [
@@ -57,17 +116,20 @@
       "offline macOS verifier"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/site-auto-ssl-pre.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/site-auto-ssl.md"
+      "docs/v1/evidence/macos/site-auto-ssl.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md"
     ],
     "platformRuns": {
       "macos": {
@@ -75,6 +137,54 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/site-auto-ssl.md"
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。macOS 系统钥匙串 CA 查询按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "同名不同证书不会被误报为信任。真实命令、故障分支与不修改系统状态分别核实。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "查询系统钥匙串并区分未找到和命令错误。按实际私有 CA 判断信任，保留拒绝软链接与只读查询。",
+      "open": [],
+      "proof": {
+        "hosts.macos-ca-trust-query.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "0dfe774d9f4c17b61486217e9f2de5851d275e50",
+          "quote": "查询同名 CA 时系统钥匙串存在同名条目，实际私有 CA 仍显示未受信。命令未找到和执行错误的分支分别验证。"
+        },
+        "hosts.macos-ca-trust-query.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "0dfe774d9f4c17b61486217e9f2de5851d275e50",
+          "quote": "使用本机系统钥匙串完成只读查询。替换查询对象为指向其他文件的软链接时拒绝操作，未导入、改信任或改写所指文件。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.macos-ca-trust-query.forward": "PASSED",
+      "hosts.macos-ca-trust-query.reverse": "PASSED"
     }
   }
 ]

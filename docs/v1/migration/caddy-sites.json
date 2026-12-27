@@ -10,7 +10,15 @@
     "implementation": [
       "crates/modules/hosts/src/caddy.rs",
       "crates/modules/caddy/src/runtime.rs",
-      "src/modules/Hosts/Page.tsx"
+      "src/modules/Hosts/Page.tsx",
+      "src/modules/Hosts/FirstSite.ts",
+      "src/modules/Hosts/SiteVhost.tsx",
+      "src/modules/Hosts/SiteEngines.ts",
+      "src/modules/Hosts/SiteLogs.tsx",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/store/vhost.rs",
+      "crates/modules/hosts/src/store/vhost/rules.rs",
+      "crates/modules/hosts/src/store/logs.rs"
     ],
     "acceptance": "docs/v1/modules/caddy-sites.md",
     "depends": [
@@ -20,18 +28,21 @@
       "PHP-FPM socket or embedded SAPI"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/caddy-franken-sites-pre.md",
-      "post": "docs/v1/reviews/caddy-franken-sites-post.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/caddy-sites-http.md"
+      "docs/v1/evidence/macos/caddy-sites-http.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md",
+      "docs/v1/evidence/macos/hosts-main/checks.md"
     ],
     "platformRuns": {
       "macos": {
@@ -39,6 +50,55 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/caddy-sites-http.md"
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。Caddy 和 FrankenPHP 的 HTTP 站点按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "冷启动发现可见且已装的服务。实测首选占用不改选，应用失败不更换登记，冲突地址不发起连接。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "Caddy 与 FrankenPHP 分别生成 HTTP 路由及站点片段。保留回环、独立实例绑定和当前引擎配置校验。",
+      "open": [],
+      "proof": {
+        "hosts.caddy-family-http.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "e30b4e2ffddbec629dfefc109af93d70ca17cc65",
+          "quote": "分别从 Caddy 53888 和 FrankenPHP 53889 读到同一站点的 HTTP 响应。编辑虚拟主机后通过请求核对压缩配置。"
+        },
+        "hosts.caddy-family-http.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "58ddecdbaa202ecff9ed445ed3de9ed226c06005",
+          "quote": "首站启动按可用顺序选择 Caddy。端口占用后不会改选另一引擎。发生 Caddy 路由冲突后，刷新和重开均禁用冲突链接，FrankenPHP 仍可访问。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.caddy-family-http.forward": "PASSED",
+      "hosts.caddy-family-http.reverse": "PASSED",
+      "H04-cold-priority": "PASSED"
     }
   },
   {
@@ -52,7 +112,11 @@
     "implementation": [
       "crates/modules/hosts/src/caddy.rs",
       "crates/modules/caddy/src/tls.rs",
-      "src/modules/Hosts/Page.tsx"
+      "src/modules/Hosts/Page.tsx",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/store/vhost.rs",
+      "crates/modules/hosts/src/certificates.rs",
+      "src/modules/Hosts/SiteVhost.tsx"
     ],
     "acceptance": "docs/v1/modules/caddy-sites.md",
     "depends": [
@@ -61,18 +125,20 @@
       "stable named site"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/caddy-franken-sites-pre.md",
-      "post": "docs/v1/reviews/caddy-sites-tls-post.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/caddy-sites-tls.md"
+      "docs/v1/evidence/macos/caddy-sites-tls.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md"
     ],
     "platformRuns": {
       "macos": {
@@ -80,6 +146,54 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/caddy-sites-tls.md"
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。Caddy 和 FrankenPHP 的 HTTPS 站点按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "修复共用端口关闭 TLS 后残留站点路由的问题。复核邻站 SNI、引擎访问及外部文件不变。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "两引擎按各自 HTTPS 端口、自动与手工证书生成 TLS 路由，保留已有私有证书和注册身份校验。",
+      "open": [],
+      "proof": {
+        "hosts.caddy-family-https.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "e30b4e2ffddbec629dfefc109af93d70ca17cc65",
+          "quote": "真实界面分别在 Caddy 51814 和 FrankenPHP 51815 注册 HTTPS 并访问。退出回收两个监听，无需将私有 CA 导入系统。"
+        },
+        "hosts.caddy-family-https.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "03967ad8651e7dd4f48a7a10a262716c44c2d3f5",
+          "quote": "对共用端口上的站点关闭 TLS 后，旧别名 HTTPS 请求失败，该站 HTTP 仍可用，邻站 SNI 和手工文件保持有效。两组引擎版本均通过。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.caddy-family-https.forward": "PASSED",
+      "hosts.caddy-family-https.reverse": "PASSED"
     }
   }
 ]

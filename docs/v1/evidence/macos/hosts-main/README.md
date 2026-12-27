@@ -1,7 +1,6 @@
 # 站点主界面、配置和常驻帮助程序验收
 
-[系统 hosts、分域 DNS 与同名 Helper 实测](network.md) · [原生面板与 Finder](panels.md) · [操作、异常和联动](workflows.md)
-
+[系统 hosts、分域 DNS 与同名 Helper 实测](network.md) · [原生面板与 Finder](panels.md) · [操作、异常和联动](workflows.md) · [验收检查](checks.md) · [双向实测](behaviors.md)
 
 2026-12-27，macOS 15.0.1 arm64，2×。原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。主列表修订起点 `815f8b58`。首批实现为 `f49eeb97`、`de65d2a3`、`e30b4e2f`。本页配合[工作包](../../../modules/module.hosts-main.md)、[独立前审](../../../reviews/module.hosts-main-pre.md)、[添加和编辑对照](../hosts-editor/README.md)及[较早的系统写入实测](../hosts-v51/README.md)阅读。
 
@@ -17,7 +16,7 @@
 | 筛选 | [原版](original-en-filtered.png) · [新版](native-en-filtered.png) | [原版](original-zh-filtered.png) · [新版](native-zh-filtered.png) |
 | 800 × 800 | [原版](original-en-narrow.png) · [新版](native-en-narrow.png) | [原版](original-zh-narrow.png) · [新版](native-zh-narrow.png) |
 
-默认 1200 × 800，实际图像为 2400 × 1600。窄窗为 1600 × 1600。窗口在后台运行，窗口服务器不可见时由 AppKit 进程内绘制。主界面证据来自独立运行的 m28、m29，菜单更新使用 m138、m139。记录了真实滚动、焦点、悬停和点击。左侧栏、操作行局部悬停、字体栅格化、阴影和弹出层箭头有平台差异。原版的操作菜单截图没有物理鼠标留在按钮上，新版悬停后仍显示行底色、快改提示和橙色图标。新增 DNS 按钮依用户指示保留。已有刷新保留在右侧，普通登记的更多菜单与原版同为六项，仅旧格式登记保留显式应用。此组证据不涵盖系统授权弹窗、输入法或 Finder。
+默认 1200 × 800，实际图像为 2400 × 1600。窄窗为 1600 × 1600。窗口在后台运行，窗口服务器不可见时由 AppKit 进程内绘制。主界面证据来自独立运行的 m28、m29，菜单更新使用 m138、m139。记录了真实滚动、焦点、悬停和点击。左侧栏、操作行局部悬停、字体栅格化、阴影和弹出层箭头有平台差异。原版的操作菜单截图没有物理鼠标留在按钮上，新版悬停后仍显示行底色、快改提示和橙色图标。新增 DNS 按钮依用户指示保留。已有刷新保留在右侧，按用户最终决定，[旧格式、混合及普通登记](workflows.md)的更多菜单均为原版六项，应用失败才显示重试。此组证据不涵盖系统授权弹窗、输入法或 Finder。
 
 | ID | 前提、动作和可复核结果 |
 | --- | --- |

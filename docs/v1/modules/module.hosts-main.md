@@ -2,6 +2,8 @@
 
 原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，原版仓库干净。当前修订起点 815f8b584d15856becaa65f0896e33aee0be51bd，原工作包起点不变。工作区已有 Site、Tomcat、公共组件加载态和其他模块、文档、桥接变更。保留加载态语义，不收录无关改动。本次只处理用户指定的主界面及站点域名解析，独立前审见[清单](../reviews/module.hosts-main-pre.md)。
 
+最终状态见[站点验收](module.hosts.md)。下文按工作包保留实现前判断和阶段性结果。同名 v51 已经本机授权验证并保留，覆盖早期回滚或待验记录。参见[实际系统和恢复结果](../evidence/macos/hosts-main/network.md)、[原生面板](../evidence/macos/hosts-main/panels.md)和[独立终审](../reviews/module.hosts-main-post.md)。
+
 ## 实现前核对
 
 | ID | 来源、动作和成功条件 | 既有差异与处理 |

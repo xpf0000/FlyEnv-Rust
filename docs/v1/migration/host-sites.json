@@ -11,7 +11,33 @@
       "crates/modules/hosts/src/store.rs",
       "crates/modules/hosts/src/nginx.rs",
       "crates/modules/nginx/src/sites.rs",
-      "src/modules/Hosts/Module.tsx"
+      "src/modules/Hosts/Module.tsx",
+      "contracts/site-rewrites.json",
+      "src/modules/Hosts/SiteRewrite.tsx",
+      "src/modules/Hosts/Page.tsx",
+      "crates/modules/hosts/src/store/rewrite.rs",
+      "crates/modules/hosts/src/store/rewrite/cache.rs",
+      "src/modules/Hosts/SiteRows.tsx",
+      "src/modules/Hosts/SiteLogs.tsx",
+      "src/modules/Hosts/SiteVhost.tsx",
+      "src/modules/Hosts/FirstSite.ts",
+      "src/modules/Hosts/LegacySiteImport.tsx",
+      "src/modules/Hosts/lang.ts",
+      "src/modules/Hosts/Wire.ts",
+      "src/modules/Hosts/contract.json",
+      "src/components/SiteLinkDialog.tsx",
+      "src/components/SiteTable.tsx",
+      "crates/application/src/legacy_site_backup.rs",
+      "crates/modules/hosts/src/links.rs",
+      "crates/modules/hosts/src/store/backup.rs",
+      "crates/modules/hosts/src/store/catalog.rs",
+      "crates/modules/hosts/src/store/legacy.rs",
+      "crates/modules/hosts/src/store/vhost.rs",
+      "crates/modules/hosts/src/store/vhost/rules.rs",
+      "crates/modules/hosts/src/store/logs.rs",
+      "crates/modules/hosts/src/store/retired_logs.rs",
+      "crates/modules/hosts/src/module.rs",
+      "ext/flyenv-native/src/tomcat.rs"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -20,18 +46,21 @@
       "registered PHP FastCGI endpoint"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/host-sites-pre.md",
-      "post": "docs/v1/reviews/host-sites-post.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/host-sites.md"
+      "docs/v1/evidence/macos/host-sites.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md",
+      "docs/v1/evidence/macos/hosts-main/checks.md"
     ],
     "platformRuns": {
       "macos": {
@@ -39,6 +68,68 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/host-sites.md"
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。Nginx 站点增删改、重写与 PHP按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "受管权限和修订检查继续生效。nginx.rs 与 SiteRewrite.tsx 共享静态目录 contracts/site-rewrites.json。补齐框架检测与 36 个站点重写模板、手工编辑和目录跟踪，保留旧文本隔离。复核首站启动、虚拟主机保存、日志、备份附件及来源复核。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "受管 Nginx 逐 ID 保存站点、别名、端口及重写。保留已有回环、目录、配置指令和已登记 PHP 实例边界。",
+      "open": [],
+      "proof": {
+        "hosts.nginx-sites.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "575c5cf5e374113760e5fb2d986b0ff0f83a2fd0",
+          "quote": "同一项目的三条登记中，Laravel 站点由真实 PHP-FPM 处理路径和查询串，静态资源直接返回，未设重写的相邻站点仍为 404。"
+        },
+        "hosts.nginx-sites.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "58ddecdbaa202ecff9ed445ed3de9ed226c06005",
+          "quote": "从站点页首次保存可直接请求 Nginx 与 PHP 8.4.23，未访问服务器页，登记的是隔离副本。关闭后回环监听消失。用户明确清空重写后同一路径为 404。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.nginx-sites.forward": "PASSED",
+      "hosts.nginx-sites.reverse": "PASSED",
+      "H04-first-site": "PASSED",
+      "H01-registry-recovery": "PASSED",
+      "H02-window-geometry": "PASSED",
+      "H01-import-snapshot": "PASSED",
+      "H03-error-retry": "PASSED",
+      "H08-template-revision": "PASSED",
+      "H08-log-follow": "PASSED",
+      "H07-protocol": "PASSED",
+      "H02-conditional-toolbar": "PASSED",
+      "H08-link-scroll": "PASSED",
+      "H01-backup-files": "PASSED",
+      "H01-batch-companions": "PASSED",
+      "H01-menu-scope": "PASSED",
+      "H01-native-panels": "PASSED"
     }
   },
   {
@@ -52,7 +143,15 @@
     "implementation": [
       "crates/modules/hosts/src/apache.rs",
       "crates/modules/apache/src/sites.rs",
-      "src/modules/Hosts/Page.tsx"
+      "src/modules/Hosts/Page.tsx",
+      "src/modules/Hosts/FirstSite.ts",
+      "src/modules/Hosts/SiteEngines.ts",
+      "src/modules/Hosts/SiteVhost.tsx",
+      "src/modules/Hosts/SiteRows.tsx",
+      "src/components/SiteLinkDialog.tsx",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/store/vhost.rs",
+      "crates/modules/hosts/src/store/vhost/rules.rs"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -61,18 +160,21 @@
       "registered exact PHP FastCGI endpoint"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/apache-host-sites-pre.md",
-      "post": "docs/v1/reviews/apache-host-sites-post.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/apache-host-sites.md"
+      "docs/v1/evidence/macos/apache-host-sites.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md",
+      "docs/v1/evidence/macos/hosts-main/checks.md"
     ],
     "platformRuns": {
       "macos": {
@@ -80,6 +182,57 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/apache-host-sites.md"
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。Apache 站点与 PHP 绑定按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "独立实例验证同根双引擎、服务起停、日志和配置。合并链接行的打开动作仍按 Apache 引擎校验。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "按 ID 和端口处理 Apache 站点、别名和 FastCGI，保留回环、低端口访问和受管配置保护。",
+      "open": [],
+      "proof": {
+        "hosts.apache-sites.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "e30b4e2ffddbec629dfefc109af93d70ca17cc65",
+          "quote": "同一目录的两条登记可独立编辑和移除。Apache HTTP 50820、按名称验证的 HTTPS 50821 与 Nginx 同时提供响应，修改索引后重读请求生效。"
+        },
+        "hosts.apache-sites.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "58ddecdbaa202ecff9ed445ed3de9ed226c06005",
+          "quote": "只有 Apache 时，私有站点静态端口 60082 及复测的 60832 返回 200，PHP 实例端口 60273 返回 8.4.23。两个入口都只回收本次启动的监听。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.apache-sites.forward": "PASSED",
+      "hosts.apache-sites.reverse": "PASSED",
+      "H04-web-consumers": "PASSED",
+      "H03-stale-save": "PASSED",
+      "H08-vhost-response": "PASSED"
     }
   },
   {
@@ -93,7 +246,13 @@
     ],
     "implementation": [
       "crates/modules/hosts/src/system_hosts.rs",
-      "src/modules/Hosts/SystemHosts.tsx"
+      "src/modules/Hosts/SystemHosts.tsx",
+      "crates/application/src/lib.rs",
+      "crates/modules/hosts/src/store/catalog.rs",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/module.rs",
+      "src/modules/Hosts/Toolbar.tsx",
+      "src/modules/Hosts/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -102,18 +261,20 @@
       "managed block merge"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/helper-hosts-pre.md",
-      "post": "docs/v1/reviews/system-hosts-preview-post.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/system-hosts-preview.md"
+      "docs/v1/evidence/macos/system-hosts-preview.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md"
     ],
     "platformRuns": {
       "macos": {
@@ -121,6 +282,54 @@
         "exitCode": 0,
         "artifact": "docs/v1/evidence/macos/system-hosts-preview.md"
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。macOS 站点系统 hosts 读写按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "系统文件错误与登记错误分开，打开及重载不修改原文件。私有映射按登记维护，复制与系统写入分开。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "固定读取系统 hosts 路径，预览原文、计划与合并结果。保留损坏登记可恢复、未绑定不发起安装和文件快照保护。",
+      "open": [],
+      "proof": {
+        "hosts.system-file-preview.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "e30b4e2ffddbec629dfefc109af93d70ca17cc65",
+          "quote": "从站点页打开系统 hosts，查看原有文件和历史登记的计划条目。临时损坏登记后仍能读系统文件，修复重试、空清单和重开均通过。"
+        },
+        "hosts.system-file-preview.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "e30b4e2ffddbec629dfefc109af93d70ca17cc65",
+          "quote": "应用路由固定读取系统目标，登记错误与文件错误分开。操作前后 inode、修改时间及字节未变，打开预览不安装服务。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.system-file-preview.forward": "PASSED",
+      "hosts.system-file-preview.reverse": "PASSED"
     }
   }
 ]

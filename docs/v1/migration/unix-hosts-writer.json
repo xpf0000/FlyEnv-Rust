@@ -10,7 +10,16 @@
     "implementation": [
       "crates/modules/hosts/src/writer/unix.rs",
       "crates/modules/hosts/src/writer/transport.rs",
-      "src/modules/Hosts/SystemHosts.tsx"
+      "src/modules/Hosts/SystemHosts.tsx",
+      "crates/modules/hosts/src/split_dns.rs",
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/store.rs",
+      "src/modules/Hosts/Toolbar.tsx",
+      "src/modules/Hosts/SiteNetwork.ts",
+      "helper-go/darwin_sites.go",
+      "helper-go/unix_hosts.go",
+      "crates/platform/src/helper.rs",
+      "crates/platform/src/elevation.rs"
     ],
     "acceptance": "docs/v1/modules/unix-hosts-writer.md",
     "depends": [
@@ -20,25 +29,78 @@
       "drained writes on exit"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/unix-helper-hosts-writer-pre.md",
-      "post": "docs/v1/reviews/unix-helper-hosts-writer-post.md"
+      "pre": "docs/v1/reviews/module.hosts-pre.md",
+      "post": "docs/v1/reviews/module.hosts-main-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/unix-hosts-writer.md"
+      "docs/v1/evidence/macos/unix-hosts-writer.md",
+      "docs/v1/evidence/macos/hosts-main/behaviors.md",
+      "docs/v1/evidence/macos/hosts-main/README.md",
+      "docs/v1/evidence/macos/hosts-main/checks.md",
+      "docs/v1/evidence/macos/hosts-main/network.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-hosts",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/unix-hosts-writer.md"
+        "artifact": "docs/v1/evidence/macos/hosts-main/network.md",
+        "command": "cargo test --locked --offline -p flyenv-application --test site_network -- --ignored live_site_network --nocapture",
+        "exitCode": 0
       }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "hosts-independent-pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "hosts-main-independent-post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版入口、历史依据及既有保护见主前审与主界面增量前审。macOS 站点系统 hosts 读写按其冻结范围核对。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "手工变更后重新校验。自动更新与退出串行，外部修改和其他根受到保护。",
+        "status": "RESOLVED"
+      }
+    ],
+    "parity": {
+      "actual": "同名 Helper 负责系统 hosts 托管块、IPv6 与手工编辑。保留动态账户绑定、单次确认和前后摘要复核，拒绝冷启动接管不符的旧块。",
+      "open": [],
+      "proof": {
+        "hosts.unix-writer.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "f25f5d9d973d1bd47c5b288ef10dddad47da5b44",
+          "quote": "同名服务通过应用的 hosts 编辑与确认入口实际改写系统文件。更换绑定根后旧托管块保留至明确同步，取消不写入。手工增删测试注释后摘要恢复，清空和重建只影响原版托管区域。"
+        },
+        "hosts.unix-writer.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
+          "revision": "d09f23ff1fb59630c2186aae4344f564048f139c",
+          "quote": "默认根的原生站点界面通过鉴权的 v51 同步登记。切换到仅 DNS 后文件不含该站点，重新启用 hosts 后仍只有一个原版标记块，含 IPv4 和 IPv6。登记未改动。"
+        }
+      },
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      }
+    },
+    "assertions": {
+      "hosts.unix-writer.forward": "PASSED",
+      "hosts.unix-writer.reverse": "PASSED",
+      "H07-ticket-owner": "PASSED"
     }
   }
 ]

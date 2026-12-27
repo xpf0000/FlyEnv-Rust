@@ -1,29 +1,36 @@
-# module.hosts · macOS V1
+# 站点 · module.hosts · macOS V1
 
-本轮只迁移站点。原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Rust 起点 793c0b0c920765683e463c1531a9408cc0525482。已有用户修改含站点、Tomcat 加载态、PHP、全局索引及桥接文件。参见[冻结前审](../reviews/module.hosts-pre.md)、[独立后审](../reviews/module.hosts-post.md)与[新增证据](../evidence/macos/hosts-v51/README.md)。
+## NOW · VERIFIED
 
-## NOW · IN_PROGRESS
+2026-12-27，macOS 15.0.1 arm64，NSH 0.8.1、Rust 1.100.1、Go 1.24.5。唯一目标为站点及其直接调用链。原版固定在 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，Rust 从 `793c0b0c920765683e463c1531a9408cc0525482` 开始。主界面与系统接入从 815f8b58 继续。最终产品代码 d09f23ff，原生面板驱动及实测 6171eba9，验收工具 5f8537cb，关闭提交可用 `git log -1 -- docs/v1/modules/module.hosts.md` 定位。未提交起点已有的加载态、桥接和其他用户改动。审查摘要以验收时的实际工作区为准。
 
-最新用户决策覆盖早期去掉 hosts 和单次提权的设想。原版 Go Helper 复制到本仓库 [helper-go](../../../helper-go/README.md)，在此修改、构建、测试和归档。相邻仓库仅作历史参考。沿用 com.flyenv.helper、原套接字和原托管块。测试后本机恢复原 v50，日常使用新增操作需安装 v51。
+| 范围 | 验收结果 |
+| --- | --- |
+| FULL | CLOSED 0，DELTA 8，NEW 1。9 个行为均 VERIFIED，macOS 均 OS_VERIFIED。未通过、未执行或阻塞的目标断言为 0。 |
+| 双向核对 | [正向 9、反向 9](../evidence/macos/hosts-main/behaviors.md)和[专项检查 21](../evidence/macos/hosts-main/checks.md)合计 39 条通过。13 组适用，另 13 组经独立复核排除。[验收清单](../acceptance/module.hosts.json)和[公共探针](../evidence/macos/module.hosts-probes.json)分别保留。 |
+| DELTA | [Nginx、Apache 与系统 hosts 预览](../migration/host-sites.json)、[Caddy 家族 HTTP 和 HTTPS](../migration/caddy-sites.json)、[站点证书与信任查询](../migration/site-certificates.json)、[Unix hosts 写入](../migration/unix-hosts-writer.json)。保留已有真实流程、私有数据与兼容保护的有效证据，受影响项由下面的窗口和系统结果补验。 |
+| NEW | [分域 DNS](../migration/module.hosts.json)依照[用户决定](../approvals/module.hosts-dns.json)与系统 hosts 并存，同一个 Go Helper 管理解析和刷新。 |
 
-- Go Helper 持有回环 UDP/TCP 服务、分域文件、系统 hosts 变更和刷新。所有站点以主名和别名登记，.test 共享规则；其他域名单独配置。无法使用的外部 resolver 不接管。应用只在策略绑定根默认开启系统 hosts，IPv6 默认开，分域默认关。未绑定根可读预览。
-- HostModule 负责提交站点、单飞更新和反馈。常驻程序串行执行网络操作，发布缓存和清理责任分离。退出排空在途操作，清理本实例资源并回收监听，保留服务。手工全文编辑保留快照、有效期及单次确认。
-- 原版开关和保存、退出顺序见前审 H04、H07。DNS 为[明确新增](../approvals/module.hosts-dns.json)。入口为 Hosts/Module.tsx、SiteDns.tsx、SystemHosts.tsx。站点操作复用平台认证会话和固定安装入口。Pure-FTPd 延续版本 50 兼容。
-- 列表、快速编辑、URL 与端口、三站限制、二维码、项目目录和 Tomcat 直接消费者见 H01–H03、H08。手工回归保留受管进程、证书与路径保护。
+## 产品入口和本机结果
 
-## 添加与编辑样式复查
+- [主界面与原版对照](../evidence/macos/hosts-main/README.md)、[添加编辑](../evidence/macos/hosts-editor/README.md)、[后续修正和实测](../evidence/macos/hosts-main/workflows.md)。从 Vue 原版核对项目分组、表格与树、搜索、行菜单、快改、空表和错误恢复，抽屉宽 500 pt。普通、旧格式、混合登记的“更多”均为原版六项。编辑保存应用 Web 配置，失败才显示重试。保留用户要求的 DNS 入口和已有刷新。原生字体、交互焦点、菜单底色、阴影和箭头有平台差异。旧登记缺 FrankenPHP HTTPS 端口时沿用原有 Caddy 值，未将停用的 0 激活为 443。
+- [真实原生面板](../evidence/macos/hosts-main/panels.md)验证目录和证书、两种项目、备份和附件、重名回滚、遮罩与 Finder。两组下载的 300 像素 PNG 解码均与完整地址一致。打开、保存分别取消两次，检查成功后的目录和原件。
+- [系统实测 NET10–18](../evidence/macos/hosts-main/network.md)覆盖安装、设置、改主名及别名、冲突、一次确认、手改、停用、退出、重开和恢复。先在临时根完成 v50 升级与回滚，后按用户授权保留同名 v51，绑定本机新版默认目录。服务 `com.flyenv.helper`、套接字 `/private/var/run/flyenv-helper/helper.sock` 和 `#X-HOSTS-BEGIN#`、`#X-HOSTS-END#` 不变。旧客户端仍需匹配 v51 鉴权与绑定。
+- 在默认目录实测关闭系统写入后，系统查询、UDP A 与 TCP AAAA 仍能解析登记。关闭 DNS 后恢复既有 test 文件的 inode、内容与权限并释放监听。交付时本机 hosts、DNS、IPv6 均开启。仅本机这条规则经管理员单独备份授权，其他现有规则仍受冲突检查。新绑定根默认 hosts 和 IPv6 开启、分域关闭。未绑定根不自动提权。
+- [本仓库 Go Helper](../../../helper-go/README.md)持有回环 1053、系统文件与缓存刷新。主域和别名按登记更新，.test 共用后缀，其余名称单独配置。HostModule 串行提交，公共安装和认证位于 crates/platform。关闭时排空请求并恢复托管资源，服务保留。与独立的局域网 DNS 模块分开。
 
-从 39ecc117 按原版 Host/Edit.vue 重排侧栏表单、端口、SSL、模板及反向代理。见[四组原版与正式入口截图及复现步骤](../evidence/macos/hosts-editor/README.md)。子站开关接入私有登记和保存后刷新。当次还未接通子站手工证书、模板监听与编辑器联动，本轮已续做，见 MAIN28–30 和 WEB05、17–18。沿用原有安全边界，任意指令不能直接运行。独立后审核对第二轮截图，第三轮补齐自动证书提示、浅色预览及端口联动保存，原版截图同时恢复 SSLTips。复测 verify-site-dns.py 通过，未请求系统提权。
+## 验证及范围
 
-## 冻结分类与待办
+[冻结前审](../reviews/module.hosts-pre.md) · [增量前审](../reviews/module.hosts-main-pre.md) · [早期后审](../reviews/module.hosts-post.md) · [独立终审](../reviews/module.hosts-main-post.md) · [实施记录](module.hosts-main.md)
 
-目标计划 FULL，9 个行为，12 个基础检查。0 项直接按 CLOSED 关闭。8 项 DELTA 涉及 Nginx、Apache、Caddy 家族 HTTP/HTTPS、自动证书、信任查询、hosts 预览和写入。保留[既有站点记录](../migration/host-sites.json)及[手工写入基线](../migration/unix-hosts-writer.json)，仅复用未受改动影响的断言。NEW 为 [hosts.split-dns](../migration/module.hosts.json)。正式双向证据和目标验收索引未齐，不计为 VERIFIED。
+- L1 站点库 72 项通过，含真实 Nginx 语法和 Vision。原生窗口覆盖中英文、两种主题、宽窄窗、未保存内容、并发修改、日志轮转及重写文件监听。36 个站点模板与 PHP 项目预设独立。重测动因、复现命令及最小范围见 MAIN01–30、PANEL01–08。
+- L2 真实请求覆盖 Nginx、Apache、Caddy、FrankenPHP、PHP-FPM 及 Tomcat。修正首站启动、证书恢复、共享端口撤销、冷启动配置、项目切换和网络局部失败。验证 Cron 数字和字符串站点 ID、MCP 与 phpMyAdmin 建站的同步结果。见 WEB01–18、DATA01–05 和 NET01–18。原版夹具、模拟失败和真实系统结果分别记录。[早期 Helper 验证](../evidence/macos/hosts-v51/README.md)仅作历史参考。
+- `python3 scripts/check-wire.py --write --self-test` 匹配 82 个 DTO 或枚举、634 个方法。`python3 scripts/check-architecture.py --runtime --self-test`、TypeScript、NSH 构建、相关 Rust 库 Clippy、Go race 与 vet 均通过。ohmyrust 检查 997 个文件，0 错误、226 警告。保留 Go 链接器和 NSH 字体警告。扩展到所有测试目标的 Clippy 在既有 wire/ai_cli.rs:255 报错。
+- 目标门禁纳入两个读取者共享的重写数据，以及 elevation.rs 嵌入的安装脚本、启动脚本和 plist。仅指定站点行为在同时列出对应消费者时可登记，拒绝其他脚本、无关数据或单独资源。先复现安装脚本不能纳入摘要，再验证正反例。
+- `python3 scripts/check-migration.py --target module.hosts --self-test` 通过，含 53 项门禁自测。默认 `python3 scripts/check-migration.py` 在 module.apache 的 apache.foreground-service 旧后审摘要失效处停止。按共享文件筛查涉及其他 12 个目标的 51 条历史记录，详见独立终审 L2。未替它们重新签署或作全仓通过声明。
+- macOS 调试签名仅按本机授权实测。Windows、Linux、其他架构、正式签名、公证和 L3 发行验收不在本目标内。系统写入的再次实测需有相应授权。无活动工作包，完成后停止。
 
-## 当前工作包
-
-从 815f8b58 继续主界面与 Helper 实接。当前代码 00e7578f，原版只读。授权和范围见[增量前审](../reviews/module.hosts-main-pre.md)，复现命令、窗口和真实进程见[主入口证据](../evidence/macos/hosts-main/README.md)、[交接、重写和网络设置](../evidence/macos/hosts-main/workflows.md)及[实施记录](module.hosts-main.md)。原版选中侧栏图标、表格、双分组、项目、菜单、筛选、空表、加载失败和恢复、编辑抽屉、重写与代理均按相同状态核对。常态更多菜单六项。额外入口有 DNS、刷新、尚有旧格式 Web 登记时的显式应用及失败重试。只接站点分域设置，不改独立局域网 DNS 模块。
-
-- 1dc1d5b6 涵盖 36 个站点模板、外部文件监听、冲突保护、清空和重开。72 项库检查通过，包括真实 Nginx 和 Vision。00e7578f 处理审计指出的缓存及测试初始化，针对 9 项重写文件断言复测通过。两项 IPv6 布尔参数保留与原选项一致的表达。ohmyrust audit 全仓 0 错误、226 警告。常规 check-migration 先报其他目标 apache.foreground-service 的旧后审摘要与当前实现不符。本次对 Apache 只读安装状态和首站、日志、TLS、访问等直接消费做回归，不替其他模块签结。
-- 专项计划 13 组适用，共 21 项，13 组有条件排除。公共探针收据有效。20 项已整理候选，尚未签结。macOS 原生文件面板需解锁后按受测 PID 执行，原版 v50 的升级、原生界面触发系统写入、自动刷新与恢复需系统授权。保留已有 .test，使用独立测试根，退出并复查原系统文件和服务。上一轮 v51 结果只证明当次版本。Linux、Windows 及正式签名发行包未验。
-
-下一步在已授权的备份保护下执行 tests/ui/verify-site-helper.py，确认当前 Helper 真实安装、设置、解析、重启、关闭与还原，再归档剩余的界面验证、独立后审和目标门禁。
+```sh
+python3 scripts/check-migration.py --plan module.hosts --include config --include logs --include tasks --include messages --include batch --include dependency
+python3 scripts/check-migration.py --target module.hosts --self-test
+```

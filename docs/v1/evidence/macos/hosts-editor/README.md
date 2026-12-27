@@ -9,6 +9,8 @@ macOS arm64，1200 × 800 逻辑像素，英文浅色，原版 c39c72df，Rust �
 | ![原版高级端口和证书](original-ports.png) | ![高级端口和证书](native-ports.png) |
 | ![原版重写和反代](original-rewrite.png) | ![重写和反代](native-rewrite.png) |
 
+此处保留 815f8b58 阶段的表单配对。后续已补齐可编辑重写、36 份模板、按 ID 的交换文件和外部修改检测。当前实现与对照见[主界面抽屉](../hosts-main/README.md)、[MAIN28–30](../hosts-main/workflows.md) 和 [PANEL01、05](../hosts-main/panels.md)。
+
 ## 同状态复查
 
 - 顶栏高 55，内容边距 12，第一组 y≈67–505，PHP 卡片 y≈571–643，端口卡片从 y≈710 开始。编辑使用相同私有站点数据、长目录、改名、别名和自定义端口。原版添加使用固定 8 位 fixture 和 8.7 PHP 版本输入，正式入口使用随机名和本机扫描结果。字体栅格、悬停和焦点、系统圆角及图标有细微差异。
