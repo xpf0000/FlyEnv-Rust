@@ -97,16 +97,29 @@ def old_format(step, store, home):
     saved = store.read_bytes()
     config = home / "nginx/common/conf/flyenv-sites.conf"
     assert not config.exists()
-    step(press("site-more") + wait("site-apply") + shot("old-format")
-         + 'expect(app.count("id:site-apply")).toBe(1)\n'
-         + 'expect(app.layout("id:site-apply").y>app.layout("id:site-create-project").y).toBe(true)\n'
-         + press("site-apply") + 'await app.waitUntil(()=>app.enabled("id:site-more"))\n'
+    more = ["export", "import-backup", "copy-mappings", "show-mappings", "vhost-templates", "create-project"]
+    def six_items(label):
+        step(press("site-more") + wait("site-create-project") + shot(label)
+             + 'const items=' + json.dumps(["id:site-" + key for key in more]) + '\n'
+             + 'expect(items.filter(key=>app.count(key)!==1).join(",")).toBe("")\n'
+             + 'const positions=items.map(id=>app.layout(id).y)\n'
+             + 'expect(positions.every((v,i)=>!i||positions[i-1]<v)).toBe(true)\n'
+             + 'expect(app.count("id:site-apply")).toBe(0)\nawait app.keyboard.press("Escape")\n')
+    six_items("old-format")
+    assert store.read_bytes() == saved and not config.exists()
+    legacy, = json.loads(saved)
+    native = dict(legacy, id=102, name="new.test", alias="", phpBin=None)
+    mixed = json.dumps([legacy, native]).encode()
+    store.write_bytes(mixed)
+    step(press("site-refresh") + wait("site-menu-102"))
+    six_items("mixed")
+    assert store.read_bytes() == mixed and not config.exists()
+    step(press("site-menu-101") + press("site-edit-101") + press("site-save")
+         + 'await app.waitUntil(()=>!app.count("id:site-save")&&app.enabled("id:site-more"))\n'
          + 'expect(app.count("id:site-apply")).toBe(0)\n')
-    assert store.read_bytes() == saved and "shop.test" in config.read_text()
-    stat = config.stat()
-    step(press("site-more") + wait("site-apply") + 'await app.keyboard.press("Escape")\n')
-    assert store.read_bytes() == saved and config.stat().st_mtime_ns == stat.st_mtime_ns
-    print("PASS old format menu applies explicitly and retains original registration, no automatic Web writes")
+    edited, neighbor = json.loads(store.read_bytes())
+    assert "shop.test" in config.read_text() and edited["id"] == 101 and neighbor == native
+    print("PASS legacy six-item menu, no config write until edit/save, no redundant retry")
 
 
 def retry(step, store, home):
@@ -124,6 +137,10 @@ def retry(step, store, home):
     assert b"shop.test" in private
     step(press("site-refresh") + 'await app.waitUntil(()=>app.enabled("id:site-refresh"))\n'
          + shot("reloaded") + retry_visible)
+    step(press("site-more") + wait("site-create-project") + retry_visible
+         + 'await app.keyboard.press("Escape")\nawait app.wait(350)\n'
+         + press("site-apply") + 'await app.waitUntil(()=>app.enabled("id:site-apply"))\n'
+         + retry_visible)
     step(press("site-project") + press("site-project-tomcat") + wait("tc-add")
          + 'await app.waitUntil(()=>app.enabled("id:site-project"))\n'
          + press("site-project") + press("site-project-php") + wait("site-menu-101")

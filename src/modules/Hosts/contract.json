@@ -18,7 +18,7 @@
   "SiteDetails": {"url?":"string", "mark?":"string", "bookmark?":"string", "phpVersionFull?":"string", "envFile?":"string", "projectName?":"string", "projectPort?":"u32", "startCommand?":"string", "tomcatPort?":"u32", "tomcatHttpsPort?":"u32"},
   "SiteDraft": {"name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","caddyPort?":"u32","caddyHttpsPort?":"u32","frankenphpPort?":"u32","frankenphpHttpsPort?":"u32","reverseProxy?":"SiteProxy[]","useSsl":"boolean","autoSsl?":"boolean","cert":"string","key":"string","phpBin":"string?","phpVersion?":"u32","nginxRewrite?":"string","details?":"SiteDetails"},
   "Site": {"id":"string","isTop?":"boolean","legacyReview?":"boolean","name":"string","alias":"string","root":"string","httpPort":"u32","httpsPort":"u32","apachePort?":"u32","apacheHttpsPort?":"u32","caddyPort?":"u32","caddyHttpsPort?":"u32","frankenphpPort?":"u32","frankenphpHttpsPort?":"u32","reverseProxy?":"SiteProxy[]","useSsl":"boolean","autoSsl?":"boolean","cert":"string","key":"string","phpBin":"string?","phpVersion?":"u32","nginxRewrite?":"string","details?":"SiteDetails"},
-  "SiteList": {"total":"u32","otherNames":"string[]","revision":"string","items":"Site[]","hasLegacyWebSites?":"boolean","applyError":"string?","staged":"boolean"},
+  "SiteList": {"total":"u32","otherNames":"string[]","revision":"string","items":"Site[]","applyError":"string?","staged":"boolean"},
   "LegacySiteSource": {"path":"string"},
   "LegacySiteToken": {"token":"string"},
   "LegacySiteStatus": ["ready", "needsReview", "existing", "conflict", "unsupported", "invalid"],

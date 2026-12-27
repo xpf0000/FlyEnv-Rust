@@ -110,11 +110,6 @@ pub struct SiteList {
     pub other_names: Vec<String>,
     pub revision: String,
     pub items: Vec<Site>,
-    #[serde(
-        rename = "hasLegacyWebSites",
-        skip_serializing_if = "std::ops::Not::not"
-    )]
-    pub has_legacy_web_sites: bool,
     #[serde(rename = "applyError")]
     pub apply_error: Option<String>,
     pub staged: bool,
@@ -552,15 +547,6 @@ impl Document {
             revision: self.revision.clone(),
             apply_error: None,
             staged: false,
-            // A native save always writes phpBin (null for static sites).
-            // Legacy import strips that key. This only controls visibility of
-            // the explicit Web apply command. It conveys no trust or run state.
-            has_legacy_web_sites: self.rows.iter().any(|row| {
-                is_web_site(row)
-                    && row["legacyReview"] != true
-                    && row.get("phpBin").is_none()
-                    && id(row).is_some()
-            }),
             items: self
                 .rows
                 .iter()

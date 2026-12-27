@@ -129,8 +129,16 @@ def verify(app, nginx, caddy, fpm, replacement, base):
         drive(child, 'press', 'site-cancel')
         drive(child, 'absent', 'site-save')
         assert file.read_bytes() == original
-        drive(child, 'press', 'site-more')
-        drive(child, 'press', 'site-apply')
+        drive(child, 'absent', 'site-apply')
+        drive(child, 'press', 'site-menu-231')
+        drive(child, 'press', 'site-edit-231')
+        drive(child, 'press', 'site-save')
+        drive(child, 'absent', 'site-save')
+        original = file.read_bytes()
+        applied, unchanged = json.loads(original)
+        assert unchanged == static
+        for key in ('id', 'name', 'mark', 'phpVersion', 'phpVersionFull'):
+            assert applied[key] == legacy[key]
         await_result(lambda: 'include flyenv-sites.conf;' in nginx_conf.read_text(), 'Nginx did not stage the site include')
         assert '127.0.0.1:18088' not in nginx_conf.read_text()
         for module in ('nginx', 'caddy'):

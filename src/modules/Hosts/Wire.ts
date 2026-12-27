@@ -111,7 +111,6 @@ export interface SiteList {
   otherNames: string[]
   revision: string
   items: Site[]
-  hasLegacyWebSites?: boolean
   applyError: string | null
   staged: boolean
 }

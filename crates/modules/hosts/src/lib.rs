@@ -381,7 +381,7 @@ mod tests {
     }
 
     #[test]
-    fn only_unquarantined_old_format_web_rows_need_the_compatibility_command() {
+    fn legacy_rows_do_not_add_a_menu_flag_or_rewrite_registration() {
         let home = tempfile::tempdir().unwrap();
         let sites = Sites::open(home.path()).unwrap();
         let registry = home.path().join("hosts/host.json");
@@ -402,7 +402,7 @@ mod tests {
         let saved = mixed.to_string();
         fs::write(&registry, &saved).unwrap();
         let list = serde_json::to_value(sites.list().unwrap()).unwrap();
-        assert_eq!(list["hasLegacyWebSites"], true);
+        assert!(list.get("hasLegacyWebSites").is_none());
         assert_eq!(fs::read_to_string(&registry).unwrap(), saved);
     }
 
@@ -417,12 +417,10 @@ mod tests {
         ]).to_string()).unwrap();
         let list = sites.list().unwrap();
         assert_eq!(list.items[0].id, "7");
-        assert!(list.has_legacy_web_sites);
         let changed = sites
             .save(&list.revision, Some("7"), site(temp.path(), 18081))
             .unwrap();
         assert_eq!(changed.items.len(), 1);
-        assert!(!changed.has_legacy_web_sites);
         let raw: serde_json::Value =
             serde_json::from_slice(&fs::read(root.join("host.json")).unwrap()).unwrap();
         assert_eq!(raw[0]["id"], 7);

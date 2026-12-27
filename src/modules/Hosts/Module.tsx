@@ -348,8 +348,6 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         run:() => void client.specific("revealSiteMappings", {}).catch(fail)}] : []),
       {id:"site-vhost-templates", label:siteText("vhostTemplate"), divided:true, children:templateChoices(vhost.set)},
       ...(picker ? [{id:"site-create-project", label:siteText("newProject"), hint:siteText("projectTip"), divided:true, run:picker.fromSite}] : []),
-      ...(project() === "php" && snapshot()?.hasLegacyWebSites && !snapshot()?.applyError
-        ? [{id:"site-apply", label:siteText("applyServers"), divided:true, run:apply}] : []),
     ]
     const selector: SiteToolbarSlot = controls =>
       <SiteToolbar controls={controls} network={dns} tomcat={project() === "tomcat"} hasTomcat={!!sites}
