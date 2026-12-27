@@ -2,6 +2,12 @@
 
 ## NOW · VERIFIED
 
+最新增量为[站点完整 vhost](module.hosts-vhost.md)。从 `98beb1cd` 继续，生产代码 `39f92ae6`，请求计数与原版缺段反例冻结在 `9eee6cd8`。CLOSED 5，DELTA 4，NEW 0。四种引擎均按 ID 编辑完整配置。Caddy 和 FrankenPHP 按 HTTP、HTTPS 各自维护反代，支持修复原版普通编辑遗漏的一段。用户明确允许手写配置，不再用旧指令白名单拦截。系统权限、导入隔离和文件归属仍按现有规则处理。
+
+[增量前审](../reviews/module.hosts-vhost-pre.md) · [独立后审](../reviews/module.hosts-vhost-post.md) · [同状态截图、复现与限制](../evidence/macos/hosts-vhost/README.md) · [本次更新 8 条双向、5 条专项证据](../evidence/macos/hosts-vhost/checks.md)。站点库 84 项通过。仍为 9 个行为、39 条断言，保留其余有效证据。FrankenPHP 1.12.2 间歇退出以及全仓检查差异见 V09。未验 Windows、Linux 与发行包。下文保留首次迁移及主界面验收时的统计。
+
+## 初次迁移与主界面验收
+
 2026-12-27，macOS 15.0.1 arm64，NSH 0.8.1、Rust 1.100.1、Go 1.24.5。唯一目标为站点及其直接调用链。原版固定在 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`，Rust 从 `793c0b0c920765683e463c1531a9408cc0525482` 开始。主界面与系统接入从 815f8b58 继续。最终产品代码 d09f23ff，原生面板驱动及实测 6171eba9，验收工具 5f8537cb，关闭提交可用 `git log -1 -- docs/v1/modules/module.hosts.md` 定位。未提交起点已有的加载态、桥接和其他用户改动。审查摘要以验收时的实际工作区为准。
 
 | 范围 | 验收结果 |

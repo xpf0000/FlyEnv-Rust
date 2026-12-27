@@ -1,0 +1,11 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.caddy-family-https",
+  "scope": "Caddy 和 FrankenPHP 的 HTTPS 站点",
+  "approvedBy": "user",
+  "source": "2026-12-27 站点模块后续指令。用户指定四引擎 vhost 与原版对齐，并明确手写配置不受旧指令保护拦截。另明确修复 Caddy 和 FrankenPHP 编辑后丢代理。",
+  "decision": "MODIFY",
+  "statement": "Caddy 和 FrankenPHP 新建时会在 HTTP、HTTPS 两段都写反代，普通编辑后，原版的替换逻辑可能只在第一段留下反代。 这个是BUG吧? 直接处理下.",
+  "request": "站点vhost配置需要对齐到原版. nginx/apache/caddy/FrankenPHP的站点vhost配置,都需要对齐到原版.",
+  "manual": "完全对齐原版, 不需要保护的阻止."
+}

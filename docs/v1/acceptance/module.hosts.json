@@ -292,9 +292,9 @@
       "result": "PASSED",
       "behavior": "hosts.nginx-sites",
       "assertion": "H01-backup-files",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "a1ec1dd58be43277f720179463efc338fc6df6bd",
-      "quote": "DATA05 保存至独立目标并按 ID 导入新根，读回 11–13 三份不同配置。原站点登记和源配置逐字节核对不变。向受保护的当前根另存失败且未创建文件。",
+      "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+      "quote": "V03、V07 同名异端口与独立 ID 的旧片段各自进入整份文件。再次导出保留旧档、最新文档及正确的域名旁件。重新导入不执行两份外来全文，源文件与原登记未被覆盖。",
       "observed": {
         "outputReadable": true,
         "protectedUnchanged": true
@@ -304,17 +304,17 @@
       "result": "PASSED",
       "behavior": "hosts.nginx-sites",
       "assertion": "H01-import-snapshot",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "a0ae4b186fcfc14fd957cee61c9b60c90cf3d16b",
-      "quote": "DATA02、04 文件更改、删除和链接重定向均拒绝复用旧预览。含完整附件快照的备份按 ID 导入。最终 JSON 超过 5 MiB 时先拒绝，无新增附件或替换。"
+      "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+      "quote": "V03、V07 同 ID 孤立文件在预览前或预览与确认之间出现时均未被外来备份接管。外改、替换身份和软链接拒绝写入，旧版归档及新快照都只作为数据。"
     },
     "batch.mixed": {
       "result": "PASSED",
       "behavior": "hosts.nginx-sites",
       "assertion": "H01-batch-companions",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "a1ec1dd58be43277f720179463efc338fc6df6bd",
-      "quote": "DATA05 含同名不同端口 11 和 12 及独立站点 13 的备份。首次写出一个可读旁件、跳过两个有歧义的目标。再次导出跳过三个且保留已修改文件。全部内嵌配置可读，源文件未变。",
+      "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+      "quote": "V07 备份中 11 与 12 同名、13 独立。首轮仅生成第三个旁件、跳过两个有歧义的名称。重导时保留已修改旁件。三条记录均按 ID 读回各自的 index，未覆盖任何源文件。",
       "observed": {
         "successes": 1,
         "failures": 2,
@@ -376,17 +376,17 @@
       "result": "PASSED",
       "behavior": "hosts.nginx-sites",
       "assertion": "H08-template-revision",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "1e385a077cb55f143df4cf736f1c8350d31a9123",
-      "quote": "MAIN04、14 普通 Nginx 模板 Cmd+S 落盘，再保存默认文本后原字节恢复。读取软链接失败、旁文件不变，替换为真实模板后原页可重试，取消不落盘。"
+      "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+      "quote": "V01、V03、V06 模板全文保存、重开、新登记取新内容。原登记未被改写。单行旧模板原字节重开，替换文件或旧修订不能覆盖现文，模板读取错误可在原页重试。"
     },
     "config.effective": {
       "result": "PASSED",
       "behavior": "hosts.apache-sites",
       "assertion": "H08-vhost-response",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "0dfe774d9f4c17b61486217e9f2de5851d275e50",
-      "quote": "WEB01、07 站点专属索引写入相应 ID 的虚拟主机配置。重新访问目标页面响应变化，同根站点保留自己的响应。两个引擎实际 HTTPS 通过校验。"
+      "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+      "quote": "V02、V05、V06 四引擎按行编辑完整文档。分别更改监听与自定义响应，HTTP 和 HTTPS 均实测。错误文档可回读和修复，重新建立 AppContext 后四个 /hand 仍返回各自标识。"
     },
     "logs.rotate": {
       "result": "PASSED",

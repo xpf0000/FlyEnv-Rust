@@ -53,7 +53,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-main-post.md"
+      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/hosts-v51/README.md",
@@ -97,7 +97,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-main-independent-post",
+        "reviewer": "hosts-vhost-independent-post",
         "result": "APPROVED"
       }
     },

@@ -126,7 +126,9 @@ Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。�
 
 [站点工作包](v1/modules/module.hosts.md) 使用[仓库内的 Go Helper](../helper-go/README.md)。macOS 沿用 com.flyenv.helper。应用启动后只为已注册数据根恢复自动解析，设置位于该根的 site-network.json。未注册的临时根可运行 `python3 tests/ui/verify-site-dns.py` 和下方只读测试。请勿与真实系统写入并行运行文件身份断言。会替换服务或写入系统文件的验证须单独授权，见[当前站点网络验证](v1/evidence/macos/hosts-main/network.md)和[早期恢复记录](v1/evidence/macos/hosts-v51/README.md)。
 
-主界面用 `python3 tests/ui/verify-site-main.py --screenshots-dir "$D/light"`，另加 `--zh-dark` 并换输出目录验证中文深色。按 [主界面工作包](v1/modules/module.hosts-main.md) 复现同状态对照。站点行内菜单的任务范围运行 `python3 tests/ui/verify-site-cron.py`。导出备份从站点的更多菜单进入，选择空目录。已有的同名文件不会被覆盖。模板和分站配置在站点私有目录保存，只有重新验证的引擎指令会进入服务配置。
+主界面用 `python3 tests/ui/verify-site-main.py --screenshots-dir "$D/light"`，另加 `--zh-dark` 并换输出目录验证中文深色。按 [主界面工作包](v1/modules/module.hosts-main.md) 复现同状态对照。站点行内菜单的任务范围运行 `python3 tests/ui/verify-site-cron.py`。导出备份从站点的更多菜单进入，选择空目录。已有的同名文件不会被覆盖。
+
+站点行菜单可读写 Nginx、Apache、Caddy 和 FrankenPHP 的完整配置。模板位于数据目录下的 `hosts/VhostTemplate`，单站文件为 `hosts/vhost/<engine>/<id>.conf`。手工保存允许监听、路径、证书及脚本等指令，只应使用可信内容。文件保存后由已运行的引擎校验和应用，失败可重开原文修正。外来备份的整份配置只归档。普通站点编辑按协议分别维护 Caddy 和 FrankenPHP 反代，删除最后一条规则时发送空数组。用[四引擎实测与复现](v1/evidence/macos/hosts-vhost/README.md)的 V01、V02、V05 和 V06 检查模板、实际请求、原版窗口对照及保存结果。
 
 行菜单的独立验证使用 `python3 tests/ui/verify-site-operations.py park --screenshots-dir "$D/park"`。将 park 换成 logs 可检查站点日志轮转。使用 `cold --caddy /path/to/caddy` 验证仅从站点进入且不自动选版。旧格式与混合登记沿用六项菜单。old-format 验证编辑保存才应用，retry 检查失败后重试。quick 用受测窗口专属的双击驱动。finder、paths、qr-panel 分别验证定位、目录和证书选择、保存二维码。后四项需桌面解锁并允许辅助功能，依次执行。侧栏图标截图用主界面脚本的 `--aside`，对照原版时将导出的 rows.json 副本增加 `"aside": true` 并交给 `verify-original-renderer.py --views apache-hosts --apache-host-fixture`。
 

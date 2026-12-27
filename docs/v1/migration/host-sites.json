@@ -5,7 +5,16 @@
     "source": [
       "src/render/components/Host/Edit.vue",
       "src/fork/module/Host/index.ts",
-      "src/fork/module/Nginx/Host.ts"
+      "src/fork/module/Nginx/Host.ts",
+      "src/render/components/Host/ListTable.vue",
+      "src/render/components/Host/Vhost.vue",
+      "src/render/components/Host/VhostTmpl/edit.vue",
+      "src/render/components/Host/VhostTmpl/index.vue",
+      "src/render/util/Editor.ts",
+      "src/fork/module/Host/Host.ts",
+      "src/fork/module/Host/vhostName.ts",
+      "static/tmpl/macOS/nginx.vhost",
+      "static/tmpl/macOS/nginxSSL.vhost"
     ],
     "implementation": [
       "crates/modules/hosts/src/store.rs",
@@ -37,7 +46,19 @@
       "crates/modules/hosts/src/store/logs.rs",
       "crates/modules/hosts/src/store/retired_logs.rs",
       "crates/modules/hosts/src/module.rs",
-      "ext/flyenv-native/src/tomcat.rs"
+      "ext/flyenv-native/src/tomcat.rs",
+      "crates/application/src/composition.rs",
+      "crates/modules/hosts/src/lib.rs",
+      "src/components/Conf/index.tsx",
+      "src/components/Conf/Highlight.ts",
+      "src/components/UI/Buttons.tsx",
+      "src/components/Log/Ini.ts",
+      "src/core/Module/DocumentController.ts",
+      "crates/modules/hosts/src/store/vhost/templates.rs",
+      "crates/modules/hosts/src/store/vhost/render.rs",
+      "crates/modules/hosts/src/store/vhost/edit.rs",
+      "crates/modules/hosts/src/store/vhost/proxy.rs",
+      "crates/modules/hosts/src/store/vhost/batch.rs"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -54,19 +75,21 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-main-post.md"
+      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/host-sites.md",
       "docs/v1/evidence/macos/hosts-main/behaviors.md",
       "docs/v1/evidence/macos/hosts-main/README.md",
-      "docs/v1/evidence/macos/hosts-main/checks.md"
+      "docs/v1/evidence/macos/hosts-main/checks.md",
+      "docs/v1/evidence/macos/hosts-vhost/README.md",
+      "docs/v1/evidence/macos/hosts-vhost/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-host-sites.py --nginx /opt/homebrew/bin/nginx --openssl /opt/homebrew/bin/openssl --screenshots-dir OUTPUT",
+        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/host-sites.md"
+        "artifact": "docs/v1/evidence/macos/hosts-vhost/README.md"
       }
     },
     "reviewDecisions": {
@@ -75,7 +98,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-main-independent-post",
+        "reviewer": "hosts-vhost-independent-post",
         "result": "APPROVED"
       }
     },
@@ -89,28 +112,33 @@
         "stage": "post",
         "resolution": "受管权限和修订检查继续生效。nginx.rs 与 SiteRewrite.tsx 共享静态目录 contracts/site-rewrites.json。补齐框架检测与 36 个站点重写模板、手工编辑和目录跟踪，保留旧文本隔离。复核首站启动、虚拟主机保存、日志、备份附件及来源复核。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "VHOST 旧片段融合、路径和文件修订、ID 归属、旧档与现文并存，根反代避免重复 location。相邻站、回退、重开和真实 PHP 回归见 V01–V09。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "受管 Nginx 逐 ID 保存站点、别名、端口及重写。保留已有回环、目录、配置指令和已登记 PHP 实例边界。",
+      "actual": "按 ID 保存原版 Nginx 整份 vhost，手写监听、位置、索引和脚本交引擎处理。保留旧片段、受管套接字、重写和未受信备份隔离。",
       "open": [],
       "proof": {
         "hosts.nginx-sites.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "575c5cf5e374113760e5fb2d986b0ff0f83a2fd0",
-          "quote": "同一项目的三条登记中，Laravel 站点由真实 PHP-FPM 处理路径和查询串，静态资源直接返回，未设重写的相邻站点仍为 404。"
+          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+          "quote": "原版 HTTP、SSL 模板和三种生成结果逐字节一致。真实窗口保存专属 index，目标 HTTPS 返回自定义首页，同根相邻站保留旧首页。PHP-FPM 版本与文件中被选中的 include 一致。"
         },
         "hosts.nginx-sites.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "58ddecdbaa202ecff9ed445ed3de9ed226c06005",
-          "quote": "从站点页首次保存可直接请求 Nginx 与 PHP 8.4.23，未访问服务器页，登记的是隔离副本。关闭后回环监听消失。用户明确清空重写后同一路径为 404。"
+          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+          "quote": "同一文件改监听和根反代后，请求命中本地上游。非法指令先落盘并收到引擎错误，恢复配置、重新扫描和重启后 /hand 仍返回 nginx。登记仅大小写冲突时未读取或覆盖歧义文件。"
         }
       },
-      "origin": "PROJECT_REQUIRED",
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "AGENTS.md",
-        "quote": "保留既有安全与数据保护"
+        "path": "docs/v1/approvals/module.hosts-vhost-nginx-sites.json",
+        "quote": "完全对齐原版, 不需要保护的阻止."
       }
     },
     "assertions": {
@@ -138,7 +166,18 @@
     "source": [
       "src/render/components/Host/Edit.vue",
       "src/fork/module/Host/index.ts",
-      "src/fork/module/Apache/Host.ts"
+      "src/fork/module/Apache/Host.ts",
+      "src/render/components/Host/ListTable.vue",
+      "src/render/components/Host/Vhost.vue",
+      "src/render/components/Host/VhostTmpl/edit.vue",
+      "src/render/components/Host/VhostTmpl/index.vue",
+      "src/render/util/Editor.ts",
+      "src/fork/module/Host/Host.ts",
+      "src/fork/module/Host/vhostName.ts",
+      "src/fork/module/Apache/index.ts",
+      "static/tmpl/macOS/httpd.conf",
+      "static/tmpl/macOS/apache.vhost",
+      "static/tmpl/macOS/apacheSSL.vhost"
     ],
     "implementation": [
       "crates/modules/hosts/src/apache.rs",
@@ -151,7 +190,26 @@
       "src/components/SiteLinkDialog.tsx",
       "crates/modules/hosts/src/store.rs",
       "crates/modules/hosts/src/store/vhost.rs",
-      "crates/modules/hosts/src/store/vhost/rules.rs"
+      "crates/modules/hosts/src/store/vhost/rules.rs",
+      "crates/application/src/composition.rs",
+      "crates/modules/hosts/src/lib.rs",
+      "crates/modules/hosts/src/module.rs",
+      "src/modules/Hosts/lang.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Conf/Highlight.ts",
+      "src/components/UI/Buttons.tsx",
+      "src/components/Log/Ini.ts",
+      "src/core/Module/DocumentController.ts",
+      "crates/modules/hosts/src/store/vhost/templates.rs",
+      "crates/modules/hosts/src/store/vhost/render.rs",
+      "crates/modules/hosts/src/store/vhost/edit.rs",
+      "crates/modules/hosts/src/store/vhost/proxy.rs",
+      "crates/modules/hosts/src/store/vhost/batch.rs",
+      "crates/modules/hosts/src/store/backup.rs",
+      "crates/modules/hosts/src/store/legacy.rs",
+      "crates/modules/hosts/src/store/catalog.rs",
+      "crates/application/src/legacy_site_backup.rs",
+      "crates/modules/apache/src/runtime.rs"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -168,19 +226,21 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-main-post.md"
+      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/apache-host-sites.md",
       "docs/v1/evidence/macos/hosts-main/behaviors.md",
       "docs/v1/evidence/macos/hosts-main/README.md",
-      "docs/v1/evidence/macos/hosts-main/checks.md"
+      "docs/v1/evidence/macos/hosts-main/checks.md",
+      "docs/v1/evidence/macos/hosts-vhost/README.md",
+      "docs/v1/evidence/macos/hosts-vhost/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-host-sites.py --nginx /opt/homebrew/bin/nginx --httpd /opt/homebrew/bin/httpd --openssl /opt/homebrew/bin/openssl --screenshots-dir OUTPUT",
+        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/apache-host-sites.md"
+        "artifact": "docs/v1/evidence/macos/hosts-vhost/README.md"
       }
     },
     "reviewDecisions": {
@@ -189,7 +249,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-main-independent-post",
+        "reviewer": "hosts-vhost-independent-post",
         "result": "APPROVED"
       }
     },
@@ -203,28 +263,33 @@
         "stage": "post",
         "resolution": "独立实例验证同根双引擎、服务起停、日志和配置。合并链接行的打开动作仍按 Apache 引擎校验。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "VHOST 补齐 combined 日志和可用模块，排除外部导入隐式启用 .htaccess，联验真实四服务、日志及旧站点。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "按 ID 和端口处理 Apache 站点、别名和 FastCGI，保留回环、低端口访问和受管配置保护。",
+      "actual": "Apache HTTP 与 SSL 按原版整篇落盘，手写虚拟主机参与运行。适配受管日志、监听、PHP 套接字及旧表导入保护。",
       "open": [],
       "proof": {
         "hosts.apache-sites.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "e30b4e2ffddbec629dfefc109af93d70ca17cc65",
-          "quote": "同一目录的两条登记可独立编辑和移除。Apache HTTP 50820、按名称验证的 HTTPS 50821 与 Nginx 同时提供响应，修改索引后重读请求生效。"
+          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+          "quote": "两份原版模板和三种登记生成逐字节一致。正式窗口修改 DirectoryIndex 后，只有对应 ID 的 HTTPS 首页改变。两种 PHP 小版本分别提供 FPM 响应，访问日志含真实 GET。"
         },
         "hosts.apache-sites.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-main/behaviors.md",
-          "revision": "58ddecdbaa202ecff9ed445ed3de9ed226c06005",
-          "quote": "只有 Apache 时，私有站点静态端口 60082 及复测的 60832 返回 200，PHP 实例端口 60273 返回 8.4.23。两个入口都只回收本次启动的监听。"
+          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
+          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
+          "quote": "改监听并新增 Alias 后 HTTP 与 HTTPS 都返回 apache。保存错误配置能报告实际失败，修复后重开服务仍有自定义响应。旧登记未启用额外的 .htaccess 权限。"
         }
       },
-      "origin": "PROJECT_REQUIRED",
+      "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "AGENTS.md",
-        "quote": "保留既有安全与数据保护"
+        "path": "docs/v1/approvals/module.hosts-vhost-apache-sites.json",
+        "quote": "完全对齐原版, 不需要保护的阻止."
       }
     },
     "assertions": {
@@ -269,7 +334,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-main-post.md"
+      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/system-hosts-preview.md",
@@ -289,7 +354,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-main-independent-post",
+        "reviewer": "hosts-vhost-independent-post",
         "result": "APPROVED"
       }
     },

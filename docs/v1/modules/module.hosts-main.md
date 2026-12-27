@@ -4,6 +4,8 @@
 
 最终状态见[站点验收](module.hosts.md)。下文按工作包保留实现前判断和阶段性结果。同名 v51 已经本机授权验证并保留，覆盖早期回滚或待验记录。参见[实际系统和恢复结果](../evidence/macos/hosts-main/network.md)、[原生面板](../evidence/macos/hosts-main/panels.md)和[独立终审](../reviews/module.hosts-main-post.md)。
 
+单站完整配置和模板的后续行为见[四引擎 vhost 增量](module.hosts-vhost.md)，以该次用户决定与实测为准。
+
 ## 实现前核对
 
 | ID | 来源、动作和成功条件 | 既有差异与处理 |
