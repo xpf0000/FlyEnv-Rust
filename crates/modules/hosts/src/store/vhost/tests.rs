@@ -382,6 +382,23 @@ fn compare_all_documents_with_the_pinned_generators() -> Result<()> {
             assert_eq!(original("changed").matches(&proxy).count(), 1);
             assert_eq!(actual.matches(&proxy).count(), 2);
             assert_eq!(rest(&actual), rest(original("changed")));
+            // Upgrade the actual broken document emitted by the original
+            // editor, retaining its comments, aliases and per-engine ports.
+            let repaired = engine.update(original("changed").to_owned(), &new.draft, &new.draft);
+            assert_eq!(rest(&repaired), rest(original("changed")));
+            for document in [&actual, &repaired] {
+                let sections = crate::caddy::blocks(document);
+                assert_eq!(sections.len(), 2);
+                for (secure, (start, middle, end)) in [false, true].into_iter().zip(sections) {
+                    let header = &document[start..middle];
+                    assert!(header.starts_with(&engine.addresses(&new.draft, secure)));
+                    assert_eq!(document[middle..end].matches(&proxy).count(), 1);
+                }
+            }
+            assert_eq!(
+                engine.update(repaired.clone(), &new.draft, &new.draft),
+                repaired
+            );
         } else {
             assert_eq!(actual, original("changed"));
         }

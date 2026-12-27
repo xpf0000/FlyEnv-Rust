@@ -372,8 +372,12 @@ fn complete_documents_drive_four_owners_and_both_proxy_schemes() {
     }
     server(&reopened, "startVersion");
     for (i, (engine, _)) in engines.iter().enumerate() {
-        ready(origin(ports[12 + i], false), "/hand", engine);
-        ready(origin(ports[5 + 2 * i], true), "/hand", engine);
+        for at in [origin(ports[12 + i], false), origin(ports[5 + 2 * i], true)] {
+            if matches!(*engine, "caddy" | "frankenphp") {
+                assert_eq!(at.http_status("/api"), "404", "port {}", at.port);
+            }
+            ready(at, "/hand", engine);
+        }
     }
     reopened.shutdown().unwrap();
 }
