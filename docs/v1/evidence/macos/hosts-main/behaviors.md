@@ -57,3 +57,19 @@ DATA03、MAIN05、20–21。原版 Host/Hosts.vue 和 Host/HostsSettingsControll
 PARITY module.hosts hosts.system-file-preview hosts.system-file-preview.forward e30b4e2ffddbec629dfefc109af93d70ca17cc65 从站点页打开系统 hosts，查看原有文件和历史登记的计划条目。临时损坏登记后仍能读系统文件，修复重试、空清单和重开均通过。
 
 PARITY module.hosts hosts.system-file-preview hosts.system-file-preview.reverse e30b4e2ffddbec629dfefc109af93d70ca17cc65 应用路由固定读取系统目标，登记错误与文件错误分开。操作前后 inode、修改时间及字节未变，打开预览不安装服务。
+
+## macOS 站点系统 hosts 读写
+
+NET10–14、16–18。原版 Hosts.vue、Host/index.ts 的合并、同步与清理，沿用原服务、套接字和自动标记。运行 [系统测试](network.md)，核验快照确认、防止重放、独立失败与退出。
+
+PARITY module.hosts hosts.unix-writer hosts.unix-writer.forward f25f5d9d973d1bd47c5b288ef10dddad47da5b44 同名服务通过应用的 hosts 编辑与确认入口实际改写系统文件。更换绑定根后旧托管块保留至明确同步，取消不写入。手工增删测试注释后摘要恢复，清空和重建只影响原版托管区域。
+
+PARITY module.hosts hosts.unix-writer hosts.unix-writer.reverse d09f23ff1fb59630c2186aae4344f564048f139c 默认根的原生站点界面通过鉴权的 v51 同步登记。切换到仅 DNS 后文件不含该站点，重新启用 hosts 后仍只有一个原版标记块，含 IPv4 和 IPv6。登记未改动。
+
+## macOS 站点主域和别名分域解析
+
+NET10–18。按用户决定，用原版常驻服务处理额外的登记分域。实际操作和范围见 [默认根验收](network.md)。已有外部规则默认冲突，根权限凭据仅授权此机器的原件。
+
+PARITY module.hosts hosts.split-dns hosts.split-dns.forward f25f5d9d973d1bd47c5b288ef10dddad47da5b44 主域与别名经同一 Helper 的 UDP A、TCP AAAA 和系统查询生效。原生编辑器同时修改两者后旧名失效、新名生效。关闭 IPv6 后无 AAAA，删除最后一个站点撤销受管路由。
+
+PARITY module.hosts hosts.split-dns hosts.split-dns.reverse d09f23ff1fb59630c2186aae4344f564048f139c 默认根仅开启 DNS 时系统 hosts 不含测试站，系统解析仍返回两个回环地址。关闭后原 21 字节 test 文件和 inode 恢复，双协议端口释放。第二次启用两开关无需重新授权。

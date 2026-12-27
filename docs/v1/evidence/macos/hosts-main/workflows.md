@@ -32,7 +32,7 @@ python3 -B tests/ui/verify-site-operations.py retry --screenshots-dir "$D/retry"
 
 - MAIN23 5ede1da4。在英文浅色及中文深色正式窗口，普通站点[英文](native-en-more.png)和[中文](native-zh-more.png)均按原版六项排列。Tomcat [英文](native-en-tomcat-more.png)、[中文](native-zh-tomcat-more.png)顺序相同。按屏幕坐标断言导出、导入、复制、定位、模板、新项目，常态 site-apply 数为 0。行菜单依次为打开、编辑、生成子站点、链接、日志、排序、定时任务、删除。私有安装不可见时四个逐引擎配置项都不存在。双语行菜单见 MAIN02。失败重试独立见 WEB15。启动不读写系统 hosts 的前提是未绑定且没有启用选项。
 - MAIN24 同一提交。打开 [英文模板子菜单](native-templates.png)和[中文模板子菜单](native-zh-templates.png)，依次选择 Apache、Nginx、Caddy 的普通和 SSL 版本。每次都有文本、可用的默认值与保存按钮，退出后有对应非空私有文件，站点登记未变。最初把模板当成单站编辑器，预期未编辑时 Save 不可用，与 Configuration 代码模式的原有规则不符，按实际控件语义更正探针。[PHP](en-project-php.png)、[Node.js](en-project-node.png)、[Python](en-project-python.png)、[Go](en-project-golang.png) 顺序和搜索框均存在，关闭重开仍在 Go，取消没有写入项目。
-- MAIN25 [旧格式登记](native-legacy-more.png)。没有 phpBin 键的原版站点保留起点显式应用能力。仅打开菜单不生成 Web 配置，选择后生成包含 shop.test 的 Nginx 配置，原登记字节相同，再打开不会重新生成。原生静态 phpBin 为 null、带绑定行、Tomcat、待复查行都不能触发。独立 Rust 用例确认混合旧表能触发、原生编辑后取消标识。标识只用于展示，不用于信任。check-wire 写入及 self-test 匹配 82 类和 632 方法，既有 bridge.json 和全局 Wire.ts 字节未动。站点 60 项、单库 Clippy、工作树和暂存版类型检查、架构运行及反例通过。
+- MAIN25 d09f23ff。用户确认所有登记完全按原版六项，移除旧登记的常态显式应用。在[旧格式](native-legacy-more.png)及[新旧混合](native-mixed-more.png)两次逐一检查六项 ID、纵坐标递增、site-apply 数量为 0。打开菜单不生成配置且登记逐字未改。原样编辑保存 101 后 Nginx 配置包含 shop.test，原 ID 和相邻新行保持不变。中间版本的 hasLegacyWebSites 字段与专属判断已移除。首次定位漏写 site- 前缀，实际界面六项均可见，修正探针后通过。WEB15 同步复测，失败时打开更多仍仅有列表上一处重试，再试失败保留一次提示，排除冲突后成功。72 项站点库测试、工作树和暂存源码类型检查、协议自测 82 类和 634 方法及架构运行和反例通过。
 
 ```sh
 python3 -B tests/ui/verify-site-main.py --menus --screenshots-dir "$D/menus-en"

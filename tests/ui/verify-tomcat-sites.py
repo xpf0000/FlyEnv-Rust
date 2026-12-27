@@ -18,6 +18,14 @@ def click(key):
             f'await app.press("id:{key}")\n')
 
 
+def enter_tomcat():
+    # HoverCard closes after pointer exit. Keep the pointer over the trigger
+    # until the actual Tomcat choice is visible, including the first render.
+    return ('await app.waitFor("id:site-table-empty")\nawait app.wait(600)\n'
+            'await app.hover("id:site-project")\nawait app.waitFor("id:site-project-tomcat")\n'
+            'await app.press("id:site-project-tomcat")\n')
+
+
 def fill(key, value):
     return (f'await app.paste("id:tc-{key}",{{text:" "}})\nawait app.keyboard.press("mod+a")\n'
             f'await app.paste("id:tc-{key}",{{text:{json.dumps(str(value))}}})\n')
@@ -115,7 +123,7 @@ def main():
                 (base / "click.swift").write_text(code.replace("for count in 1...2", "for count in 1...1"))
                 subprocess.run(["swiftc", base / "click.swift", "-o", driver], check=True)
                 before = registry.read_bytes() if registry.exists() else None
-                step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
+                step(enter_tomcat()
                      + 'await app.waitFor("id:tc-add")\nawait app.wait(450)\n'
                      + 'const row=app.layout("id:nav-startup-group")\n'
                      + f'await app.screenshot({json.dumps(str(base / "row-"))}+Math.round(row.x+row.width/2)+"-"+Math.round(row.y+row.height/2)+".png")\n'
@@ -165,7 +173,7 @@ def main():
             if args.quick:
                 step('await app.waitFor("id:site-table-empty")')
                 registry.write_text(json.dumps([{"type": "php", "id": 3, "name": "other.test"}]))
-            step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
+            step(enter_tomcat()
                  + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
                  + fill("http", port) + (fill("mark", "ProbeNote") if args.quick else "") + shot("drawer") + click("tc-save") + saved + shot("saved"))
             row, = [r for r in json.loads(registry.read_text()) if r["type"] == "tomcat"]

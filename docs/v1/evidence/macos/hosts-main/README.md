@@ -1,5 +1,8 @@
 # 站点主界面、配置和常驻帮助程序验收
 
+[系统 hosts、分域 DNS 与同名 Helper 实测](network.md) · [原生面板与 Finder](panels.md) · [操作、异常和联动](workflows.md)
+
+
 2026-12-27，macOS 15.0.1 arm64，2×。原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。主列表修订起点 `815f8b58`。首批实现为 `f49eeb97`、`de65d2a3`、`e30b4e2f`。本页配合[工作包](../../../modules/module.hosts-main.md)、[独立前审](../../../reviews/module.hosts-main-pre.md)、[添加和编辑对照](../hosts-editor/README.md)及[较早的系统写入实测](../hosts-v51/README.md)阅读。
 
 ## 对照方法

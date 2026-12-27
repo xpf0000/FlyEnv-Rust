@@ -155,6 +155,83 @@ def retry(step, store, home):
     print("PASS engine error separate from registration, same-revision retry after refresh and project switch, Nginx applied")
 
 
+def finder(step, store, base):
+    from nginx_window import host_pid
+    helper = base / "verify-selection"
+    subprocess.run(["swiftc", Path(__file__).with_name("packaged-application.swift"), "-o", helper],
+                   check=True, timeout=120)
+    pid = host_pid()
+    initial = store.read_bytes()
+    mappings = base / "app/app.hosts.txt"
+    assert mappings.read_bytes() == "\n".join(
+        f"{ip}     {name}" for name in ("shop.invalid", "shop.test", "store.test")
+        for ip in ("127.0.0.1", "::1")).encode()
+    before = mappings.stat()
+    for target, menu, action in ((mappings, "site-more", "site-show-mappings"),
+                                 (base / "web", "site-menu-101", "site-reveal-101")):
+        (target.parent / ("FlyEnv-Finder-Witness-" + base.name)).touch()
+        step(press(menu) + press(action))
+        subprocess.run([helper, pid, "nsh-app-flyenv-native-macos-host", "verify-site-reveal", target],
+                       check=True, timeout=25)
+    assert store.read_bytes() == initial and mappings.stat().st_ino == before.st_ino
+    assert mappings.stat().st_mtime_ns == before.st_mtime_ns
+    print("PASS Finder selected private app.hosts.txt and project root without rewriting either registration or preview", flush=True)
+    exchange = base / "app/hosts/vhost/managed/rewrite/101.conf"
+    step(press("site-menu-101") + press("site-edit-101") + wait("site-rewrite-reveal"))
+    assert not exchange.exists()
+    step(press("site-rewrite-reveal"))
+    (exchange.parent / ("FlyEnv-Finder-Witness-" + exchange.parent.parent.name)).touch()
+    subprocess.run([helper, pid, "nsh-app-flyenv-native-macos-host", "verify-site-reveal", exchange],
+                   check=True, timeout=25)
+    assert exchange.read_bytes() == b""
+    step('app.onDialog(()=>"Confirm")\n' + press("site-cancel")
+         + 'await app.waitUntil(()=>!app.count("id:site-save"))\n')
+    assert store.read_bytes() == initial
+    print("PASS explicit Open created the ID-scoped exchange file and selected it in Finder")
+
+
+def paths(step, store, base):
+    from nginx_window import host_pid
+    helper = base / "verify-paths"
+    subprocess.run(["swiftc", Path(__file__).with_name("packaged-application.swift"), "-o", helper],
+                   check=True, timeout=120)
+    cmd = [helper, host_pid(), "nsh-app-flyenv-native-macos-host"]
+    initial = store.read_bytes()
+    project = base / "FlyEnv-Positive-Root"
+    project.mkdir()
+    step(press("site-menu-101") + press("site-edit-101") + wait("site-choose-root"))
+
+    def choose(field, target, old):
+        folder = field == "root"
+        button = "site-choose-" + field
+        cancel = "cancel-folder-panel" if folder else "cancel-open-panel"
+        action = "choose-private-folder" if folder else "import-site-tls-file"
+        for mode in [cancel, cancel, action]:
+            with subprocess.Popen([*cmd, mode, target]) as panel:
+                try:
+                    step(press(button))
+                    assert panel.wait(timeout=25) == 0, (button, mode, panel.returncode)
+                finally:
+                    if panel.poll() is None:
+                        panel.terminate()
+            expected = str(target) if mode == action else str(old)
+            step(f'await app.waitUntil(()=>app.enabled("id:{button}") && '
+                 f'app.value("id:site-{field}")==={json.dumps(expected)})\n')
+            assert store.read_bytes() == initial
+
+    choose("root", project, base / "web")
+    step(press("site-tls") + 'if(!app.count("id:site-choose-certificate"))await app.press("id:site-auto-tls")\n')
+    for field, name in [("certificate", "public.crt"), ("key", "private.key")]:
+        file = base / name
+        file.write_text("Private file panel fixture")
+        choose(field, file, "")
+        assert file.read_text() == "Private file panel fixture"
+    step(shot("paths") + 'app.onDialog(()=>"Confirm")\n' + press("site-cancel")
+         + 'await app.waitUntil(()=>!app.count("id:site-save"))\n')
+    assert store.read_bytes() == initial
+    print("PASS directory and both TLS pickers, two cancels each, exact native selection and discard", flush=True)
+
+
 def quick(step, store, base):
     # This mode requires an unlocked desktop. Target only the child of this runner.
     from nginx_window import host_pid
@@ -177,7 +254,7 @@ def quick(step, store, base):
     assert original == store.read_bytes() and stamp == store.stat().st_mtime_ns
     start()
     step(type_text(name, "storefront.test") + type_text(mark, "New note")
-         + 'await app.press("id:site-search")\nawait app.waitFor("text:storefront.test")\n'
+         + type_text("site-search", "s") + 'await app.waitFor("text:storefront.test")\n'
          + 'await app.waitFor("text:New note")\n' + shot("quick"))
     site, other = json.loads(store.read_text())
     assert str(site["id"]) == "101" and site["name"] == "storefront.test" and site["mark"] == "New note"
@@ -187,12 +264,12 @@ def quick(step, store, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["park", "logs", "quick", "cold", "retry", "old-format"])
+    parser.add_argument("operation", choices=["park", "logs", "quick", "cold", "qr-panel", "finder", "paths", "retry", "old-format"])
     parser.add_argument("--caddy", type=Path, help="Installed Caddy executable for cold discovery")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     args = parser.parse_args()
     args.screenshots_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="flyenv-host-row-") as directory:
+    with tempfile.TemporaryDirectory(prefix="flyenv-host-row-", dir="/tmp") as directory:
         base = Path(directory).resolve()
         home = base / "app"
         env = prepare(home, base)
@@ -212,6 +289,12 @@ if __name__ == "__main__":
             subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                             "-subj", "/CN=shop.test", "-keyout", key, "-out", cert], check=True, stderr=subprocess.PIPE)
             entry.update(useSSL=True, autoSSL=False, ssl=dict(cert=str(cert), key=str(key)))
+        elif args.operation == "qr-panel":
+            from node_window import application_environment
+            env = application_environment(base, base / "fnm", base / "nvm")
+            user = base / "user"
+            user.mkdir()
+            env.update(HOME=str(user), CFFIXED_USER_HOME=str(user), ZDOTDIR=str(user), LANG="en_US.UTF-8")
         elif args.operation == "retry":
             entry.update(phpBin=None)
             (home / "nginx").mkdir()
@@ -229,7 +312,8 @@ if __name__ == "__main__":
             (owner / "preferences.json").write_text(json.dumps(dict(selected="", notes={}, dirs=[str(binary.parent)])))
             (owner / "logs/101.log").write_text("historical caddy request\n")
         store.write_text(json.dumps(rows))
-        with live_window("App.tsx", home, env=env, startup_timeout=900, background=args.operation != "quick",
+        with live_window("App.tsx", home, env=env, startup_timeout=900,
+                         background=args.operation not in ("quick", "qr-panel", "finder", "paths"),
                          reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step(nav + wait("site-menu-101"))
             if args.operation == "park":
@@ -238,10 +322,20 @@ if __name__ == "__main__":
                 logs(step, store, home)
             elif args.operation == "cold":
                 cold(step, store, home)
+            elif args.operation == "paths":
+                paths(step, store, base)
+            elif args.operation == "finder":
+                finder(step, store, base)
             elif args.operation == "retry":
                 retry(step, store, home)
             elif args.operation == "old-format":
                 old_format(step, store, home)
+            elif args.operation == "qr-panel":
+                from tomcat_qr_panel import verify
+                url = "http://shop.test:18080"
+                step(f'await app.hover("label:{url}")\n' + wait("url-qr-image") + shot("web-qr")
+                     + 'await app.hover("id:site-add")\nawait app.wait(700)\n')
+                verify(step, base, url, store, web=True)
             else:
                 quick(step, store, base)
             assert not (home / "site-network.json").exists()

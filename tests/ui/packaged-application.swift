@@ -122,14 +122,41 @@ let legacyVersionsPicker = CommandLine.arguments[3] == "import-private-legacy-ve
             && profile.lastPathComponent == "original-profile"
             && isPrivateFixture(profile.deletingLastPathComponent(), prefix: "flyenv-legacy-versions-")
     }()
-let legacySitesPicker = CommandLine.arguments[3] == "import-private-legacy-sites"
+let legacySitesPicker = ["import-private-legacy-sites", "cancel-open-panel", "verify-site-open-folder"].contains(CommandLine.arguments[3])
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && {
         let source = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
         return source.lastPathComponent == "generated-host-plain.json"
             && isPrivateFixture(source.deletingLastPathComponent(), prefix: "flyenv-legacy-sites-import-")
     }()
-let siteBackupPicker = CommandLine.arguments[3] == "export-private-sites"
+let sitePathPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host" && {
+    let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+    guard isPrivateFixture(target.deletingLastPathComponent(), prefix: "flyenv-host-row-") else { return false }
+    switch CommandLine.arguments[3] {
+    case "choose-private-folder", "cancel-folder-panel":
+        return target.lastPathComponent == "FlyEnv-Positive-Root"
+    case "import-site-tls-file", "cancel-open-panel":
+        return ["public.crt", "private.key"].contains(target.lastPathComponent)
+    default: return false
+    }
+}()
+let siteFinder = CommandLine.arguments[3] == "verify-site-reveal"
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && {
+        let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        let parent = target.deletingLastPathComponent()
+        if target.lastPathComponent == "web" {
+            return isPrivateFixture(parent, prefix: "flyenv-host-row-")
+        }
+        if target.lastPathComponent == "101.conf" {
+            let root = (0..<5).reduce(parent) { dir, _ in dir.deletingLastPathComponent() }
+            return isPrivateFixture(root, prefix: "flyenv-host-row-")
+                && target.path == root.appendingPathComponent("app/hosts/vhost/managed/rewrite/101.conf").path
+        }
+        return target.lastPathComponent == "app.hosts.txt" && parent.lastPathComponent == "app"
+            && isPrivateFixture(parent.deletingLastPathComponent(), prefix: "flyenv-host-row-")
+    }()
+let siteBackupPicker = ["export-private-sites", "cancel-save-panel", "verify-site-save-folder"].contains(CommandLine.arguments[3])
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && {
         let folder = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -148,13 +175,13 @@ let qrPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
         let parent = target.deletingLastPathComponent()
         switch CommandLine.arguments[3] {
-        case "export-qr", "export-qr-new", "export-qr-Cancel", "export-qr-Replace":
+        case "export-qr", "export-qr-new", "export-qr-Cancel", "export-qr-Replace", "verify-site-save-folder":
             return ["QR-Export", "data"].contains(target.lastPathComponent)
                 && isPrivateFixture(parent, prefix: "flyenv-qr-")
         case "verify-qr-reveal":
             return target.lastPathComponent == "qr-code.png" && parent.lastPathComponent == "QR-Export"
                 && isPrivateFixture(parent.deletingLastPathComponent(), prefix: "flyenv-qr-")
-        case "cancel-save-panel":
+        case "cancel-save-panel", "press-site-qr":
             return isPrivateFixture(target, prefix: "flyenv-qr-")
         default:
             return false
@@ -232,7 +259,7 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
         }
     }()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || phpClassicTray || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || siteBackupPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || phpClassicTray || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || siteBackupPicker || sitePathPicker || siteFinder || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -510,11 +537,11 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let fixture = requested.deletingLastPathComponent()
-    guard postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
+    guard postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || sitePathPicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker {
+    if postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || sitePathPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -565,6 +592,22 @@ func panelShowsFolder(_ panel: AXUIElement, _ folder: URL) -> Bool {
         attribute($0, "AXRole") as? String == "AXPopUpButton"
             && matchesLabel($0, folder.lastPathComponent)
     } != nil
+}
+
+// Observe the next sheet without navigating. Always cancel it, even if AppKit
+// returned to a different directory.
+func verifySiteFolder(open: Bool) -> Int32 {
+    let input = URL(fileURLWithPath: identifier, isDirectory: !open).resolvingSymlinksInPath()
+    let folder = open ? input.deletingLastPathComponent() : input
+    var current: AXUIElement?
+    guard waitFor({
+        current = filePanel(accepting: open ? ["Open", "Choose", "Select"] : ["Save"])
+        return current != nil
+    }), let current, let cancel = cancelButton(in: current) else { return 22 }
+    let retained = panelShowsFolder(current, folder)
+    print(open ? "Next Open sheet retained" : "Next Save sheet retained", folder.lastPathComponent, retained)
+    guard AXUIElementPerformAction(cancel, "AXPress" as CFString) == .success else { return 23 }
+    return retained ? 0 : 24
 }
 
 func showInSavePanel(_ folder: URL) -> Int32 {
@@ -720,10 +763,10 @@ func openPrivateConfig() -> Int32 {
     guard qdrantFixture != nil || (packagedFixture && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Import-")
             && file.lastPathComponent == "FlyEnv-Input.conf")
             || (llamaPicker && file.lastPathComponent == "FlyEnv-Llama-Backup.json")
-            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || sslPicker || imagePicker,
+            || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || sitePathPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || sslPicker || imagePicker,
           (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
     else { return 6 }
-    if qdrantFixture != nil || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || sslPicker || imagePicker {
+    if qdrantFixture != nil || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || sitePathPicker || legacyToolsPicker || base64Picker || jsonConverterPicker || sslPicker || imagePicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else {
             let frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "unknown"
@@ -735,12 +778,23 @@ func openPrivateConfig() -> Int32 {
     let navigation = navigatePanel(to: file, accepting: titles)
     guard navigation == 0 else { return navigation }
     let contents = ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXColumns", "AXVisibleChildren"]
+    var matchedFolder = false
     guard confirmPanel(accepting: titles, matching: { panel in
+        if sitePathPicker || legacySitesPicker {
+            // Go to Folder has already received and echoed the exact private
+            // filename. Avoid enumerating every offscreen ancestor column.
+            matchedFolder = panelShowsFolder(panel, folder)
+            let visible = ["AXChildren", "AXVisibleChildren", "AXVisibleRows", "AXSelectedRows"]
+            return matchedFolder && findElement(in: [panel], children: visible) {
+                matchesLabel($0, file.lastPathComponent)
+                    || matchesLabel($0, file.deletingPathExtension().lastPathComponent)
+            } != nil
+        }
         return panelShowsFolder(panel, folder) && findElement(in: [panel], children: contents) {
             matchesLabel($0, file.lastPathComponent)
         } != nil
     }) else {
-        fputs("Unable to confirm the exact private configuration in the Open panel.\n", stderr)
+        fputs("Unable to confirm the exact private configuration in the Open panel (folder matched: \(matchedFolder)).\n", stderr)
         return 13
     }
     print("Confirmed the private configuration in the native Open panel")
@@ -803,8 +857,57 @@ func verifyFinderReveal() -> Int32 {
     return 8
 }
 
+// Finder exposes all ancestor rows in column view. Follow the visible
+// selection in the fixture window without walking unrelated directories.
+func verifySiteSelection(_ file: URL, app finder: AXUIElement) -> Int32 {
+    let folder = file.deletingLastPathComponent()
+    let names = [file.lastPathComponent, file.deletingPathExtension().lastPathComponent]
+        .flatMap { [$0, $0.replacingOccurrences(of: ":", with: "/")] }
+    var matchedWindow = false
+    func selected(_ window: AXUIElement, known: Bool) -> Bool {
+        var pending = [(window, false)]
+        var visited = Set<AXUIElement>()
+        while let (node, selectedByParent) = pending.popLast(), visited.count < 320 {
+            guard visited.insert(node).inserted else { continue }
+            let role = attribute(node, "AXRole") as? String ?? ""
+            if selectedByParent || attribute(node, "AXSelected") as? Bool == true {
+                if let url = fileURL(node, "AXURL") {
+                    if url.path == file.path { return true }
+                } else if known && names.contains(where: { matchesLabel(node, $0) }) {
+                    return true
+                }
+            }
+            // Descend through the view itself, never through other columns'
+            // entire AXRows collections. Prioritize selected/visible rows.
+            for attr in ["AXChildren", "AXSelectedRows", "AXSelectedChildren"] {
+                guard let children = attribute(node, attr) as? [AXUIElement] else { continue }
+                if attr == "AXChildren" && children.count > 128 { continue }
+                let inherited = selectedByParent && ["AXRow", "AXCell"].contains(role)
+                pending += children.map { ($0, inherited || attr != "AXChildren") }
+            }
+        }
+        return false
+    }
+    let found = waitFor {
+        let windows = attribute(finder, "AXWindows") as? [AXUIElement] ?? []
+        for window in windows {
+            let known = ["AXDocument", "AXURL"].contains { fileURL(window, $0)?.path == folder.path }
+            let columnFolder = file.hasDirectoryPath &&
+                ["AXDocument", "AXURL"].contains { fileURL(window, $0)?.path == file.path }
+            let title = attribute(window, "AXTitle") as? String
+            guard known || columnFolder || title == folder.lastPathComponent ||
+                    (file.hasDirectoryPath && title == file.lastPathComponent) else { continue }
+            matchedWindow = true
+            if selected(window, known: known || columnFolder) { return true }
+        }
+        return false
+    }
+    print("Finder fixture window=\(matchedWindow), exact selection=\(found)")
+    return found ? 0 : 8
+}
+
 func verifyJsonConverterReveal() -> Int32 {
-    guard base64Picker || jsonConverterPicker || sslPicker || qrPicker,
+    guard base64Picker || jsonConverterPicker || sslPicker || qrPicker || siteFinder,
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
@@ -812,6 +915,9 @@ func verifyJsonConverterReveal() -> Int32 {
     let marker = "FlyEnv-Finder-Witness-" + folder.deletingLastPathComponent().lastPathComponent
     let finderApp = AXUIElementCreateApplication(finder.processIdentifier)
     AXUIElementSetMessagingTimeout(finderApp, 0.6)
+    if siteFinder || (qrPicker && (file.path.contains("/flyenv-host-row-") || file.path.contains("/flyenv-tomcat-site-"))) {
+        return verifySiteSelection(file, app: finderApp)
+    }
     guard waitFor({
         let windows = attribute(finderApp, "AXWindows") as? [AXUIElement] ?? []
         return windows.contains { window in
@@ -1044,6 +1150,9 @@ if action == "import-private-config" { exit(openPrivateConfig()) }
 if action == "import-private-legacy-preferences" && legacyPreferencesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-versions" && legacyVersionsPicker { exit(openPrivateConfig()) }
 if action == "export-private-sites" && siteBackupPicker { exit(exportPrivateConfig()) }
+if action == "verify-site-save-folder" && (siteBackupPicker || qrPicker) { exit(verifySiteFolder(open: false)) }
+if action == "verify-site-open-folder" && legacySitesPicker { exit(verifySiteFolder(open: true)) }
+if action == "import-site-tls-file" && sitePathPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-sites" && legacySitesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-tools" && legacyToolsPicker { exit(openPrivateConfig()) }
 if action == "import-private-json-converter" && jsonConverterPicker { exit(openPrivateConfig()) }
@@ -1060,6 +1169,49 @@ if action.hasPrefix("export-base64") && base64Picker {
     exit(result)
 }
 if action == "verify-qr-reveal" && qrPicker { exit(verifyJsonConverterReveal()) }
+if action == "verify-site-reveal" && siteFinder { exit(verifyJsonConverterReveal()) }
+// Finder owns focus after reveal. Reacquire only the isolated Site test host.
+// Keep a real hover until AXPress so a native mouse move cannot dismiss the card.
+func pressSiteQR() -> Int32 {
+    let fixture = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
+    guard isPrivateFixture(fixture, prefix: "flyenv-host-row-")
+            || isPrivateFixture(fixture, prefix: "flyenv-tomcat-site-"),
+          let x = readLine().flatMap(Double.init), let y = readLine().flatMap(Double.init),
+          (0..<1200).contains(x), (0..<800).contains(y), CGPreflightPostEventAccess()
+    else { return 2 }
+    let active = { NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+    AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    guard waitFor(active), let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]]
+    else { return 18 }
+    let frames = windows.filter { $0["kCGWindowOwnerPID"] as? Int32 == pid }
+        .compactMap { CGRect(dictionaryRepresentation: $0["kCGWindowBounds"] as! CFDictionary) }
+        .filter { $0.width == 1200 && $0.height >= 800 }
+    guard frames.count == 1, let frame = frames.first else { return 3 }
+    let old = CGEvent(source: nil)?.location
+    defer { if let old { CGWarpMouseCursorPosition(old) } }
+    func move(_ x: Double, _ y: Double) -> Bool {
+        let point = CGPoint(x: frame.minX + x, y: frame.maxY - 800 + y)
+        guard active(), let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+              mouseCursorPosition: point, mouseButton: .left) else { return false }
+        event.post(tap: .cghidEventTap)
+        return true
+    }
+    guard move(80, 90) else { return 4 }
+    Thread.sleep(forTimeInterval: 0.85)
+    guard move(x, y) else { return 4 }
+    Thread.sleep(forTimeInterval: 1.4)
+    var download: AXUIElement?
+    guard waitFor({
+        let windows = attribute(app, "AXWindows") as? [AXUIElement] ?? []
+        download = findElement(in: windows) {
+            attribute($0, "AXIdentifier") as? String == "url-qr-save" ||
+                (attribute($0, "AXRole") as? String == "AXButton" && matchesLabel($0, "Download QR code"))
+        }
+        return download != nil
+    }), let download, active() else { return 19 }
+    return AXUIElementPerformAction(download, "AXPress" as CFString) == .success ? 0 : 20
+}
+if action == "press-site-qr" && qrPicker { exit(pressSiteQR()) }
 if action.hasPrefix("export-qr") && qrPicker {
     let result = exportPrivateConfig()
     if result == 0 && ["export-qr-Cancel", "export-qr-Replace"].contains(action) {
