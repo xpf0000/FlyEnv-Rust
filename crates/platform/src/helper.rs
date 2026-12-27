@@ -163,6 +163,19 @@ impl Endpoint {
         }
     }
 
+    /// Distinguish a clean first installation from an unreachable or
+    /// unrecognized service. Never treat failed authentication as permission
+    /// to replace a previously enrolled Helper.
+    pub fn installation_absent(&self) -> bool {
+        [
+            self.socket.clone(),
+            self.key.clone(),
+            self.key.with_file_name("policy.json"),
+            self.key.with_file_name("flyenv-helper"),
+            PathBuf::from("/Library/LaunchDaemons/com.flyenv.helper.plist"),
+        ].iter().all(|path| matches!(path.symlink_metadata(), Err(err) if err.kind()==io::ErrorKind::NotFound))
+    }
+
     fn secret(&self) -> Result<Zeroizing<[u8; 32]>> {
         let mut file = File::options()
             .read(true)

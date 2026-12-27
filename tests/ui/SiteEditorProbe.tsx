@@ -19,7 +19,7 @@ function Probe() {
     <Editor state={draft()} busy={false} error="" versions={[]} versionError=""
       change={patch => draft.update(row => ({ ...row, ...patch }))}
       save={row => receipt.set([row.name, row.httpPort, row.alias, row.details?.mark, row.frankenphpPort].join("|"))}
-      close={() => showing.set(false)} lookup={() => {}} copyCertificateAuthority={() => {}}
+      close={() => showing.set(false)} lookup={() => {}}
       rewrites={{
         watch: async () => {
           reads.update(n => n + 1)
@@ -27,7 +27,11 @@ function Probe() {
         },
         read: async () => "",
       }}
-      siteCertificateStatus={async () => ({trust: "untrusted", keychain: "other"})} />
+      certificates={{
+        copy: async target => { receipt.set("copy " + target) },
+        reveal: async () => { receipt.set("reveal public root") },
+        status: async () => ({trust: "untrusted", keychain: "other"}),
+      }} />
     </If>
   </View>
 }

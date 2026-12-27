@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url"
 const ts = createRequire(resolve("../FlyEnv/package.json"))("typescript")
 const moduleUrl = pathToFileURL(resolve("src/modules/Hosts/Module.tsx"))
 const stubs = {
-  nsh: 'export const Clipboard={}, platform={os:"macos"}, cleanup=()=>{}, effect=f=>f(); export function signal(v) { const read=()=>v; read.set=x=>{v=x}; return read }',
+  nsh: 'export const Clipboard={writeText:value=>globalThis.siteTest.clipboard.push(value)}, platform={os:"macos"}, cleanup=()=>{}, effect=f=>f(); export function signal(v) { const read=()=>v; read.set=x=>{v=x}; return read }',
   "flyenv-native": "export const TomcatPanel={}, FlyEnv={request:(...args)=>globalThis.siteTest.request(...args)}",
   "../../core/Notification": "export const fail=e=>globalThis.siteTest.errors.push(String(e)), messageError=fail, notify=k=>globalThis.siteTest.notices.push(k)",
   "../../components/UI": "export const confirm=(...args)=>globalThis.siteTest.confirm(...args)",
@@ -64,7 +64,7 @@ try {
     const calls = [], scans = [], confirmations = [], answers = []
     const backend = {sites:()=>snapshot, saveSite:()=>saved, applySites:()=>({...saved,applyError:null,staged:true})}
     const bridge = globalThis.siteTest = {
-      notices:[], errors:[],
+      notices:[], errors:[], clipboard:[],
       async request(route, body) {
         if (route === "hosts.ext.siteDnsStatus") return JSON.stringify({enabled:false, error:null})
         calls.push([route,JSON.parse(body)])
@@ -84,6 +84,30 @@ try {
     const editor = () => props(host.projectEditor(),"editor")
     const page = () => props(host.page(),"page")
     return {host, editor, page, backend, calls, scans, confirmations, answers, ...bridge}
+  }
+  {
+    const {host, page, backend, calls, notices, clipboard} = fixture()
+    assert(await host.fromProject(seed))
+    const actions = page().certificates
+    backend.siteCertificateAuthority = () => null
+    backend.revealSiteAuthority = () => false
+    await assert.rejects(actions.copy("command"), /Save a site with a generated certificate first/)
+    await assert.rejects(actions.reveal(), /Save a site with a generated certificate first/)
+    assert.deepEqual(clipboard, [])
+    const certificate = "/path with spaces/O'Brien/$HOME/$(id)/FlyEnv-Root-CA.crt"
+    backend.siteCertificateAuthority = () => ({certificate})
+    backend.revealSiteAuthority = () => true
+    await actions.copy("command")
+    await actions.copy("path")
+    await actions.reveal()
+    assert.deepEqual(clipboard, [
+      "/usr/bin/sudo /usr/bin/security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain '/path with spaces/O'\\''Brien/$HOME/$(id)/FlyEnv-Root-CA.crt'",
+      certificate,
+    ])
+    assert.deepEqual(notices, ["copied","copied"])
+    assert.deepEqual(calls.slice(1), ["siteCertificateAuthority","revealSiteAuthority","siteCertificateAuthority",
+      "siteCertificateAuthority","revealSiteAuthority"].map(name=>["hosts.ext."+name,{}]))
+    host.dispose()
   }
   {
     const {host, editor, page, backend, calls, errors, notices, scans} = fixture()
@@ -133,6 +157,30 @@ try {
     assert.equal(calls.length,1)
     assert(host.dirty())
     assert(editor())
+    host.dispose()
+  }
+  {
+    const {host, page, editor, calls, backend, answers, confirmations, errors} = fixture()
+    assert(await host.fromProject(seed))
+    const item = { ...editor().state.site, name:"auto.test", phpBin:first.bin, useSsl:true, autoSsl:true }
+    backend.saveSite = () => ({...snapshot, revision:"v2", certificateError:"authorization declined"})
+    await editor().save(item)
+    assert.equal(editor(),undefined)
+    assert.equal(page().snapshot.revision,"v2")
+    assert.equal(page().snapshot.applyError,null)
+    assert.match(errors[0],/Site saved.*SSL.*\nauthorization declined/s)
+    assert.deepEqual(confirmations,[])
+    backend.saveSite = () => ({...snapshot,revision:"v3"})
+    assert(await page().quick("v2","101",item))
+    answers.push(true)
+    await page().park({...item,id:"101"})
+    assert(await page().quick("v3","101",{...item,autoSsl:false}))
+    assert(await page().quick("v3","101",{...item,useSsl:false}))
+    assert.deepEqual(calls.filter(([route])=>route.endsWith(".saveSite")).map(([,body])=>body.trustCertificate),
+      [true,true,true,undefined,undefined])
+    assert.equal(confirmations.length,1) // only park
+    assert(!calls.some(([route])=>route.endsWith(".applySites")))
+    assert.equal(errors.length,1)
     host.dispose()
   }
   {

@@ -229,6 +229,13 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         samples["siteServices"] = first;
         samples["siteRewriteFiles"] = templates;
         samples["siteRewriteTemplate"] = custom;
+        let revealed = call("revealSiteAuthority", &json!({}));
+        assert_eq!(revealed, false);
+        assert!(
+            app.request("hosts.ext.revealSiteAuthority", r#"{"path":"/tmp"}"#)
+                .is_err()
+        );
+        samples["revealSiteAuthority"] = json!({"args":{},"result":revealed});
         let inspection = call("siteCertificateStatus", &json!({}));
         assert_eq!(inspection, json!({"trust":"missing","keychain":null}));
         samples["siteCertificateStatus"] = json!({"args":{},"result":inspection});

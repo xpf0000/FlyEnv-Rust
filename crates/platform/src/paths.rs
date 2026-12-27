@@ -4,6 +4,43 @@ pub fn macos_default_root(home: &std::path::Path) -> PathBuf {
     home.join("Library/Application Support/FlyEnv-Native-PoC")
 }
 
+/// HOME is overridable (e.g. isolated desktop profiles). Only the owner's
+/// actual default application directory can enroll a missing system Helper
+/// without first explicitly binding the profile in Site settings.
+#[cfg(target_os = "macos")]
+pub fn is_account_default_root(root: &std::path::Path) -> bool {
+    use std::{
+        ffi::{CStr, OsStr},
+        mem::MaybeUninit,
+        os::unix::ffi::OsStrExt,
+        path::Path,
+    };
+    let mut entry = MaybeUninit::<libc::passwd>::uninit();
+    let mut found = std::ptr::null_mut();
+    let mut buf = vec![0u8; 16384];
+    // SAFETY: getpwuid_r fills entry and its strings in the caller's live
+    // buffer. Use them only after a successful, non-null lookup.
+    unsafe {
+        if libc::getpwuid_r(
+            libc::getuid(),
+            entry.as_mut_ptr(),
+            buf.as_mut_ptr().cast(),
+            buf.len(),
+            &mut found,
+        ) != 0
+            || found.is_null()
+        {
+            return false;
+        }
+        let dir = entry.assume_init().pw_dir;
+        if dir.is_null() {
+            return false;
+        }
+        let home = Path::new(OsStr::from_bytes(CStr::from_ptr(dir).to_bytes()));
+        home.is_absolute() && root == macos_default_root(home)
+    }
+}
+
 pub fn data_dir() -> Result<PathBuf, String> {
     if let Some(root) = std::env::var_os("FLYENV_POC_HOME") {
         let root = PathBuf::from(root);

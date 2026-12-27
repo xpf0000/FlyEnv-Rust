@@ -30,7 +30,10 @@ nsh run --target macos
 
 ## 站点协议 v51
 
-沿用 `com.flyenv.helper`、`/private/var/run/flyenv-helper/helper.sock` 和 `#X-HOSTS-BEGIN#`、`#X-HOSTS-END#`。使用已安装的 UID、数据根、请求鉴权及原受保护写入边界。旧版 v50 缺少两个站点操作。早期 v51 不能区分部分成功。站点客户端通过健康响应的 `siteNetworkRevision = 2` 识别这些能力，不影响其他模块的版本判断。Rust 公共客户端位于 `crates/platform/src/helper.rs`。
+沿用 `com.flyenv.helper`、`/private/var/run/flyenv-helper/helper.sock` 和 `#X-HOSTS-BEGIN#`、`#X-HOSTS-END#`。使用已安装的 UID、数据根、请求鉴权及原受保护写入边界。站点客户端用健康响应的 `siteNetworkRevision = 2` 识别网络部分成功回执，用 `siteCARevision = 1` 识别新版站点根证书接口。早期 v51 可能只支持其中部分操作。Rust 公共客户端位于 `crates/platform/src/helper.rs`。
+
+- `host.trustSiteAuthority` 只接受一项公开根证书 DER 的小写 SHA-256 指纹。Helper 在绑定数据根读取 `hosts/certificates/authority/FlyEnv-Root-CA.crt`，核对所有者、单文件、指纹、签名、有效期和 CA 约束后，将单张公开快照交给系统工具。旧版 `server/CA` 接口不变。
+- macOS 站点页显式保存自动 SSL 时才检查是否需要信任。可按需安装缺失的默认目录服务或更新已绑定同一目录的服务。系统若要求交互，应用仅在已核验的后台无交互错误后为已入库的同一张根申请系统授权。保留用户和管理员已有的信任设置。真实根信任会影响系统对该根签发的证书的判断，实测须有单独授权。
 
 - `host.siteNetwork` 接收完整的已登记域名集合与三个开关。inspect 仅读取。系统 hosts 忽略通配名。分域 DNS 为 .test 共享一条规则，其余主域和别名单独配置，通配名使用去掉星号的后缀。仅在 127.0.0.1 的 1053 端口处理 TCP 和 UDP。外来 resolver 保留并报告冲突。退出撤销本次托管资源，常驻服务保留。
 - 响应的 `dnsApplied`、`hostsApplied` 独立报告应用结果。客户端保存成功的开关，部分失败会提示并允许重试。客户端持有本次自动托管块的 `hostsReceipt`，Helper 重启后可按回执核对内容再清理。外部改动不随退出覆盖。

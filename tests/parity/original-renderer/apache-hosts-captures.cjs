@@ -2,7 +2,48 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows, main, aside, drawer, states, vhosts, locale, stopped} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main, aside, drawer, states, vhosts, locale, stopped, sslHelp} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  if (sslHelp) {
+    for (const [lang,theme,width] of [["en","light",1200], ["zh","dark",800]]) {
+      w.setContentSize(width,800)
+      const query = { lang, theme, edit:"1", aside:"1", ...(width < 960 ? {narrow:"1"} : {}) }
+      await w.loadFile(path.join(root,"capture-build","index.html"), {query})
+      await until("document.querySelector('.host-edit .ssl-switch .el-tooltip__trigger')")
+      await wait(500)
+      const hit = await js(`(() => {
+        const icon = document.querySelector(".host-edit .ssl-switch .el-tooltip__trigger")
+        const scroller = document.querySelector(".host-edit .main-wapper").parentElement.parentElement
+        scroller.scrollTop += icon.getBoundingClientRect().top - 383
+        const r = icon.getBoundingClientRect()
+        return {x:Math.round(r.x+r.width/2), y:Math.round(r.y+r.height/2)}
+      })()`)
+      await wait(350)
+      const shot = async name => fs.writeFileSync(path.join(root,"original-ssl-"+lang+"-"+name+".png"),
+        (await w.webContents.capturePage()).toPNG())
+      await shot("editor")
+      w.webContents.sendInputEvent({type:"mouseMove",...hit})
+      await until("Array.from(document.querySelectorAll('.el-popover pre')).some(e=>e.offsetHeight && e.textContent.includes('FlyEnv-Root-CA'))")
+      await wait(450)
+      const info = await js(`(() => {
+        const bubble = Array.from(document.querySelectorAll('.el-popover')).find(e=>e.offsetHeight && e.querySelector('pre'))
+        const bounds = el => {
+          const r = el.getBoundingClientRect(), s = getComputedStyle(el)
+          return [r.x,r.y,r.width,r.height,s.fontSize,s.fontFamily,s.lineHeight,s.padding]
+        }
+        return {box:bounds(bubble), side:bubble.dataset.popperPlacement,
+          title:bounds(bubble.querySelector('.el-popover__title')), body:bounds(bubble.querySelector('pre')),
+          label: Array.from(bubble.querySelectorAll('button'), e=>e.innerText.trim()),
+          buttons:Array.from(bubble.querySelectorAll('button'), bounds),
+          ssl:Array.from(document.querySelectorAll('.host-edit .ssl-switch, .host-edit .ssl-switch .el-tooltip__trigger'), bounds)}
+      })()`)
+      console.log("SSL help",lang,JSON.stringify(info))
+      assert.equal(Math.round(info.box[2]),480)
+      assert.ok(info.side.startsWith("top"))
+      assert.deepEqual(info.label,lang==="zh"?["复制命令","显示文件"]:["Copy Command","Show File"])
+      await shot("help")
+    }
+    return
+  }
   if (stopped) {
     const lang = locale.startsWith("zh") ? "zh" : "en"
     const theme = lang === "zh" ? "dark" : "light"

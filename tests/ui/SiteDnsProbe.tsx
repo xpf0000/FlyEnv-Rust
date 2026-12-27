@@ -7,6 +7,7 @@ import type { SiteDnsStatus } from "../../src/modules/Hosts/Wire"
 function Probe() {
   const mode = signal("read")
   const result = signal("")
+  let extended = false
   const writes = signal(0)
   let release: (() => void) | undefined
   let attempts = 0
@@ -18,6 +19,7 @@ function Probe() {
   if (!dnsPending({ ...state, enabled: true, running: true, domains: [] })) throw Error("Stray listener")
   const actions: SiteDnsActions = {
     status: async () => {
+      if (extended) return state
       if (++attempts === 1) throw Error("read failed")
       if (attempts === 3) return new Promise(resolve => {
         release = () => resolve({ ...state, error: "stale result" })
@@ -47,6 +49,17 @@ function Probe() {
   const close = () => mode.set("")
   return <View class="flex-1">
     <Action id="probe-open" label="Open" onPress={() => mode.set("read")} />
+    <Action id="probe-rules" label="Mixed rules" onPress={() => {
+      extended = true
+      state = { ...state, domains: ["test", "taken.invalid", "a".repeat(63) + "." + "b".repeat(63) + ".invalid"],
+        installed: ["test", "stray.invalid"], conflicts: ["taken.invalid"], helper:"outdated" }
+      mode.set("read")
+    }} />
+    <Action id="probe-empty" label="Clear" onPress={() => {
+      extended = true
+      state = { ...state, domains: [], installed: [], conflicts: [], helper: "otherRoot", enabled: true }
+      mode.set("read")
+    }} />
     <Text>{result()}</Text>
     <Text>{"changes " + writes()}</Text>
     <If when={mode() === "read"}><SiteDns actions={actions} close={close} /></If>

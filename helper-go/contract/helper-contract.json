@@ -2,6 +2,7 @@
   "methods": [
     {"module":"host","function":"siteNetwork","args":[{"name":"request","type":"object"}],"return":"object","platform":"macos","privileged":true},
     {"module":"host","function":"commitSiteHosts","args":[{"name":"request","type":"object"}],"return":"boolean","platform":"macos","privileged":true},
+    {"module":"host","function":"trustSiteAuthority","args":[{"name":"sha256","type":"string"}],"return":"boolean","platform":"macos","privileged":true},
     {
       "module": "ftp",
       "function": "start",
@@ -49,6 +50,7 @@
       "function": "health",
       "args": [],
       "return": "helperHealth",
+      "macosCapabilities": {"siteNetworkRevision":2,"siteCARevision":1},
       "platform": "all",
       "privileged": false
     },

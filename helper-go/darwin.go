@@ -28,6 +28,7 @@ func dispatchDarwin(info TaskItem, p darwinPolicy) (interface{}, error) {
 			health["policyUID"] = p.UID
 			health["siteRoot"] = digest(p.DataRoot)
 			health["siteNetworkRevision"] = 2
+			health["siteCARevision"] = 1
 			health["healthy"] = true
 			return health, nil
 		}
@@ -37,6 +38,14 @@ func dispatchDarwin(info TaskItem, p darwinPolicy) (interface{}, error) {
 		}
 	case "host.readHosts", "host.replaceHostsContent", "host.syncManagedEntries", "host.clearManagedEntries":
 		return dispatchHosts(info, darwinHosts)
+	case "host.trustSiteAuthority":
+		if err := validateDarwinHealth(p); err != nil {
+			return nil, err
+		}
+		if err := trustSiteAuthority(info.Args, p, darwinPolicyDir, importUnixCA); err != nil {
+			return nil, err
+		}
+		return true, nil
 	case "host.sslFindCertificate", "host.sslAddTrustedCert":
 		return dispatchUnixCA(info, p, darwinPolicyDir)
 	case "host.dnsRefresh":

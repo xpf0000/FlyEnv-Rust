@@ -1,5 +1,5 @@
 import { cleanup, computed, effect, openUrl, platform, Scroll, signal, Text, View, windowSize, type ScrollRef } from "nsh"
-import { Button, Input, Popover, Sheet, Switch } from "nsh/base"
+import { Button, Input, Popover, Sheet } from "nsh/base"
 import templates from "../../../contracts/php-templates.json"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
@@ -8,10 +8,13 @@ import { button, Glyph, Action, ChoiceField, Empty, font, IconButton, confirm, T
 import { t } from "../../lang"
 import { MessageLayer } from "../../components/UI/MessageLayer"
 import { SiteCells, SiteLinks, siteRows, type SiteActions } from "./SiteRows"
+import { formGroup, formHeading as heading, Setting } from "./SiteForm"
 import { siteText as text } from "./lang"
+import { SiteSslTips } from "./SiteSslTips"
+import type { CertificateActions } from "./SiteCertificates"
 import { SiteRewrite, type RewriteSource } from "./SiteRewrite"
 import { SiteHeader, SiteEmptyRow, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
-import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteCertificateStatus, SiteEngine, SiteProtocol } from "./Wire"
+import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteEngine, SiteProtocol } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
@@ -73,8 +76,7 @@ interface PageProps {
   siteUrl(binding: SiteBinding): Promise<string | null>
   rewrites?: RewriteSource
   openTemplates?(target?: RewriteTarget): void
-  copyCertificateAuthority(): void
-  siteCertificateStatus(): Promise<SiteCertificateStatus>
+  certificates: CertificateActions
   readError: string
   refresh(): Promise<boolean>
 }
@@ -258,13 +260,12 @@ export function Page(p: PageProps) {
     <If when={!!p.draft}>
       <Editor state={p.draft!} busy={p.busy} error={p.error} versions={p.versions} versionError={p.versionError}
         lookup={p.lookup} close={p.close} save={p.save} change={p.change}
-        openTemplates={p.openTemplates} rewrites={p.rewrites} copyCertificateAuthority={p.copyCertificateAuthority} siteCertificateStatus={p.siteCertificateStatus} />
+        openTemplates={p.openTemplates} rewrites={p.rewrites} certificates={p.certificates} />
     </If>
   </View>
 }
 
-const group = "rounded-lg bg-form-panel p-5"
-const heading = "text-[15px] font-semibold text-foreground dark:text-form-line"
+const group = formGroup + " p-5"
 const line = "h-[42px] min-w-0 text-base placeholder:text-muted-foreground dark:placeholder:text-form-line "
 const control = "rounded border-form-border bg-site-control"
 const controlButton = control + " h-8 border items-center justify-center hover:bg-accent active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
@@ -294,19 +295,6 @@ function SiteLine(p: { id: string; value: string; placeholder: string; label?: s
         <Text class={proxy ? font : "text-base text-foreground dark:text-white"} style={{numberOfLines:1,textOverflow:"ellipsis"}}>{p.value}</Text>
       </View>
     </If>
-  </View>
-}
-
-function Setting(p: {id: string; label: string; checked: boolean; disabled: boolean; hint?: string; change(): void}) {
-  return <View class="h-8 flex-row items-center justify-between">
-    <View class="min-w-0 flex-1 flex-row items-center gap-[5px] mr-5">
-      <Text class={p.id === "site-park" ? "shrink text-base text-foreground dark:text-form-line" : heading}>{p.label}</Text>
-      <If when={!!p.hint}><View tooltip={<Tip text={p.hint!} fileTool />}><Glyph name="Question" size={12} /></View></If>
-    </View>
-    <Switch testID={p.id} accessibilityLabel={p.label} checked={p.checked} onChange={p.change}
-      disabled={p.disabled} class="justify-center disabled:opacity-50"
-      trackClass="h-5 w-10 p-0.5 rounded-full bg-form-switch-off checked:bg-primary transition-colors"
-      thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5" />
   </View>
 }
 
@@ -348,7 +336,7 @@ function RewriteOpen(p: {target: RewriteTarget; disabled: boolean; open: NonNull
   </View>
 }
 
-export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "openTemplates" | "rewrites" | "copyCertificateAuthority" | "siteCertificateStatus"> & { state: Draft }) {
+export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versionError" | "lookup" | "close" | "save" | "change" | "openTemplates" | "rewrites" | "certificates"> & { state: Draft }) {
   const site = () => p.state.site
   let rewriteStamp: string | undefined
   const registration = () => p.state.id && p.state.revision
@@ -358,8 +346,6 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
   const frankenphpHttpsInput = () => p.state.frankenphpHttpsTouched || site().frankenphpHttpsPort !== undefined
     ? p.state.frankenphpHttpsPort : p.state.caddyHttpsPort
   const choosing = signal(false)
-  const checkingTrust = signal(false)
-  const trust = signal<SiteCertificateStatus | undefined>(undefined)
   const message = signal("")
   const submitted = signal(false)
   const park = () => !!p.state.park
@@ -391,19 +377,6 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
 
   let mounted = true
   cleanup(() => { mounted = false })
-  const checkTrust = async () => {
-    if (checkingTrust() || p.busy) return
-    checkingTrust.set(true)
-    trust.set(undefined)
-    try {
-      const result = await p.siteCertificateStatus()
-      if (mounted) trust.set(result)
-    } catch (error) {
-      if (mounted) fail(error)
-    } finally {
-      if (mounted) checkingTrust.set(false)
-    }
-  }
   const change = (patch: Partial<SiteDraft>) => p.change({site: {...site(), ...patch}})
   const siteUrl = (name: string) => URL.parse(name.includes("http") ? name : "https://" + name)
   const changeName = (name: string) => {
@@ -561,7 +534,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
               <SitePath id="root" invalid={submitted() && !site().root.trim()} placeholder={text("formPlaceholderRootPath")} value={site().root}
                 disabled={p.busy || choosing()} change={root => change({root})} choose={() => void choose("root")} />
             </View>
-            <View class="mt-[15px]"><Setting id="site-park" label={text("formParkTitle")} hint={text("formParkTips")}
+            <View class="mt-[15px]"><Setting regular id="site-park" label={text("formParkTitle")} hint={text("formParkTips")}
               checked={park()} disabled={p.busy} change={() => void togglePark()} /></View>
           </View>
           <View class={label}><Text class={heading}>{text("formPhpVersion")}</Text></View>
@@ -589,28 +562,11 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
             <Setting id="site-tls" label="SSL" checked={site().useSsl} disabled={p.busy} change={() => change({useSsl: !site().useSsl})} />
             <If when={site().useSsl}>
               <If when={supportsCaddy}>
-                <View class="mt-3"><Setting id="site-auto-tls" label={text("formAutoSSL")} hint={text("formSslTips")} checked={!!site().autoSsl}
+                <View class="mt-3"><Setting id="site-auto-tls" label={text("formAutoSSL")} checked={!!site().autoSsl}
+                  help={<SiteSslTips actions={p.certificates} disabled={p.busy} />}
                   disabled={p.busy} change={() => change({autoSsl: !site().autoSsl})} /></View>
               </If>
-              <If when={!supportsCaddy || !site().autoSsl} else={<View class="mt-3 gap-2">
-                <View class="flex-row flex-wrap gap-2">
-                  <Action id="site-copy-local-authority" label={text("copyAuthority")} disabled={p.busy} onPress={p.copyCertificateAuthority} />
-                  <If when={platform.os === "macos"}>
-                    <Action id="site-check-trust" label={checkingTrust() ? t("loading") : text("checkTrust")}
-                      disabled={p.busy || checkingTrust()} onPress={() => void checkTrust()} />
-                  </If>
-                </View>
-                <If when={!!trust()}>
-                  <Text testID="site-trust-result" class={trust()?.trust ? "text-sm text-muted-foreground" : "text-sm text-destructive"} accessibilityLiveRegion="polite">
-                    {text("trust." + (trust()?.trust ?? "failed"))}
-                  </Text>
-                  <If when={trust()?.trust !== "missing"}>
-                    <Text testID="site-keychain-result" class={trust()?.keychain ? "text-sm text-muted-foreground" : "text-sm text-destructive"} accessibilityLiveRegion="polite">
-                      {text("keychain." + (trust()?.keychain ?? "failed"))}
-                    </Text>
-                  </If>
-                </If>
-              </View>}>
+              <If when={!supportsCaddy || !site().autoSsl}>
                 <View class="mt-5"><SitePath id="certificate" invalid={requiresPair() && !site().cert} placeholder="cert" value={site().cert} disabled={p.busy || choosing()}
                   change={cert => change({cert})} choose={() => void choose("cert")} /></View>
                 <View class="my-5"><SitePath id="key" invalid={requiresPair() && !site().key} placeholder="cert key" value={site().key} disabled={p.busy || choosing()}

@@ -103,6 +103,10 @@ fn public_authority(owner: &ManagedDirectory) -> Result<Option<(SiteAuthority, V
 
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
+#[cfg(target_os = "macos")]
+pub(crate) mod registered;
+#[cfg(target_os = "macos")]
+pub(crate) mod trust;
 
 fn initialize(owner: &ManagedDirectory) -> Result<SiteAuthority> {
     if let Some(authority) = authority(owner)? {
@@ -134,11 +138,18 @@ fn initialize(owner: &ManagedDirectory) -> Result<SiteAuthority> {
     authority(owner)?.ok_or_else(|| Error::new("certificate", "The FlyEnv root CA is missing"))
 }
 
+#[derive(PartialEq)]
+pub(super) enum LeafProfile {
+    Web,
+    Tomcat,
+}
+
 pub(super) fn leaf(
     owner: &ManagedDirectory,
     id: &str,
     names: &[String],
     previous: Option<&SiteDraft>,
+    profile: LeafProfile,
 ) -> Result<Leaf> {
     let managed = owner.path.join("certificates/sites");
     if let Some(site) = previous
@@ -161,12 +172,14 @@ pub(super) fn leaf(
     let authority = initialize(owner)?;
     let authority_key = authority.certificate.with_file_name(CA_KEY);
     key_file(&authority_key, &owner.path)?;
-    SiteCredentials::read(
+    let root_chain = SiteCredentials::read(
         &owner.path,
         &authority.certificate,
         &authority_key,
         "FlyEnv",
-    )?;
+    )?
+    .chain;
+    let web = cfg!(target_os = "macos") && profile == LeafProfile::Web;
     let site_dir = owner.create_subdirectory(&Path::new("certificates/sites").join(id))?;
     let label = serde_json::to_vec(&(authority.fingerprint, names))
         .map_err(|error| Error::new("certificate", error))?;
@@ -182,7 +195,12 @@ pub(super) fn leaf(
         && directory.parent() == Some(site_dir.as_path())
         && site.cert == directory.join("site.crt")
         && site.key == directory.join("site.key")
-        && unchanged_leaf(directory, &label, &authority_path)
+        && matches_leaf(
+            directory,
+            &label,
+            &authority_path,
+            web.then_some(&root_chain),
+        )
     {
         return Ok(Leaf {
             certificate: site.cert.clone(),
@@ -197,8 +215,12 @@ pub(super) fn leaf(
     let work = directory.path();
     let mut extensions = String::from(
         "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n\
-         extendedKeyUsage=serverAuth\nsubjectAltName=@names\n[names]\nIP.1=127.0.0.1\n",
+         extendedKeyUsage=serverAuth\n",
     );
+    if web {
+        extensions.push_str("authorityKeyIdentifier=keyid,issuer\n");
+    }
+    extensions.push_str("subjectAltName=@names\n[names]\nIP.1=127.0.0.1\n");
     use std::fmt::Write;
     for (index, name) in names.iter().enumerate() {
         writeln!(extensions, "DNS.{}={name}", index + 1)?;
@@ -273,6 +295,12 @@ pub(super) fn leaf(
 }
 
 pub(super) fn unchanged_leaf(directory: &Path, label: &[u8], authority: &str) -> bool {
+    matches_leaf(directory, label, authority, None)
+}
+
+// Older native leaves lack AKI. Only a managed Web save can replace them.
+// Keep the original ownership check for Tomcat's cleanup and rollback.
+fn matches_leaf(directory: &Path, label: &[u8], authority: &str, web_root: Option<&[u8]>) -> bool {
     let files_match = || -> Result<bool> {
         let marker = files::checked_private_file(&directory.join("certificate.json"), directory)?;
         let certificate = directory.join("site.crt");
@@ -281,7 +309,12 @@ pub(super) fn unchanged_leaf(directory: &Path, label: &[u8], authority: &str) ->
             return Ok(false);
         }
         key_file(&key, directory)?;
-        SiteCredentials::read(directory, &certificate, &key, "FlyEnv")?;
+        let pair = SiteCredentials::read(directory, &certificate, &key, "FlyEnv")?;
+        if let Some(root) = web_root
+            && !issuer_matches(&pair.chain, root)
+        {
+            return Ok(false);
+        }
         openssl(
             directory,
             &["verify", "-CAfile", authority, "site.crt"],
@@ -290,4 +323,34 @@ pub(super) fn unchanged_leaf(directory: &Path, label: &[u8], authority: &str) ->
         Ok(true)
     };
     files_match().unwrap_or(false)
+}
+
+fn issuer_matches(leaf: &[u8], root: &[u8]) -> bool {
+    use x509_cert::ext::pkix::{AuthorityKeyIdentifier, SubjectKeyIdentifier};
+    let (Ok(leaves), Ok(roots)) = (
+        Certificate::load_pem_chain(leaf),
+        Certificate::load_pem_chain(root),
+    ) else {
+        return false;
+    };
+    let ([leaf], [root]) = (leaves.as_slice(), roots.as_slice()) else {
+        return false;
+    };
+    let Ok(Some((_, aki))) = leaf
+        .tbs_certificate()
+        .get_extension::<AuthorityKeyIdentifier>()
+    else {
+        return false;
+    };
+    match root
+        .tbs_certificate()
+        .get_extension::<SubjectKeyIdentifier>()
+    {
+        Ok(Some((_, ski))) => aki.key_identifier.as_ref() == Some(&ski.0),
+        Ok(None) => {
+            aki.authority_cert_serial_number.as_ref()
+                == Some(root.tbs_certificate().serial_number())
+        }
+        Err(_) => false,
+    }
 }

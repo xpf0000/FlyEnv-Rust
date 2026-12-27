@@ -1,8 +1,10 @@
-//! macOS one-shot authorization. Only compiled-in scripts are accepted.
+//! macOS authorization. Only compiled-in scripts and native operations are accepted.
 //! Callers validate their own resources. No shell or script is exposed on the bridge.
 use crate::command::isolated_output;
 use flyenv_shared::{Error, Result};
 use std::{process::Command, time::Duration};
+
+pub mod trust;
 
 const RUN: &str = r#"on run argv
     set cmd to "/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/sh -c "

@@ -6,7 +6,7 @@ import { lazyModule } from "../../core/Module/LazyService"
 import { confirm } from "../../components/UI"
 import { fail, messageError, notify } from "../../core/Notification"
 import { t } from "../../lang"
-import type { Operations, Site, SiteDraft, SiteList } from "./Wire"
+import type { Operations, SaveSite, Site, SiteDraft, SiteList } from "./Wire"
 import { Editor, Page, type Draft } from "./Page"
 import { SiteToolbar, type ToolbarCommand } from "./Toolbar"
 import type { SiteToolbarSlot } from "../../components/SiteTable"
@@ -15,6 +15,7 @@ import { SystemHosts } from "./SystemHosts"
 import { SiteLogs, type SiteServer, type LogTarget } from "./SiteLogs"
 import { SiteDns, dnsPending } from "./SiteDns"
 import { SiteVhost, templateChoices, type VhostEditor } from "./SiteVhost"
+import { macTrustCommand, type CertificateActions } from "./SiteCertificates"
 import { siteEngines } from "./SiteEngines"
 import { startFirstSite, type SiteOwner } from "./FirstSite"
 import { createSiteNetwork } from "./SiteNetwork"
@@ -163,6 +164,11 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       error.set("")
     }
     const services = (revision: string) => client.specific("siteServices", {revision})
+    // Only an explicit Site UI save requests system trust. Older bridge
+    // clients, including non-interactive site creators, remain private.
+    const register = (args: SaveSite) => client.specific("saveSite",
+      platform.os === "macos" && args.site.useSsl && args.site.autoSsl
+        ? { ...args, trustCertificate: true } : args)
     const workflow = async (write: () => Promise<SiteList>, registration = true) => {
       if (!current() || busy() || reading) return false
       busy.set(true)
@@ -180,6 +186,9 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
             } catch (cause) { if (current()) messageError(cause) }
           }
           await reportDns()
+          if (current() && result.certificateError) {
+            messageError(siteText("trustSaveFailed") + "\n" + result.certificateError)
+          }
         }
         return current()
       } catch (cause) {
@@ -214,7 +223,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
         if (!await confirm(siteText("warning"), siteText("noPhpWarning"))) return
         if (!current() || editing !== draft()) return
       }
-      if (await workflow(() => client.specific("saveSite", { id: editing.id, revision: editing.revision, site, ...(park ? {park} : {}), ...(rewriteStamp ? {rewriteStamp} : {}) }))) {
+      if (await workflow(() => register({ id: editing.id, revision: editing.revision, site, ...(park ? {park} : {}), ...(rewriteStamp ? {rewriteStamp} : {}) }))) {
         dirty.set(false)
         draft.set(undefined)
         const saved = snapshot()
@@ -248,15 +257,20 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       try { await workflow(() => client.specific("removeSite", { id: row.id, revision: base.revision })) }
       finally { deleting.set("") }
     }
-    const copyCertificateAuthority = async () => {
-      const authority = await client.specific("siteCertificateAuthority", {})
-      if (!current()) return
-      if (!authority) {
-        fail(siteText("issueBeforeCopy"))
-        return
-      }
-      const status = await Clipboard.writeText(authority.certificate)
-      if (current()) notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")
+    const certificates: CertificateActions = {
+      async copy(target) {
+        const authority = await client.specific("siteCertificateAuthority", {})
+        if (!current()) return
+        if (!authority) throw new Error(siteText("issueBeforeCopy"))
+        const value = target === "command" ? macTrustCommand(authority.certificate) : authority.certificate
+        const status = await Clipboard.writeText(value)
+        if (current()) notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")
+      },
+      async reveal() {
+        const found = await client.specific("revealSiteAuthority", {})
+        if (current() && !found) throw new Error(siteText("issueBeforeCopy"))
+      },
+      status: () => client.specific("siteCertificateStatus", {}),
     }
     const apply = () => { void workflow(() => client.specific("applySites", {}), false).catch(fail) }
     const change = (patch: Partial<Draft>) => {
@@ -359,7 +373,7 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
       if (!base || busy() || !await confirm(siteText("warning"), siteText("formParkConfirm"))) return
       if (!current() || busy() || base.revision !== snapshot()?.revision) return
       const {id, isTop: _top, legacyReview: _legacy, ...site} = row
-      await workflow(() => client.specific("saveSite", { id, site, revision: base.revision, park:true }))
+      await workflow(() => register({ id, site, revision: base.revision, park:true }))
     }
     start = async seed => {
       if (!current() || busy() || !snapshot() || draft()) return false
@@ -373,9 +387,8 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
     external = () => <If when={!!draft()}>
       <Editor state={draft()!} busy={busy()} error={error()} versions={versions()} versionError={versionError()}
         lookup={lookup} close={close} save={save} change={change}
-        copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
-        rewrites={rewrites} openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
-        siteCertificateStatus={() => client.specific("siteCertificateStatus", {})} />
+        certificates={certificates}
+        rewrites={rewrites} openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)} />
     </If>
     const engines = siteEngines(engine => server.installed(engine) ?? (platform.os === "macos" ? undefined : false))
     const hasWebSites = () => !!snapshot()?.items.some(item => !item.legacyReview)
@@ -397,12 +410,11 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
           reveal: (id, revision) => client.specific("revealSite", { id, revision }),
         } : undefined}
         siteBindings={() => client.specific("siteBindings", {})}
-        copyCertificateAuthority={() => void copyCertificateAuthority().catch(fail)}
+        certificates={certificates}
         rewrites={rewrites} openTemplates={target => void client.specific("openSiteTemplates", target ?? {}).catch(fail)}
-        siteCertificateStatus={() => client.specific("siteCertificateStatus", {})}
         siteUrl={binding => client.specific("siteUrl", binding)}
         versions={versions()} versionError={versionError()} lookup={lookup}
-        quick={(revision, id, site) => workflow(() => client.specific("saveSite", {revision, id, site}))}
+        quick={(revision, id, site) => workflow(() => register({revision, id, site}))}
         edit={edit} close={close} save={save} remove={remove} apply={apply}
         change={change} refresh={refreshList} />
     }

@@ -2,11 +2,18 @@
 
 `helper-contract.json` is the machine-readable contract for the Go helper API.
 
-The original Electron contract is kept here with two macOS v51 extensions.
+The original Electron contract is kept here with three macOS v51 extensions.
 The Rust client lives in `crates/platform/src/helper.rs`. See [the local build
-and test guide](../README.md) for the two site operations. Run the Go tests
+and test guide](../README.md) for the site operations. Run the Go tests
 from `helper-go`, and `python3 scripts/check-wire.py --write --self-test`
 from the repository root for the application bridge.
+
+On macOS, `helper.health` reports `siteNetworkRevision = 2` for the network
+operations and `siteCARevision = 1` for `host.trustSiteAuthority`. The latter takes
+one lowercase SHA-256 digest of public DER. The enrolled root determines
+`hosts/certificates/authority/FlyEnv-Root-CA.crt`. The caller cannot supply a
+path or key. The app checks actual trust separately because the system can
+require an interactive authorization after importing the certificate.
 
 Darwin root dispatch is closed: only helper version/health, fixed hosts/CA/DNS/PID and the fixed FTP launchd lifecycle are accepted. Unix `sslFindCertificate` queries the fixed FlyEnv-Root-CA name, and `sslAddTrustedCert` imports only server/CA/FlyEnv-Root-CA.crt under the installed data root. Neither operation is part of Helper installation or health checks. Methods marked `legacy-disabled` remain documented for migration/source checking but are not callable by macOS; `windows` methods cannot enter the Darwin dispatcher. Linux-only low-port launching remains separate.
 

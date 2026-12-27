@@ -125,6 +125,7 @@ impl Sites {
                         &key,
                         &[name],
                         previous.as_ref().map(|s| &s.draft),
+                        crate::certificates::LeafProfile::Tomcat,
                     )?;
                     row["ssl"] = json!({"cert":leaf.certificate,"key":leaf.key});
                     staged = leaf.staged;

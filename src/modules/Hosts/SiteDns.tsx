@@ -1,8 +1,9 @@
-import { cleanup, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, computed, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Sheet } from "nsh/base"
-import { Action, confirm, font, IconButton, Toggle } from "../../components/UI"
+import { Action, confirm, font, Glyph, IconButton } from "../../components/UI"
 import { SiteRefresh } from "../../components/SiteTable"
 import { t } from "../../lang"
+import { formGroup, formHeading, Setting } from "./SiteForm"
 import { siteText as text } from "./lang"
 import type { SiteDnsRequest, SiteDnsStatus } from "./Wire"
 
@@ -68,72 +69,122 @@ export function SiteDns(p: { actions: SiteDnsActions; close(): void }) {
     return execute(() => p.actions.configure({ enabled, ipv6, writeHosts, revision }))
   }
   const close = () => { if (!saving()) p.close() }
-  function List(q: { title: string; rows: string[]; warning?: boolean }) {
-    return <View class="gap-1">
-      <Text class={q.warning ? "text-sm text-destructive" : "text-sm font-semibold text-foreground"}>{q.title}</Text>
-      <Text class="select-text text-sm text-muted-foreground">{q.rows.join(", ") || text("dnsEmpty")}</Text>
+  const pending = () => {
+    const s = status()
+    return !!s && (s.enabled || s.writeHosts || s.running || !!s.installed.length) && dnsPending(s)
+  }
+  function Install() {
+    return <View class="flex-row">
+      <Action id="site-helper-install" label={text("helperInstall")} disabled={busy()}
+        onPress={() => void execute(p.actions.install, text("helperConfirm"))} />
     </View>
   }
   void load()
   return <Sheet open side="right" accessibilityLabel={text("dns")}
-    backdropClass="bg-overlay" popupClass="bg-form-surface" popupStyle={{ width: Math.min(480, windowSize().width - 20) }}
+    backdropClass="bg-overlay" popupClass="bg-form-surface shadow-lg" popupStyle={{ width: Math.min(480, windowSize().width - 20) }}
     onOpenChange={event => { if (!event.open) close() }}>
     <View class="min-h-0 flex-1">
       <View class="h-[55px] shrink-0 flex-row items-center gap-3 bg-form-nav pl-3 pr-5">
         <IconButton name="close" id="site-dns-close" label={t("close")} disabled={saving()} onPress={close} />
-        <Text class="flex-1 text-base font-semibold text-foreground">{text("dns")}</Text>
+        <Text role="header" class="flex-1 text-base font-semibold text-foreground">{text("dns")}</Text>
         <SiteRefresh id="site-dns-refresh" loading={loading()} disabled={busy()} refresh={() => void load()} />
       </View>
-      <Scroll class="min-h-0 flex-1"><View class="gap-4 p-4">
-        <Text class="text-sm text-muted-foreground">{text("dnsScope")}</Text>
-        <View class="gap-2">
-          <If when={!!status()}>
-            <Text testID="site-helper-state" class={font}>{text(status()?.available ? "helperReady" : "helperUnavailable")}</Text>
-            <If when={status()?.helper === "outdated" || status()?.helper === "otherRoot"}>
-              <Text class="text-sm text-muted-foreground">{text(status()?.helper === "outdated" ? "helperOutdated" : "helperOtherRoot")}</Text>
-            </If>
-          </If>
-          <If when={!status()?.available}><View class="flex-row">
-            <Action id="site-helper-install" label={text("helperInstall")} disabled={busy()}
-              onPress={() => void execute(p.actions.install, text("helperConfirm"))} />
-          </View></If>
-        </View>
+      <Scroll testID="site-dns-scroll" class="min-h-0 flex-1"><View class="gap-5 px-4 py-5">
         <If when={!!status()}>
-          <View class="flex-row items-center gap-3">
-            <Text class={font}>{text("writeHosts")}</Text>
-            <Toggle id="site-write-hosts" label={text("writeHosts")} checked={!!status()?.writeHosts}
-              disabled={busy()} onChange={() => void apply({ writeHosts: !status()!.writeHosts })} />
-          </View>
-          <View class="flex-row flex-wrap items-center gap-3">
-            <Text class={font}>{text("dnsEnable")}</Text>
-            <Toggle id="site-dns-enable" label={text("dnsEnable")} checked={!!status()?.enabled}
-              disabled={busy()} onChange={() => void apply({ enabled: !status()!.enabled })} />
-            <If when={!!status()?.enabled || !!status()?.writeHosts}>
-              <Text class={font}>IPv6</Text>
-              <Toggle id="site-dns-ipv6" label="IPv6" checked={!!status()?.ipv6}
-                disabled={busy()} onChange={() => void apply({ ipv6: !status()!.ipv6 })} />
+          <View class={formGroup + " gap-3 p-4"}>
+            <View class="flex-row items-center gap-3">
+              <View class="size-10 items-center justify-center rounded-lg bg-site-control" importantForAccessibility="no-hide-descendants">
+                <Glyph name="dns2" size={24} active={status()?.running} />
+              </View>
+              <View class="min-w-0 flex-1 gap-1">
+                <Text testID="site-dns-state" accessibilityLiveRegion="polite" class="text-base font-semibold text-foreground">
+                  {text(status()?.running ? "dnsRunning" : "dnsStopped")}
+                </Text>
+                <Text testID="site-dns-endpoint" class="select-text font-mono text-sm text-foreground">127.0.0.1:{status()?.port}</Text>
+              </View>
+              <View class="shrink flex-row items-center gap-2">
+                <View class={status()?.available ? "size-2 rounded-full bg-success" : "size-2 rounded-full bg-warning"} />
+                <Text testID="site-helper-state" class={"shrink " + font}>{text(status()?.available ? "helperReady" : "helperUnavailable")}</Text>
+              </View>
+            </View>
+            <If when={status()?.helper === "outdated" || status()?.helper === "otherRoot"}>
+              <Text class={font}>{text(status()?.helper === "outdated" ? "helperOutdated" : "helperOtherRoot")}</Text>
             </If>
+            <If when={!status()?.available}><Install /></If>
           </View>
-          <Text testID="site-dns-state" class={font} accessibilityLiveRegion="polite">
-            {text(status()?.running ? "dnsRunning" : "dnsStopped")} · 127.0.0.1:{status()?.port}
-          </Text>
-          <List title={text("dnsDomains")} rows={status()?.domains ?? []} />
-          <List title={text("dnsInstalled")} rows={status()?.installed ?? []} />
-          <If when={!!status()?.conflicts.length}>
-            <List title={text("dnsConflicts")} rows={status()?.conflicts ?? []} warning />
-          </If>
-          <If when={!!status()?.error}>
-            <Text class="select-text text-sm text-destructive">{status()?.error}</Text>
-          </If>
-          <If when={!!status() && (status()?.enabled || status()?.writeHosts || status()?.running || !!status()?.installed.length) && dnsPending(status()!)}>
-            <View class="flex-row"><Action id="site-dns-sync" label={text(status()?.enabled ? "dnsSync" : status()?.running || status()?.installed.length ? "dnsRemove" : "syncHosts")}
-              disabled={busy()} onPress={() => void apply({})} /></View>
-          </If>
         </If>
-        <If when={!!error() && error() !== status()?.error}>
-          <Text testID="site-dns-error" accessibilityLiveRegion="assertive" class="select-text text-sm text-destructive">{error()}</Text>
+        <If when={!!error() || !!status()?.error || pending()}>
+          <View class="gap-2">
+            <If when={!!status()?.error}>
+              <Text class="select-text text-sm text-destructive" accessibilityLiveRegion="assertive">{status()?.error}</Text>
+            </If>
+            <If when={!!error() && error() !== status()?.error}>
+              <Text testID="site-dns-error" accessibilityLiveRegion="assertive" class="select-text text-sm text-destructive">{error()}</Text>
+            </If>
+            <If when={!status() && !loading()}><Install /></If>
+            <If when={pending()}><View class="flex-row">
+              <Action id="site-dns-sync" label={text(status()?.enabled ? "dnsSync" : status()?.running || status()?.installed.length ? "dnsRemove" : "syncHosts")}
+                disabled={busy()} onPress={() => void apply({})} />
+            </View></If>
+          </View>
+        </If>
+        <If when={!!status()}>
+          <View class="gap-3">
+            <Text role="header" class={formHeading}>{text("dnsSettings")}</Text>
+            <View class={formGroup + " px-4"}>
+              <View class="py-2.5">
+                <Setting id="site-write-hosts" regular label={text("writeHosts")} checked={!!status()?.writeHosts}
+                  disabled={busy()} change={() => void apply({ writeHosts: !status()!.writeHosts })} />
+              </View>
+              <View class="border-t border-form-border py-2.5">
+                <Setting id="site-dns-enable" regular label={text("dnsEnable")} checked={!!status()?.enabled}
+                  disabled={busy()} change={() => void apply({ enabled: !status()!.enabled })} />
+              </View>
+              <If when={!!status()?.enabled || !!status()?.writeHosts}>
+                <View class="border-t border-form-border py-2.5">
+                  <Setting id="site-dns-ipv6" regular label="IPv6" checked={!!status()?.ipv6}
+                    disabled={busy()} change={() => void apply({ ipv6: !status()!.ipv6 })} />
+                </View>
+              </If>
+            </View>
+          </View>
+          <Rules status={status()!} />
         </If>
       </View></Scroll>
     </View>
   </Sheet>
+}
+
+// Keep required and installed sets distinct, but only display each name once.
+// A stale resolver is still visible after the last matching site is removed.
+function Rules(p: {status: SiteDnsStatus}) {
+  const groups = computed(() => {
+    const { domains, installed, conflicts } = p.status
+    const needed = new Set(domains), active = new Set(installed), occupied = new Set(conflicts)
+    return [
+      { id: "conflicts", label: "dnsConflicts", names: conflicts },
+      { id: "installed", label: "dnsInstalled", names: domains.filter(d => active.has(d) && !occupied.has(d)) },
+      { id: "unmanaged", label: "dnsUnmanaged", names: domains.filter(d => !active.has(d) && !occupied.has(d)) },
+      { id: "unused", label: "dnsUnused", names: installed.filter(d => !needed.has(d) && !occupied.has(d)) },
+    ].filter(group => group.names.length)
+  })
+  return <View class="gap-3">
+    <Text role="header" class={formHeading}>{text("dnsDomains")}</Text>
+    <View class={formGroup + " px-4"}>
+      <If when={!groups().length}><Text class="py-4 text-sm text-muted-foreground">{text("dnsEmpty")}</Text></If>
+      <Each of={groups()} key={group => group.label}>{(group,index) =>
+        <View class={"gap-2 py-3" + (index() ? " border-t border-form-border" : "")}>
+          <View class="flex-row items-center gap-2">
+            <View class={"size-2 rounded-full " + (group().id === "conflicts" ? "bg-warning" :
+              group().id === "installed" ? "bg-success" : "bg-form-switch-off")} />
+            <Text class="shrink text-sm font-medium text-foreground">{text(group().label)}</Text>
+            <View class="flex-1" />
+            <Text class="text-sm text-muted-foreground tabular-nums">{group().names.length}</Text>
+          </View>
+          <Text testID={"site-dns-" + group().id} class="select-text text-sm leading-6 font-mono text-foreground">{group().names.join("\n")}</Text>
+        </View>
+      }</Each>
+    </View>
+    <Text class="text-sm leading-5 text-muted-foreground">{text("dnsScope")}</Text>
+  </View>
 }

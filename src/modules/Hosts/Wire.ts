@@ -112,6 +112,7 @@ export interface SiteList {
   revision: string
   items: Site[]
   applyError: string | null
+  certificateError?: string
   staged: boolean
 }
 export interface LegacySiteSource {
@@ -213,6 +214,7 @@ export interface SaveSite {
   id?: string
   site: SiteDraft
   park?: boolean
+  trustCertificate?: boolean
   rewriteStamp?: string
 }
 export interface RemoveSite {
@@ -293,6 +295,7 @@ export interface Operations {
   cancelLegacySites: { args: LegacySiteToken; result: boolean }
   applyLegacySites: { args: LegacySiteToken; result: SiteList }
   siteCertificateAuthority: { args: NoArgs; result: SiteAuthority | null }
+  revealSiteAuthority: { args: NoArgs; result: boolean }
   siteCertificateTrust: { args: NoArgs; result: SiteCertificateTrust }
   siteCertificateStatus: { args: NoArgs; result: SiteCertificateStatus }
   siteBindings: { args: NoArgs; result: SiteBinding[] }

@@ -113,6 +113,13 @@ pub struct SiteList {
     #[serde(rename = "applyError")]
     pub apply_error: Option<String>,
     pub staged: bool,
+    // The exact ID selected during this registration, never supplied by a caller.
+    #[cfg(target_os = "macos")]
+    #[serde(skip)]
+    pub(crate) automatic_leaf: Option<String>,
+    #[cfg(target_os = "macos")]
+    #[serde(rename = "certificateError", skip_serializing_if = "Option::is_none")]
+    pub(crate) certificate_error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -579,6 +586,10 @@ impl Document {
             revision: self.revision.clone(),
             apply_error: None,
             staged: false,
+            #[cfg(target_os = "macos")]
+            automatic_leaf: None,
+            #[cfg(target_os = "macos")]
+            certificate_error: None,
             items: self
                 .rows
                 .iter()
@@ -798,6 +809,29 @@ impl Sites {
         Ok(None)
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn registered_authority(
+        &self,
+        revision: &str,
+        id: &str,
+    ) -> Result<Option<crate::certificates::registered::Authority>> {
+        let _guard = lock(&self.edit)?;
+        let doc = self.read_for_preview()?;
+        if doc.revision() != Some(revision)
+            || !valid_id(id)
+            || doc.ambiguous_vhost_ids().contains(&id.to_ascii_lowercase())
+        {
+            return Err(Error::new(
+                "conflict",
+                "Sites changed. Reload before checking the certificate.",
+            ));
+        }
+        let row = &doc.rows[doc.position(id)?];
+        let site = Site::from_row(row)
+            .ok_or_else(|| Error::new("missing", "Site registration no longer exists"))?;
+        crate::certificates::registered::check(&self.directory, &site)
+    }
+
     pub(super) fn site_certificate_trust(&self) -> Result<SiteCertificateTrust> {
         #[cfg(target_os = "macos")]
         {
@@ -841,7 +875,7 @@ impl Sites {
         #[cfg(not(target_os = "macos"))]
         let _ = rewrite_stamp;
         #[cfg(unix)]
-        let mut staged = Vec::new();
+        let mut certificates = IssuedCertificates::default();
         #[cfg(target_os = "macos")]
         let mut exchange = None;
         let saved = self.update_documents(Some(revision), |doc, documents| {
@@ -981,7 +1015,13 @@ impl Sites {
                                 && row.draft.auto_ssl == Some(true)
                         })
                         .map(|row| &row.draft);
-                    self.issue_certificate(&mut draft, &identity, names, previous, &mut staged)?;
+                    self.issue_certificate(
+                        &mut draft,
+                        &identity,
+                        names,
+                        previous,
+                        &mut certificates,
+                    )?;
                 }
             }
             if let Some(index) = position {
@@ -1024,7 +1064,7 @@ impl Sites {
                 #[cfg(unix)]
                 if child.use_ssl && child.auto_ssl == Some(true) {
                     let names = child.names().map(str::to_owned).collect::<BTreeSet<_>>();
-                    self.issue_certificate(&mut child, &id, names, None, &mut staged)?;
+                    self.issue_certificate(&mut child, &id, names, None, &mut certificates)?;
                 }
                 let omitted = child.manual_pair_omitted();
                 let mut row = child.into_row(None, &id);
@@ -1039,10 +1079,15 @@ impl Sites {
         });
         #[cfg(unix)]
         if saved.is_ok() {
-            for dir in staged {
+            for dir in certificates.staged {
                 let _ = dir.keep();
             }
         }
+        #[cfg(target_os = "macos")]
+        let saved = saved.map(|mut list| {
+            list.automatic_leaf = certificates.automatic_leaf;
+            list
+        });
         #[cfg(target_os = "macos")]
         if let (Some(key), Some((before, next)), Ok(list)) = (key, exchange, &saved)
             && let Err(err) =
@@ -1147,6 +1192,14 @@ fn new_site_id() -> Result<String> {
     Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
 }
 
+#[cfg(unix)]
+#[derive(Default)]
+struct IssuedCertificates {
+    staged: Vec<tempfile::TempDir>,
+    #[cfg(target_os = "macos")]
+    automatic_leaf: Option<String>,
+}
+
 impl Sites {
     #[cfg(unix)]
     fn issue_certificate(
@@ -1155,18 +1208,28 @@ impl Sites {
         id: &str,
         names: BTreeSet<String>,
         previous: Option<&SiteDraft>,
-        staged: &mut Vec<tempfile::TempDir>,
+        certificates: &mut IssuedCertificates,
     ) -> Result<()> {
         let leaf = crate::certificates::leaf(
             &self.directory,
             id,
             &names.into_iter().collect::<Vec<_>>(),
             previous,
+            crate::certificates::LeafProfile::Web,
         )?;
         draft.cert = leaf.certificate;
         draft.key = leaf.key;
         draft.check_certificate_paths()?;
-        staged.extend(leaf.staged);
+        certificates.staged.extend(leaf.staged);
+        // A single managed leaf identifies the root for the whole submission.
+        // A preserved external parent may be followed by a new managed child.
+        #[cfg(target_os = "macos")]
+        if certificates.automatic_leaf.is_none()
+            && crate::certificates::registered::assigned_directory(&self.directory, id, draft)
+                .is_some()
+        {
+            certificates.automatic_leaf = Some(id.to_owned());
+        }
         Ok(())
     }
 

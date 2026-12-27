@@ -184,10 +184,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
             if args.generate_certificate:
                 fill += click("site-auto-tls")
                 fill += 'await app.scroll("id:site-auto-tls", 120)\n'
-                fill += wait("site-copy-local-authority")
+                fill += click("site-ssl-tips") + wait("site-copy-local-authority")
                 fill += 'expect(app.count("id:site-key")).toBe(0)\n'
                 fill += click("site-check-trust") + text("Save a site with a generated certificate first.")
-                fill += screenshot("host-certificate.png")
+                fill += screenshot("host-certificate.png") + 'await app.keyboard.press("Escape")\nawait app.wait(350)\n'
             else:
                 fill += 'await app.scroll("id:site-tls", 120)\n'
                 fill += field("site-certificate", crt) + field("site-key", key)
@@ -310,12 +310,13 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
             verify_master(80, 443)
             assert request("existing.test", existing) == "existing"
         before_edit = records()
-        check_trust = (('await app.scroll("id:site-auto-tls", 170)\n' + click("site-check-trust")
+        check_trust = (('await app.scroll("id:site-edit-scroll",app.layout("id:site-auto-tls").y-379)\nawait app.wait(650)\n'
+                        + click("site-ssl-tips") + click("site-check-trust")
                         + text("macOS does not trust this root certificate.")
                         + 'await app.waitUntil(()=>app.texts().some(s=>s==="The System keychain does not contain this certificate." || '
                           's==="The System keychain contains a different certificate with the same name."))\n'
-                        + 'await app.scroll("id:site-edit-scroll",130)\nawait app.wait(900)\n'
-                        + screenshot("host-trust.png"))
+                        + 'await app.wait(450)\n'
+                        + screenshot("host-trust.png") + 'await app.keyboard.press("Escape")\nawait app.wait(350)\n')
                        if args.generate_certificate else "")
         steps(row_command(first_id, "edit") + wait("site-name") + field("site-name", "renamed.test")
               + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'

@@ -166,6 +166,21 @@ struct State {
     closed: bool,
 }
 impl State {
+    fn install_helper(&mut self, root: &Path) -> Result<()> {
+        #[cfg(target_os = "macos")]
+        flyenv_platform::elevation::install_helper(root)?;
+        let start = std::time::Instant::now();
+        while let Err(err) = authorized(root) {
+            if start.elapsed() >= std::time::Duration::from_secs(5) {
+                return Err(err);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        self.last = None;
+        self.error = None;
+        Ok(())
+    }
+
     fn options(&self, root: &Path) -> Result<Options> {
         match &self.unsaved {
             Some((options, _)) => Ok(*options),
@@ -289,6 +304,9 @@ fn dispatch(
     Err(failure("Site DNS requires macOS"))
 }
 
+#[cfg(target_os = "macos")]
+mod certificate;
+
 impl Controller {
     // A separate one-shot writer has just committed the exact preview.
     // Never leave an obsolete receipt attached to a later automatic clear.
@@ -399,17 +417,7 @@ impl Controller {
         }
         let names = sites.dns_names()?;
         let root = sites.application_root();
-        #[cfg(target_os = "macos")]
-        flyenv_platform::elevation::install_helper(root)?;
-        let start = std::time::Instant::now();
-        while let Err(err) = authorized(root) {
-            if start.elapsed() >= std::time::Duration::from_secs(5) {
-                return Err(err);
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-        state.last = None;
-        state.error = None;
+        state.install_helper(root)?;
         if args.revision.is_some() {
             // Preserve the pre-authorization switches, including the disabled
             // state of a previously unbound directory. Never publish here.
@@ -526,11 +534,14 @@ impl Controller {
     }
     pub(crate) fn refresh(&self, sites: &Sites) -> Result<()> {
         let mut state = lock(&self.0)?;
+        self.refresh_locked(sites, &mut state)
+    }
+    fn refresh_locked(&self, sites: &Sites, state: &mut State) -> Result<()> {
         if state.closed {
             return Err(failure("Closing"));
         }
         let options = state.options(sites.application_root())?;
-        let result = self.apply(sites, &mut state, options, false, false);
+        let result = self.apply(sites, state, options, false, false);
         if let Err(err) = &result {
             state.error = Some(err.message.clone());
             state.last = None;

@@ -51,7 +51,7 @@ fn trust_result(code: Option<i32>, out: &[u8], err: &[u8]) -> Result<SiteCertifi
     ))
 }
 
-fn verify(der: &[u8]) -> Result<SiteCertificateTrust> {
+pub(super) fn verify(der: &[u8]) -> Result<SiteCertificateTrust> {
     let mut snapshot = tempfile::NamedTempFile::new()?;
     snapshot.write_all(der)?;
     let result = isolated_output(
@@ -104,6 +104,11 @@ fn system_keychain(der: &[u8]) -> Result<Membership> {
         check_active,
     )?;
     membership(result.status.code(), &result.stdout, der)
+}
+
+pub(super) fn imported_and_untrusted(der: &[u8]) -> Result<bool> {
+    Ok(system_keychain(der)? == Membership::Present
+        && matches!(verify(der)?, SiteCertificateTrust::Untrusted))
 }
 
 pub(crate) fn system_trust(owner: &ManagedDirectory) -> Result<SiteCertificateTrust> {

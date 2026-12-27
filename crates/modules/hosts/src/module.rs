@@ -15,6 +15,8 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 #[derive(Default)]
 pub struct SiteApply {
     registration: bool,
+    #[cfg(target_os = "macos")]
+    trust_certificate: bool,
     running: Vec<SiteOwner>,
     retained: Vec<SiteOwner>,
 }
@@ -116,6 +118,9 @@ struct Save {
     park: bool,
     #[serde(rename = "rewriteStamp")]
     rewrite_stamp: Option<String>,
+    #[cfg(target_os = "macos")]
+    #[serde(default, rename = "trustCertificate")]
+    trust_certificate: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -258,6 +263,21 @@ impl HostModule {
             park,
             rewrite_stamp,
         )?;
+        // This is an independent result of the UI save, not a Web apply error.
+        // If an older Helper was replaced, the existing refresh below reconciles
+        // its new PID and restores DNS using the same user settings.
+        #[cfg(target_os = "macos")]
+        let saved = {
+            let mut saved = saved;
+            if action.trust_certificate
+                && let Some(id) = saved.automatic_leaf.as_deref()
+                && let Err(err) =
+                    crate::certificates::trust::ensure(&self.sites, &saved.revision, id)
+            {
+                saved.certificate_error = Some(err.message);
+            }
+            saved
+        };
         // An exact undo after a failed apply can restore the plan that is
         // still serving. Consume the receipt once, under the registration lock.
         if let Some(edit) = failed.as_mut()
@@ -395,6 +415,13 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("siteCertificateAuthority", |_: Empty| {
                 self.sites.site_authority()
             }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("revealSiteAuthority", |_: Empty| {
+                let Some(authority) = self.sites.site_authority()? else {
+                    return Ok(false);
+                };
+                crate::links::show_in_finder(authority.certificate)
+            }),
             ModuleOperation::new("siteCertificateTrust", |_: Empty| {
                 self.sites.site_certificate_trust()
             }),
@@ -464,7 +491,11 @@ impl SoftwareModule for HostModule {
                     args.site,
                     args.park,
                     args.rewrite_stamp.as_deref(),
-                    SiteApply::registration(),
+                    SiteApply {
+                        #[cfg(target_os = "macos")]
+                        trust_certificate: args.trust_certificate,
+                        ..SiteApply::registration()
+                    },
                 )
             }),
             ModuleOperation::new("removeSite", |args: Remove| {

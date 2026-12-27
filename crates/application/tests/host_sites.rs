@@ -1304,11 +1304,28 @@ fn generated_site_certificate_preserves_authority_and_rotates_aliases() {
         assert_eq!(fs::metadata(path).unwrap().permissions().mode() & 0o077, 0);
     }
     let ca_bytes = fs::read(&ca).unwrap();
-    let stored = call(
-        &app,
-        "hosts.ext.saveSite",
-        save(&first["revision"], Some(id), "one.private.test"),
-    );
+    assert!(first.get("certificateError").is_none());
+    let request = save(&first["revision"], Some(id), "one.private.test");
+    #[cfg(target_os = "macos")]
+    let request = {
+        let mut ui = request;
+        for value in [json!("true"), json!({"path": ca}), json!(null)] {
+            ui["trustCertificate"] = value;
+            assert!(app.request("hosts.ext.saveSite", &ui.to_string()).is_err());
+        }
+        ui["trustCertificate"] = json!(true);
+        ui
+    };
+    let stored = call(&app, "hosts.ext.saveSite", request);
+    assert!(stored.get("certificateError").is_none());
+    assert!(stored.get("automaticLeaf").is_none());
+    #[cfg(target_os = "macos")]
+    {
+        // This new protocol request must leave the isolated profile private.
+        let status = call(&app, "hosts.ext.siteCertificateStatus", json!({}));
+        assert_eq!(status["trust"], "untrusted");
+        assert_ne!(status["keychain"], "present");
+    }
     assert_eq!(stored["items"][0]["cert"], site["cert"]);
     assert_eq!(fs::read(&leaf).unwrap(), first_bytes);
     let config = call(&app, "nginx.configRead", json!({}));

@@ -112,13 +112,20 @@ pub(crate) fn command_output_checked(
     timeout: Duration,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
-    supervised_output(command, timeout, false, OUTPUT_LIMIT, check)
+    supervised_output(command, timeout, false, OUTPUT_LIMIT, None, check)
 }
 
 /// Large local catalog responses retain the same deadline, cancellation and process ownership.
 #[cfg(target_os = "macos")]
 pub fn catalog_output(command: &mut Command, timeout: Duration) -> io::Result<Output> {
-    supervised_output(command, timeout, false, 16 * 1024 * 1024, check_active)
+    supervised_output(
+        command,
+        timeout,
+        false,
+        16 * 1024 * 1024,
+        None,
+        check_active,
+    )
 }
 
 /// Isolated tools receive only the environment explicitly set on the Command.
@@ -128,10 +135,28 @@ pub fn isolated_output(
     timeout: Duration,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
-    supervised_output(command, timeout, true, OUTPUT_LIMIT, || {
+    supervised_output(command, timeout, true, OUTPUT_LIMIT, None, || {
         check_active()?;
         check()
     })
+}
+
+/// Preserve the supervisor's separate EOF control pipe while giving the tool
+/// a private seekable snapshot. No path or file contents enter the shell code.
+#[cfg(target_os = "macos")]
+pub(crate) fn isolated_file_input(
+    command: &mut Command,
+    input: &std::fs::File,
+    timeout: Duration,
+) -> io::Result<Output> {
+    supervised_output(
+        command,
+        timeout,
+        true,
+        OUTPUT_LIMIT,
+        Some(input),
+        check_active,
+    )
 }
 
 fn supervised_output(
@@ -139,6 +164,7 @@ fn supervised_output(
     timeout: Duration,
     isolated: bool,
     limit: u64,
+    input: Option<&std::fs::File>,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
     check()?;
@@ -153,20 +179,36 @@ fn supervised_output(
         if isolated {
             shell.env_clear();
         }
-        shell
-            .process_group(0)
-            .args([
-                "-c",
-                r#"
+        let redirect = if let Some(input) = input {
+            use std::os::fd::AsRawFd;
+            let fd = input.as_raw_fd();
+            // SAFETY: the input file lives until spawn completes. Only the
+            // forked child receives descriptor 4, via async-signal-safe calls.
+            unsafe {
+                shell.pre_exec(move || {
+                    if libc::dup2(fd, 4) < 0 || libc::fcntl(4, libc::F_SETFD, 0) < 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    Ok(())
+                });
+            }
+            "<&4 4<&-"
+        } else {
+            "</dev/null"
+        };
+        let script = format!(
+            r#"
 exec 3<&0
 ( IFS= read -r message <&3; kill -KILL -$$ ) &
 # Keep the EOF watcher alive until the parent reaps the entire group.
 # Darwin may reject signalling a group containing only its zombie leader.
-"$@" </dev/null 3<&-
+"$@" {redirect} 3<&-
 exit $?
-"#,
-                "flyenv-probe",
-            ])
+"#
+        );
+        shell
+            .process_group(0)
+            .args(["-c", &script, "flyenv-probe"])
             .arg(command.get_program())
             .args(command.get_args());
         if let Some(dir) = command.get_current_dir() {
@@ -186,7 +228,7 @@ exit $?
     let command = &mut supervisor;
     #[cfg(not(unix))]
     {
-        let _ = isolated;
+        let _ = (isolated, input);
         command.stdin(Stdio::null());
     }
     let mut child = command
@@ -253,6 +295,44 @@ exit $?
 #[cfg(all(test, unix))]
 mod isolated_tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn private_file_reaches_stdin_without_losing_timeout_or_cancellation() {
+        use std::io::Write;
+        let mut file = tempfile::tempfile().unwrap();
+        let bytes = b"\x30\x82\x04\0\x01$foo'\n";
+        file.write_all(bytes).unwrap();
+        file.rewind().unwrap();
+        let read = || {
+            let mut cmd = Command::new("/bin/cat");
+            cmd.arg("/dev/stdin");
+            cmd
+        };
+        let limit = Duration::from_secs(3);
+        let out = isolated_file_input(&mut read(), &file, limit).unwrap();
+        assert!(out.status.success());
+        assert_eq!(out.stdout, bytes);
+        assert!(
+            isolated_output(&mut read(), limit, check_active)
+                .unwrap()
+                .stdout
+                .is_empty()
+        );
+        let timeout = isolated_file_input(
+            Command::new("/bin/sleep").arg("3"),
+            &file,
+            Duration::from_millis(50),
+        )
+        .unwrap_err();
+        assert_eq!(timeout.kind(), io::ErrorKind::TimedOut);
+        let token = Cancellation::default();
+        token.cancel();
+        let err = token
+            .run(|| isolated_file_input(&mut read(), &file, limit))
+            .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Interrupted);
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn catalog_output_limit_is_scoped_to_catalogs() {

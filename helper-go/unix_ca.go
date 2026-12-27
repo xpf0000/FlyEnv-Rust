@@ -132,6 +132,10 @@ func snapshotUnixCA(cwd, snapshotDir string) (string, error) {
 	if err = validateUnixCA(data); err != nil {
 		return "", err
 	}
+	return writeCASnapshot(snapshotDir, data)
+}
+
+func writeCASnapshot(snapshotDir string, data []byte) (string, error) {
 	snapshot, err := os.CreateTemp(snapshotDir, ".ca-*.crt")
 	if err != nil {
 		return "", err
