@@ -130,8 +130,8 @@ fn complete_templates_are_captured_per_id_and_revisions_follow_the_actual_file()
     assert!(text.contains("server_name renamed.test;"));
     assert_eq!(fs::read_to_string(&sibling.path)?, sibling.text);
     let rendered = crate::render_nginx(&load()?, None, |_| unreachable!());
-    assert!(rendered.ports.contains(&18765));
-    assert!(!rendered.ports.contains(&18763));
+    assert!(rendered.ports.contains(&([127, 0, 0, 1], 18765).into()));
+    assert!(!rendered.ports.iter().any(|address| address.port() == 18763));
     assert!(rendered.text.include.contains("add_header X-Owner user;"));
     assert!(rendered.text.include.contains("include custom.conf;"));
     let foreign = sites.for_web_server(Engine::Apache, |_| false)?;
@@ -488,7 +488,7 @@ fn full_documents_replace_disabled_listeners_and_unreferenced_registration_paths
     std::fs::remove_dir(&old)?;
     let load = |engine: Engine| sites.for_web_server(engine, |_| false);
     let nginx = crate::render_nginx(&load(Engine::Nginx)?, Some(&root), |_| unreachable!());
-    assert!(nginx.ports.contains(&19180));
+    assert!(nginx.ports.contains(&([127, 0, 0, 1], 19180).into()));
     let apache = crate::render_apache(&load(Engine::Apache)?, &root, |_| unreachable!())?;
     assert!(apache.listeners.contains_key(&19180));
     for engine in [crate::CaddyEngine::Caddy, crate::CaddyEngine::FrankenPhp] {

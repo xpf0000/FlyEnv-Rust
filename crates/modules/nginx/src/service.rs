@@ -51,7 +51,7 @@ impl NginxModule {
             "pid logs/nginx.pid; error_log logs/error.log; daemon off;".into(),
         ]
     }
-    fn validate(&self, bin: &Path, action: SiteAction) -> Result<(String, BTreeSet<u16>)> {
+    fn validate(&self, bin: &Path, action: SiteAction) -> Result<(String, BTreeSet<SocketAddr>)> {
         let sites = self.prepare_sites(action)?;
         for warning in sites.warnings {
             tracing::warn!("Managed site: {warning}");

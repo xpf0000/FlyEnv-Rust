@@ -23,17 +23,17 @@ pub(super) enum SiteAction {
 pub struct SiteConfiguration {
     pub content: flyenv_module_api::sites::NginxSiteText,
     pub warnings: Vec<String>,
-    pub ports: BTreeSet<u16>,
+    pub ports: BTreeSet<SocketAddr>,
 }
 #[derive(Default)]
 pub(crate) struct PreparedSites {
     pub warnings: Vec<String>,
-    pub ports: BTreeSet<u16>,
+    pub ports: BTreeSet<SocketAddr>,
 }
 
 pub type SiteSource = Arc<dyn Fn() -> Result<Option<SiteConfiguration>> + Send + Sync>;
 
-fn holds_loopback_port(pid: u32, port: u16) -> bool {
+fn holds_listener(pid: u32, endpoint: SocketAddr) -> bool {
     let Some(tool) = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof"]
         .into_iter()
         .find(|name| Path::new(name).is_file())
@@ -46,17 +46,22 @@ fn holds_loopback_port(pid: u32, port: u16) -> bool {
         "-a",
         "-p",
         &pid.to_string(),
-        "-iTCP",
+        if endpoint.is_ipv4() {
+            "-i4TCP"
+        } else {
+            "-i6TCP"
+        },
         "-sTCP:LISTEN",
         "-Fn",
     ]);
-    let listener = format!("n127.0.0.1:{port}");
+    let listener = format!("n{endpoint}");
+    let wildcard = format!("n*:{}", endpoint.port());
     flyenv_platform::command::command_output(&mut command, Duration::from_secs(2)).is_ok_and(
         |output| {
             output.status.success()
-                && String::from_utf8_lossy(&output.stdout)
-                    .lines()
-                    .any(|line| line == listener)
+                && String::from_utf8_lossy(&output.stdout).lines().any(|line| {
+                    line == listener || (endpoint.ip().is_unspecified() && line == wildcard)
+                })
         },
     )
 }
@@ -130,15 +135,18 @@ impl NginxModule {
         }
         let state = self.status()?;
         let active = lock(&self.live_site_ports)?;
-        for port in &sites.ports {
-            if (state.state != Phase::Running || !active.contains(port))
-                && let Err(error) =
-                    std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, *port))
+        for &endpoint in &sites.ports {
+            let port = endpoint.port();
+            // An old wildcard vhost can already own the default port before
+            // the first managed site. Verify the live master and address family.
+            let verify_owner = cfg!(target_os = "macos") && matches!(port, 80 | 443);
+            if (state.state != Phase::Running || verify_owner || !active.contains(&endpoint))
+                && let Err(error) = std::net::TcpListener::bind(endpoint)
             {
                 let owned = cfg!(unix)
                     && error.kind() == ErrorKind::AddrInUse
                     && state.state == Phase::Running
-                    && state.pid.is_some_and(|pid| holds_loopback_port(pid, *port));
+                    && state.pid.is_some_and(|pid| holds_listener(pid, endpoint));
                 if !owned {
                     return Err(Error::new(
                         "portInUse",
@@ -220,4 +228,22 @@ impl NginxModule {
         }
         Ok((prepared.warnings, staged))
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn master_ownership_requires_the_exact_address_family_and_scope() -> Result<()> {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+    let address = listener.local_addr()?;
+    let pid = std::process::id();
+    assert!(holds_listener(pid, address));
+    for ip in ["0.0.0.0", "127.0.0.2", "::", "::1"] {
+        assert!(!holds_listener(
+            pid,
+            SocketAddr::new(ip.parse().unwrap(), address.port())
+        ));
+    }
+    drop(listener);
+    assert!(!holds_listener(pid, address));
+    Ok(())
 }

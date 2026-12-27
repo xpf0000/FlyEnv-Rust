@@ -1,10 +1,11 @@
-//! Render private loopback sites from stored records. Runtime sockets are supplied by
+//! Render sites from stored records. Runtime sockets are supplied by
 //! their native service owners. Only compiled-in templates supply rewrite directives.
 use crate::{Site, SiteList};
 use flyenv_shared::{Error, Result};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
+    net::{Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     sync::LazyLock,
 };
@@ -139,7 +140,25 @@ pub(super) fn detect_rewrite(site: &mut crate::SiteDraft, child: bool) -> Result
 pub struct VirtualHosts {
     pub text: flyenv_module_api::sites::NginxSiteText,
     pub warnings: Vec<String>,
-    pub ports: BTreeSet<u16>,
+    pub ports: BTreeSet<SocketAddr>,
+}
+
+// Keep the existing loopback probe for non-default ports and other platforms.
+// macOS distinguishes a bare port (IPv4 wildcard) from an explicit address
+// even when the port number is the same.
+fn site_endpoint(value: &str) -> Option<SocketAddr> {
+    let address = value.trim_end_matches(';');
+    let port = address.rsplit(':').next()?.parse::<u16>().ok()?;
+    #[cfg(target_os = "macos")]
+    if matches!(port, 80 | 443) {
+        if !address.contains(':') || address.starts_with("*:") {
+            return Some((Ipv4Addr::UNSPECIFIED, port).into());
+        }
+        if let Ok(endpoint) = address.parse() {
+            return Some(endpoint);
+        }
+    }
+    Some((Ipv4Addr::LOCALHOST, port).into())
 }
 
 fn argument(path: &Path) -> Result<String> {
@@ -244,14 +263,18 @@ fn site_config(
     let mut config = format!("# FlyEnv site {}\n", site.id);
     for line in text.lines() {
         let directive = line.trim();
-        if directive == http || (tls && directive == https) {
+        // Only the two original macOS defaults keep their bare listen form.
+        // An unprivileged macOS process cannot bind 127.0.0.1:80 or :443.
+        if directive == https && !tls {
+            continue;
+        } else if (directive == http || directive == https)
+            && !(cfg!(target_os = "macos") && matches!(directive, "listen 80;" | "listen 443 ssl;"))
+        {
             writeln!(
                 config,
                 "{}",
                 line.replacen("listen ", "listen 127.0.0.1:", 1)
             )?;
-        } else if directive == https && !tls {
-            continue;
         } else if directive == "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;" {
             config.push_str("    ssl_protocols TLSv1.2 TLSv1.3;\n");
         } else if directive == php {
@@ -311,14 +334,9 @@ pub fn render_nginx(
                 for line in config.lines() {
                     let mut words = line.split_whitespace();
                     if words.next() == Some("listen")
-                        && let Some(address) = words.next()
-                        && let Some(port) = address
-                            .trim_end_matches(';')
-                            .rsplit(':')
-                            .next()
-                            .and_then(|s| s.parse::<u16>().ok())
+                        && let Some(endpoint) = words.next().and_then(site_endpoint)
                     {
-                        hosts.ports.insert(port);
+                        hosts.ports.insert(endpoint);
                     }
                 }
                 hosts.text.include.push_str(&config);

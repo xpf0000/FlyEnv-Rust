@@ -25,7 +25,11 @@ parser.add_argument("--generate-certificate", action="store_true")
 parser.add_argument("--screenshots-dir", type=Path)
 parser.add_argument("--original-fixture", type=Path, help="Export the two test site rows for the pinned original renderer")
 parser.add_argument("--legacy-nginx", type=Path, metavar="FLYENV", help="Use the earlier macOS Nginx archive in this FlyEnv Git checkout and a disposable desktop HOME")
+parser.add_argument("--default-ports", action="store_true",
+                    help="Opt in to temporary IPv4 wildcard listeners on 80 and 443 with --legacy-nginx")
 args = parser.parse_args()
+if args.default_ports and (not args.legacy_nginx or args.httpd):
+    parser.error("--default-ports requires --legacy-nginx without --httpd")
 binary = args.nginx.resolve(strict=True)
 target = quote(str(binary), safe="")
 httpd = args.httpd.resolve(strict=True) if args.httpd else None
@@ -51,6 +55,12 @@ def wait(id):
 def field(id, value):
     return (f'await app.clear("id:{id}")\nawait app.paste("id:{id}",{{text:{json.dumps(str(value))}}})\n'
             f'expect(app.value("id:{id}")).toBe({json.dumps(str(value))})\n')
+
+
+def port_field(id, value):
+    if args.default_ports:
+        return f'expect(app.value("id:{id}")).toBe("{value}")\n'
+    return field(id, value)
 
 
 def navigation(name, down=False):
@@ -106,7 +116,8 @@ def legacy_nginx(original, server, existing):
     started = f"user {user};\n" + default.split("\n", 2)[2].replace("http {\n", "http {\n" + paths, 1)
     (conf / "nginx.conf").write_text(started)
     external = wildcard / "1234.conf"
-    external.write_text(f'server {{ listen 127.0.0.1:{existing}; return 200 "existing"; }}\n')
+    address = "80" if args.default_ports else f"127.0.0.1:{existing}"
+    external.write_text(f'server {{ listen {address}; server_name existing.test; return 200 "existing"; }}\n')
     return started, default, external, external.read_bytes()
 
 
@@ -117,6 +128,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
     show_site_navigation(state, nginx=True, apache=bool(httpd))
     env = application_environment(base, base / "fnm", base / "nvm")
     first, second, secure, apache_http, apache_tls, apache_base, existing = available_ports(7)
+    if args.default_ports:
+        first = second = existing = 80
+        secure = 443
+        for number in (first, secure):
+            with socket.socket() as probe:
+                probe.bind(("0.0.0.0", number))
     server = state
     if args.legacy_nginx:
         env.update(HOME=str(base), ZDOTDIR=str(base), LC_ALL="en_US.UTF-8")
@@ -146,17 +163,17 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
             command += ["--cacert", str(certificate)]
         return subprocess.check_output(command + [f"{scheme}://{name}:{number}/"], text=True)
 
-    def new_site(steps, name, port, tls=False):
+    def new_site(steps, name, port, tls=False, conflict=False):
         fill = click("site-add") + wait("site-name") + 'await app.wait(420)\n'
         if tls:
             fill += screenshot("host-add.png")
         fill += field("site-name", name)
-        fill += field("site-root", project) + field("site-http-port", port)
+        fill += field("site-root", project) + port_field("site-http-port", port)
         if httpd:
             fill += click("site-extra-web") + wait("site-apache-http-port") + field("site-apache-http-port", apache_http)
         if tls:
             steps(fill)
-            fill = click("site-tls") + wait("site-https-port") + field("site-https-port", secure)
+            fill = click("site-tls") + wait("site-https-port") + port_field("site-https-port", secure)
             if httpd:
                 fill += field("site-apache-https-port", apache_tls)
             if args.generate_certificate:
@@ -175,17 +192,57 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
         steps(fill + click("site-save") + registered(name)
               + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n'
               + screenshot("host-registered-" + name + ".png")
-              + 'expect(app.count("id:site-apply")).toBe(0)\n'
+              + f'expect(app.count("id:site-apply")).toBe({int(conflict)})\n'
               + 'expect(confirmations).toBe(1)\n'
               + 'expect(app.texts().some(s=>s.includes("Add include flyenv-sites.conf"))).toBe(false)\n')
 
     def records():
         return json.loads((state / "hosts/host.json").read_text())
 
+    def ipv4_listeners(pid):
+        output = subprocess.check_output(["/usr/sbin/lsof", "-nP", "-a", "-p", str(pid), "-i4TCP",
+                                          "-sTCP:LISTEN", "-Fn"], text=True).splitlines()
+        return {line[1:] for line in output if line.startswith("n")}
+
+    def verify_master(*ports):
+        pid = (server / "nginx/common/logs/nginx.pid").read_text().strip()
+        listeners = ipv4_listeners(pid)
+        assert listeners == {f"*:{p}" for p in ports}, listeners
+        print("PASS Nginx master", pid, "IPv4 wildcard", ports, flush=True)
+        return pid
+
+    def attach_to_running_nginx(steps, main):
+        # Initially only the old wildcard owns 80. An unrelated process holds
+        # 443. A failed publish must not displace either listener.
+        steps(navigation("nginx", True) + wait("nginx-tabs") + click("tab-service")
+              + wait("select-" + target) + click("select-" + target)
+              + wait("service-start-" + target) + click("service-start-" + target)
+              + wait("service-stop-" + target) + navigation("hosts") + wait("site-table-empty"))
+        pid = verify_master(80)
+        assert request("existing.test", existing) == "existing"
+        with socket.socket() as occupied:
+            occupied.bind(("0.0.0.0", secure))
+            occupied.listen()
+            new_site(steps, "first.test", first, tls=True, conflict=True)
+            steps('expect(app.texts().some(s=>s.includes("Site port 443"))).toBe(true)\n')
+            before = records()
+            assert len(before) == 1 and before[0]["name"] == "first.test"
+            assert "*:443" in ipv4_listeners(os.getpid())
+            assert verify_master(80) == pid and request("existing.test", existing) == "existing"
+            assert main.read_text() == started and not main.with_name("flyenv-sites.conf").exists()
+        steps(click("site-apply") + 'await app.waitUntil(()=>!app.count("id:site-apply"),{timeout:20000})\n')
+        assert records() == before
+        verify_master(80, 443)
+        print("PASS external 443 conflict, old master preserved, same registration applied on retry", flush=True)
+
     with live_window("App.tsx", state, env=env, startup_timeout=900, private_profile=bool(args.legacy_nginx),
                      reject_log=("rebuilt App.tsx", "Rust code changed")) as steps:
         steps(wait("sidebar") + 'await app.wait(850)\n' + navigation("hosts") + wait("site-table-empty"))
-        new_site(steps, "first.test", first, True)
+        nginx_conf = server / "nginx/common/conf/nginx.conf"
+        if args.default_ports:
+            attach_to_running_nginx(steps, nginx_conf)
+        else:
+            new_site(steps, "first.test", first, True)
         saved = records()[0]
         first_id = saved["id"]
         initial_leaf = None
@@ -196,14 +253,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
             crt = state / "hosts/certificates/authority/FlyEnv-Root-CA.crt"
             assert initial_leaf.is_file() and crt.is_file()
             assert key.stat().st_mode & 0o077 == 0
-        nginx_conf = server / "nginx/common/conf/nginx.conf"
         assert nginx_conf.read_text().count("include flyenv-sites.conf;") == 1
         if args.legacy_nginx:
             assert nginx_conf.read_text().replace("    include flyenv-sites.conf;\n", "") == started
             assert nginx_conf.with_suffix(".conf.default").read_text() == backup
         assert "127.0.0.1:18088" not in nginx_conf.read_text()
-        # A first Web registration starts the first installed visible engine.
-        # Observe it before entering the service page, then verify a manual restart.
+        # In the cold case the first registration starts the first visible engine.
         for _ in range(80):
             with socket.socket() as probe:
                 if probe.connect_ex(("127.0.0.1", first)) == 0:
@@ -245,6 +300,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
         new_site(steps, "second.test", second)
         second_id = next(row["id"] for row in records() if row["name"] == "second.test")
         assert request("second.test", second) == "proof from private site directory"
+        if args.default_ports:
+            verify_master(80, 443)
+            assert request("existing.test", existing) == "existing"
         before_edit = records()
         check_trust = (('await app.scroll("id:site-auto-tls", 170)\n' + click("site-check-trust")
                         + text("macOS does not trust this root certificate.")
@@ -350,14 +408,22 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
         for suffix in (".log", ".error.log"):
             assert not (nginx_logs / f"{first_id}{suffix}").exists()
             assert (nginx_logs / f"{second_id}{suffix}").is_file()
-        with socket.socket() as peer:
-            assert peer.connect_ex(("127.0.0.1", first)) != 0
+        for number in ([secure] if first == second else [first, secure]):
+            with socket.socket() as peer:
+                assert peer.connect_ex(("127.0.0.1", number)) != 0
         assert request("second.test", second) == "proof from private site directory"
         if args.legacy_nginx:
             assert nginx_conf.read_text().count("include flyenv-sites.conf;") == 1
             assert nginx_conf.with_suffix(".conf.default").read_text() == backup
             assert request("existing.test", existing) == "existing" and external.read_bytes() == original_bytes
-            print(f"PASS original listener {existing}, one managed include, preserved wildcard and default, no retry", flush=True)
+            print(f"PASS original listener {existing}, one managed include, preserved wildcard and default", flush=True)
+        if args.default_ports:
+            steps('app.onDialog(()=>"Confirm")\n' + click("site-menu-" + second_id)
+                  + click("site-remove-" + second_id) + wait("site-table-empty")
+                  + 'expect(app.count("id:site-apply")).toBe(0)\n')
+            assert not records() and not nginx_conf.with_name("flyenv-sites.conf").read_bytes()
+            assert request("existing.test", existing) == "existing" and external.read_bytes() == original_bytes
+            verify_master(80)
         if httpd:
             assert request("second.test", apache_http) == "proof from private site directory"
             logs = state / "apache/common/logs"
@@ -370,7 +436,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
     stopped = [second, apache_http, apache_base] if httpd else [second]
     if args.legacy_nginx:
         stopped.append(existing)
-    for number in stopped:
+    for number in set(stopped):
         with socket.socket() as peer:
             assert peer.connect_ex(("127.0.0.1", number)) != 0
     if httpd:

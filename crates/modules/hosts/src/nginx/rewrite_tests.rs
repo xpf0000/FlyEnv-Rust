@@ -385,3 +385,60 @@ fn all_original_site_templates_pass_nginx_syntax_on_loopback() {
     assert!(output.status.success(), "{trace}");
     println!("{trace}");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn default_ports_keep_original_ipv4_listeners_only_for_their_own_protocols() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let mut site = Site {
+        id: "101".into(),
+        is_top: false,
+        parked_without_pair: false,
+        legacy_review: false,
+        draft: draft(&root).unwrap(),
+    };
+    site.draft.http_port = 80;
+    site.draft.https_port = 443;
+    let http = from_template(&site)?;
+    assert!(http.contains("listen 80;"));
+    assert!(!http.contains("listen 443"));
+    site.draft.use_ssl = true;
+    site.draft.cert = root.join("site.crt");
+    site.draft.key = root.join("site.key");
+    fs::write(&site.draft.cert, "test cert")?;
+    fs::write(&site.draft.key, "test key")?;
+    let both = from_template(&site)?;
+    assert!(both.contains("listen 80;"));
+    assert!(both.contains("listen 443 ssl;"));
+    let manual =
+        "listen 127.0.0.1:80;\nlisten [::1]:443 ssl;\nlisten 80 default_server;\nlisten 18000;\n";
+    assert!(site_config(&site, manual, &root, None, None)?.ends_with(manual));
+    for (http, https) in [(443, 80), (81, 444), (1023, 1024), (18080, 18443)] {
+        site.draft.http_port = http;
+        site.draft.https_port = https;
+        let rendered = from_template(&site)?;
+        assert!(rendered.contains(&format!("listen 127.0.0.1:{http};")));
+        assert!(rendered.contains(&format!("listen 127.0.0.1:{https} ssl;")));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn preflight_preserves_the_default_listener_address_and_family() {
+    for (word, expected) in [
+        ("80;", "0.0.0.0:80"),
+        ("443", "0.0.0.0:443"),
+        ("*:443", "0.0.0.0:443"),
+        ("127.0.0.1:80;", "127.0.0.1:80"),
+        ("127.0.0.2:443", "127.0.0.2:443"),
+        ("[::1]:443", "[::1]:443"),
+        ("[::]:80", "[::]:80"),
+        ("127.0.0.1:1023;", "127.0.0.1:1023"),
+        ("127.0.0.1:1024;", "127.0.0.1:1024"),
+    ] {
+        assert_eq!(site_endpoint(word), Some(expected.parse().unwrap()));
+    }
+    assert_eq!(site_endpoint("unix:/tmp/nginx.sock;"), None);
+}

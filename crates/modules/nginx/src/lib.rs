@@ -26,6 +26,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io::Write,
+    net::SocketAddr,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -48,7 +49,7 @@ pub struct NginxModule {
     operations: Mutex<()>,
     file_write: Mutex<()>,
     sites: Option<sites::SiteSource>,
-    live_site_ports: Mutex<BTreeSet<u16>>,
+    live_site_ports: Mutex<BTreeSet<SocketAddr>>,
 }
 
 fn server_directory(
