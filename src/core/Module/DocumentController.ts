@@ -4,6 +4,7 @@ import type { ConfigFile } from "../../bridge"
 export interface DocumentProvider {
   read(): Promise<ConfigFile>
   save(text: string, revision: string): Promise<ConfigFile>
+  saveUnchanged?: boolean
   discard(): Promise<boolean>
   saved(file: ConfigFile): void
   missingMessage?(error: unknown): string | undefined
@@ -62,7 +63,7 @@ export class DocumentController {
 
   async save() {
     const original = this.file()
-    if (!original || !this.dirty() || this.saving() || this.confirming || this.loading()) return
+    if (!original || (!this.provider.saveUnchanged && !this.dirty()) || this.saving() || this.confirming || this.loading()) return
     const text = this.draft()
     this.saving.set(true)
     try {

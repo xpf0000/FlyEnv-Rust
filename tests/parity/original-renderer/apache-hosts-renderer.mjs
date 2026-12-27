@@ -12,6 +12,7 @@ import Host from "./src/render/components/Host/Index.vue"
 import HostAside from "./src/render/components/Host/aside.vue"
 import Link from "./src/render/components/Host/Link.vue"
 import Edit from "./src/render/components/Host/Edit.vue"
+import Vhost from "./src/render/components/Host/Vhost.vue"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
 import Symbols from "./src/render/components/VueSvgIcon/svg.vue"
 import { rows, I18nT } from "./apache-hosts-adapters.mjs"
@@ -42,6 +43,7 @@ const app = createApp({
     query.has("aside") ? aside() : null,
     h("div", { style: { marginLeft: sidebar, width: "calc(100% - " + sidebar + ")", height: "100%", padding: "18px 14px 0", display:"flex", flexDirection:"column" } },
       [h(Host), mode ? h(Edit, { isEdit: editing, edit: editing ? rows.find(row => row.name === "first.test") : {} }) : null,
+        query.has("vhost") ? h(Vhost, { item: {flag: query.get("vhost"), item: rows[0]} }) : null,
         query.has("links") ? h(Link, { host: rows.find(row => row.name === "renamed.test") }) : null]),
   ]),
 })

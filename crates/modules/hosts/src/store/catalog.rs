@@ -95,9 +95,12 @@ impl Sites {
     ) -> Result<String> {
         let _guard = lock(&self.edit)?;
         let mut doc = self.read_for_preview()?;
+        let ambiguous = doc.ambiguous_vhost_ids();
         let catalog = std::sync::OnceLock::new();
         for row in &mut doc.rows {
-            self.snapshot_overrides(row)?;
+            if !id(row).is_some_and(|key| ambiguous.contains(&key.to_ascii_lowercase())) {
+                self.snapshot_overrides(row)?;
+            }
             if is_web_site(row) && row["phpBin"].is_string() {
                 let list = catalog.get_or_init(versions);
                 portable_php(row, list.as_deref().unwrap_or_default());

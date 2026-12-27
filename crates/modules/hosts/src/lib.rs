@@ -177,7 +177,7 @@ mod tests {
             nginx
                 .text
                 .include
-                .contains("server_name api.localhost api.alias.localhost")
+                .contains("server_name api.alias.localhost api.localhost")
         );
         assert_eq!(
             nginx.text.include.matches("ssl_certificate_key ").count(),

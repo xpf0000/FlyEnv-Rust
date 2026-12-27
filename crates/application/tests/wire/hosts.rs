@@ -134,7 +134,11 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     assert_eq!(call("siteProject", &json!({})), project);
     let vhost = json!({"engine":"nginx","site":{"id":saved["items"][0]["id"],"revision":applied["revision"]}});
     let source = call("readSiteVhost", &vhost);
-    let edit = json!({"target":vhost,"revision":source["file"]["revision"],"text":"index home.html index.html;\n"});
+    let original = source["file"]["text"].as_str().unwrap();
+    assert!(original.contains("server_name ") && original.contains("listen "));
+    let text = original.replace("index index.php", "index home.html index.php");
+    assert_ne!(text, original);
+    let edit = json!({"target":vhost,"revision":source["file"]["revision"],"text":text});
     let updated = call("saveSiteVhost", &edit);
     assert_eq!(updated["file"]["text"], edit["text"]);
     assert!(

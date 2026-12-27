@@ -5,9 +5,12 @@ import type { EditorDecoration, EditorRange } from "nsh/base"
 const bracketColors = ["text-log-bracket", "text-log-bracket-2", "text-log-bracket-3"]
 const opening: Record<string, string> = { "[": "]", "(": ")", "{": "}" }
 
-export function logDecorations(lines: string[], range: EditorRange, singleLineRecords = true): EditorDecoration[] {
+export function logDecorations(lines: string[], range: EditorRange,
+  mode: "log" | "config" | "document" = "log"): EditorDecoration[] {
   const decorations: EditorDecoration[] = []
+  const stack: string[] = []
   for (let line = range.start.line; line <= range.end.line && line < lines.length; line++) {
+    if (mode !== "document") stack.length = 0
     const source = lines[line]
     const first = line === range.start.line ? range.start.column : 0
     const end = line === range.end.line ? range.end.column : source.length
@@ -18,7 +21,9 @@ export function logDecorations(lines: string[], range: EditorRange, singleLineRe
         class: color,
       })
     }
-    if (/^\s*[#;]/.test(source)) {
+    // Monaco's INI lexer consumes indentation before its anchored comment
+    // rule. An indented # marker in a server block retains the text color.
+    if (mode === "document" ? /^[#;]/.test(source) : /^\s*[#;]/.test(source)) {
       add(0, source.length, "text-log-comment")
       continue
     }
@@ -26,7 +31,6 @@ export function logDecorations(lines: string[], range: EditorRange, singleLineRe
     const key = /^\w+(?=\s*=)/.exec(source)?.[0]
     if (section) add(1, section.length - 1, "text-log-section")
     if (key) add(0, key.length, "text-log-key")
-    const stack: string[] = []
     const tokens = /\d+|"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|[()[\]{}]/g
     for (const match of source.matchAll(tokens)) {
       const start = match.index
@@ -42,7 +46,7 @@ export function logDecorations(lines: string[], range: EditorRange, singleLineRe
           add(start, stop, bracketColors[stack.length % bracketColors.length])
         } else {
           // A configuration block can start above the viewport.
-          add(start, stop, singleLineRecords ? "text-log-unmatched" : bracketColors[0])
+          add(start, stop, mode === "log" ? "text-log-unmatched" : bracketColors[0])
         }
       } else if (start >= (section?.length ?? key?.length ?? 0)) {
         add(start, stop, /^\d/.test(word) ? "text-log-number" : "text-log-string")

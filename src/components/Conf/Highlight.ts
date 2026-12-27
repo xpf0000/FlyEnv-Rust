@@ -12,7 +12,7 @@ export function configSyntax(language: string | undefined, editor: EditorTheme, 
 // scheme use editor colors for the configuration formats the modules supply.
 export function configColors(lines: string[], range: EditorRange, mode: string): EditorDecoration[] {
   if (mode === "native") return []
-  if (mode === "ini") return logDecorations(lines, range, false)
+  if (mode === "ini") return logDecorations(lines, range, "config")
   const marks: EditorDecoration[] = []
   const xml = mode === "xml"
   const tokens = xml

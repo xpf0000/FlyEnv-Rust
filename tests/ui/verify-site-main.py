@@ -386,7 +386,8 @@ def run(base, output, locale, theme, *, aside=False, drawer_width=None, recovery
              + 'await app.waitUntil(()=>app.enabled("id:config-default"))\n' + shot("template"))
         template = home / "hosts/VhostTemplate/nginx.vhost"
         original = template.read_bytes()
-        custom = "index welcome.html index.html;\n"
+        assert b"listen #Port_Nginx#;" in original and b"root \"#Server_Root#\";" in original
+        custom = original.decode().replace("index index.php", "index welcome.html")
         step('await app.paste("id:site-vhost-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
              + f'await app.paste("id:site-vhost-editor",{{text:{json.dumps(custom)}}})\n'
              + 'await app.keyboard.press("mod+s")\nawait app.wait(800)\n')

@@ -2,7 +2,29 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows, main, aside, drawer, states} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main, aside, drawer, states, vhosts, locale} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  if (vhosts) {
+    for (const [lang,theme,width] of [["en","light",1200], ["zh","dark",800]]) {
+      if (locale && !locale.startsWith(lang)) continue
+      w.setContentSize(width,800)
+      for (const vhost of Object.keys(vhosts)) {
+        const query = {lang, theme, vhost, aside: "1", ...(width < 960 ? {narrow: "1"} : {})}
+        await w.loadFile(path.join(root,"capture-build","index.html"), {query})
+        await until("document.querySelector('.host-vhost .monaco-editor .view-line')")
+        await wait(650)
+        const rects = await js('[".host-vhost",".host-vhost .nav",".host-vhost .main-wapper",".host-vhost .tool",".host-vhost .tool button"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})')
+        assert.deepEqual(rects.slice(0,4).map(r=>r.map(Math.round)), [
+          [width/4,0,width*.75,800],[width/4,0,width*.75,55],
+          [width/4,55,width*.75,685],[width/4,740,width*.75,60]])
+        assert.equal(await js("document.querySelectorAll('.host-vhost .tool button').length"),2)
+        assert.equal(await js("document.querySelector('.host-vhost .nav .left > span.ml-3').innerText.trim()"),
+          lang === "zh" ? "Vhost配置文件" : "Vhost Config File")
+        console.log(lang,vhost,JSON.stringify(rects))
+        fs.writeFileSync(path.join(root,"original-vhost-"+lang+"-"+vhost+".png"), (await w.webContents.capturePage()).toPNG())
+      }
+    }
+    return
+  }
   const edited = rows.find(row => row.name === "renamed.test")
   assert.equal(before.find(row => row.name === "first.test").id, edited.id)
   assert.equal(rows.length, 2)

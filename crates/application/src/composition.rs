@@ -362,11 +362,16 @@ pub(crate) fn register(
         let host_module = {
             let source = hosts_registry.clone();
             host_module.with_php_versions(move || {
-                use crate::installed::{ListStatus, QueryMode};
-                // Export may consult the verified cache. It must not run
-                // anything specified by the file being backed up.
+                use crate::installed::ListStatus;
+                // Match an exact executable in the last verified scan, even
+                // when that scan used explicit directories. Neither rendering
+                // nor exporting may execute a binary from a registration.
                 let registry = source.get()?.upgrade()?;
-                let list = php_site_installations(&registry, QueryMode::Cached).ok()?;
+                #[cfg(target_os = "macos")]
+                let list = registry.cached_list("php").ok()?;
+                #[cfg(not(target_os = "macos"))]
+                let list =
+                    php_site_installations(&registry, crate::installed::QueryMode::Cached).ok()?;
                 (list.state == ListStatus::Ready).then_some(list.items)
             })
         };

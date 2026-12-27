@@ -113,7 +113,7 @@ export function SiteCells(p: {
         if (!p.config?.installed(engine)) continue
         const label = serverLabels[engine]
         items.push({id:"site-config-"+engine+"-"+id, icon:"config", title:text("vhost")+" - "+label,
-          run:() => p.config!.show({ title:text("vhostTitle")+" · "+row().name+" · "+label,
+          run:() => p.config!.show({ title:text("vhostTitle"),
             target:{engine,site:{id,revision:p.snapshot.revision}} })})
       }
       if (p.log) items.push({id:"site-log-"+id, icon:"log", title:text("log"), run:() => p.log!(row())})

@@ -31,11 +31,28 @@ fn quoted(path: &Path) -> Result<String> {
     ))
 }
 
+// Apache needs a global Listen for every vhost port. Discover it from the
+// running document, including ports a user changed outside the site form.
+fn ports(text: &str) -> impl Iterator<Item = u16> + '_ {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.split('>').next()?;
+            let mut words = line.split_whitespace();
+            words
+                .next()?
+                .eq_ignore_ascii_case("<VirtualHost")
+                .then_some(words)
+        })
+        .flatten()
+        .filter_map(|address| address.rsplit_once(':')?.1.parse::<u16>().ok())
+}
+
 pub fn render_apache(
     list: &SiteList,
     logs: &Path,
     socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> Result<ApacheHosts> {
+    use crate::{VhostEngine::Apache, store::vhost::path_value};
     let mut out = ApacheHosts::default();
     for site in list.items.iter().filter(|site| !site.legacy_review) {
         let draft = &site.draft;
@@ -45,109 +62,106 @@ pub fn render_apache(
         } else {
             0
         };
-        for bound in [&mut http, &mut https] {
-            if (1..1024).contains(bound) {
+        for port in [&mut http, &mut https] {
+            if (1..1024).contains(port) {
                 out.warnings.push(format!(
                     "{}: binding Apache port {} needs separate authorization",
-                    draft.name, bound
+                    draft.name, port
                 ));
-                *bound = 0;
+                *port = 0;
             }
         }
-        if http == 0 && https == 0 {
+        let mut text = list.document(site, Apache)?;
+        // A missing port in an older registration disables only the original
+        // corresponding template block. Custom blocks may supply their own port.
+        for (enabled, default) in [
+            (http, draft.apache_port.unwrap_or(80)),
+            (https, draft.apache_https_port.unwrap_or(443)),
+        ] {
+            let tag = format!("<VirtualHost *:{default}>");
+            if enabled == 0
+                && let Some(start) = text.find(&tag)
+                && let Some(end) = text[start..].find("</VirtualHost>")
+            {
+                text.replace_range(start..start + end + "</VirtualHost>".len(), "");
+            }
+        }
+        if text.trim().is_empty() {
             continue;
         }
-        site.check_render_paths()?;
-        let root = quoted(&draft.root)?;
-        if draft.root.canonicalize()? != draft.root {
-            return Err(Error::new(
-                "ownership",
-                "The saved Apache site directory changed",
-            ));
+        site.check_render_paths(&text, quoted)?;
+        let id = &site.id;
+        out.ids.push(id.clone());
+        let cert = format!("SSLCertificateFile \"{}\"", path_value(&draft.cert));
+        let key = format!("SSLCertificateKeyFile \"{}\"", path_value(&draft.key));
+        if https != 0 && text.contains(&cert) && text.contains(&key) {
+            out.certificates
+                .push((id.clone(), draft.cert.clone(), draft.key.clone()));
+            text = text
+                .replace(&cert, &format!("SSLCertificateFile \"tls-{id}.crt\""))
+                .replace(&key, &format!("SSLCertificateKeyFile \"tls-{id}.key\""));
         }
-        if https != 0 {
-            for file in [&draft.cert, &draft.key] {
-                if file.canonicalize()? != *file {
+        let php = Apache.php(draft);
+        if text.contains(&php) {
+            let socket = match draft.php_runtime().map(&socket_for).transpose() {
+                Ok(socket) => socket,
+                Err(e) => {
+                    out.warnings.push(format!("{}: {}", draft.name, e.message));
+                    None
+                }
+            };
+            let (handler, extensions) = if let Some(socket) = socket {
+                let value =
+                    PathBuf::from(format!("proxy:unix:{}|fcgi://localhost/", socket.display()));
+                (
+                    format!("SetHandler {}", quoted(&value)?),
+                    "php[0-9s]|phtml|phar",
+                )
+            } else {
+                ("Require all denied".to_owned(), "php[0-9s]?|phtml|phar")
+            };
+            text = text.replace(&php, &handler).replace("<FilesMatch \\.php$>", "<FilesMatch \"(?i)\\.php$\">")
+                .replace("# File Access Restrictions", &format!(
+                  "# File Access Restrictions\n    <LocationMatch \"(?i)(?:^|/)(?:\\.git|\\.svn)(?:/|$)\">\n        Require all denied\n    </LocationMatch>\n    <FilesMatch \"(?i)\\.(?:{extensions})$\">\n        Require all denied\n    </FilesMatch>"));
+        }
+        for suffix in ["error_log", "access_log"] {
+            let name = format!("{id}-{suffix}");
+            let original = list.vhost_base().join("vhost/logs").join(&name);
+            text = text.replace(
+                &format!("\"{}\"", path_value(&original)),
+                &quoted(&logs.join(name))?,
+            );
+        }
+        let rules = draft.reverse_proxy.as_deref().unwrap_or_default();
+        if !rules.is_empty() {
+            let generated = Apache.proxy_block(rules);
+            if text.contains(&generated) {
+                let (proxy, _) = proxy_config(rules)?;
+                text = text.replace(&generated, &proxy);
+            }
+        }
+        for block in text.split_inclusive("</VirtualHost>") {
+            let tls = block
+                .lines()
+                .any(|line| line.trim().eq_ignore_ascii_case("SSLEngine on"));
+            for port in ports(block) {
+                if out
+                    .listeners
+                    .insert(port, tls)
+                    .is_some_and(|existing| existing != tls)
+                {
                     return Err(Error::new(
-                        "ownership",
-                        "The saved Apache certificate path changed",
+                        "port",
+                        "Apache HTTP and HTTPS sites share a listener",
                     ));
                 }
             }
-            out.certificates
-                .push((site.id.clone(), draft.cert.clone(), draft.key.clone()));
         }
-        let aliases = draft.names().skip(1).collect::<Vec<_>>().join(" ");
-        let socket = match draft.php_runtime().map(&socket_for).transpose() {
-            Ok(socket) => socket,
-            Err(e) => {
-                out.warnings.push(format!("{}: {}", draft.name, e.message));
-                None
-            }
-        };
-        out.fastcgi |= socket.is_some();
-        out.ids.push(site.id.clone());
-        let rules = draft.reverse_proxy.as_deref().unwrap_or_default();
-        let (proxy, secure) = proxy_config(rules)?;
-        out.proxy_http |= !rules.is_empty();
-        out.proxy_tls |= secure;
-        let errors = quoted(&logs.join(format!("{}-error_log", site.id)))?;
-        let access = quoted(&logs.join(format!("{}-access_log", site.id)))?;
-        for (port, tls) in [(http, false), (https, true)] {
-            if port == 0 {
-                continue;
-            }
-            if out
-                .listeners
-                .insert(port, tls)
-                .is_some_and(|existing| existing != tls)
-            {
-                return Err(Error::new(
-                    "port",
-                    "Apache HTTP and HTTPS sites share a listener",
-                ));
-            }
-            let config = &mut out.content;
-            writeln!(
-                config,
-                "<VirtualHost 127.0.0.1:{port}>\nServerName {}\nDocumentRoot {root}",
-                draft.name
-            )?;
-            if !aliases.is_empty() {
-                writeln!(config, "ServerAlias {aliases}")?;
-            }
-            writeln!(
-                config,
-                "ErrorLog {errors}\nCustomLog {access} \"%h %l %u %t \\\"%r\\\" %>s %b\""
-            )?;
-            if tls {
-                writeln!(
-                    config,
-                    "SSLEngine on\nSSLProtocol all -SSLv2 -SSLv3 -TLSv1 -TLSv1.1\nSSLCertificateFile \"tls-{0}.crt\"\nSSLCertificateKeyFile \"tls-{0}.key\"",
-                    site.id
-                )?;
-            }
-            writeln!(
-                config,
-                "<Directory {root}>\nOptions None\nAllowOverride None\nRequire all granted\n{}</Directory>",
-                list.directives(&site.id, crate::VhostEngine::Apache)
-            )?;
-            config.push_str("<LocationMatch \"(?i)(?:^|/)(?:\\.git|\\.svn)(?:/|$)\">\nRequire all denied\n</LocationMatch>\n<FilesMatch \"(?i)^(?:\\.user\\.ini|\\.htaccess|\\.project|LICENSE|README\\.md)$\">\nRequire all denied\n</FilesMatch>\n");
-            if let Some(socket) = &socket {
-                let handler =
-                    PathBuf::from(format!("proxy:unix:{}|fcgi://localhost/", socket.display()));
-                writeln!(
-                    config,
-                    "<FilesMatch \"(?i)\\.php$\">\nSetHandler {}\n</FilesMatch>",
-                    quoted(&handler)?
-                )?;
-                config.push_str("<FilesMatch \"(?i)\\.(?:php[0-9s]|phtml|phar)$\">\nRequire all denied\n</FilesMatch>\n");
-            } else {
-                config.push_str("<FilesMatch \"(?i)\\.(?:php[0-9s]?|phtml|phar)$\">\nRequire all denied\n</FilesMatch>\n");
-            }
-            config.push_str(&proxy);
-            config.push_str("</VirtualHost>\n");
-        }
+        let lower = text.to_ascii_lowercase();
+        out.fastcgi |= lower.contains("fcgi://");
+        out.proxy_http |= lower.contains("proxypass ") || lower.contains("requestheader ");
+        out.proxy_tls |= lower.contains("sslproxyengine on") || lower.contains("sslengine on");
+        writeln!(out.content, "{text}")?;
     }
     Ok(out)
 }

@@ -172,16 +172,22 @@ with tempfile.TemporaryDirectory(prefix="flyenv-caddy-site-native-") as temp, Ex
         steps(click("nav-hosts") + wait("site-menu-" + identity))
         for engine, port in [("caddy", caddy), ("frankenphp", frankenphp)]:
             entry = f"site-config-{engine}-{identity}"
+            document = home / "hosts/vhost" / engine / f"{identity}.conf"
+            original = document.read_text()
+            edited = original.replace("encode zstd br gzip", "encode gzip").replace("encode zstd gzip", "encode gzip")
+            assert edited != original and ("file_server" if engine == "caddy" else "php_server") in edited
             steps(menu + wait(entry) + click(entry) + wait("site-vhost-editor") +
+                  f'expect(app.value("id:site-vhost-editor")).toBe({json.dumps(original)})\n'
                   'await app.paste("id:site-vhost-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
-                  'await app.paste("id:site-vhost-editor",{text:"encode gzip\\n"})\n'
+                  f'await app.paste("id:site-vhost-editor",{{text:{json.dumps(edited)}}})\n'
                   'await app.waitUntil(()=>app.enabled("id:config-save"))\n' + click("config-save")
-                  + 'await app.waitUntil(()=>app.enabled("id:site-vhost-close") && !app.enabled("id:config-save"),{timeout:18000})\n'
+                  + 'await app.waitUntil(()=>app.enabled("id:site-vhost-close") && app.enabled("id:config-save"),{timeout:18000})\n'
                   + wait("notice-success") + click("notice-close")
                   + 'await app.waitUntil(()=>!app.count("id:notice-success"))\n'
                   + 'expect(app.count("id:site-vhost-editor")).toBe(1)\n'
                   + shot("host-vhost-" + engine + ".png") + click("site-vhost-close")
                   + 'await app.waitUntil(()=>!app.count("id:site-vhost-editor"))\n')
+            assert document.read_text() == edited
             assert response(port, "/large.html", engine, compressed=True) == (200, payload)
         steps(
             links + wait(f"site-caddy-{scheme}-{identity}") + wait(f"site-frankenphp-{scheme}-{identity}") +

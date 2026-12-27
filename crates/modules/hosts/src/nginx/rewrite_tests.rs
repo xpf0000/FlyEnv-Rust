@@ -14,6 +14,15 @@ fn draft(root: &Path) -> serde_json::Result<SiteDraft> {
     }))
 }
 
+fn from_template(site: &Site) -> Result<String> {
+    let engine = crate::VhostEngine::Nginx;
+    let base = &site.draft.root;
+    let source = engine.generate(site, base, |ssl| {
+        Ok(engine.default_template(ssl).to_owned())
+    })?;
+    site_config(site, &source, base, None, Some(base))
+}
+
 fn render(list: &SiteList) -> String {
     let sites = render_nginx(list, None, |_| {
         Err(Error::new(
@@ -55,8 +64,7 @@ fn only_the_seven_original_frameworks_replace_the_default_location() {
         assert_eq!(catalog[framework]["rootSuffix"], subdir);
         assert_eq!(catalog[framework]["rewrite"], rule);
         site.draft.nginx_rewrite = Some(rule.into());
-        let text =
-            site_config(&site, None, None, crate::VhostEngine::Nginx.default_text()).unwrap();
+        let text = from_template(&site).unwrap();
         assert!(text.contains(rule));
         assert!(!text.contains(DEFAULT));
         assert_eq!(text.matches("location /").count(), 1);
@@ -129,12 +137,7 @@ fn reject_unlisted_directives_on_save_and_direct_render_preserving_custom_legacy
         legacy_review: false,
         draft: invalid,
     };
-    assert_eq!(
-        site_config(&fake, None, None, crate::VhostEngine::Nginx.default_text())
-            .unwrap_err()
-            .code,
-        "rewrite"
-    );
+    assert_eq!(from_template(&fake).unwrap_err().code, "rewrite");
 
     let document = root.join("hosts/host.json");
     for nginx in [
@@ -368,9 +371,7 @@ fn all_original_site_templates_pass_nginx_syntax_on_loopback() {
             legacy_review: false,
             draft,
         };
-        config.push_str(
-            &site_config(&site, None, None, crate::VhostEngine::Nginx.default_text()).unwrap(),
-        );
+        config.push_str(&from_template(&site).unwrap());
     }
     config.push_str("}\n");
     fs::write(root.join("sites.conf"), config).unwrap();

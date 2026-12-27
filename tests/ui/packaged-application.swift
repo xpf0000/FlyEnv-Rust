@@ -140,7 +140,7 @@ let sitePathPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-ho
     default: return false
     }
 }()
-let siteFinder = CommandLine.arguments[3] == "verify-site-reveal"
+let siteFinder = ["verify-site-reveal", "press-vhost-backdrop"].contains(CommandLine.arguments[3])
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && {
         let target = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -149,6 +149,11 @@ let siteFinder = CommandLine.arguments[3] == "verify-site-reveal"
             return isPrivateFixture(parent, prefix: "flyenv-host-row-")
         }
         if target.lastPathComponent == "101.conf" {
+            if ["nginx", "apache", "caddy", "frankenphp"].contains(parent.lastPathComponent) {
+                let root = (0..<4).reduce(parent) { dir, _ in dir.deletingLastPathComponent() }
+                return isPrivateFixture(root, prefix: "flyenv-host-row-")
+                    && target.path == root.appendingPathComponent("app/hosts/vhost/\(parent.lastPathComponent)/101.conf").path
+            }
             let root = (0..<5).reduce(parent) { dir, _ in dir.deletingLastPathComponent() }
             return isPrivateFixture(root, prefix: "flyenv-host-row-")
                 && target.path == root.appendingPathComponent("app/hosts/vhost/managed/rewrite/101.conf").path
@@ -1170,6 +1175,26 @@ if action.hasPrefix("export-base64") && base64Picker {
 }
 if action == "verify-qr-reveal" && qrPicker { exit(verifyJsonConverterReveal()) }
 if action == "verify-site-reveal" && siteFinder { exit(verifyJsonConverterReveal()) }
+// The sheet's backdrop is not a pressable NSH node. Exercise a real click
+// inside the isolated test window, just to the left of the 75% drawer.
+if action == "press-vhost-backdrop" && siteFinder {
+    guard identifier.hasSuffix("/app/hosts/vhost/nginx/101.conf"), CGPreflightPostEventAccess() else { exit(2) }
+    let active = { NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }
+    AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    guard waitFor(active), let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]]
+    else { exit(18) }
+    let frames = windows.filter { $0["kCGWindowOwnerPID"] as? Int32 == pid }
+        .compactMap { CGRect(dictionaryRepresentation: $0["kCGWindowBounds"] as! CFDictionary) }
+        .filter { $0.width == 1200 && $0.height >= 800 }
+    guard frames.count == 1, let frame = frames.first else { exit(3) }
+    let point = CGPoint(x: frame.minX + 275, y: frame.maxY - 400)
+    for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+        guard active(), let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point,
+                                            mouseButton: .left) else { exit(4) }
+        event.postToPid(pid)
+    }
+    exit(0)
+}
 // Finder owns focus after reveal. Reacquire only the isolated Site test host.
 // Keep a real hover until AXPress so a native mouse move cannot dismiss the card.
 func pressSiteQR() -> Int32 {

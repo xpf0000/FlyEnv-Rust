@@ -81,7 +81,7 @@ pub struct SiteDetails {
     pub tomcat_https_port: Option<u16>,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize, PartialEq)]
 pub struct SiteProxy {
     pub path: String,
     pub url: String,
@@ -104,7 +104,7 @@ pub struct Site {
 #[derive(Serialize)]
 pub struct SiteList {
     #[serde(skip)]
-    directives: std::collections::BTreeMap<String, (vhost::Engine, String)>,
+    vhosts: Option<vhost::Loaded>,
     pub total: usize,
     #[serde(rename = "otherNames")]
     pub other_names: Vec<String>,
@@ -407,13 +407,19 @@ impl SiteDraft {
         if let Some(proxy) = self.reverse_proxy {
             row["reverseProxy"] = json!(proxy);
         }
+        let has_php_version = self
+            .details
+            .as_ref()
+            .is_some_and(|d| d.php_version_full.is_some());
         if let Some(details) = self.details {
             details.apply(&mut row);
         }
         if self.php_bin.is_some() || self.php_version == Some(0) {
             if let Some(fields) = row.as_object_mut() {
                 fields.remove("phpVersion");
-                fields.remove("phpVersionFull");
+                if self.php_bin.is_none() || !has_php_version {
+                    fields.remove("phpVersionFull");
+                }
             }
         } else if let Some(code) = self.php_version {
             row["phpVersion"] = json!(code);
@@ -480,10 +486,36 @@ impl Site {
         self.draft.use_ssl && !(self.parked_without_pair && self.draft.manual_pair_omitted())
     }
 
-    pub(super) fn check_render_paths(&self) -> Result<()> {
-        self.draft.check_site_inputs()?;
-        if self.use_file_tls() {
-            self.draft.check_certificate_paths()?;
+    // Guard registered paths that actually enter the running document. A
+    // hand-written vhost can point elsewhere or serve no files at all.
+    pub(super) fn check_render_paths(
+        &self,
+        source: &str,
+        validate: impl Fn(&Path) -> Result<String>,
+    ) -> Result<()> {
+        let draft = &self.draft;
+        draft.check_registration()?;
+        for (path, directory) in std::iter::once((&draft.root, true))
+            .chain(self.use_file_tls().then_some((&draft.cert, false)))
+            .chain(self.use_file_tls().then_some((&draft.key, false)))
+        {
+            if path.as_os_str().is_empty()
+                || !source.contains(&format!("\"{}\"", vhost::path_value(path)))
+            {
+                continue;
+            }
+            let matches = if directory {
+                path.is_dir()
+            } else {
+                path.is_file()
+            };
+            if !matches || path.canonicalize()? != *path {
+                return Err(Error::new(
+                    "ownership",
+                    "The saved site path changed. Select it again.",
+                ));
+            }
+            validate(path)?;
         }
         Ok(())
     }
@@ -536,7 +568,7 @@ impl Document {
 
     fn list(&self) -> SiteList {
         SiteList {
-            directives: Default::default(),
+            vhosts: None,
             total: self.rows.len(),
             other_names: self
                 .rows
@@ -691,6 +723,14 @@ impl Sites {
         revision: Option<&str>,
         change: impl FnOnce(&mut Document) -> Result<()>,
     ) -> Result<SiteList> {
+        self.update_documents(revision, |doc, _| change(doc))
+    }
+
+    fn update_documents(
+        &self,
+        revision: Option<&str>,
+        change: impl FnOnce(&mut Document, &mut vhost::Batch<'_>) -> Result<()>,
+    ) -> Result<SiteList> {
         let _guard = lock(&self.edit)?;
         let mut doc = self.read_for_preview()?;
         if doc.revision() != revision {
@@ -699,7 +739,8 @@ impl Sites {
                 "Sites changed. Reload before saving.",
             ));
         }
-        change(&mut doc)?;
+        let mut documents = vhost::Batch::new(self);
+        change(&mut doc, &mut documents)?;
         let text =
             serde_json::to_string_pretty(&doc.rows).map_err(|error| Error::new("sites", error))?;
         if let Some(revision) = revision {
@@ -721,6 +762,7 @@ impl Sites {
                 .map_err(|error| Error::new("conflict", error.error))?;
             doc.revision = revision;
         }
+        documents.commit();
         Ok(doc.list())
     }
 
@@ -802,7 +844,7 @@ impl Sites {
         let mut staged = Vec::new();
         #[cfg(target_os = "macos")]
         let mut exchange = None;
-        let saved = self.update(Some(revision), |doc| {
+        let saved = self.update_documents(Some(revision), |doc, documents| {
             let position = key.map(|id| doc.position(id)).transpose()?;
             // Requests from earlier clients omit engine-specific fields. Keep their
             // saved values, including the missing field used for legacy fallback.
@@ -959,6 +1001,12 @@ impl Sites {
                 } else {
                     row
                 };
+                if !doc
+                    .ambiguous_vhost_ids()
+                    .contains(&identity.to_ascii_lowercase())
+                {
+                    documents.registration(previous, &row)?;
+                }
                 doc.rows[index] = row;
             } else {
                 let first_regular = doc
@@ -966,8 +1014,8 @@ impl Sites {
                     .iter()
                     .position(|row| row["isTop"] != true)
                     .unwrap_or(doc.rows.len());
-                let mut row = draft.into_row(None, &identity);
-                self.template_snapshot(&mut row)?;
+                let row = draft.into_row(None, &identity);
+                documents.registration(None, &row)?;
                 doc.rows.insert(first_regular, row);
             }
             let mut rows = Vec::with_capacity(children.len());
@@ -983,7 +1031,7 @@ impl Sites {
                 if omitted {
                     row["ssl"]["parkedWithoutPair"] = json!(true);
                 }
-                self.template_snapshot(&mut row)?;
+                documents.registration(None, &row)?;
                 rows.push(row);
             }
             doc.rows.splice(0..0, rows);

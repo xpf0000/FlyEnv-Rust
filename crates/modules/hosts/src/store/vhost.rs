@@ -1,10 +1,16 @@
-//! Editable engine directives live outside the engines' wildcard directories.
-//! Templates are captured once for a new registration. Changing a template
-//! cannot retroactively change a running site or an existing site's overrides.
+//! ID-bound single-site documents. The same file is edited, revealed and
+//! supplied to the selected Web server. External wildcard imports stay separate.
 use super::*;
 use flyenv_module_api::files::ConfigFile;
 use std::collections::BTreeMap;
+mod batch;
+mod edit;
+mod proxy;
+mod render;
 mod rules;
+mod templates;
+pub(super) use batch::Batch;
+pub(crate) use render::path_value;
 
 enum OpenMode {
     Initialize,
@@ -58,27 +64,42 @@ impl Engine {
         if !valid_id(key) {
             return Err(Error::new("missing", "Unknown site"));
         }
-        Ok(Path::new("vhost/managed")
+        Ok(Path::new("vhost")
             .join(self.name())
             .join(format!("{key}.conf")))
     }
 
-    pub(crate) fn default_text(self) -> &'static str {
-        match self {
-            Self::Nginx => "index index.php index.html index.htm default.html;\n",
-            Self::Apache => {
-                "DirectoryIndex index.php index.html index.htm default.php default.html default.htm\n"
-            }
-            Self::Caddy => "encode zstd gzip\n",
-            Self::Frankenphp => "encode zstd br gzip\n",
-        }
+    fn fragment(self, key: &str) -> Result<PathBuf> {
+        self.relative(key)?;
+        Ok(Path::new("vhost/managed")
+            .join(self.name())
+            .join(format!("{key}.conf")))
     }
+}
 
-    fn snapshot(self, row: &Value) -> &str {
-        row["flyenvVhost"][self.name()]
-            .as_str()
-            .unwrap_or(self.default_text())
+impl Document {
+    // On the default macOS volume, case variants address the same vhost,
+    // even though the JSON identifiers are distinct.
+    pub(super) fn ambiguous_vhost_ids(&self) -> BTreeSet<String> {
+        let mut ambiguous = BTreeSet::new();
+        if cfg!(any(target_os = "macos", windows)) {
+            let mut seen = BTreeSet::new();
+            for id in self.rows.iter().filter_map(id) {
+                let key = id.to_ascii_lowercase();
+                if !seen.insert(key.clone()) {
+                    ambiguous.insert(key);
+                }
+            }
+        }
+        ambiguous
     }
+}
+
+enum Generation {
+    Register,
+    Rebuild,
+    Existing,
+    Ambiguous,
 }
 
 #[derive(Deserialize)]
@@ -114,6 +135,23 @@ pub(crate) struct Reply {
 }
 
 impl Sites {
+    #[cfg(target_os = "macos")]
+    pub(super) fn vhost_id_occupied(&self, key: &str) -> bool {
+        let occupied = |name: PathBuf| {
+            let path = self.directory.path.join(name);
+            path.is_symlink() || path.try_exists().unwrap_or(true)
+        };
+        occupied(batch::rewrite_name(key))
+            || ENGINES.into_iter().any(|engine| {
+                [engine.relative(key), engine.fragment(key)]
+                    .into_iter()
+                    .any(|path| match path {
+                        Ok(path) => occupied(path),
+                        Err(_) => true,
+                    })
+            })
+    }
+
     fn optional_vhost(&self, name: &Path) -> Result<Option<ConfigFile>> {
         let root = &self.directory.path;
         let path = root.join(name);
@@ -124,9 +162,50 @@ impl Sites {
         Ok(Some(files::read_config(&path, root)?))
     }
 
+    fn generate_vhost(
+        &self,
+        engine: Engine,
+        site: &Site,
+        row: &Value,
+        mode: Generation,
+    ) -> Result<String> {
+        site.draft.check_registration()?;
+        let text = engine.generate(site, &self.directory.path, |ssl| {
+            // A pre-existing row without snapshots (including imported data)
+            // must not acquire later template changes or new .htaccess powers
+            // simply by starting a service or opening the editor.
+            if matches!(mode, Generation::Existing | Generation::Ambiguous) {
+                let original = engine.default_template(ssl);
+                return Ok(if engine == Engine::Apache {
+                    original
+                        .replace("Options FollowSymLinks", "Options None")
+                        .replace("AllowOverride All", "AllowOverride None")
+                } else {
+                    original.to_owned()
+                });
+            }
+            Ok(match self.optional_vhost(&engine.template(ssl))? {
+                Some(file) => engine.expanded_template(ssl, file.text),
+                None => engine.default_template(ssl).to_owned(),
+            })
+        })?;
+        if !matches!(mode, Generation::Rebuild) {
+            if !matches!(mode, Generation::Ambiguous)
+                && let Some(file) = self.optional_vhost(&engine.fragment(&site.id)?)?
+            {
+                return engine.with_fragment(&text, &file.text);
+            }
+            if let Some(legacy) = row["flyenvVhost"][engine.name()].as_str() {
+                return engine.with_fragment(&text, legacy);
+            }
+        }
+        Ok(text)
+    }
+
     fn open_vhost(&self, target: &Target, mode: OpenMode) -> Result<ConfigFile> {
         let engine = target.engine;
-        let (name, initial) = match (&target.site, target.ssl) {
+        let initialize = matches!(mode, OpenMode::Initialize);
+        match (&target.site, target.ssl) {
             (Some(reg), None) => {
                 let doc = self.read_for_preview()?;
                 if doc.revision != reg.revision {
@@ -136,93 +215,112 @@ impl Sites {
                     ));
                 }
                 let row = &doc.rows[doc.position(&reg.id)?];
+                if doc
+                    .ambiguous_vhost_ids()
+                    .contains(&reg.id.to_ascii_lowercase())
+                {
+                    return Err(Error::new(
+                        "conflict",
+                        "Multiple site IDs refer to the same virtual host file",
+                    ));
+                }
                 if row["legacyReview"] == true {
                     return Err(Error::new(
                         "missing",
                         "Review this site before configuring it",
                     ));
                 }
-                (engine.relative(&reg.id)?, engine.snapshot(row).to_owned())
+                let name = engine.relative(&reg.id)?;
+                if let Some(file) = self.optional_vhost(&name)? {
+                    return Ok(file);
+                }
+                if initialize {
+                    let mut batch = Batch::new(self);
+                    batch.initialize(row)?;
+                    let file = self
+                        .optional_vhost(&name)?
+                        .ok_or_else(|| Error::new("conflict", "Virtual host file was removed"))?;
+                    batch.commit();
+                    return Ok(file);
+                }
             }
-            (None, Some(tls)) if engine != Engine::Frankenphp => {
-                (engine.template(tls), engine.default_text().to_owned())
+            (None, Some(ssl)) if engine != Engine::Frankenphp => {
+                let name = engine.template(ssl);
+                if let Some(file) = self.optional_vhost(&name)? {
+                    return Ok(file);
+                }
+                if initialize {
+                    return self.create_vhost(&name, engine.default_template(ssl));
+                }
             }
             _ => return Err(Error::new("config", "Invalid site configuration target")),
-        };
-        if let Some(file) = self.optional_vhost(&name)? {
-            return Ok(file);
         }
-        if matches!(mode, OpenMode::Reopen) {
-            return Err(Error::new("conflict", "Virtual host file was removed"));
-        }
-        engine.parse(&initial)?;
-        let dir = self.directory.create_subdirectory(folder(&name)?)?;
-        let mut file = tempfile::NamedTempFile::new_in(&dir)?;
-        file.write_all(initial.as_bytes())?;
-        file.as_file().sync_all()?;
-        if dir.canonicalize()? != dir {
-            return Err(Error::new("ownership", "Virtual host directory changed"));
-        }
-        file.persist_noclobber(self.directory.path.join(&name))
-            .map_err(|e| Error::new("conflict", e.error))?;
-        self.optional_vhost(&name)?
-            .ok_or_else(|| Error::new("conflict", "Virtual host file was removed"))
+        Err(Error::new("conflict", "Virtual host file was removed"))
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn reveal_vhost(&self, target: Target) -> Result<PathBuf> {
+        let _guard = lock(&self.edit)?;
+        Ok(self.open_vhost(&target, OpenMode::Reopen)?.path)
     }
 
     pub(crate) fn read_vhost(&self, target: Target) -> Result<Reply> {
         let _guard = lock(&self.edit)?;
+        // The editor always displays the exact saved bytes, even for a
+        // one-line legacy template. Only generation expands old fragments.
         let file = self.open_vhost(&target, OpenMode::Initialize)?;
-        Ok(Reply {
-            file,
-            default_text: target.engine.default_text(),
-            apply_error: None,
-            staged: false,
-        })
+        Reply::new(file, &target)
     }
 
     pub(crate) fn save_vhost(&self, args: Save) -> Result<Reply> {
         let _guard = lock(&self.edit)?;
-        let engine = args.target.engine;
         let previous = self.open_vhost(&args.target, OpenMode::Reopen)?;
-        engine.parse(&args.text)?;
-        let file = files::save_private_config(
+        let identity = files::file_id(&previous.path.metadata()?)?;
+        if edit_revision(&previous, &identity) != args.revision {
+            return Err(Error::new(
+                "conflict",
+                "Configuration changed on disk. Reopen it before saving.",
+            ));
+        }
+        let file = files::save_private_config_bound(
             &previous.path,
             &self.directory.path,
             &args.text,
-            &args.revision,
+            &previous.revision,
+            &identity,
         )?;
-        Ok(Reply {
-            file,
-            default_text: engine.default_text(),
-            apply_error: None,
-            staged: false,
-        })
+        Reply::new(file, &args.target)
     }
 
-    /// Freeze edited fragments by ID. Templates affect newly created sites only.
+    /// An exported full document is an archive, never a newly trusted directive
+    /// on the receiving machine. Keep the original three companion file types.
     pub(super) fn snapshot_overrides(&self, row: &mut Value) -> Result<()> {
         let Some(key) = id(row).filter(|_| is_web_site(row)) else {
             return Ok(());
         };
-        if !row["flyenvVhost"].is_null() && !row["flyenvVhost"].is_object() {
-            return Err(Error::new("config", "Invalid site configuration snapshot"));
+        for field in ["flyenvVhost", "flyenvArchivedVhost", "flyenvSavedVhost"] {
+            if !row[field].is_null() && !row[field].is_object() {
+                return Err(Error::new("config", "Invalid site configuration snapshot"));
+            }
         }
         for engine in ENGINES {
-            if let Some(file) = self.optional_vhost(&engine.relative(&key)?)? {
+            if let Some(file) = self.optional_vhost(&engine.fragment(&key)?)? {
                 engine.parse(&file.text)?;
                 row["flyenvVhost"][engine.name()] = Value::String(file.text);
             }
-        }
-        Ok(())
-    }
-
-    pub(super) fn template_snapshot(&self, row: &mut Value) -> Result<()> {
-        for engine in [Engine::Nginx, Engine::Apache, Engine::Caddy] {
-            if let Some(file) = self.optional_vhost(&engine.template(row["useSSL"] == true))? {
-                engine.parse(&file.text)?;
-                if file.text != engine.default_text() {
-                    row["flyenvVhost"][engine.name()] = Value::String(file.text);
-                }
+            if matches!(engine, Engine::Nginx | Engine::Apache)
+                && let Some(file) = self.optional_vhost(&engine.relative(&key)?)?
+            {
+                // Keep any older imported archive. The companion always
+                // represents the latest file, bound to this ID in the JSON.
+                let field = if row["flyenvArchivedVhost"][engine.name()].is_null()
+                    && row["flyenvSavedVhost"][engine.name()].is_null()
+                {
+                    "flyenvArchivedVhost"
+                } else {
+                    "flyenvSavedVhost"
+                };
+                row[field][engine.name()] = Value::String(file.text);
             }
         }
         Ok(())
@@ -231,25 +329,30 @@ impl Sites {
     pub fn for_web_server(&self, engine: Engine, skip: impl Fn(&str) -> bool) -> Result<SiteList> {
         let _guard = lock(&self.edit)?;
         let doc = self.read()?;
+        let ambiguous = doc.ambiguous_vhost_ids();
         let mut list = doc.list();
         list.items.retain(|item| !skip(&item.id));
-        let snapshots = doc
+        let rows = doc
             .rows
             .iter()
             .filter_map(|row| Some((id(row)?, row)))
             .collect::<BTreeMap<_, _>>();
+        let mut files = BTreeMap::new();
         for site in list.items.iter().filter(|s| !s.legacy_review) {
-            let path = engine.relative(&site.id)?;
-            let file = self.optional_vhost(&path)?;
-            let text = file.as_ref().map_or_else(
-                || engine.snapshot(snapshots[&site.id]),
-                |file| file.text.as_str(),
-            );
-            if text != engine.default_text() {
-                list.directives
-                    .insert(site.id.clone(), (engine, engine.parse(text)?));
-            }
+            let text = if ambiguous.contains(&site.id.to_ascii_lowercase()) {
+                self.generate_vhost(engine, site, rows[&site.id], Generation::Ambiguous)?
+            } else if let Some(file) = self.optional_vhost(&engine.relative(&site.id)?)? {
+                file.text
+            } else {
+                self.generate_vhost(engine, site, rows[&site.id], Generation::Existing)?
+            };
+            files.insert(site.id.clone(), text);
         }
+        list.vhosts = Some(Loaded {
+            engine,
+            base: self.directory.path.clone(),
+            files,
+        });
         Ok(list)
     }
 
@@ -260,21 +363,19 @@ impl Sites {
             .read_for_preview()?
             .rows
             .iter()
-            // On a case-insensitive volume a remaining registration can
-            // still own this exact managed pathname.
             .filter_map(super::id)
             .any(|key| key == id || (cfg!(target_os = "macos") && key.eq_ignore_ascii_case(id)))
         {
             return Ok(());
         }
+        let mut paths = vec![batch::rewrite_name(id)];
         for engine in ENGINES {
-            let path = engine.relative(id)?;
-            if self.optional_vhost(&path)?.is_some() {
-                files::remove_private_files(
-                    &self.directory.path,
-                    folder(&path)?,
-                    &[format!("{id}.conf")],
-                )?;
+            paths.push(engine.relative(id)?);
+            paths.push(engine.fragment(id)?);
+        }
+        for name in paths {
+            if self.optional_vhost(&name)?.is_some() {
+                self.unlink_vhost(&name)?;
             }
         }
         #[cfg(target_os = "macos")]
@@ -285,12 +386,54 @@ impl Sites {
     }
 }
 
+fn site_from(row: &Value) -> Result<Site> {
+    Site::from_row(row).ok_or_else(|| Error::new("missing", "Unknown site"))
+}
+
+fn edit_revision(file: &ConfigFile, identity: &str) -> String {
+    let mut hash = Sha256::new();
+    hash.update(file.path.as_os_str().as_encoded_bytes());
+    hash.update([0]);
+    hash.update(identity);
+    hash.update(file.revision.as_bytes());
+    format!("{:x}", hash.finalize())
+}
+
+impl Reply {
+    fn new(mut file: ConfigFile, target: &Target) -> Result<Self> {
+        file.revision = edit_revision(&file, &files::file_id(&file.path.metadata()?)?);
+        Ok(Self {
+            file,
+            default_text: target
+                .ssl
+                .map_or("", |ssl| target.engine.default_template(ssl)),
+            apply_error: None,
+            staged: false,
+        })
+    }
+}
+
+pub(super) struct Loaded {
+    engine: Engine,
+    base: PathBuf,
+    files: BTreeMap<String, String>,
+}
+
 impl SiteList {
-    pub(crate) fn directives(&self, id: &str, engine: Engine) -> &str {
-        self.directives
-            .get(id)
-            .filter(|(owner, _)| *owner == engine)
-            .map_or_else(|| engine.default_text(), |(_, text)| text.as_str())
+    pub(crate) fn vhost_base(&self) -> &Path {
+        self.vhosts.as_ref().map_or(Path::new(""), |v| &v.base)
+    }
+
+    pub(crate) fn document(&self, site: &Site, engine: Engine) -> Result<String> {
+        if let Some(loaded) = &self.vhosts
+            && loaded.engine == engine
+            && let Some(text) = loaded.files.get(&site.id)
+        {
+            return Ok(text.clone());
+        }
+        engine.generate(site, self.vhost_base(), |ssl| {
+            Ok(engine.default_template(ssl).to_owned())
+        })
     }
 }
 

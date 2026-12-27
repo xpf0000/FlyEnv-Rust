@@ -25,6 +25,7 @@ export function IconButton(p: {
   size?: number
   fileTool?: boolean
   toolWidth?: number
+  class?: string
   joined?: "first" | "middle" | "last"
   accessory?: JSX.Element
   label: string
@@ -47,7 +48,7 @@ export function IconButton(p: {
           ? { borderTopRightRadius: 0, borderBottomRightRadius: 0 } : {}),
       } : undefined}
       class={button + (p.fileTool ? " w-12 h-8 border border-border bg-card" : " size-8") +
-        (p.joined ? " hover:z-10 active:z-10 focus-visible:z-10" : "")}
+        (p.joined ? " hover:z-10 active:z-10 focus-visible:z-10" : "") + (p.class ? " " + p.class : "")}
     >
       <Glyph name={p.name} success={p.success} size={p.size} />
       {p.accessory}

@@ -59,7 +59,7 @@ fn quoted(path: &Path) -> Result<String> {
     Ok(format!("\"{value}\""))
 }
 
-fn modules(bin: &Path, tls: bool, fastcgi: bool, proxy_http: bool) -> Result<String> {
+fn modules(bin: &Path, sites: &super::SiteConfiguration) -> Result<String> {
     let prefix = bin
         .parent()
         .and_then(Path::parent)
@@ -92,17 +92,40 @@ fn modules(bin: &Path, tls: bool, fastcgi: bool, proxy_http: bool) -> Result<Str
     let names: Vec<_> = text.lines().map(str::trim).collect();
     let mut out = String::new();
     let mut needed = vec!["mpm_event", "authz_core", "unixd", "log_config", "dir"];
-    if tls {
+    if !sites.certificates.is_empty() || sites.proxy_tls {
         needed.push("ssl");
     }
-    if fastcgi || proxy_http {
+    if sites.fastcgi || sites.proxy_http {
         needed.push("proxy");
     }
-    if proxy_http {
+    if sites.proxy_http {
         needed.extend(["proxy_http", "headers"]);
     }
-    if fastcgi {
+    if sites.fastcgi {
         needed.push("proxy_fcgi");
+    }
+    // The original FlyEnv httpd.conf supplies these modules to vhosts and
+    // .htaccess. A minimal distribution can still serve a site that doesn't
+    // use them. Let httpd itself report a missing directive when required.
+    if !sites.content.trim().is_empty() {
+        for name in [
+            "authz_host",
+            "alias",
+            "filter",
+            "deflate",
+            "headers",
+            "rewrite",
+            "env",
+            "setenvif",
+        ] {
+            if !needed.contains(&name)
+                && roots
+                    .iter()
+                    .any(|dir| dir.join(format!("mod_{name}.so")).is_file())
+            {
+                needed.push(name);
+            }
+        }
     }
     for name in needed {
         if names.contains(&format!("mod_{name}.c").as_str())
@@ -191,17 +214,30 @@ DirectoryIndex index.html
                 "An Apache site uses the private service homepage port",
             ));
         }
-        let mut text = modules(
-            bin,
-            !sites.certificates.is_empty() || sites.proxy_tls,
-            sites.fastcgi,
-            sites.proxy_http,
-        )?;
+        let mut text = modules(bin, &sites)?;
         let run_path = quoted(run)?;
         text.push_str(&format!("ServerRoot {run_path}\nDefaultRuntimeDir {run_path}\nListen 127.0.0.1:{}\nLogLevel {}\n",settings.port,settings.level));
         text.push_str(&self.server_body(&web)?);
+        if !sites.content.trim().is_empty() {
+            text.push_str(
+                r#"LogFormat "%h %l %u %t \"%r\" %>s %b \"%{Referer}i\" \"%{User-Agent}i\"" combined
+"#,
+            );
+        }
         text.push_str(&settings.common);
         for (port, tls) in &sites.listeners {
+            if sites.content.lines().any(|line| {
+                let mut words = line.split_whitespace();
+                words
+                    .next()
+                    .is_some_and(|word| word.eq_ignore_ascii_case("Listen"))
+                    && words
+                        .next()
+                        .and_then(|s| s.rsplit(':').next()?.parse::<u16>().ok())
+                        == Some(*port)
+            }) {
+                continue;
+            }
             text.push_str(&format!(
                 "Listen 127.0.0.1:{port} {}\n",
                 if *tls { "https" } else { "http" }

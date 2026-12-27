@@ -44,13 +44,16 @@ fn duplicates(rows: &[Value]) -> BTreeSet<String> {
 }
 
 fn content<'a>(row: &'a Value, kind: &str) -> Option<&'a str> {
-    row["flyenvArchivedVhost"][kind].as_str().or_else(|| {
-        if kind == "rewrite" {
-            row["nginx"]["rewrite"].as_str().filter(|v| !v.is_empty())
-        } else {
-            row["flyenvVhost"][kind].as_str()
-        }
-    })
+    row["flyenvSavedVhost"][kind]
+        .as_str()
+        .or_else(|| row["flyenvArchivedVhost"][kind].as_str())
+        .or_else(|| {
+            if kind == "rewrite" {
+                row["nginx"]["rewrite"].as_str().filter(|v| !v.is_empty())
+            } else {
+                row["flyenvVhost"][kind].as_str()
+            }
+        })
 }
 
 fn write_new(parent: &Path, name: &str, text: &str) -> Result<()> {

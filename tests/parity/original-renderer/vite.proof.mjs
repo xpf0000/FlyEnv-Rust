@@ -2,6 +2,7 @@ import { build } from "vite"
 import vue from "@vitejs/plugin-vue"
 import jsx from "@vitejs/plugin-vue-jsx"
 import { resolve } from "node:path"
+import { readFileSync } from "node:fs"
 const elasticsearch = process.env.FLYENV_CAPTURE_VIEWS === "elasticsearch"
 const mailpit = process.env.FLYENV_CAPTURE_VIEWS === "mailpit"
 const minio = process.env.FLYENV_CAPTURE_VIEWS === "minio"
@@ -10,6 +11,7 @@ const installedFixture = elasticsearch || mailpit || minio || memcached
 const installedAdapters = resolve(process.env.FLYENV_CAPTURE_VIEWS + "-adapters.mjs")
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
+const vhosts = apacheHosts && JSON.parse(readFileSync("host-rows.json", "utf8")).vhosts
 const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
 const tomcat = process.env.FLYENV_CAPTURE_VIEWS === "tomcat"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
@@ -213,8 +215,9 @@ await build({
         replacement: resolve("mysql-family-adapters.mjs"),
       }] : []),
       ...(apache || nginxWindow || caddy || tomcat || franken ? [{find: "@/core/ASide", replacement: resolve("service-adapters.mjs")}] : []),
+      ...(vhosts ? [{ find: /^@\/util\/Editor$/, replacement: resolve("src/render/util/Editor.ts") }] : []),
       ...(apacheHosts ? [{
-        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element|Editor|Project|NodeFn)|components\/Host\/Edit\/rewrite|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
+        find: /^(?:@lang\/index|@\/(?:store\/(?:app|brew)|core\/(?:Base|DataDirectoryStartup|VueExtend)|util\/(?:Host|Index|Element|Editor|Project|NodeFn|Service|IPC)|components\/Host\/Edit\/rewrite|router(?:\/index)?|components\/(?:Setup|Host)\/store))$/,
         replacement: resolve("apache-hosts-adapters.mjs"),
       }] : []),
       ...(franken ? [{

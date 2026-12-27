@@ -155,53 +155,8 @@ fn argument(path: &Path) -> Result<String> {
     ))
 }
 
-fn site_config(
-    site: &Site,
-    socket: Option<&Path>,
-    logs: Option<&Path>,
-    directives: &str,
-) -> Result<String> {
-    let draft = &site.draft;
-    site.check_render_paths()?;
-    let tls = site.use_file_tls() && draft.https_port != 0;
-    let paths = std::iter::once(&draft.root)
-        .chain(tls.then_some(&draft.cert))
-        .chain(tls.then_some(&draft.key));
-    for path in paths {
-        if path.canonicalize()? != *path {
-            return Err(Error::new(
-                "ownership",
-                "The saved site path changed. Select it again.",
-            ));
-        }
-    }
+fn php_handler(socket: Option<&Path>) -> Result<String> {
     let mut config = String::new();
-    writeln!(config, "# FlyEnv site {}\nserver {{", site.id)?;
-    writeln!(config, "    listen 127.0.0.1:{};", draft.http_port)?;
-    if tls {
-        writeln!(config, "    listen 127.0.0.1:{} ssl;", draft.https_port)?;
-        writeln!(config, "    ssl_certificate {};", argument(&draft.cert)?)?;
-        writeln!(config, "    ssl_certificate_key {};", argument(&draft.key)?)?;
-        config.push_str("    ssl_protocols TLSv1.2 TLSv1.3;\n");
-    }
-    if let Some(logs) = logs {
-        if !crate::store::valid_id(&site.id) || logs.canonicalize()? != logs {
-            return Err(Error::new("ownership", "Invalid Nginx site log owner"));
-        }
-        for (directive, suffix) in [("access_log", ".log"), ("error_log", ".error.log")] {
-            let path = logs.join(format!("{}{suffix}", site.id));
-            if path.try_exists()? || path.is_symlink() {
-                flyenv_core::files::checked_private_file(&path, logs)?;
-            }
-            writeln!(config, "    {directive} {};", argument(&path)?)?;
-        }
-    }
-    let names = draft.names().collect::<Vec<_>>().join(" ");
-    writeln!(config, "    server_name {names};")?;
-    writeln!(config, "    root {};", argument(&draft.root)?)?;
-    for directive in directives.lines() {
-        writeln!(config, "    {directive}")?;
-    }
     config.push_str("    location ~ /\\.(?!well-known/) { return 404; }\n");
     if let Some(socket) = socket {
         config.push_str("    location ~* \\.php$ {\n");
@@ -225,6 +180,10 @@ fn site_config(
     }
     // Keep all PHP source suffixes private. The preceding handler receives .php only.
     config.push_str("    location ~* \\.(?:php[0-9s]?|phtml|phar)(?:/|$) { return 404; }\n");
+    Ok(config)
+}
+
+fn compiled_rewrite(draft: &crate::SiteDraft, custom_location: bool) -> Result<String> {
     // Protected locations precede template regexes, including Filament's.
     // Livewire's ^~ would suppress both the script and dotfile protections.
     let rewrite = draft
@@ -236,13 +195,88 @@ fn site_config(
         })
         .transpose()?
         .filter(|text| !text.trim().is_empty())
-        .unwrap_or("location / { try_files $uri $uri/ =404; }");
-    writeln!(
-        config,
-        "    {}",
-        rewrite.replace("location ^~ /livewire {", "location /livewire {")
-    )?;
-    config.push_str("}\n");
+        .unwrap_or(if custom_location {
+            ""
+        } else {
+            "location / { try_files $uri $uri/ =404; }"
+        });
+    Ok(rewrite.replace("location ^~ /livewire {", "location /livewire {"))
+}
+
+/// Resolve only the built-in FlyEnv includes and default resource paths.
+/// User-supplied locations, includes, listeners and script handlers pass through.
+fn site_config(
+    site: &Site,
+    source: &str,
+    base: &Path,
+    socket: Option<&Path>,
+    logs: Option<&Path>,
+) -> Result<String> {
+    use crate::{VhostEngine::Nginx, store::vhost::path_value};
+    let draft = &site.draft;
+    let tls = site.use_file_tls() && draft.https_port != 0;
+    site.check_render_paths(source, argument)?;
+    let mut text = source.to_owned();
+    if let Some(logs) = logs {
+        if !crate::store::valid_id(&site.id) || logs.canonicalize()? != logs {
+            return Err(Error::new("ownership", "Invalid Nginx site log owner"));
+        }
+        for (directive, suffix) in [("access_log  ", ".log"), ("error_log  ", ".error.log")] {
+            let name = format!("{}{suffix}", site.id);
+            let path = logs.join(&name);
+            if path.try_exists()? || path.is_symlink() {
+                flyenv_core::files::checked_private_file(&path, logs)?;
+            }
+            let value = path_value(&base.join("vhost/logs").join(&name));
+            text = text.replace(
+                &format!("{directive}{value};"),
+                &format!("{} {};", directive.trim(), argument(&path)?),
+            );
+        }
+    }
+    let http = format!("listen {};", draft.http_port);
+    let https = format!("listen {} ssl;", draft.https_port);
+    let php = Nginx.php(draft);
+    let rewrite = format!(
+        "include \"{}\";",
+        path_value(&base.join("vhost/rewrite").join(format!("{}.conf", site.id)))
+    );
+    let mut config = format!("# FlyEnv site {}\n", site.id);
+    for line in text.lines() {
+        let directive = line.trim();
+        if directive == http || (tls && directive == https) {
+            writeln!(
+                config,
+                "{}",
+                line.replacen("listen ", "listen 127.0.0.1:", 1)
+            )?;
+        } else if directive == https && !tls {
+            continue;
+        } else if directive == "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;" {
+            config.push_str("    ssl_protocols TLSv1.2 TLSv1.3;\n");
+        } else if directive == php {
+            config.push_str(&php_handler(socket)?);
+        } else if directive == rewrite {
+            let custom = text.lines().any(|line| {
+                let mut words = line
+                    .split(['{', '#'])
+                    .next()
+                    .unwrap_or_default()
+                    .split_whitespace();
+                if words.next() != Some("location") {
+                    return false;
+                }
+                match words.next() {
+                    Some("/") => true,
+                    Some("^~") => words.next() == Some("/"),
+                    _ => false,
+                }
+            });
+            writeln!(config, "    {}", compiled_rewrite(draft, custom)?)?;
+        } else {
+            writeln!(config, "{line}")?;
+        }
+    }
     Ok(config)
 }
 
@@ -251,32 +285,43 @@ pub fn render_nginx(
     logs: Option<&Path>,
     socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> VirtualHosts {
+    use crate::VhostEngine::Nginx;
     let mut hosts = VirtualHosts {
         text: Default::default(),
         warnings: Vec::new(),
         ports: BTreeSet::new(),
     };
     for site in list.items.iter().filter(|site| !site.legacy_review) {
-        #[cfg(target_os = "macos")]
-        if let Some(version) = site.draft.php_version {
-            hosts.text.php_versions.push(version);
-        }
         let rendered = (|| {
-            let socket = site.draft.php_runtime().map(&socket_for).transpose()?;
-            site_config(
-                site,
-                socket.as_deref(),
-                logs,
-                list.directives(&site.id, crate::VhostEngine::Nginx),
-            )
+            let text = list.document(site, Nginx)?;
+            let marker = Nginx.php(&site.draft);
+            let socket = if text.lines().any(|line| line.trim() == marker) {
+                #[cfg(target_os = "macos")]
+                if let Some(version) = site.draft.php_version {
+                    hosts.text.php_versions.push(version);
+                }
+                site.draft.php_runtime().map(&socket_for).transpose()?
+            } else {
+                None
+            };
+            site_config(site, &text, list.vhost_base(), socket.as_deref(), logs)
         })();
         match rendered {
             Ok(config) => {
-                hosts.text.include.push_str(&config);
-                hosts.ports.insert(site.draft.http_port);
-                if site.use_file_tls() && site.draft.https_port != 0 {
-                    hosts.ports.insert(site.draft.https_port);
+                for line in config.lines() {
+                    let mut words = line.split_whitespace();
+                    if words.next() == Some("listen")
+                        && let Some(address) = words.next()
+                        && let Some(port) = address
+                            .trim_end_matches(';')
+                            .rsplit(':')
+                            .next()
+                            .and_then(|s| s.parse::<u16>().ok())
+                    {
+                        hosts.ports.insert(port);
+                    }
                 }
+                hosts.text.include.push_str(&config);
             }
             Err(error) => hosts
                 .warnings

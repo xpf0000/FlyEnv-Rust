@@ -4,6 +4,7 @@ import { configColors, configSyntax } from "./Highlight"
 import { ConfigurationOverview, visibleRows, type OverviewScroll } from "./Overview"
 import { editorConfig } from "../../store/Preferences"
 import { visibleIni } from "../Log/VisibleIni"
+import { logDecorations } from "../Log/Ini"
 import { editorFamily, editorSize } from "../../store/Editor"
 import { cleanup, colorScheme, computed, effect, keymap, openUrl, platform, signal, View, type JSX } from "nsh"
 import { Editor, Tab, Tabs, type EditorFoldRange, type EditorRef } from "nsh/base"
@@ -37,6 +38,8 @@ export function Configuration(p: {
   drawer?: boolean
   editorId: string
   header?: JSX.Element
+  toolbar?: () => JSX.Element
+  monacoLayout?: boolean
   fileCard?: boolean
   reloadNeeded?: () => boolean
   missingFile?: string
@@ -50,6 +53,18 @@ export function Configuration(p: {
   const compactTools = p.fileOnly || p.drawer
   const hasFileHeader = p.fileCard || p.userFile || !!p.header
   const fileCard = !compactTools || hasFileHeader
+  const joinedTools = fileCard || p.monacoLayout
+  const look = p.monacoLayout ? {
+    ...editorLook,
+    classes: {
+      ...editorLook.classes,
+      gutter: "bg-editor pl-6 pr-0",
+      lineNumber: "text-[#237893] dark:text-[#858585]",
+      activeLineNumber: "text-[#0b216f] dark:text-[#c6c6c6]",
+      activeLine: "bg-editor",
+      content: "bg-editor pl-0",
+    },
+  } : editorLook
   const showDefault = () => !p.fileOnly && !p.userFile
   const loadFile = () => p.document.load()
   const commonValid = signal(true)
@@ -58,7 +73,10 @@ export function Configuration(p: {
   let editor!: EditorRef
   const syntax = () => configSyntax(p.language, editorConfig().theme, colorScheme())
   const display = () => p.missingFile || p.document.missing() || draft()
-  const ini = visibleIni(display, () => editor, (lines, range) => configColors(lines, range, syntax()))
+  const ini = visibleIni(display, () => editor, (lines, range) =>
+    p.monacoLayout && syntax() === "ini"
+      ? logDecorations(lines, range, "document")
+      : configColors(lines, range, syntax()))
   const scroll = signal<OverviewScroll>({
     offset: { x: 0, y: 0 },
     size: { width: 0, height: 0 },
@@ -175,7 +193,7 @@ export function Configuration(p: {
                 editor = value
                 folds.set([])
               }}
-              {...editorLook}
+              {...look}
               styles={editorStyles()}
               fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
               value={display()}
@@ -232,7 +250,7 @@ export function Configuration(p: {
           })}
         </If>
       </If>
-      <View class={fileCard ? "min-h-[69px] flex-row flex-wrap items-center gap-3 px-5 py-[18px] border-t border-border" :
+      {p.toolbar ? p.toolbar() : <View class={fileCard ? "min-h-[69px] flex-row flex-wrap items-center gap-3 px-5 py-[18px] border-t border-border" :
         "min-h-[60px] flex-row flex-wrap items-center gap-3 bg-form-nav px-5 py-[14px]"}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
@@ -265,7 +283,7 @@ export function Configuration(p: {
           <IconButton
             fileTool
             toolWidth={52}
-            joined={fileCard ? "first" : undefined}
+            joined={joinedTools ? "first" : undefined}
             id="config-reveal"
             name="FolderOpened"
             label={t("configReveal")}
@@ -275,7 +293,7 @@ export function Configuration(p: {
           <IconButton
             fileTool
             toolWidth={52}
-            joined={fileCard ? (showDefault() ? "middle" : "last") : undefined}
+            joined={joinedTools ? (showDefault() ? "middle" : "last") : undefined}
             id="config-save"
             name="Save"
             label={t("save")}
@@ -291,7 +309,7 @@ export function Configuration(p: {
             <IconButton
               fileTool
               toolWidth={p.drawer || fileCard ? 52 : undefined}
-              joined={fileCard ? "last" : undefined}
+              joined={joinedTools ? "last" : undefined}
               id="config-default"
               name="LoadDefault"
               label={t("configDefault")}
@@ -308,7 +326,7 @@ export function Configuration(p: {
           <IconButton
             fileTool
             toolWidth={52}
-            joined={fileCard ? "first" : undefined}
+            joined={joinedTools ? "first" : undefined}
             id="config-import"
             name="custom"
             label={t("configImport")}
@@ -318,7 +336,7 @@ export function Configuration(p: {
           <IconButton
             fileTool
             toolWidth={52}
-            joined={fileCard ? "last" : undefined}
+            joined={joinedTools ? "last" : undefined}
             id="config-export"
             name="SaveAs"
             label={t("configExport")}
@@ -345,7 +363,7 @@ export function Configuration(p: {
             searchDisabled={!config() || !!p.missingFile}
             refreshDisabled={!!p.missingFile || loading() || saving() || pending() || !!p.commonPending?.()} />
         </View>
-      </View>
+      </View>}
     </View>
   )
 }

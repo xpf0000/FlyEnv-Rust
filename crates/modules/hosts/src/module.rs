@@ -187,11 +187,20 @@ impl HostModule {
         &self,
         revision: &str,
         id: Option<&str>,
-        draft: SiteDraft,
+        mut draft: SiteDraft,
         park: bool,
         rewrite_stamp: Option<&str>,
     ) -> Result<SiteList> {
         let _edit = lock(&self.mutation)?;
+        if let Some(bin) = &draft.php_bin
+            && let Some(versions) = (self.php_versions)()
+            && let Some(selection) = versions.iter().find(|item| item.bin == *bin)
+        {
+            draft
+                .details
+                .get_or_insert_with(Default::default)
+                .php_version_full = Some(selection.version.clone());
+        }
         let saved = self.sites.save_from_editor(
             revision,
             id,
@@ -340,7 +349,7 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("readSiteVhost", |args| self.sites.read_vhost(args)),
             #[cfg(target_os = "macos")]
             ModuleOperation::new("revealSiteVhost", |args| {
-                crate::links::show_in_finder(self.sites.read_vhost(args)?.file.path)
+                crate::links::show_in_finder(self.sites.reveal_vhost(args)?)
             }),
             ModuleOperation::new("saveSiteVhost", |args: crate::store::vhost::Save| {
                 let _edit = lock(&self.mutation)?;

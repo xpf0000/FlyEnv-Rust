@@ -552,6 +552,19 @@ fn apache_and_nginx_named_sites_share_roots_with_owned_tls_and_fastcgi() {
         assert!(alpha.ends_with(":fpm-fcgi:a"), "{alpha}");
         assert!(beta.ends_with(":fpm-fcgi:b"), "{beta}");
         assert_ne!(alpha.split(':').next(), beta.split(':').next());
+        let minor = alpha.split('.').take(2).collect::<String>();
+        for (kind, include) in [
+            ("nginx", format!("include enable-php-{minor}.conf;")),
+            ("apache", format!("phpwebstudy-php-cgi-{minor}.sock")),
+            ("caddy", format!("import enable-php-select {minor}")),
+        ] {
+            let file = data.join(format!("hosts/vhost/{kind}/{alpha_id}.conf"));
+            assert!(
+                fs::read_to_string(&file).unwrap().contains(&include),
+                "{} missing {include}",
+                file.display()
+            );
+        }
     }
     for number in [ports[3], ports[5]] {
         assert_eq!(request("beta.test", number, true, "/"), "two web owners");
@@ -889,10 +902,7 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
             call(&app, &format!("{module}Preferences.save"), prefs);
         }
         let _php = call(&app, "php.startVersion", json!({"bin":fpm}));
-        for (module, new) in [
-            ("caddy", ports[4]),
-            ("frankenphp", ports[5]),
-        ] {
+        for (module, new) in [("caddy", ports[4]), ("frankenphp", ports[5])] {
             let config = call(&app, &format!("{module}.configRead"), json!({}));
             call(
                 &app,
@@ -1549,3 +1559,7 @@ fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
     }
     call(&app, "application.shutdown", json!({}));
 }
+
+#[cfg(target_os = "macos")]
+#[path = "support/site_vhosts.rs"]
+mod site_vhosts;

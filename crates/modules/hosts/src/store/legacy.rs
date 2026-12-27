@@ -82,7 +82,7 @@ impl Import {
         let backup = (self.read)(&source.path)?;
         let _edit = lock(&sites.edit)?;
         let doc = sites.read_for_preview()?;
-        let (rows, entries) = merge(&doc, backup.rows);
+        let (rows, entries) = merge(sites, &doc, backup.rows);
         let mut nonce = [0u8; 16];
         getrandom::fill(&mut nonce).map_err(|error| Error::new("random", error))?;
         let token = format!("{:032x}", u128::from_be_bytes(nonce));
@@ -135,7 +135,7 @@ impl Import {
             return Ok(sites.read_for_preview()?.list());
         }
         sites.update(plan.revision.as_deref(), |doc| {
-            let (rows, _) = merge(doc, source.rows);
+            let (rows, _) = merge(sites, doc, source.rows);
             if rows != plan.rows {
                 return Err(changed());
             }
@@ -190,7 +190,11 @@ fn candidate(row: &mut Value) -> std::result::Result<Site, Status> {
         Some(Value::String(_)) => return Err(Status::Unsupported),
         _ => return Err(Status::Invalid),
     }
-    for (field, archived) in [("flyenvVhost", false), ("flyenvArchivedVhost", true)] {
+    for (field, archived) in [
+        ("flyenvVhost", false),
+        ("flyenvArchivedVhost", true),
+        ("flyenvSavedVhost", true),
+    ] {
         if let Some(map) = fields.get(field) {
             let values = map.as_object().ok_or(Status::Invalid)?;
             for (kind, content) in values {
@@ -296,7 +300,7 @@ fn candidate(row: &mut Value) -> std::result::Result<Site, Status> {
     Ok(site)
 }
 
-fn merge(doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Vec<Entry>) {
+fn merge(sites: &Sites, doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Vec<Entry>) {
     let mut listeners = Listeners::default();
     for site in doc
         .list()
@@ -311,7 +315,10 @@ fn merge(doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Vec<Entry>) {
         .iter()
         .filter_map(|row| Some((id(row)?, row)))
         .collect();
-    let mut ids = BTreeSet::new();
+    let mut ids: BTreeSet<_> = existing
+        .keys()
+        .map(|key| key.to_ascii_lowercase())
+        .collect();
     let mut additions = Vec::new();
     let entries = imported
         .into_iter()
@@ -321,7 +328,8 @@ fn merge(doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Vec<Entry>) {
                 name: row["name"].as_str().unwrap_or_default().to_owned(),
                 status: Status::Invalid,
                 custom_rewrite: false,
-                archived_vhost: row["flyenvArchivedVhost"].is_object(),
+                archived_vhost: row["flyenvArchivedVhost"].is_object()
+                    || row["flyenvSavedVhost"].is_object(),
                 ambiguous_vhost: row["flyenvAmbiguousVhost"] == true,
             };
             match candidate(&mut row) {
@@ -338,7 +346,8 @@ fn merge(doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Vec<Entry>) {
                         } else {
                             Status::Conflict
                         }
-                    } else if !ids.insert(site.id)
+                    } else if !ids.insert(site.id.to_ascii_lowercase())
+                        || sites.vhost_id_occupied(&site.id)
                         || (!site.legacy_review && listeners.conflicts(&site.draft))
                     {
                         Status::Conflict
@@ -420,6 +429,28 @@ mod tests {
         assert!(site.draft.php_bin.is_none());
         assert_eq!(site.draft.php_version, Some(84));
         assert_eq!(stable, std::fs::read(&path).unwrap());
+    }
+
+    #[test]
+    fn preview_and_confirmation_do_not_adopt_an_orphaned_complete_document() {
+        let home = tempfile::tempdir().unwrap();
+        let sites = Sites::open(home.path()).unwrap();
+        let source = || Source {
+            path: "/backup/hosts-custom.json".into(),
+        };
+        let importer = Import::new(Arc::new(|_| Ok(backup())));
+        let first = importer.preview(&sites, source()).unwrap();
+        assert_eq!(first.count, 1);
+        let file = sites.directory.path.join("vhost/caddy/17.conf");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "respond /old 200").unwrap();
+        let result = importer.apply(&sites, Confirmation { token: first.token });
+        assert!(matches!(result,Err(e) if e.code=="importConflict"));
+        let next = importer.preview(&sites, source()).unwrap();
+        assert_eq!(next.count, 0);
+        assert!(matches!(next.entries[0].status, Status::Conflict));
+        assert!(!sites.directory.path.join("host.json").exists());
+        assert_eq!(std::fs::read_to_string(file).unwrap(), "respond /old 200");
     }
 
     #[test]
@@ -559,7 +590,8 @@ mod tests {
             rows: Vec::new(),
         };
 
-        let (rows, entries) = merge(&document, vec![row]);
+        let sites = Sites::open(root.path()).unwrap();
+        let (rows, entries) = merge(&sites, &document, vec![row]);
 
         assert_eq!(entries.len(), 1);
         assert!(matches!(entries[0].status, Status::NeedsReview));

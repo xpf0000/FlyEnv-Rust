@@ -167,11 +167,79 @@ mod tests {
                 "readSiteVhost",
                 serde_json::json!({"engine":"nginx","site":{"id":n.to_string(),"revision":list["revision"]}}),
             );
-            assert_eq!(text["file"]["text"], format!("index page-{n}.html;"));
+            let full = text["file"]["text"].as_str().unwrap();
+            let indexes = full
+                .lines()
+                .map(str::trim)
+                .filter(|s| s.starts_with("index "))
+                .collect::<Vec<_>>();
+            assert_eq!(indexes, [format!("index page-{n}.html;")]);
+            assert!(full.contains(&format!("listen {};", 18070 + n)));
+            assert_eq!(
+                std::fs::read_to_string(text["file"]["path"].as_str().unwrap()).unwrap(),
+                full
+            );
         }
         assert_eq!(sources(), original);
         assert_eq!(std::fs::read(&output).unwrap(), exported);
         assert_eq!(std::fs::read(other).unwrap(), b"index preserved.htm;");
+    }
+
+    #[test]
+    fn new_export_keeps_the_imported_archive_and_the_current_document_inert() {
+        let input = tempfile::tempdir().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let dest = tempfile::tempdir().unwrap();
+        let source = input.path().join("hosts-custom.json");
+        let output = dest.path().join("hosts-custom.json");
+        let row = registration(51, "archive.test", 18051, input.path());
+        std::fs::write(&source, serde_json::to_vec(&[row]).unwrap()).unwrap();
+        let old = "server { include archived.conf; }";
+        let latest = "server { include hand-written.conf; }";
+        std::fs::write(input.path().join("archive.test.nginx.conf"), old).unwrap();
+        let check = |home: &Path, file: &Path, edit: bool| {
+            let app = crate::AppContext::open(home.to_path_buf()).unwrap();
+            let call = |route: &str, body: Value| -> Value {
+                serde_json::from_str(
+                    &app.request(&format!("hosts.ext.{route}"), &body.to_string())
+                        .unwrap(),
+                )
+                .unwrap()
+            };
+            let preview = call("previewLegacySites", serde_json::json!({"path":file}));
+            assert_eq!(preview["count"], 1, "{preview}");
+            assert_eq!(preview["entries"][0]["archivedVhost"], true);
+            let list = call(
+                "applyLegacySites",
+                serde_json::json!({"token":preview["token"]}),
+            );
+            let target = serde_json::json!({"engine":"nginx","site":{"id":"51","revision":list["revision"]}});
+            let actual = call("readSiteVhost", target.clone());
+            let text = actual["file"]["text"].as_str().unwrap();
+            assert!(
+                text.contains("listen 18051;")
+                    && !text.contains("archived.conf")
+                    && !text.contains("hand-written.conf")
+            );
+            if edit {
+                let saved = call(
+                    "saveSiteVhost",
+                    serde_json::json!({"target":target,"text":latest,"revision":actual["file"]["revision"]}),
+                );
+                assert_eq!(saved["file"]["text"], latest);
+                assert_eq!(app.export_site_backup(&output).unwrap(), 0);
+            }
+        };
+        check(home.path(), &source, true);
+        let backup: Value = serde_json::from_slice(&std::fs::read(&output).unwrap()).unwrap();
+        assert_eq!(backup[0]["flyenvArchivedVhost"]["nginx"], old);
+        assert_eq!(backup[0]["flyenvSavedVhost"]["nginx"], latest);
+        assert_eq!(
+            std::fs::read_to_string(dest.path().join("archive.test.nginx.conf")).unwrap(),
+            latest
+        );
+        let next = tempfile::tempdir().unwrap();
+        check(next.path(), &output, false);
     }
 
     #[test]

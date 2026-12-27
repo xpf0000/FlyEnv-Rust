@@ -3,7 +3,7 @@ use crate::SiteList;
 use flyenv_module_api::sites::SiteTls;
 use flyenv_shared::{Error, Result};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fmt::Write,
     path::{Path, PathBuf},
 };
@@ -110,123 +110,242 @@ fn upstream(value: &str) -> Result<String> {
     quote(value.trim_end_matches('/'))
 }
 
+// Locate complete Caddy site blocks, retaining leading comments, snippets
+// and unsupported syntax verbatim for the Caddyfile adapter to diagnose.
+pub(crate) fn blocks(text: &str) -> Vec<(usize, usize, usize)> {
+    let mut found = Vec::new();
+    let mut start = None;
+    let mut offset = 0;
+    let mut depth = 0usize;
+    let mut header = 0;
+    for line in text.split_inclusive('\n') {
+        let body = line.trim();
+        let body = body
+            .split_once(" #")
+            .map_or(body, |(code, _)| code.trim_end());
+        let next = offset + line.len();
+        if !body.is_empty() && !body.starts_with('#') {
+            if depth == 0 && (body.ends_with(',') || body.ends_with(" {")) {
+                start.get_or_insert(offset);
+            }
+            if body.ends_with(" {") || body == "{" {
+                if depth == 0 {
+                    header = next;
+                }
+                depth += 1;
+            } else if body == "}" && depth > 0 {
+                depth -= 1;
+                if depth == 0
+                    && let Some(begin) = start.take()
+                    && !text[begin..header].trim_start().starts_with('(')
+                {
+                    found.push((begin, header, next));
+                }
+            }
+        }
+        offset = next;
+    }
+    found
+}
+
+fn credentials(text: &str) -> Option<(String, PathBuf, PathBuf)> {
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|line| line.starts_with("tls "))?;
+    let mut rest = line.strip_prefix("tls ")?.trim_start();
+    let mut file = || {
+        let (name, next) = if let Some(rest) = rest.strip_prefix('"') {
+            rest.split_once('"')?
+        } else {
+            rest.split_once(char::is_whitespace).unwrap_or((rest, ""))
+        };
+        rest = next.trim_start();
+        (!name.is_empty() && name != "{").then(|| PathBuf::from(name))
+    };
+    Some((line.to_owned(), file()?, file()?))
+}
+
+pub(crate) fn site_header(header: &str) -> Option<(bool, u16, Vec<String>)> {
+    let mut names = Vec::new();
+    let mut listener = None;
+    for address in header.trim().strip_suffix('{')?.split(',') {
+        let address = address.trim();
+        let ssl = address.starts_with("https://");
+        let address = address
+            .strip_prefix("https://")
+            .or_else(|| address.strip_prefix("http://"))
+            .unwrap_or(address);
+        let (name, port) = if let Some((host, port)) = address.rsplit_once(':') {
+            (host, port.parse::<u16>().ok()?)
+        } else {
+            (address, if ssl { 443 } else { 80 })
+        };
+        if listener
+            .replace((ssl, port))
+            .is_some_and(|prev| prev != (ssl, port))
+        {
+            return None;
+        }
+        if !name.is_empty() {
+            names.push(name.to_owned());
+        }
+    }
+    listener.map(|(ssl, port)| (ssl, port, names))
+}
+
 pub fn render_caddy(
     list: &SiteList,
     engine: CaddyEngine,
     logs: &Path,
     socket_for: impl Fn(crate::SitePhp<'_>) -> Result<PathBuf>,
 ) -> Result<CaddyHosts> {
+    use crate::store::vhost::path_value;
+    let owner = engine.vhost_engine();
     let mut out = CaddyHosts::default();
     for site in list.items.iter().filter(|site| !site.legacy_review) {
         let draft = &site.draft;
+        let mut source = list.document(site, owner)?;
         let http = engine.http_port(draft);
         let https = engine.https_port(draft);
-        if http < 1024 && https < 1024 {
-            continue;
+        let registered = [owner.addresses(draft, false), owner.addresses(draft, true)];
+        if http == 0 && https == 0 {
+            let sections = blocks(&source);
+            if !sections.is_empty()
+                && sections.iter().all(|&(start, middle, _)| {
+                    let header = source[start..middle]
+                        .trim()
+                        .trim_end_matches('{')
+                        .trim_end()
+                        .replace("\r\n", "\n");
+                    registered.contains(&header)
+                })
+            {
+                continue;
+            }
         }
-        site.check_render_paths()?;
-        if draft.root.canonicalize()? != draft.root {
+        site.check_render_paths(&source, path)?;
+        if !crate::store::valid_id(&site.id) {
             return Err(Error::new(
                 "ownership",
-                "The saved Caddy site directory changed",
+                "The saved Caddy site directory or identity changed",
             ));
         }
-        if !crate::store::valid_id(&site.id) {
-            return Err(Error::new("siteConfig", "Invalid site identity"));
-        }
-        let names: Vec<_> = draft
-            .names()
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
-        let root = path(&draft.root)?;
-        let file = path(&logs.join(format!("{}.log", site.id)))?;
-        let mut body = String::new();
-        writeln!(body, " bind 127.0.0.1\n root * {root}")?;
-        for directive in list.directives(&site.id, engine.vhost_engine()).lines() {
-            writeln!(body, " {directive}")?;
-        }
-        writeln!(
-            body,
-            " log {{\n  output file {file} {{\n   roll_size 100mb\n   roll_keep 5\n   roll_keep_for 720h\n  }}\n }}"
-        )?;
-        body.push_str(" route {\n");
-        body.push_str("  @hidden path /.git /.git/* /.svn /.svn/* /.user.ini /.htaccess\n  respond @hidden 404\n");
-        let proxies = draft.reverse_proxy.as_deref().unwrap_or_default();
-        if proxies.len() > 64 {
-            return Err(Error::new(
-                "proxy",
-                "A site can use up to 64 reverse proxy rules",
-            ));
-        }
-        for proxy in proxies {
-            let matcher = matcher(&proxy.path)?;
-            let upstream = upstream(proxy.url.trim())?;
-            writeln!(
-                body,
-                "  reverse_proxy {matcher} {upstream} {{\n   header_up X-Real-IP {{remote}}\n   header_up X-Forwarded-For {{remote}}\n   header_up X-Forwarded-Proto {{scheme}}\n  }}"
-            )?;
-        }
-        if engine == CaddyEngine::FrankenPhp {
-            body.push_str("  php_server\n");
+        let id = &site.id;
+        let file = path(&logs.join(format!("{id}.log")))?;
+        let suffix = if engine == CaddyEngine::Caddy {
+            "caddy"
         } else {
+            "frankenphp"
+        };
+        let original = path_value(
+            &list
+                .vhost_base()
+                .join(format!("vhost/logs/{id}.{suffix}.log")),
+        );
+        source = source.replace(&format!("import set-log {original}"), &format!(
+            "log {{\n        output file {file} {{\n            roll_size 1gb\n            roll_keep 5\n            roll_keep_for 4320h\n        }}\n    }}"))
+            .replace(&format!("output file \"{original}\""), &format!("output file {file}"));
+        let php = owner.php(draft);
+        if engine == CaddyEngine::Caddy && source.lines().any(|line| line.trim() == php) {
+            let mut handler = String::new();
             if let Some(bin) = draft.php_runtime() {
                 let socket = socket_for(bin)?;
                 let socket = socket
                     .to_str()
                     .ok_or_else(|| Error::new("siteConfig", "Expected a UTF-8 PHP socket path"))?;
-                writeln!(body, "  php_fastcgi {}", quote(&format!("unix/{socket}"))?)?;
+                writeln!(handler, "php_fastcgi {}", quote(&format!("unix/{socket}"))?)?;
             }
-            // If FastCGI is disabled, keep PHP sources out of static responses.
-            body.push_str("  @php path *.php *.phtml *.phar\n  respond @php 404\n  file_server\n");
+            handler.push_str("@php path *.php *.phtml *.phar\n        respond @php 404");
+            source = source.replace(&php, &handler);
         }
-        body.push_str(" }\n");
-        for (port, secure) in [(http, false), (https, true)] {
-            if port < 1024 {
-                if port > 0 {
-                    out.warnings.push(format!(
-                        "{}: binding {} port {port} needs separate authorization",
-                        draft.name,
-                        engine.label()
+        let proxies = draft.reverse_proxy.as_deref().unwrap_or_default();
+        if !proxies.is_empty() {
+            let generated = owner.proxy_block(proxies);
+            if source.contains(&generated) {
+                if proxies.len() > 64 {
+                    return Err(Error::new(
+                        "proxy",
+                        "A site can use up to 64 reverse proxy rules",
                     ));
                 }
-                continue;
+                let mut adapted = String::new();
+                for proxy in proxies {
+                    let matcher = matcher(&proxy.path)?;
+                    let upstream = upstream(proxy.url.trim())?;
+                    writeln!(
+                        adapted,
+                        "    reverse_proxy {matcher} {upstream} {{\n        header_up X-Real-IP {{remote}}\n        header_up X-Forwarded-For {{remote}}\n        header_up X-Forwarded-Proto {{scheme}}\n    }}"
+                    )?;
+                }
+                source = source.replace(&generated, adapted.trim_end());
             }
-            let scheme = if secure { "https" } else { "http" };
-            let authorities = names
-                .iter()
-                .map(|host| format!("{scheme}://{host}:{port}"))
-                .collect::<Vec<_>>()
-                .join(", ");
-            writeln!(out.content, "\n{authorities} {{")?;
-            if secure {
-                let credentials =
-                    if draft.cert.as_os_str().is_empty() && draft.key.as_os_str().is_empty() {
-                        out.content.push_str(" tls internal\n");
-                        None
-                    } else {
-                        writeln!(
-                            out.content,
-                            " tls \"__flyenv_cert_{}__\" \"__flyenv_key_{}__\"",
-                            site.id, site.id
-                        )?;
-                        Some((draft.cert.clone(), draft.key.clone()))
-                    };
-                out.tls.push(SiteTls {
-                    id: site.id.clone(),
-                    name: draft.name.clone(),
-                    names: names.clone(),
-                    port,
-                    credentials,
-                });
-            } else {
-                out.http_bindings
-                    .insert(site.id.clone(), (draft.name.clone(), port));
+        }
+        let mut cursor = 0;
+        for (start, middle, end) in blocks(&source) {
+            out.content.push_str(&source[cursor..start]);
+            cursor = end;
+            let header = &source[start..middle];
+            let mut body = source[middle..end].to_owned();
+            if let Some((secure, port, names)) = site_header(header) {
+                let configured = if secure { https } else { http };
+                if configured < 1024
+                    && header
+                        .trim()
+                        .trim_end_matches('{')
+                        .trim_end()
+                        .replace("\r\n", "\n")
+                        == registered[usize::from(secure)]
+                {
+                    if configured > 0 {
+                        out.warnings.push(format!(
+                            "{}: binding {} port {configured} needs separate authorization",
+                            draft.name,
+                            engine.label()
+                        ));
+                    }
+                    continue;
+                }
+                let name = names
+                    .iter()
+                    .find(|&s| s == &draft.name)
+                    .or_else(|| names.first())
+                    .unwrap_or(&draft.name)
+                    .clone();
+                if secure {
+                    let pair = credentials(&body).map(|(line, cert, key)| {
+                        body = body.replacen(
+                            &line,
+                            &format!("tls \"__flyenv_cert_{id}__\" \"__flyenv_key_{id}__\""),
+                            1,
+                        );
+                        (cert, key)
+                    });
+                    out.tls.push(SiteTls {
+                        id: id.clone(),
+                        name,
+                        names,
+                        port,
+                        credentials: pair,
+                    });
+                } else {
+                    out.http_bindings.insert(id.clone(), (name, port));
+                }
+            }
+            out.content.push_str(header);
+            if !body
+                .lines()
+                .any(|line| line.trim_start().starts_with("bind "))
+            {
+                out.content.push_str("    bind 127.0.0.1\n");
+            }
+            if body.contains("@canonicalPath {") {
+                out.content.push_str("    @hidden path /.git /.git/* /.svn /.svn/* /.user.ini /.htaccess\n    respond @hidden 404\n");
             }
             out.content.push_str(&body);
-            out.content.push_str("}\n");
         }
+        out.content.push_str(&source[cursor..]);
+        out.content.push('\n');
     }
     Ok(out)
 }

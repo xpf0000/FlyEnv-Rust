@@ -253,13 +253,20 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
                     + 'await app.waitUntil(()=>app.enabled("id:config-save"))\n')
 
         def configure(engine, statement):
+            specific = state / "hosts/vhost" / engine / f"{first_id}.conf"
+            original = specific.read_text()
+            keyword = "index " if engine == "nginx" else "DirectoryIndex "
+            statement = "".join("    " + statement if line.strip().startswith(keyword) else line
+                                for line in original.splitlines(keepends=True))
+            assert original != statement and "alias.test" in statement
             steps(click("site-menu-" + first_id) + wait("site-config-" + engine + "-" + first_id)
                   + screenshot("host-active-menu.png") + click("site-config-" + engine + "-" + first_id)
-                  + wait("site-vhost-editor") + replace_vhost(statement)
+                  + wait("site-vhost-editor")
+                  + f'expect(app.value("id:site-vhost-editor")).toBe({json.dumps(original)})\n'
+                  + replace_vhost(statement)
                   + screenshot("host-vhost-" + engine + ".png") + click("config-save")
-                  + 'await app.waitUntil(()=>app.enabled("id:site-vhost-close") && !app.enabled("id:config-save"),{timeout:18000})\n'
-                  + click("site-vhost-close"))
-            specific = state / "hosts/vhost/managed" / engine / f"{first_id}.conf"
+                  + 'await app.waitUntil(()=>app.enabled("id:site-vhost-close") && app.enabled("id:config-save") && app.count("id:notice-success")>0,{timeout:18000})\n'
+                  + click("notice-close") + click("site-vhost-close"))
             assert specific.read_text() == statement
             return specific
 
