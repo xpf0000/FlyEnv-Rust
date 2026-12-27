@@ -18,6 +18,19 @@ MAX_BEHAVIOR_FILE_KIB = 32
 MAX_BEHAVIOR_FILE_BYTES = MAX_BEHAVIOR_FILE_KIB * 1024
 PLATFORMS = {"macos", "windows", "linux"}
 RUN_STATES = {"OS_VERIFIED", "FIXTURE_VERIFIED", "COMPILED_ONLY"}
+# Bind the exact inputs embedded by include_str! or TSX imports to the
+# implementation digest. They cannot stand in for the consuming code.
+EMBEDDED_INPUTS = {
+    "hosts.split-dns": (
+        {"crates/platform/src/elevation.rs"},
+        {"crates/platform/src/install-helper.sh", "crates/platform/src/helper/flyenv-helper-init.sh",
+         "crates/platform/src/helper/com.flyenv.helper.plist"},
+    ),
+    "hosts.nginx-sites": (
+        {"crates/modules/hosts/src/nginx.rs", "src/modules/Hosts/SiteRewrite.tsx"},
+        {"contracts/site-rewrites.json"},
+    ),
+}
 
 
 def require(condition, message):
@@ -152,6 +165,8 @@ def check_item(item, sources, root):
                 and approval.get("approvedBy") == "user" and nonblank(approval.get("source"))
                 and nonblank(approval.get("statement")), "missing scoped user deferral")
     require(strings(item["implementation"]), "invalid implementation list")
+    consumers, inputs = EMBEDDED_INPUTS.get(item["id"], (set(), set()))
+    embedded = inputs if consumers.issubset(item["implementation"]) else set()
     for path in item["implementation"]:
         artifact(root, path)
         rel = Path(path)
@@ -159,7 +174,7 @@ def check_item(item, sources, root):
                   and rel.suffix in {".tsx", ".ts", ".rs", ".json", ".toml"})
         helper = (rel.parts[0] == "helper-go" and rel.suffix == ".go"
                   and not rel.name.endswith("_test.go") and "testdata" not in rel.parts)
-        require(native or helper,
+        require(native or helper or path in embedded,
                 f"invalid native implementation {path}")
     require(not complete or item["implementation"], "missing implementation")
     require(strings(item["evidence"]), "invalid evidence list")

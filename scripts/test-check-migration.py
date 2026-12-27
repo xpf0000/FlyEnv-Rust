@@ -73,6 +73,30 @@ class BehaviorGateTests(unittest.TestCase):
             self.write(other, "placeholder")
             self.reject(self.item, implementation=[other])
 
+    def test_site_embedded_inputs_require_their_actual_consumers(self):
+        for behavior, consumers, files in [
+            ("hosts.split-dns", ["crates/platform/src/elevation.rs"],
+             ["crates/platform/src/install-helper.sh", "crates/platform/src/helper/flyenv-helper-init.sh",
+              "crates/platform/src/helper/com.flyenv.helper.plist"]),
+            ("hosts.nginx-sites", ["crates/modules/hosts/src/nginx.rs", "src/modules/Hosts/SiteRewrite.tsx"],
+             ["contracts/site-rewrites.json"]),
+        ]:
+            for path in consumers + files:
+                self.write(path, "embedded fixture")
+            for path in (self.pre, self.post):
+                self.write(path, f"{behavior} reviewed by agent-a and agent-b")
+            item = dict(self.item, id=behavior, implementation=consumers + files)
+            self.check(item)
+            self.reject(item, implementation=consumers[1:] + files)
+            self.reject(item, implementation=files)
+            for path in files:
+                other = str(Path(path).with_name("other" + Path(path).suffix))
+                self.write(other, "unrelated fixture")
+                self.reject(item, implementation=consumers + [other])
+            for path in (self.pre, self.post):
+                self.write(path, f"{self.name} reviewed by agent-a and agent-b")
+            self.reject(self.item, implementation=consumers + files)
+
     def test_fixed_original(self):
         gate.check_baseline(gate.BASELINE)
         for candidate in ["HEAD", gate.BASELINE[:8], "1" * 40, "", None]:
