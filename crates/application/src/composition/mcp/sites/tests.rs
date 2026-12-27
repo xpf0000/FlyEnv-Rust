@@ -155,7 +155,7 @@ fn registry_for(root: &Path) -> ModuleRegistry {
         .register(flyenv_hosts::MANIFEST, move || {
             Ok(Arc::new(flyenv_hosts::HostModule::new(
                 sites.clone(),
-                Arc::new(|| Ok((vec!["private.key".into()], true))),
+                Arc::new(|_| Ok((vec!["private.key".into()], true))),
             )))
         })
         .unwrap();

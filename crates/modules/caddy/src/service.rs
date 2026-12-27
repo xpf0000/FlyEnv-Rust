@@ -79,15 +79,15 @@ impl CaddyModule {
         }
     }
 
-    pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {
-        let state = self.status()?;
+    pub fn apply_sites(
+        &self,
+        state: ServiceStatus,
+        unchanged: impl FnOnce(ServiceStatus),
+    ) -> Result<(Vec<String>, bool)> {
         if state.state != Phase::Running {
             let sites = self.registered_sites(false)?;
             return Ok((sites.warnings, !sites.content.is_empty()));
         }
-        let bin = state
-            .bin
-            .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
         let file = self.config_file("Caddyfile")?;
         let (_, storage, import) = self.runtime_input(&file.text)?;
         let sites = self.effective_sites(&file.text, storage, import)?;
@@ -97,20 +97,30 @@ impl CaddyModule {
             tls::check_storage(&active.storage)?;
         }
         let revision = tls::snapshot(&self.owner.path, &sites, self.engine.label())?.revision;
-        if !lock(&self.runtime)?
+        if lock(&self.runtime)?
             .as_ref()
             .is_some_and(|active| active.site_revision == revision)
         {
-            self.control_bound(
-                ServiceAction::RestartSaved {
-                    generation: state.generation,
-                },
-                Some(&bin),
-                true,
-                None,
-            )?;
+            unchanged(state);
+        } else {
+            self.restart_site_owner(state)?;
         }
         Ok((sites.warnings, false))
+    }
+
+    pub fn restart_site_owner(&self, state: ServiceStatus) -> Result<()> {
+        let bin = state
+            .bin
+            .ok_or_else(|| Error::new("service", "Missing Caddy owner identity"))?;
+        self.control_bound(
+            ServiceAction::RestartSaved {
+                generation: state.generation,
+            },
+            Some(&bin),
+            true,
+            None,
+        )?;
+        Ok(())
     }
 
     /// Only fully running plans can authorize a site link. Reads serialize with plan swaps.

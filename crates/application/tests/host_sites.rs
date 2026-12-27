@@ -1031,6 +1031,18 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
         assert!(url(&app, &foreign_binding).is_null());
         assert!(url(&app, &caddy_binding).is_null());
         assert!(url(&app, &franken_binding).is_string());
+        let edit = |list: &Value, draft: &Value| {
+            call(
+                &app,
+                "hosts.ext.saveSite",
+                json!({"revision":list["revision"], "id":id, "site":draft}),
+            )
+        };
+        // A second save of the same rejected plan must not lose the
+        // identity of the owners still serving the previous plan.
+        let repeated = edit(&blocked, &changed);
+        assert_eq!(repeated["revision"], blocked["revision"]);
+        assert!(repeated["applyError"].is_string());
         let reverted = call(
             &app,
             "hosts.ext.saveSite",
@@ -1038,6 +1050,71 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
         );
         assert!(reverted["applyError"].is_null(), "{reverted}");
         assert_eq!(call(&app, "caddy.status", json!({}))["pid"], web["pid"]);
+        assert_eq!(
+            call(&app, "frankenphp.status", json!({}))["pid"],
+            embedded["pid"]
+        );
+        // Undoing a failed plan leaves the serving processes intact. The
+        // very next normal save of those same bytes must restart both.
+        let confirmed = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":reverted["revision"], "id":id, "site":first}),
+        );
+        assert!(confirmed["applyError"].is_null(), "{confirmed}");
+        for (engine, previous) in [("caddy", &web), ("frankenphp", &embedded)] {
+            let current = call(&app, &format!("{engine}.status"), json!({}));
+            assert_eq!(current["state"], "running");
+            assert_eq!(current["bin"], previous["bin"]);
+            assert_ne!(current["pid"], previous["pid"]);
+        }
+        assert_eq!(website.request("/"), "owned static response");
+        assert_eq!(
+            embedded_site.request("/ready.php?q=after"),
+            "frankenphp:after"
+        );
+        // A manual restart between rejection and undo replaces only that
+        // engine's generation. The replacement has no prior recovery to skip.
+        let serving = call(&app, "caddy.status", json!({}));
+        let blocked = edit(&confirmed, &changed);
+        assert!(blocked["applyError"].is_string());
+        call(&app, "frankenphp.stop", json!({}));
+        let replacement = call(&app, "frankenphp.start", json!({"bin":franken}));
+        let confirmed = edit(&blocked, &first);
+        assert!(confirmed["applyError"].is_null(), "{confirmed}");
+        assert_eq!(call(&app, "caddy.status", json!({})), serving);
+        let current = call(&app, "frankenphp.status", json!({}));
+        assert_ne!(current["pid"], replacement["pid"]);
+        assert_ne!(current["generation"], replacement["generation"]);
+        assert_eq!(current["bin"], replacement["bin"]);
+        assert_eq!(embedded_site.request("/"), "owned static response");
+        // A rejected Caddy plan cannot cancel an independent, changed
+        // FrankenPHP plan. Undo re-applies that change in the reverse direction.
+        changed["alias"] = json!("other.test");
+        let blocked = edit(&confirmed, &changed);
+        assert!(
+            blocked["applyError"]
+                .as_str()
+                .unwrap()
+                .contains("Caddy: Cannot bind")
+        );
+        assert_eq!(call(&app, "caddy.status", json!({})), serving);
+        let updated = call(&app, "frankenphp.status", json!({}));
+        assert_ne!(updated["pid"], current["pid"]);
+        let other = Origin {
+            name: "other.test",
+            port: ports[3],
+            cert: None,
+        };
+        assert_eq!(other.request("/ready.php?q=other"), "frankenphp:other");
+        let confirmed = edit(&blocked, &first);
+        assert!(confirmed["applyError"].is_null(), "{confirmed}");
+        assert_eq!(call(&app, "caddy.status", json!({})), serving);
+        assert_ne!(
+            call(&app, "frankenphp.status", json!({}))["pid"],
+            updated["pid"]
+        );
+        assert_eq!(embedded_site.request("/"), "owned static response");
         let log_name = format!("{}.log", id.as_str().unwrap());
         let caddy_log = data.join("caddy/logs").join(&log_name);
         let embedded_log = data.join("frankenphp/logs").join(&log_name);
@@ -1048,7 +1125,7 @@ fn caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner(
             &app,
             "hosts.ext.removeSite",
             json!({
-                "revision":reverted["revision"], "id":id
+                "revision":confirmed["revision"], "id":id
             }),
         );
         assert!(

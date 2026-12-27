@@ -10,17 +10,23 @@ import { pathToFileURL } from "node:url"
 const ts = createRequire(resolve("../FlyEnv/package.json"))("typescript")
 const moduleUrl = pathToFileURL(resolve("src/modules/Hosts/Module.tsx"))
 const stubs = {
-  nsh: 'export const Clipboard={}, platform={os:"macos"}; export function signal(v) { const read=()=>v; read.set=x=>{v=x}; return read }',
-  "flyenv-native": "export const FlyEnv={request:(...args)=>globalThis.siteTest.request(...args)}",
-  "../../core/Notification": "export const fail=e=>globalThis.siteTest.errors.push(String(e)), notify=k=>globalThis.siteTest.notices.push(k)",
+  nsh: 'export const Clipboard={}, platform={os:"macos"}, cleanup=()=>{}, effect=f=>f(); export function signal(v) { const read=()=>v; read.set=x=>{v=x}; return read }',
+  "flyenv-native": "export const TomcatPanel={}, FlyEnv={request:(...args)=>globalThis.siteTest.request(...args)}",
+  "../../core/Notification": "export const fail=e=>globalThis.siteTest.errors.push(String(e)), messageError=fail, notify=k=>globalThis.siteTest.notices.push(k)",
   "../../components/UI": "export const confirm=(...args)=>globalThis.siteTest.confirm(...args)",
   "./Page": 'export const Editor="editor", Page="page"',
+  "./Toolbar": 'export const SiteToolbar="toolbar"',
+  "./SiteLogs": 'export const SiteLogs="logs"',
+  "./SiteVhost": 'export const SiteVhost="vhost", templateChoices=()=>[]',
+  "./SiteDns": 'export const SiteDns="dns", dnsPending=state=>!!state.error',
+  "./SystemHosts": 'export const SystemHosts="hosts"',
+  "./LegacySiteImport": 'export const LegacySiteImport="import"',
 }
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (Object.hasOwn(stubs, name)) return { shortCircuit:true, url:"data:text/javascript," + encodeURIComponent(stubs[name]) }
     if (name.startsWith(".") && !name.endsWith(".ts"))
-      return next(name + (/^\.\.\/(\.\.\/)?lang$/.test(name) ? "/index.ts" : ".ts"), context)
+      return next(name + (/^\.\.\/(\.\.\/)?(lang|bridge)$/.test(name) ? "/index.ts" : ".ts"), context)
     return next(name, context)
   },
   load(id, context, next) {
@@ -54,12 +60,13 @@ const deferred = () => Promise.withResolvers()
 
 try {
   const {createHostsModule} = await import(moduleUrl)
-  const fixture = () => {
+  const fixture = (services = {}) => {
     const calls = [], scans = [], confirmations = [], answers = []
     const backend = {sites:()=>snapshot, saveSite:()=>saved, applySites:()=>({...saved,applyError:null,staged:true})}
     const bridge = globalThis.siteTest = {
       notices:[], errors:[],
       async request(route, body) {
+        if (route === "hosts.ext.siteDnsStatus") return JSON.stringify({enabled:false, error:null})
         calls.push([route,JSON.parse(body)])
         return JSON.stringify(await backend[route.slice("hosts.ext.".length)]())
       },
@@ -73,7 +80,7 @@ try {
       const scan = deferred()
       scans.push(scan)
       return scan.promise
-    }, {running:()=>false, refresh() {}})
+    }, {running:()=>false, installed:()=>false, refresh() {}, ...services})
     const editor = () => props(host.projectEditor(),"editor")
     const page = () => props(host.page(),"page")
     return {host, editor, page, backend, calls, scans, confirmations, answers, ...bridge}
@@ -149,7 +156,7 @@ try {
     assert.equal(calls[1][1].revision,"v1")
     assert.equal(calls[1][1].site.phpBin,first.bin)
     assert.equal(calls[1][1].site.nginxRewrite,seed.nginxRewrite)
-    assert.deepEqual(notices,["sites.stagedServers"])
+    assert.deepEqual(notices,[])
     host.dispose()
   }
   {
@@ -167,7 +174,68 @@ try {
     assert.deepEqual(calls.map(([key])=>key),["hosts.ext.sites","hosts.ext.saveSite"])
     host.dispose()
   }
-  console.log("PASS PHP site handoff, late discovery, static warning, retry and staged status")
+  {
+    // A successful registration hands its committed revision to the running
+    // Tomcat owner once. Sorting, retrying and cancelling are not registrations.
+    const restarts = []
+    const {host, page, backend, answers, calls, notices, errors} = fixture({
+      reloadTomcat: async revision => restarts.push(revision),
+    })
+    const item = {id:"101", ...seed, name:"demo.test", phpBin:null, httpPort:18080, httpsPort:18443}
+    const list = revision => ({...snapshot, items:[item], total:1, revision, staged:true})
+    backend.sites = () => list("v1")
+    backend.siteServices = () => ({tomcatRunning:true, firstSiteReady:false})
+    const write = deferred()
+    backend.saveSite = () => write.promise
+    assert(await host.initialize())
+    const change = page().quick("v1",item.id,item)
+    assert(host.inUse())
+    assert(!await page().quick("v1",item.id,item))
+    write.resolve(list("v2"))
+    assert(await change)
+    assert(!host.inUse())
+    assert.deepEqual(restarts,["v2"])
+    backend.saveSite = () => list("v3")
+    answers.push(true,false)
+    await page().park(item)
+    await page().remove(item)
+    assert.deepEqual(calls.filter(([route])=>route.endsWith(".saveSite")).map(([,body])=>[body.revision,!!body.park]),[["v1",false],["v2",true]])
+    assert(!calls.some(([route])=>route.endsWith(".removeSite")))
+    backend.positionSite = () => list("v4")
+    page().position("v3",item.id,true,0)
+    await flush()
+    backend.applySites = () => list("v4")
+    page().apply()
+    await flush()
+    assert.equal(page().snapshot.revision,"v4")
+    assert.deepEqual(restarts,["v2","v3"])
+    backend.siteServices = () => ({tomcatRunning:false, firstSiteReady:true})
+    backend.removeSite = () => ({...snapshot, revision:"v5", staged:true})
+    answers.push(true)
+    await page().remove(item)
+    assert.deepEqual(calls.filter(([route])=>route.endsWith(".siteServices")).map(([,body])=>body.revision),["v2","v3","v5"])
+    assert.deepEqual(restarts,["v2","v3"])
+    assert.deepEqual(notices,[])
+    assert.deepEqual(errors,[])
+    host.dispose()
+  }
+  {
+    // A service check returning after the page was disposed must not launch a restart.
+    const restarts = []
+    const {host, page, backend, calls} = fixture({reloadTomcat:async revision=>restarts.push(revision)})
+    const state = deferred()
+    backend.saveSite = () => ({...snapshot, revision:"v2", staged:true})
+    backend.siteServices = () => state.promise
+    assert(await host.initialize())
+    const pending = page().quick("v1","101",seed)
+    await flush()
+    assert.equal(calls.at(-1)[0],"hosts.ext.siteServices")
+    host.dispose()
+    state.resolve({tomcatRunning:true, firstSiteReady:false})
+    assert(!await pending)
+    assert.deepEqual(restarts,[])
+  }
+  console.log("PASS PHP handoff, static warning, retry, quick edit, park, cancel, Tomcat state and late result without a stopped-server notice")
 } finally {
   hooks.deregister()
   delete globalThis.siteTest

@@ -63,7 +63,7 @@ export function SiteVhost(p: {
         error.set("")
         if (target.site) p.refresh()
         if (saved.applyError) inlineError(saved.applyError)
-        else notify(saved.staged ? "sites.stagedServers" : "saved")
+        else notify("saved")
       }
       return saved.file
     },

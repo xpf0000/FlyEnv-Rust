@@ -250,12 +250,24 @@ await app.screenshot({json.dumps(str(base / "cell-"))}+Math.round(cell.x+cell.wi
                 second = running_pid()
                 assert first != second
                 web, = [r for r in json.loads(registry.read_text()) if r["name"] == "web.test"]
+                step(click("site-menu-" + str(web["id"])) + click("site-edit-" + str(web["id"]))
+                     + field("mark", "remark only") + click("site-save")
+                     + 'await app.waitUntil(()=>!app.count("id:site-save"),{timeout:20000})\n'
+                     + 'expect(app.count("id:site-apply")).toBe(0)\n'
+                     + 'expect(app.texts().some(s=>s.includes("Saved. Start")||s.includes("Saved. Stopped"))).toBe(false)\n')
+                edited = running_pid()
+                assert edited != second
+                assert any(r["id"] == web["id"] and r.get("mark") == "remark only"
+                           for r in json.loads(registry.read_text()))
+                step('app.onDialog(()=>"Cancel")\n' + click("site-menu-" + str(web["id"]))
+                     + click("site-remove-" + str(web["id"])) + 'await app.wait(350)\n')
+                assert running_pid() == edited
                 step('app.onDialog(()=>"Confirm")\n' + click("site-menu-" + str(web["id"]))
                      + click("site-remove-" + str(web["id"]))
                      + 'await app.waitUntil(()=>app.enabled("id:site-add") && !app.texts().some(s=>s.includes("web.test")),{timeout:20000})\n')
-                third = running_pid()
-                assert third != second
-                print("PASS site add and delete restarted the running Tomcat owner, JSP verified", first, second, third)
+                removed = running_pid()
+                assert removed != edited
+                print("PASS Web add, remark, cancel and delete, Tomcat PID and JSP verified", first, second, edited, removed)
                 step('await app.scroll("id:sidebar",520)\nawait app.wait(350)\n' + click("nav-tomcat") + click("tab-service"))
             step(click("service-stop-" + key) + f'await app.waitFor("id:service-start-{key}",{{timeout:14000}})\n'
                  + 'await app.scroll("id:sidebar",-6000)\nawait app.wait(350)\n' + click("nav-hosts") + 'if(!app.count("id:tc-add")) {\n' + click("site-project")

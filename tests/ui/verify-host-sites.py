@@ -52,6 +52,11 @@ def wait(id):
     return f'await app.waitFor("id:{id}",{{timeout:30000}})\n'
 
 
+def row_command(row, action):
+    command = f"site-{action}-{row}"
+    return click("site-menu-" + row) + wait(command) + click(command)
+
+
 def field(id, value):
     return (f'await app.clear("id:{id}")\nawait app.paste("id:{id}",{{text:{json.dumps(str(value))}}})\n'
             f'expect(app.value("id:{id}")).toBe({json.dumps(str(value))})\n')
@@ -192,6 +197,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
         steps(fill + click("site-save") + registered(name)
               + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n'
               + screenshot("host-registered-" + name + ".png")
+              + 'expect(app.texts().some(s=>s.includes("Saved. Start Nginx")||s.includes("Saved. Stopped web servers"))).toBe(false)\n'
               + f'expect(app.count("id:site-apply")).toBe({int(conflict)})\n'
               + 'expect(confirmations).toBe(1)\n'
               + 'expect(app.texts().some(s=>s.includes("Add include flyenv-sites.conf"))).toBe(false)\n')
@@ -271,7 +277,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
         if args.legacy_nginx:
             assert request("existing.test", existing) == "existing"
             steps(wait("site-row-" + first_id)
-                  + 'await app.waitUntil(()=>!app.texts().some(s=>s.includes("Start Nginx to validate")),{timeout:12000})\n'
+                  + 'expect(app.texts().some(s=>s.includes("Start Nginx to validate"))).toBe(false)\n'
                   + 'expect(app.count("id:site-apply")).toBe(0)\n'
                   + screenshot("host-ready-first.png"))
         with socket.socket() as probe:
@@ -311,7 +317,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
                         + 'await app.scroll("id:site-edit-scroll",130)\nawait app.wait(900)\n'
                         + screenshot("host-trust.png"))
                        if args.generate_certificate else "")
-        steps(click("site-menu-" + first_id) + click("site-edit-" + first_id) + wait("site-name") + field("site-name", "renamed.test")
+        steps(row_command(first_id, "edit") + wait("site-name") + field("site-name", "renamed.test")
               + field("site-alias", "alias.test") + (f'expect(app.value("id:site-apache-http-port")).toBe("{apache_http}")\n'
                  + f'expect(app.value("id:site-apache-https-port")).toBe("{apache_tls}")\n' if httpd else "")
               + 'await app.keyboard.press("Tab")\nawait app.wait(160)\n'
@@ -335,7 +341,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
             previous = crt.read_bytes()
             issue_test_pair()
             assert crt.read_bytes() != previous
-            steps(click("site-menu-" + first_id) + click("site-edit-" + first_id)
+            steps(row_command(first_id, "edit")
                   + wait("site-save") + 'expect(app.enabled("id:site-save")).toBe(true)\n'
                   + click("site-save") + 'await app.waitUntil(()=>!app.count("id:site-save"),{timeout:20000})\n'
                   + 'expect(app.count("id:site-apply")).toBe(0)\n')
@@ -356,7 +362,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
         for site_id in (first_id, second_id):
             assert "GET /" in (nginx_logs / f"{site_id}.log").read_text()
         steps(screenshot("apache-host-sites.png" if httpd else "host-sites.png")
-              + click("site-menu-" + first_id) + click("site-log-" + first_id)
+              + row_command(first_id, "log")
               + wait("site-log-nginx-access") + click("site-log-nginx-access")
               + wait("site-log-editor")
               + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("GET /")))\n'
@@ -397,9 +403,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
             vhosts.append(configure("apache", "DirectoryIndex custom.html\n"))
             assert request("alias.test", apache_tls, crt) == "only this site"
             assert request("second.test", apache_http) == "proof from private site directory"
-        steps('app.onDialog(()=>"Cancel")\n' + click("site-menu-" + first_id) + click("site-remove-" + first_id))
+        steps('app.onDialog(()=>"Cancel")\n' + row_command(first_id, "remove"))
         assert request("alias.test", secure, crt) == "only this site"
-        steps('app.onDialog(()=>"Confirm")\n' + click("site-menu-" + first_id) + click("site-remove-" + first_id)
+        steps('app.onDialog(()=>"Confirm")\n' + row_command(first_id, "remove")
               + 'await app.waitUntil(()=>app.count("id:site-row-' + first_id + '")===0,{timeout:30000})\n'
               + wait("site-row-" + second_id))
         assert [(row["name"], row["id"]) for row in records()] == [("second.test", second_id)]
@@ -418,8 +424,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx e
             assert request("existing.test", existing) == "existing" and external.read_bytes() == original_bytes
             print(f"PASS original listener {existing}, one managed include, preserved wildcard and default", flush=True)
         if args.default_ports:
-            steps('app.onDialog(()=>"Confirm")\n' + click("site-menu-" + second_id)
-                  + click("site-remove-" + second_id) + wait("site-table-empty")
+            steps('app.onDialog(()=>"Confirm")\n' + row_command(second_id, "remove") + wait("site-table-empty")
                   + 'expect(app.count("id:site-apply")).toBe(0)\n')
             assert not records() and not nginx_conf.with_name("flyenv-sites.conf").read_bytes()
             assert request("existing.test", existing) == "existing" and external.read_bytes() == original_bytes

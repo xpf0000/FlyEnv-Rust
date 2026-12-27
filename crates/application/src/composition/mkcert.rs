@@ -88,7 +88,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
         let sites = Arc::new(Sites::open(&root).unwrap());
-        let hosts = HostModule::new(sites, Arc::new(|| panic!("No apply for a stale site")));
+        let hosts = HostModule::new(sites, Arc::new(|_| panic!("No apply for a stale site")));
         let file = root.join("hosts/host.json");
         let mut original = serde_json::json!([{"id":1,"name":"shop.test","alias":"cdn.test, shop.test; cdn.test",
             "useSSL":false,"autoSSL":false,"ssl":{},"root":root,"port":{"nginx":18101,"nginx_ssl":18443}}]);

@@ -316,7 +316,7 @@ fn private_peer_wire_samples() {
     let peer = Peer::new();
     let module = crate::HostModule::with_writer(
         peer.sites.clone(),
-        Arc::new(|| Ok((vec![], false))),
+        Arc::new(|_| Ok((vec![], false))),
         Writer {
             endpoint: Endpoint::private(&peer.root),
             state: Default::default(),

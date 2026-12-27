@@ -103,9 +103,16 @@ def main():
             processes = subprocess.check_output(["ps", "-p", ",".join(pids), "-o", "command="], text=True)
             assert str(binary) in processes
             print("PASS first save", engine, target, expected.decode(), "HTTP 200")
-        with socket.socket() as check:
-            assert check.connect_ex(("127.0.0.1", target)) != 0
-        print("PASS first site listener stopped")
+        # Apache workers can still be draining after the NSH host exits.
+        started = time.monotonic()
+        while True:
+            with socket.socket() as check:
+                if check.connect_ex(("127.0.0.1", target)) != 0:
+                    break
+            if time.monotonic() - started > 5:
+                raise AssertionError(f"{engine} still listening on {target} after exit")
+            time.sleep(0.05)
+        print(f"PASS first site listener stopped in {time.monotonic() - started:.2f}s")
 
 
 if __name__ == "__main__":

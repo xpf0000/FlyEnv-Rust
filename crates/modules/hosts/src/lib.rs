@@ -446,5 +446,5 @@ mod tests {
 
 #[cfg(unix)]
 pub use module::SiteServices;
-pub use module::{HostModule, MANIFEST, SiteBinding, SiteProtocol};
+pub use module::{HostModule, MANIFEST, SiteApply, SiteBinding, SiteProtocol};
 mod module;

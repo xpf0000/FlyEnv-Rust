@@ -2,7 +2,7 @@
 //! logs, validation and application to its current generation.
 use super::*;
 use flyenv_core::files;
-use flyenv_module_api::service::{Phase, ServiceAction};
+use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
 use flyenv_shared::Error;
 use sha2::{Digest, Sha256};
 
@@ -89,29 +89,38 @@ impl ApacheModule {
         files::remove_private_files(&self.owner.path, Path::new("common/logs"), &names)
     }
 
-    pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {
+    pub fn apply_sites(
+        &self,
+        state: ServiceStatus,
+        unchanged: impl FnOnce(ServiceStatus),
+    ) -> Result<(Vec<String>, bool)> {
         let plan = self.registered_sites()?;
-        let state = self.status()?;
         if state.state == Phase::Running {
-            let bin = state
-                .bin
-                .ok_or_else(|| Error::new("service", "Missing Apache owner identity"))?;
             if lock(&self.runtime)?
                 .as_ref()
                 .is_some_and(|r| r.site_signature == plan.signature)
             {
-                return Ok((plan.sites.warnings, false));
+                unchanged(state);
+            } else {
+                self.restart_site_owner(state)?;
             }
-            self.control_bound(
-                ServiceAction::RestartSaved {
-                    generation: state.generation,
-                },
-                Some(&bin),
-                true,
-            )?;
             Ok((plan.sites.warnings, false))
         } else {
             Ok((plan.sites.warnings, !plan.sites.listeners.is_empty()))
         }
+    }
+
+    pub fn restart_site_owner(&self, state: ServiceStatus) -> Result<()> {
+        let bin = state
+            .bin
+            .ok_or_else(|| Error::new("service", "Missing Apache owner identity"))?;
+        self.control_bound(
+            ServiceAction::RestartSaved {
+                generation: state.generation,
+            },
+            Some(&bin),
+            true,
+        )?;
+        Ok(())
     }
 }

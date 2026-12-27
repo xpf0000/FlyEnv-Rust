@@ -103,6 +103,218 @@ fn edit(app: &AppContext, target: &Value, file: &Value, text: &str) -> Value {
     saved
 }
 
+fn configure_servers(app: &AppContext) -> (Vec<u16>, [(&'static str, PathBuf); 4]) {
+    let held = (0..16)
+        .map(|_| TcpListener::bind(("127.0.0.1", 0)).unwrap())
+        .collect::<Vec<_>>();
+    let ports = held
+        .iter()
+        .map(|s| s.local_addr().unwrap().port())
+        .collect::<Vec<_>>();
+    drop(held);
+    let engines = [
+        ("nginx", exe("FLYENV_TEST_NGINX")),
+        ("apache", exe("FLYENV_TEST_HTTPD")),
+        ("caddy", exe("FLYENV_TEST_CADDY_BINS")),
+        ("frankenphp", exe("FLYENV_TEST_FRANKENPHP_BINS")),
+    ];
+    for (i, (engine, bin)) in engines.iter().enumerate() {
+        let rows = call(
+            app,
+            &format!("{engine}.scan"),
+            json!({"dirs":[bin.parent().unwrap()]}),
+        );
+        assert!(
+            rows.as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["bin"] == json!(bin))
+        );
+        let mut selected = call(app, &format!("{engine}Preferences.get"), json!({}));
+        selected["selected"] = json!(bin);
+        call(app, &format!("{engine}Preferences.save"), selected);
+        if *engine == "apache" {
+            call(app, "apache.start", json!({"bin":bin}));
+            call(app, "apache.stop", json!({}));
+        }
+        let config = call(app, &format!("{engine}.configRead"), json!({}));
+        let text = match *engine {
+            "apache" => format!("Listen 127.0.0.1:{}\nLogLevel info\n", ports[i]),
+            "nginx" => with_base_listener(config["text"].as_str().unwrap(), ports[i]).replacen(
+                "http {",
+                "http {\n    include flyenv-sites.conf;",
+                1,
+            ),
+            _ => caddy_fixture::http_site(&config, ports[i]),
+        };
+        call(
+            app,
+            &format!("{engine}.configSave"),
+            json!({"revision":config["revision"],"text":text}),
+        );
+    }
+    (ports, engines)
+}
+
+#[test]
+#[ignore = "requires the four web engines on macOS"]
+fn registrations_restart_running_servers_even_without_a_vhost_change() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let base = sandbox.path().canonicalize().unwrap();
+    let web = base.join("site");
+    fs::create_dir(&web).unwrap();
+    fs::write(web.join("index.html"), "restarted site").unwrap();
+    let app = AppContext::open(base.join("data")).unwrap();
+    let (ports, engines) = configure_servers(&app);
+    let statuses = || {
+        engines
+            .each_ref()
+            .map(|(id, _)| call(&app, &format!("{id}.status"), json!({})))
+    };
+    let check = |action: &str, before: &[Value; 4], running: usize| {
+        let after = statuses();
+        let last_generation = |owners: &[Value; 4]| {
+            owners
+                .iter()
+                .map(|s| s["generation"].as_u64().unwrap())
+                .max()
+                .unwrap()
+        };
+        for (i, (engine, bin)) in engines.iter().enumerate() {
+            if i >= running {
+                assert!(
+                    before[i]["pid"].is_null() && after[i]["pid"].is_null(),
+                    "{engine} started on {action}"
+                );
+                assert_eq!(after[i]["generation"], before[i]["generation"]);
+                continue;
+            }
+            assert_eq!(after[i]["state"], "running", "{engine}: {}", after[i]);
+            assert_eq!(&after[i]["bin"], &json!(bin));
+            assert_ne!(
+                after[i]["pid"], before[i]["pid"],
+                "{engine} did not restart on {action}"
+            );
+            assert!(after[i]["generation"].as_u64() > before[i]["generation"].as_u64());
+            eprintln!(
+                "{action}: {engine} {} -> {} (generation {})",
+                before[i]["pid"], after[i]["pid"], after[i]["generation"]
+            );
+        }
+        // OwnedService generations are process-wide. Only the isolated,
+        // serial run can count launches without other tests consuming IDs.
+        if env::args().any(|arg| arg == "--test-threads=1") {
+            assert_eq!(
+                last_generation(&after) - last_generation(before),
+                running as u64,
+                "unexpected number of launches on {action}"
+            );
+        }
+        after
+    };
+    let mut list = call(&app, "hosts.ext.sites", json!({}));
+    let mut site = json!({
+        "name":"restart.test","alias":"","root":web,"httpPort":ports[4],"httpsPort":ports[5],
+        "apachePort":0,"caddyPort":0,"frankenphpPort":0,
+        "useSsl":false,"cert":"","key":"","phpBin":null,
+    });
+    let save = |list: &Value, site: &Value| {
+        let saved = call(
+            &app,
+            "hosts.ext.saveSite",
+            json!({"revision":list["revision"],"id":list["items"][0]["id"],"site":site}),
+        );
+        assert!(saved["applyError"].is_null(), "{saved}");
+        saved
+    };
+    let remove = |list: &Value| {
+        let result = call(
+            &app,
+            "hosts.ext.removeSite",
+            json!({"revision":list["revision"],"id":list["items"][0]["id"]}),
+        );
+        assert!(result["applyError"].is_null(), "{result}");
+        result
+    };
+    // A desktop first-site start is separate from applying a committed registration.
+    let stopped = statuses();
+    list = save(&list, &site);
+    assert_eq!(list["staged"], true);
+    check("stopped save", &stopped, 0);
+    list = remove(&list);
+    check("stopped remove", &stopped, 0);
+    for (engine, bin) in &engines {
+        call(&app, &format!("{engine}.startVersion"), json!({"bin":bin}));
+    }
+    let before = statuses();
+    list = save(&list, &site);
+    let added = check("add", &before, 4);
+    let visit = |name| {
+        ready(
+            Origin {
+                name,
+                port: ports[4],
+                cert: None,
+            },
+            "/",
+            "restarted site",
+        )
+    };
+    visit("restart.test");
+    site["alias"] = "edited.test".into();
+    list = save(&list, &site);
+    let edited = check("alias", &added, 4);
+    visit("edited.test");
+    site["details"] = json!({"mark":"remark only"});
+    list = save(&list, &site);
+    let marked = check("remark", &edited, 4);
+    assert_eq!(list["items"][0]["details"]["mark"], "remark only");
+    let again = save(&list, &site);
+    let repeated = check("save unchanged", &marked, 4);
+    assert!(
+        app.request(
+            "hosts.ext.removeSite",
+            &json!({"revision":"stale","id":again["items"][0]["id"]}).to_string()
+        )
+        .is_err()
+    );
+    assert_eq!(statuses(), repeated);
+    let retried = call(&app, "hosts.ext.applySites", json!({}));
+    assert!(retried["applyError"].is_null(), "{retried}");
+    assert_eq!(
+        statuses()[1..],
+        repeated[1..],
+        "retry restarted unchanged owners"
+    );
+    call(&app, "frankenphp.stop", json!({}));
+    let subset = statuses();
+    list = remove(&again);
+    let empty = check("remove", &subset, 3);
+    assert_eq!(list["items"], json!([]));
+    assert!(TcpListener::bind(("127.0.0.1", ports[4])).is_ok());
+    for child in ["api", "docs"] {
+        fs::create_dir(web.join(child)).unwrap();
+        fs::write(web.join(child).join("index.html"), "restarted site").unwrap();
+    }
+    let parked = call(
+        &app,
+        "hosts.ext.saveSite",
+        json!({"revision":list["revision"],"site":site,"park":true}),
+    );
+    assert!(parked["applyError"].is_null(), "{parked}");
+    assert_eq!(parked["items"].as_array().unwrap().len(), 3);
+    check("park three sites", &empty, 3);
+    visit("api.restart.test");
+    visit("docs.edited.test");
+    drop(app);
+    for port in &ports[..5] {
+        assert!(
+            TcpListener::bind(("127.0.0.1", *port)).is_ok(),
+            "{port} still bound"
+        );
+    }
+}
+
 #[test]
 #[ignore = "requires the four web engines and OpenSSL on macOS"]
 fn complete_documents_drive_four_owners_and_both_proxy_schemes() {
@@ -136,62 +348,14 @@ fn complete_documents_drive_four_owners_and_both_proxy_schemes() {
         .output()
         .unwrap();
     assert!(issue.status.success());
-    let held = (0..16)
-        .map(|_| TcpListener::bind(("127.0.0.1", 0)).unwrap())
-        .collect::<Vec<_>>();
-    let ports = held
-        .iter()
-        .map(|s| s.local_addr().unwrap().port())
-        .collect::<Vec<_>>();
-    drop(held);
-    let engines = [
-        ("nginx", exe("FLYENV_TEST_NGINX")),
-        ("apache", exe("FLYENV_TEST_HTTPD")),
-        ("caddy", exe("FLYENV_TEST_CADDY_BINS")),
-        ("frankenphp", exe("FLYENV_TEST_FRANKENPHP_BINS")),
-    ];
+    let app = AppContext::open(data.clone()).unwrap();
+    let (ports, engines) = configure_servers(&app);
     let server = |app: &AppContext, action: &str| {
         for (engine, bin) in &engines {
             let response = call(app, &format!("{engine}.{action}"), json!({"bin":bin}));
             assert_eq!(response["state"], "running", "{engine}: {response}");
         }
     };
-    let app = AppContext::open(data.clone()).unwrap();
-    for (i, (engine, bin)) in engines.iter().enumerate() {
-        let rows = call(
-            &app,
-            &format!("{engine}.scan"),
-            json!({"dirs":[bin.parent().unwrap()]}),
-        );
-        assert!(
-            rows.as_array()
-                .unwrap()
-                .iter()
-                .any(|r| r["bin"] == json!(bin))
-        );
-        let mut selected = call(&app, &format!("{engine}Preferences.get"), json!({}));
-        selected["selected"] = json!(bin);
-        call(&app, &format!("{engine}Preferences.save"), selected);
-        if *engine == "apache" {
-            call(&app, "apache.start", json!({"bin":bin}));
-            call(&app, "apache.stop", json!({}));
-        }
-        let config = call(&app, &format!("{engine}.configRead"), json!({}));
-        let text = match *engine {
-            "apache" => format!("Listen 127.0.0.1:{}\nLogLevel info\n", ports[i]),
-            "nginx" => with_base_listener(config["text"].as_str().unwrap(), ports[i]).replacen(
-                "http {",
-                "http {\n    include flyenv-sites.conf;",
-                1,
-            ),
-            _ => caddy_fixture::http_site(&config, ports[i]),
-        };
-        call(
-            &app,
-            &format!("{engine}.configSave"),
-            json!({"revision":config["revision"],"text":text}),
-        );
-    }
     let first = Upstream::serve("first");
     let second = Upstream::serve("second");
     let save = |list: &Value, name: &str, proxy: Option<&Upstream>| {

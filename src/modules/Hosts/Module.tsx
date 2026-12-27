@@ -206,7 +206,6 @@ export function createHostsModule(loadPhp: () => Promise<Installation[]>, server
           return
         }
       }
-      if (current() && snapshot()?.staged) notify("sites.stagedServers")
     }
     const save = async (site: SiteDraft, park = false, rewriteStamp?: string) => {
       const editing = draft()

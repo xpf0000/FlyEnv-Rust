@@ -478,7 +478,7 @@ mod tests {
 
         let home = tempfile::tempdir().unwrap();
         let sites = Arc::new(Sites::open(home.path()).unwrap());
-        let host = crate::HostModule::new(sites.clone(), Arc::new(|| panic!("no Web restart")))
+        let host = crate::HostModule::new(sites.clone(), Arc::new(|_| panic!("no Web restart")))
             .with_legacy_backup(Arc::new(|_| Ok(backup())));
         let methods = host.operations();
         let call = |name: &str, args: &Value| -> Result<Value> {

@@ -1,5 +1,6 @@
 use crate::{CaddyEngine, SiteDraft, SiteList, Sites};
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
+use flyenv_module_api::service::{Phase, ServiceStatus};
 use flyenv_shared::{Result, lock};
 use serde::Deserialize;
 use std::sync::{Arc, Mutex};
@@ -9,7 +10,54 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     capabilities: &[],
 };
 
-type Apply = Arc<dyn Fn() -> Result<(Vec<String>, bool)> + Send + Sync>;
+/// A committed Site edit requests a restart even when the vhost bytes did not
+/// change. Retrying an apply or writing a document only reconciles the files.
+#[derive(Default)]
+pub struct SiteApply {
+    registration: bool,
+    running: Vec<SiteOwner>,
+    retained: Vec<SiteOwner>,
+}
+
+#[derive(PartialEq, Eq)]
+struct SiteOwner {
+    engine: &'static str,
+    bin: Option<std::path::PathBuf>,
+    generation: u64,
+}
+
+impl SiteApply {
+    fn registration() -> Self {
+        Self {
+            registration: true,
+            ..Self::default()
+        }
+    }
+
+    /// Called before validating the engine's plan. An exact undo may skip
+    /// a redundant restart only for the same still-running instance.
+    pub fn restart_if_unchanged(&mut self, engine: &'static str, state: &ServiceStatus) -> bool {
+        if !self.registration || state.state != Phase::Running {
+            return false;
+        }
+        let owner = SiteOwner {
+            engine,
+            bin: state.bin.clone(),
+            generation: state.generation,
+        };
+        let restart = !self.retained.contains(&owner);
+        self.running.push(owner);
+        restart
+    }
+}
+
+type Apply = Arc<dyn Fn(&mut SiteApply) -> Result<(Vec<String>, bool)> + Send + Sync>;
+
+struct FailedEdit {
+    before: String,
+    after: String,
+    running: Vec<SiteOwner>,
+}
 
 #[derive(serde::Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -47,7 +95,7 @@ pub struct HostModule {
     bindings: Bindings,
     sites: Arc<Sites>,
     apply: Apply,
-    mutation: Mutex<()>,
+    mutation: Mutex<Option<FailedEdit>>,
     writer: crate::writer::Writer,
     #[cfg(target_os = "macos")]
     legacy: Option<crate::store::legacy::Import>,
@@ -180,7 +228,7 @@ impl HostModule {
         id: Option<&str>,
         draft: SiteDraft,
     ) -> Result<SiteList> {
-        self.save_registration(revision, id, draft, false, None)
+        self.save_registration(revision, id, draft, false, None, SiteApply::default())
     }
 
     fn save_registration(
@@ -190,8 +238,9 @@ impl HostModule {
         mut draft: SiteDraft,
         park: bool,
         rewrite_stamp: Option<&str>,
+        mut action: SiteApply,
     ) -> Result<SiteList> {
-        let _edit = lock(&self.mutation)?;
+        let mut failed = lock(&self.mutation)?;
         if let Some(bin) = &draft.php_bin
             && let Some(versions) = (self.php_versions)()
             && let Some(selection) = versions.iter().find(|item| item.bin == *bin)
@@ -209,11 +258,30 @@ impl HostModule {
             park,
             rewrite_stamp,
         )?;
-        Ok(self.apply(saved))
+        // An exact undo after a failed apply can restore the plan that is
+        // still serving. Consume the receipt once, under the registration lock.
+        if let Some(edit) = failed.as_mut()
+            && edit.after == revision
+            && edit.before == saved.revision
+        {
+            action.retained = std::mem::take(&mut edit.running);
+        }
+        let result = self.apply(saved, &mut action);
+        if !action.registration || result.apply_error.is_none() {
+            *failed = None;
+        } else if result.revision != revision {
+            // Re-saving the same rejected edit preserves the initial receipt.
+            *failed = Some(FailedEdit {
+                before: revision.to_owned(),
+                after: result.revision.clone(),
+                running: action.running,
+            });
+        }
+        Ok(result)
     }
 
-    fn apply(&self, mut result: SiteList) -> SiteList {
-        let feedback = match (self.apply)() {
+    fn apply(&self, mut result: SiteList, action: &mut SiteApply) -> SiteList {
+        let feedback = match (self.apply)(action) {
             Ok((warnings, staged)) => {
                 result.staged = staged;
                 warnings.join("\n")
@@ -352,15 +420,17 @@ impl SoftwareModule for HostModule {
                 crate::links::show_in_finder(self.sites.reveal_vhost(args)?)
             }),
             ModuleOperation::new("saveSiteVhost", |args: crate::store::vhost::Save| {
-                let _edit = lock(&self.mutation)?;
+                let mut failed = lock(&self.mutation)?;
                 let site = args.target.site.is_some();
                 let mut reply = self.sites.save_vhost(args)?;
                 if site {
-                    match (self.apply)() {
+                    match (self.apply)(&mut SiteApply::default()) {
                         Ok((warnings, staged)) => {
                             reply.staged = staged;
                             if !warnings.is_empty() {
                                 reply.apply_error = Some(warnings.join("\n"));
+                            } else {
+                                *failed = None;
                             }
                         }
                         Err(e) => reply.apply_error = Some(e.message),
@@ -394,16 +464,22 @@ impl SoftwareModule for HostModule {
                     args.site,
                     args.park,
                     args.rewrite_stamp.as_deref(),
+                    SiteApply::registration(),
                 )
             }),
             ModuleOperation::new("removeSite", |args: Remove| {
-                let _edit = lock(&self.mutation)?;
+                let mut failed = lock(&self.mutation)?;
                 let saved = self.sites.remove(&args.revision, &args.id)?;
-                Ok(self.apply(saved))
+                *failed = None;
+                Ok(self.apply(saved, &mut SiteApply::registration()))
             }),
             ModuleOperation::new("applySites", |_: Empty| {
-                let _edit = lock(&self.mutation)?;
-                Ok(self.apply(self.sites.list()?))
+                let mut failed = lock(&self.mutation)?;
+                let result = self.apply(self.sites.list()?, &mut SiteApply::default());
+                if result.apply_error.is_none() {
+                    *failed = None;
+                }
+                Ok(result)
             }),
         ]
     }

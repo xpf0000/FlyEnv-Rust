@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import socket
 import subprocess
 import tempfile
 
@@ -122,6 +123,37 @@ def old_format(step, store, home):
     print("PASS legacy six-item menu, no config write until edit/save, no redundant retry")
 
 
+def stopped(step, store, home, ports):
+    # Compare to the first line before saving. Hiding only the wording must
+    # not leave the old 36-point row or a substitute notification behind.
+    step(shot("before") + 'console.log("first row",app.layout("id:site-row-101").y)\n')
+    edit = press("site-menu-101") + press("site-edit-101") + wait("site-name")
+    idle = ('await app.waitUntil(()=>!app.count("id:site-save")&&app.enabled("id:site-more"))\n'
+            'expect(app.count("id:site-apply")).toBe(0)\n'
+            'expect(app.texts().some(s=>/Saved\\. (Start Nginx|Stopped web servers)|站点已保存。/.test(s))).toBe(false)\n')
+    def check(label, action):
+        step('const y=app.layout("id:site-row-101").y\n' + action + idle + shot(label)
+             + 'expect(app.layout("id:site-row-101").y).toBe(y)\n'
+             + 'console.log("first row after",app.layout("id:site-row-101").y)\n')
+        assert not (home / "nginx/common/logs/nginx.pid").exists()
+        for port in ports:
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", port))
+    check("single", edit + press("site-save"))
+    assert "first.test" in (home / "nginx/common/conf/flyenv-sites.conf").read_text()
+    fixture = dict(stopped=True, engines=[], locale="zh-CN" if args.zh_dark else "en",
+                   saved=json.loads(store.read_text()))
+    (args.screenshots_dir / "rows.json").write_text(json.dumps(fixture))
+    check("multiple", edit
+          + type_text("site-apache-http-port", str(ports[1])) + press("site-save"))
+    assert json.loads(store.read_text())[0]["port"]["apache"] == ports[1]
+    confirm = "确定" if args.zh_dark else "Confirm"
+    check("removed", f'app.onDialog(()=>"{confirm}")\n' + press("site-menu-102") + press("site-remove-102")
+          + 'await app.waitUntil(()=>!app.count("id:site-row-102"))\n')
+    assert [s["name"] for s in json.loads(store.read_text())] == ["first.test"]
+    print("PASS stopped servers, single and multiple engines, edit and delete without notices or a layout shift")
+
+
 def retry(step, store, home):
     # The private registration commits before the web servers apply it.
     witness = home / "nginx/unrelated"
@@ -148,6 +180,7 @@ def retry(step, store, home):
     assert store.read_bytes() == saved and witness.read_text() == "preserved"
     witness.rename(home / "unrelated")
     step(press("site-apply") + 'await app.waitUntil(()=>!app.count("id:site-apply"))\n'
+         + 'expect(app.texts().some(s=>s.includes("Saved. Start Nginx"))).toBe(false)\n'
          + 'expect(app.texts().some(s=>s.includes("Nginx:"))).toBe(false)\n' + shot("retried"))
     assert store.read_bytes() == saved and (home / "unrelated").read_text() == "preserved"
     assert preview.read_bytes() == private
@@ -264,10 +297,13 @@ def quick(step, store, base):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["park", "logs", "quick", "cold", "qr-panel", "finder", "paths", "retry", "old-format"])
+    parser.add_argument("operation", choices=["park", "logs", "quick", "cold", "qr-panel", "finder", "paths", "retry", "old-format", "stopped"])
+    parser.add_argument("--zh-dark", action="store_true", help="Run the stopped-server scenario in Chinese and dark mode")
     parser.add_argument("--caddy", type=Path, help="Installed Caddy executable for cold discovery")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
     args = parser.parse_args()
+    if args.zh_dark and args.operation != "stopped":
+        parser.error("--zh-dark is only supported with stopped")
     args.screenshots_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="flyenv-host-row-", dir="/tmp") as directory:
         base = Path(directory).resolve()
@@ -281,7 +317,17 @@ if __name__ == "__main__":
                      port=dict(nginx=18080, nginx_ssl=18443, apache=0, apache_ssl=0,
                                caddy=0, caddy_ssl=0, frankenphp=0, frankenphp_ssl=0))
         rows = [entry]
-        if args.operation == "park":
+        if args.operation == "stopped":
+            with socket.socket() as nginx, socket.socket() as apache:
+                for listener in (nginx, apache):
+                    listener.bind(("127.0.0.1", 0))
+                ports = [s.getsockname()[1] for s in (nginx, apache)]
+            entry["port"]["nginx"] = ports[0]
+            entry.update(name="first.test", mark="", alias="", phpBin=None)
+            rows.append(dict(entry, name="second.test", id=102))
+            if args.zh_dark:
+                (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN", theme="dark", accent="#409eff")))
+        elif args.operation == "park":
             (project / "api").mkdir()
             (project / "escape").symlink_to(base)
             (project / "index.php").write_text("private fixture")
@@ -316,7 +362,9 @@ if __name__ == "__main__":
                          background=args.operation not in ("quick", "qr-panel", "finder", "paths"),
                          reject_log=("rebuilt App.tsx", "Rust code changed")) as step:
             step(nav + wait("site-menu-101"))
-            if args.operation == "park":
+            if args.operation == "stopped":
+                stopped(step, store, home, ports)
+            elif args.operation == "park":
                 park(step, store, project)
             elif args.operation == "logs":
                 logs(step, store, home)

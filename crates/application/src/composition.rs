@@ -56,6 +56,9 @@ fn site_services(registry: &ModuleRegistry, first: bool) -> Result<flyenv_hosts:
     Ok(result)
 }
 
+#[cfg(unix)]
+mod site_restarts;
+
 pub(crate) fn register(
     root: &Path,
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
@@ -240,7 +243,7 @@ pub(crate) fn register(
         let entitlement = site_license.clone();
         let host_module = flyenv_hosts::HostModule::new(
             sites,
-            Arc::new(move || {
+            Arc::new(move |action| {
                 let modules = modules
                     .get()
                     .and_then(Weak::upgrade)
@@ -261,9 +264,14 @@ pub(crate) fn register(
                     })
                 })();
                 #[cfg(not(unix))]
-                return nginx_result;
+                {
+                    let _ = action;
+                    return nginx_result;
+                }
                 #[cfg(unix)]
                 {
+                    let mut restarts =
+                        site_restarts::SiteRestarts::new(&modules, action, nginx_result.is_err());
                     let old_apache = lock(&apache)?.as_ref().and_then(Weak::upgrade);
                     let needed = registered.list()?.items.iter().any(|row| {
                         !row.legacy_review
@@ -294,9 +302,14 @@ pub(crate) fn register(
                             .as_ref()
                             .and_then(Weak::upgrade)
                             .ok_or_else(|| Error::new("siteServer", "Apache is unavailable"))?;
-                        let result = modules.with_service_control("apache", || {
-                            modules.with_restart(|| server.apply_sites())
-                        })?;
+                        let owner = Arc::clone(&server);
+                        let result = restarts.apply(
+                            "apache",
+                            "Apache",
+                            &*server,
+                            |state, unchanged| server.apply_sites(state, unchanged),
+                            move |state| owner.restart_site_owner(state),
+                        )?;
                         server.remove_retired_site_logs(&pending)?;
                         registered
                             .finish_log_removals(flyenv_hosts::SiteLogOwner::Apache, &pending)?;
@@ -331,10 +344,14 @@ pub(crate) fn register(
                                             format!("{} is unavailable", engine.label()),
                                         )
                                     })?;
-                                let result = modules
-                                    .with_service_control(manifest.type_flag, || {
-                                        modules.with_restart(|| server.apply_sites())
-                                    })?;
+                                let owner = Arc::clone(&server);
+                                let result = restarts.apply(
+                                    manifest.type_flag,
+                                    engine.label(),
+                                    &*server,
+                                    |state, unchanged| server.apply_sites(state, unchanged),
+                                    move |state| owner.restart_site_owner(state),
+                                )?;
                                 server.remove_retired_site_logs(&pending)?;
                                 registered.finish_log_removals(engine.log_owner(), &pending)?;
                                 Ok(result)
@@ -353,6 +370,7 @@ pub(crate) fn register(
                             Err(error) => warnings.push(format!("{engine}: {}", error.message)),
                         }
                     }
+                    restarts.finish(&mut warnings);
                     Ok((warnings, staged))
                 }
             }),

@@ -2,7 +2,25 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows, main, aside, drawer, states, vhosts, locale} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main, aside, drawer, states, vhosts, locale, stopped} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  if (stopped) {
+    const lang = locale.startsWith("zh") ? "zh" : "en"
+    const theme = lang === "zh" ? "dark" : "light"
+    w.setContentSize(1200, 800)
+    await w.loadFile(path.join(root, "capture-build", "index.html"), {query:{lang, theme, aside:"1"}})
+    await until("document.querySelectorAll('.el-table__row').length === 2")
+    await wait(350)
+    const table = await js(`[...document.querySelectorAll(".el-table__header tr,.el-table__row")].map(e=>{
+      const {y,bottom}=e.getBoundingClientRect()
+      return [e.innerText,y,bottom]
+    })`)
+    assert.equal(table.length, 3)
+    assert.ok(Math.abs(table[1][1]-table[0][2])<=1)
+    for (const row of rows) assert.ok(table.some(([text])=>text.includes(row.name)))
+    console.log(lang, "stopped servers", table)
+    fs.writeFileSync(path.join(root, "original-apache-host-"+lang+"-stopped.png"), (await w.webContents.capturePage()).toPNG())
+    return
+  }
   if (vhosts) {
     for (const [lang,theme,width] of [["en","light",1200], ["zh","dark",800]]) {
       if (locale && !locale.startsWith(lang)) continue

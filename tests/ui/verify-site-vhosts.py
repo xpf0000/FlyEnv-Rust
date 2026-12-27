@@ -15,6 +15,9 @@ EDITOR = "site-vhost-editor"
 
 
 def check(base, output, bins, locale, theme, width, finder):
+    saved_notice = (wait("notice-success")
+                    + 'expect(app.texts().some(s=>s.includes("Stopped web servers")||s.includes("站点已保存。"))).toBe(false)\n'
+                    + press("notice-close"))
     home = base / "app"
     env = prepare(home, base)
     show_site_navigation(home, **{name: True for name in ENGINES})
@@ -81,7 +84,7 @@ await app.screenshot({json.dumps(str(shot))})
                                    check=True, timeout=25)
                 step('await app.wait(400)\n'
                      + 'expect(app.count("id:site-vhost-drawer")).toBe(1)\n'
-                     + press("config-save") + wait("notice-success") + press("notice-close")
+                     + press("config-save") + saved_notice
                      + wait(EDITOR) + 'await app.wait(300)\n')
                 assert file.read_text() == expected
             updated = expected + f"\n# edited {engine} " + "x" * 140 + "\n# last line\n"
@@ -91,7 +94,7 @@ await app.screenshot({json.dumps(str(shot))})
             step('await app.paste("id:site-vhost-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
                  + f'await app.paste("id:site-vhost-editor",{{text:{json.dumps(updated)}}})\n'
                  + f'expect(app.value("id:site-vhost-editor")).toBe({json.dumps(updated)})\n'
-                 + action + wait("notice-success") + press("notice-close") + wait(EDITOR)
+                 + action + saved_notice + wait(EDITOR)
                  + 'await app.waitUntil(()=>app.enabled("id:config-save"))\n' + press("site-vhost-close")
                  + 'await app.waitUntil(()=>!app.count("id:site-vhost-drawer"))\n')
             assert file.read_text() == updated

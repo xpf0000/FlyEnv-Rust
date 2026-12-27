@@ -206,9 +206,6 @@ export function Page(p: PageProps) {
         <Action id="site-apply" label={text(multiple() ? "applyServers" : "apply")} onPress={p.apply} disabled={p.busy}/>
       </View>
     </If>
-    <If when={!!p.snapshot?.staged && (!p.nginxRunning || (apache() && !p.apacheRunning) || (caddy() && !p.caddyRunning) || (frankenphp() && !p.frankenphpRunning)) && !p.snapshot?.applyError}>
-      <Text class="px-3 py-2 text-sm text-muted-foreground">{text(multiple() ? "stagedServers" : "staged")}</Text>
-    </If>
     <If when={!!p.readError && !p.draft}>
       <Text testID="site-list-error" class="select-text p-3 text-sm text-destructive" accessibilityLiveRegion="assertive">
         {text("readFailed") + " · " + p.readError}

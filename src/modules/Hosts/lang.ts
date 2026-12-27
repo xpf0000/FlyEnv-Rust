@@ -162,7 +162,6 @@ registerMessages("sites", {
   proxyPath: ["Request path", "请求路径"],
   proxyUrl: ["Upstream address", "上游地址"],
   applyServers: ["Apply to web servers", "应用到 Web 服务器"],
-  stagedServers: ["Saved. Stopped web servers will apply these sites when started.", "站点已保存。已停止的 Web 服务器将在启动时应用。"],
   httpPort: ["Nginx HTTP port", "Nginx HTTP 端口"],
   httpsPort: ["Nginx HTTPS port", "Nginx HTTPS 端口"],
   autoTls: ["Generate a local certificate", "生成本地证书"],
@@ -187,7 +186,6 @@ registerMessages("sites", {
     "未选择PHP版本, 将会创建一个静态站点, PHP文件将无法执行.确定继续?"],
   static: ["Static site", "静态站点"],
   apply: ["Apply to Nginx", "应用到 Nginx"],
-  staged: ["Saved. Start Nginx to validate and serve the sites.", "站点已保存。启动 Nginx 后验证并访问。"],
   ports: ["Enter port numbers from 1 to 65535.", "请输入 1 到 65535 的端口。"],
 })
 export const siteText = (key: string) => t("sites." + key)
