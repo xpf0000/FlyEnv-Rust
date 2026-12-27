@@ -106,12 +106,13 @@ impl NginxModule {
                 })
                 && words.next().is_none()
         });
-        let factory = config.text == FACTORY || config.text == DEFAULT;
-        #[cfg(target_os = "macos")]
-        let factory = factory || crate::prepare::started_factory(&self.root, &config.text)?;
-        let can_upgrade = !includes_exist
-            && factory
+        // Resolve historical templates and the startup account only for a
+        // first publication. An existing sidecar can also mean the user
+        // deliberately removed the include.
+        let can_upgrade = !uses_sites
+            && !includes_exist
             && !sites.content.include.is_empty()
+            && self.is_site_factory(&config.text)?
             && fs::read(files::checked_private_file(&self.config(), &self.root)?)?
                 == config.text.as_bytes();
         if !uses_sites && !can_upgrade {
@@ -183,6 +184,16 @@ impl NginxModule {
             warnings: sites.warnings,
             ports: sites.ports,
         })
+    }
+
+    fn is_site_factory(&self, text: &str) -> Result<bool> {
+        if text == FACTORY || text == DEFAULT {
+            return Ok(true);
+        }
+        #[cfg(target_os = "macos")]
+        return crate::prepare::started_factory(&self.root, text);
+        #[cfg(not(target_os = "macos"))]
+        Ok(false)
     }
 
     pub fn apply_sites(&self) -> Result<(Vec<String>, bool)> {

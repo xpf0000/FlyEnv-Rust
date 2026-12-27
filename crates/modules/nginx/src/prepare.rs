@@ -150,15 +150,40 @@ fn account() -> Option<String> {
 
 const ORIGINAL_USER: &str = "user root owner;\n";
 
-// Electron substituted the paths literally, including for older roots with spaces.
-// Only the complete original document may inherit a managed site include.
-fn original_factory(root: &Path) -> Option<String> {
-    let vhost = root.parent()?.join("vhost/nginx");
-    Some(
-        include_str!("macos/nginx.conf.in")
-            .replace("#PREFIX#", root.to_str()?)
-            .replace("#VHostPath#", vhost.to_str()?),
-    )
+// Electron substituted both paths literally and never replaced a previously
+// installed nginx.conf. Compare against the complete shipped texts, never a
+// wildcard or a few directives that might also occur in a custom file.
+fn original_factory(root: &Path, text: &str) -> bool {
+    // The earlier archive (6427e638, ade8411f) used keepalive_timeout 65
+    // and had no body-size override. 924d7d10 only changed new installations.
+    const TEMPLATES: [&str; 2] = [
+        include_str!("macos/nginx.conf.in"),
+        include_str!("macos/nginx-legacy.conf.in"),
+    ];
+    let (Some(prefix), Some(server)) = (root.to_str(), root.parent()) else {
+        return false;
+    };
+    let vhost = server.join("vhost/nginx");
+    let Some(vhost) = vhost.to_str() else {
+        return false;
+    };
+    let pattern = format!("{vhost}/*.conf");
+    TEMPLATES.into_iter().any(|template| {
+        let installed = template
+            .replace("#PREFIX#", prefix)
+            .replace("#VHostPath#", vhost);
+        if text == installed {
+            return true;
+        }
+        let Some(started) = repaired(&installed, &pattern) else {
+            return false;
+        };
+        // Native keeps the commented user. Electron's _fixConf removed both
+        // user lines before adding the current account and five temp paths.
+        text == started
+            || (started.starts_with("user ")
+                && text == started.replacen("\n#user  nobody;\n", "\n", 1))
+    })
 }
 
 fn repaired(text: &str, pattern: &str) -> Option<String> {
@@ -175,7 +200,7 @@ pub(super) fn started_factory(root: &Path, text: &str) -> Result<bool> {
     let factory = crate::files::factory_text(root)?;
     Ok(legacy_factory(text)
         || text == factory
-        || original_factory(root).as_deref() == Some(text)
+        || original_factory(root, text)
         || repaired(FACTORY, "").as_deref() == Some(text)
         || repaired(&factory, &crate::files::vhost_pattern(root)?).as_deref() == Some(text))
 }
@@ -238,11 +263,15 @@ impl NginxModule {
         Ok(())
     }
 
-    pub(super) fn restore_template(&self, text: String) -> Result<String> {
-        if (text == FACTORY
-            || original_factory(&self.root).as_deref() == Some(&text)
-            || text == crate::files::factory_text(&self.root)?
-            || legacy_factory(&text))
+    pub(super) fn restore_template(
+        &self,
+        template: flyenv_module_api::files::ConfigFile,
+    ) -> Result<String> {
+        let text = template.text;
+        // read_config decodes the BOM. Only a byte-exact copy may inherit the
+        // managed include when the user previews a restore.
+        if template.revision == files::config_revision(text.as_bytes())
+            && (text == FACTORY || started_factory(&self.root, &text)?)
             && inspect(&self.read_config()?.text).is_some_and(|http| http.sites)
         {
             return Ok(sites::with_site_include(&text));
@@ -437,7 +466,9 @@ impl NginxModule {
 #[test]
 fn only_exact_factory_text_is_auto_upgraded() {
     let root = Path::new("/tmp/old profile/server/nginx");
-    let old = original_factory(root).unwrap();
+    let old = include_str!("macos/nginx.conf.in")
+        .replace("#PREFIX#", "/tmp/old profile/server/nginx")
+        .replace("#VHostPath#", "/tmp/old profile/server/vhost/nginx");
     assert!(started_factory(root, &old).unwrap());
     assert!(!started_factory(root, &format!("{old}# edited")).unwrap());
     let factory = crate::files::factory_text(root).unwrap();

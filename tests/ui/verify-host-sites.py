@@ -1,13 +1,17 @@
 """Verify site registration, TLS and independent removal in the normal Host and Nginx pages."""
 import argparse
+from contextlib import ExitStack
+import io
 import json
 import os
 from pathlib import Path
+import pwd
 import socket
 import subprocess
 import tempfile
 import time
 from urllib.parse import quote
+import zipfile
 
 from native_window import live_window
 from node_window import application_environment
@@ -20,6 +24,7 @@ parser.add_argument("--openssl", type=Path, required=True)
 parser.add_argument("--generate-certificate", action="store_true")
 parser.add_argument("--screenshots-dir", type=Path)
 parser.add_argument("--original-fixture", type=Path, help="Export the two test site rows for the pinned original renderer")
+parser.add_argument("--legacy-nginx", type=Path, metavar="FLYENV", help="Use the earlier macOS Nginx archive in this FlyEnv Git checkout and a disposable desktop HOME")
 args = parser.parse_args()
 binary = args.nginx.resolve(strict=True)
 target = quote(str(binary), safe="")
@@ -27,10 +32,12 @@ httpd = args.httpd.resolve(strict=True) if args.httpd else None
 apache_target = quote(str(httpd), safe="") if httpd else None
 
 
-def port():
-    with socket.socket() as state:
-        state.bind(("127.0.0.1", 0))
-        return state.getsockname()[1]
+def available_ports(count):
+    with ExitStack() as sockets:
+        ports = [sockets.enter_context(socket.socket()) for _ in range(count)]
+        for state in ports:
+            state.bind(("127.0.0.1", 0))
+        return [state.getsockname()[1] for state in ports]
 
 
 def click(id):
@@ -69,12 +76,53 @@ def screenshot(name):
     return "await app.screenshot(" + json.dumps(str((args.screenshots_dir / name).resolve())) + ")\n"
 
 
-with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
+def legacy_nginx(original, server, existing):
+    # Use the installed archive's inputs, independent of the current Rust defaults.
+    def archive(revision):
+        payload = subprocess.check_output([
+            "git", "-C", original, "show", revision + ":static/zip/macOS/nginx-common.zip",
+        ])
+        return zipfile.ZipFile(io.BytesIO(payload))
+
+    assets = Path(__file__).resolve().parents[2] / "crates/modules/nginx/src/macos"
+    with archive("c39c72dfa6bbfcd61c65fae29231b99460e8bc7c") as z:
+        assert z.read("common/conf/nginx.conf") == (assets / "nginx.conf.in").read_bytes()
+    conf = server / "nginx/common/conf"
+    conf.mkdir(parents=True)
+    wildcard = server / "vhost/nginx"
+    wildcard.mkdir(parents=True)
+    with archive("ade8411fd35ce9d79fbcea4e7594f8c6e6e8cf40") as z:
+        raw = z.read("common/conf/nginx.conf")
+        assert raw == (assets / "nginx-legacy.conf.in").read_bytes()
+        text = raw.decode()
+        (conf / "mime.types").write_bytes(z.read("common/conf/mime.types"))
+    default = text.replace("#PREFIX#", str(server / "nginx")).replace("#VHostPath#", str(wildcard))
+    (conf / "nginx.conf.default").write_text(default)
+    # Electron Nginx._fixConf replaces both user lines and adds all five paths.
+    user = pwd.getpwuid(os.geteuid()).pw_name
+    paths = "".join(f"    {key}_temp_path run/{key}_temp;\n"
+                    for key in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
+    assert default.startswith("user root owner;\n#user  nobody;\n")
+    started = f"user {user};\n" + default.split("\n", 2)[2].replace("http {\n", "http {\n" + paths, 1)
+    (conf / "nginx.conf").write_text(started)
+    external = wildcard / "1234.conf"
+    external.write_text(f'server {{ listen 127.0.0.1:{existing}; return 200 "existing"; }}\n')
+    return started, default, external, external.read_bytes()
+
+
+with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx else "flyenv-ui-sites-") as temp:
     base = Path(temp).resolve()
-    state = base / "app"
-    state.mkdir()
+    state = base / ("Library/Application Support/FlyEnv-Native-PoC" if args.legacy_nginx else "app")
+    state.mkdir(parents=True)
     show_site_navigation(state, nginx=True, apache=bool(httpd))
     env = application_environment(base, base / "fnm", base / "nvm")
+    first, second, secure, apache_http, apache_tls, apache_base, existing = available_ports(7)
+    server = state
+    if args.legacy_nginx:
+        env.update(HOME=str(base), ZDOTDIR=str(base), LC_ALL="en_US.UTF-8")
+        env.pop("FLYENV_DATA_ROOT")
+        server = base / "Library/PhpWebStudy/server"
+        started, backup, external, original_bytes = legacy_nginx(args.legacy_nginx, server, existing)
     env["PATH"] = os.pathsep.join([str(binary.parent), *([str(httpd.parent)] if httpd else []), env["PATH"]])
     project = base / "shared site directory"
     project.mkdir()
@@ -89,8 +137,6 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
 
     if not args.generate_certificate:
         issue_test_pair()
-    first, second, secure, apache_http, apache_tls, apache_base = (port() for _ in range(6))
-    assert len({first, second, secure, apache_http, apache_tls, apache_base}) == 6
 
     def request(name, number, certificate=None):
         scheme = "https" if certificate else "http"
@@ -124,14 +170,19 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
                 fill += 'await app.scroll("id:site-tls", 120)\n'
                 fill += field("site-certificate", crt) + field("site-key", key)
         fill += ('if (!app.count("id:site-runtime >> text:Static site")) { await app.press("id:site-runtime"); '
-                 'await app.press("text:Static site") }\napp.onDialog(()=>"Confirm")\n')
+                 'await app.press("text:Static site") }\n'
+                 'let confirmations=0; app.onDialog(()=>++confirmations===1?"Confirm":"Cancel")\n')
         steps(fill + click("site-save") + registered(name)
-              + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n')
+              + 'await app.waitUntil(()=>app.count("id:site-save")===0,{timeout:10000})\n'
+              + screenshot("host-registered-" + name + ".png")
+              + 'expect(app.count("id:site-apply")).toBe(0)\n'
+              + 'expect(confirmations).toBe(1)\n'
+              + 'expect(app.texts().some(s=>s.includes("Add include flyenv-sites.conf"))).toBe(false)\n')
 
     def records():
         return json.loads((state / "hosts/host.json").read_text())
 
-    with live_window("App.tsx", state, env=env, startup_timeout=900,
+    with live_window("App.tsx", state, env=env, startup_timeout=900, private_profile=bool(args.legacy_nginx),
                      reject_log=("rebuilt App.tsx", "Rust code changed")) as steps:
         steps(wait("sidebar") + 'await app.wait(850)\n' + navigation("hosts") + wait("site-table-empty"))
         new_site(steps, "first.test", first, True)
@@ -145,8 +196,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             crt = state / "hosts/certificates/authority/FlyEnv-Root-CA.crt"
             assert initial_leaf.is_file() and crt.is_file()
             assert key.stat().st_mode & 0o077 == 0
-        nginx_conf = state / "nginx/common/conf/nginx.conf"
-        assert "include flyenv-sites.conf;" in nginx_conf.read_text()
+        nginx_conf = server / "nginx/common/conf/nginx.conf"
+        assert nginx_conf.read_text().count("include flyenv-sites.conf;") == 1
+        if args.legacy_nginx:
+            assert nginx_conf.read_text().replace("    include flyenv-sites.conf;\n", "") == started
+            assert nginx_conf.with_suffix(".conf.default").read_text() == backup
         assert "127.0.0.1:18088" not in nginx_conf.read_text()
         # A first Web registration starts the first installed visible engine.
         # Observe it before entering the service page, then verify a manual restart.
@@ -159,6 +213,12 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             raise AssertionError("first site did not start Nginx")
         assert request("first.test", first) == "proof from private site directory"
         assert request("first.test", secure, crt) == "proof from private site directory"
+        if args.legacy_nginx:
+            assert request("existing.test", existing) == "existing"
+            steps(wait("site-row-" + first_id)
+                  + 'await app.waitUntil(()=>!app.texts().some(s=>s.includes("Start Nginx to validate")),{timeout:12000})\n'
+                  + 'expect(app.count("id:site-apply")).toBe(0)\n'
+                  + screenshot("host-ready-first.png"))
         with socket.socket() as probe:
             assert probe.connect_ex(("127.0.0.1", apache_http)) != 0
         steps(navigation("nginx", True) + wait("nginx-tabs") + click("tab-service")
@@ -293,6 +353,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
         with socket.socket() as peer:
             assert peer.connect_ex(("127.0.0.1", first)) != 0
         assert request("second.test", second) == "proof from private site directory"
+        if args.legacy_nginx:
+            assert nginx_conf.read_text().count("include flyenv-sites.conf;") == 1
+            assert nginx_conf.with_suffix(".conf.default").read_text() == backup
+            assert request("existing.test", existing) == "existing" and external.read_bytes() == original_bytes
+            print(f"PASS original listener {existing}, one managed include, preserved wildcard and default, no retry", flush=True)
         if httpd:
             assert request("second.test", apache_http) == "proof from private site directory"
             logs = state / "apache/common/logs"
@@ -302,7 +367,10 @@ with tempfile.TemporaryDirectory(prefix="flyenv-ui-sites-") as temp:
             with socket.socket() as peer:
                 assert peer.connect_ex(("127.0.0.1", apache_tls)) != 0
         steps('app.onDialog(()=>"Confirm")\n' + click("sidebar-exit"), expect_exit=True)
-    for number in ([second, apache_http, apache_base] if httpd else [second]):
+    stopped = [second, apache_http, apache_base] if httpd else [second]
+    if args.legacy_nginx:
+        stopped.append(existing)
+    for number in stopped:
         with socket.socket() as peer:
             assert peer.connect_ex(("127.0.0.1", number)) != 0
     if httpd:

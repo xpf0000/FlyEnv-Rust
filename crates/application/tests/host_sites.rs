@@ -1561,5 +1561,8 @@ fn php_create_rewrite_reaches_front_controller_only_for_its_site() {
 }
 
 #[cfg(target_os = "macos")]
+#[path = "support/site_nginx_upgrade.rs"]
+mod site_nginx_upgrade;
+#[cfg(target_os = "macos")]
 #[path = "support/site_vhosts.rs"]
 mod site_vhosts;

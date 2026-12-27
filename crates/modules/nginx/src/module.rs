@@ -76,8 +76,8 @@ impl ConfigProvider for NginxModule {
                 return Ok(None);
             }
             let file = flyenv_core::files::checked_private_file(&path, &self.root)?;
-            let text = flyenv_core::files::read_config(&file, &self.root)?.text;
-            self.restore_template(text).map(Some)
+            let template = flyenv_core::files::read_config(&file, &self.root)?;
+            self.restore_template(template).map(Some)
         }
         #[cfg(not(target_os = "macos"))]
         Ok(Some(crate::FACTORY.to_owned()))
