@@ -17,7 +17,9 @@
       "static/tmpl/macOS/CaddyfileVhost",
       "static/tmpl/macOS/CaddyfileVhostSSL",
       "static/tmpl/FrankenphpVhost",
-      "static/tmpl/FrankenphpVhostSSL"
+      "static/tmpl/FrankenphpVhostSSL",
+      "src/render/util/Host.ts",
+      "src/render/util/Service.ts"
     ],
     "implementation": [
       "crates/modules/hosts/src/caddy.rs",
@@ -45,7 +47,10 @@
       "crates/modules/hosts/src/store/vhost/render.rs",
       "crates/modules/hosts/src/store/vhost/edit.rs",
       "crates/modules/hosts/src/store/vhost/proxy.rs",
-      "crates/modules/hosts/src/store/vhost/batch.rs"
+      "crates/modules/hosts/src/store/vhost/batch.rs",
+      "crates/application/src/composition/site_restarts.rs",
+      "src/modules/Hosts/Module.tsx",
+      "crates/modules/caddy/src/service.rs"
     ],
     "acceptance": "docs/v1/modules/caddy-sites.md",
     "depends": [
@@ -63,7 +68,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/caddy-sites-http.md",
@@ -71,13 +76,14 @@
       "docs/v1/evidence/macos/hosts-main/README.md",
       "docs/v1/evidence/macos/hosts-main/checks.md",
       "docs/v1/evidence/macos/hosts-vhost/README.md",
-      "docs/v1/evidence/macos/hosts-vhost/checks.md"
+      "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "docs/v1/evidence/macos/hosts-restart/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
+        "command": "cargo test --locked --offline -p flyenv-application --test host_sites caddy_and_frankenphp_serve_their_registered_sites -- --ignored --nocapture --test-threads=1",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/hosts-vhost/README.md"
+        "artifact": "docs/v1/evidence/macos/hosts-restart/README.md"
       }
     },
     "reviewDecisions": {
@@ -86,7 +92,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },
@@ -105,28 +111,33 @@
         "stage": "post",
         "resolution": "VHOST 按独立站点头识别端口，不跨块替换。修复旧版整篇替换导致的单段遗漏，保留自定义块与手写上游。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "R3–R5 重复失败后退回原计划保留仍在工作的实例。关闭或换代后不继承旧代豁免。一个引擎拒绝变更时，另一个有独立变化的引擎仍可应用。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "Caddy、FrankenPHP 各自编辑完整文件。普通编辑仅更新本段反代及对应自动字段，手写指令和其他站点保留。",
+      "actual": "Caddy、FrankenPHP 各自编辑完整文件。普通编辑仅更新本段反代及对应自动字段，手写指令和其他站点保留。已运行的 Caddy 及独立 FrankenPHP 参加每次站点登记重启。精确撤回失败登记按原运行实例处理。",
       "open": [],
       "proof": {
         "hosts.caddy-family-http.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "核对两种 HTTP 原模板及新建样本。正式窗口分别修改 encode 并用响应验证。真实上游在添加、改名及切换后依次返回 first、first、second，清空后返回 404。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R3 未给当前站点分配 Caddy 或 FrankenPHP 端口时，四次登记仍分别产生各一个新进程。手动停止 FrankenPHP 后，删除和一次创建三个站点都只重启其余三个服务。"
         },
         "hosts.caddy-family-http.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "无登记端口的旧行可改为自定高端口。重复保存不会叠加规则，手写反代、额外域名、注释与不完整标记隔离。两个运行实例都可改端口、报告无效指令和恢复后重启。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R5 Caddy 端口冲突时重复提交再撤回，原两个进程均留存。下一次正常同值保存两者均重启。中途重开 FrankenPHP 再撤回时只有替代进程重新加载。"
         }
       },
       "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "docs/v1/approvals/module.hosts-vhost-caddy-family-http.json",
-        "quote": "Caddy 和 FrankenPHP 新建时会在 HTTP、HTTPS 两段都写反代，普通编辑后，原版的替换逻辑可能只在第一段留下反代。 这个是BUG吧? 直接处理下."
+        "path": "docs/v1/approvals/module.hosts-restart-caddy-family-http.json",
+        "quote": "这个提示也去掉. 原版添加/编辑/删除站点后, 会自动重启已启动的web服务."
       }
     },
     "assertions": {
@@ -153,7 +164,9 @@
       "static/tmpl/macOS/CaddyfileVhost",
       "static/tmpl/macOS/CaddyfileVhostSSL",
       "static/tmpl/FrankenphpVhost",
-      "static/tmpl/FrankenphpVhostSSL"
+      "static/tmpl/FrankenphpVhostSSL",
+      "src/render/util/Host.ts",
+      "src/render/util/Service.ts"
     ],
     "implementation": [
       "crates/modules/hosts/src/caddy.rs",
@@ -178,7 +191,10 @@
       "crates/modules/hosts/src/store/vhost/edit.rs",
       "crates/modules/hosts/src/store/vhost/proxy.rs",
       "crates/modules/hosts/src/store/vhost/batch.rs",
-      "crates/modules/hosts/src/store/vhost/rules.rs"
+      "crates/modules/hosts/src/store/vhost/rules.rs",
+      "crates/application/src/composition/site_restarts.rs",
+      "src/modules/Hosts/Module.tsx",
+      "crates/modules/caddy/src/service.rs"
     ],
     "acceptance": "docs/v1/modules/caddy-sites.md",
     "depends": [
@@ -195,20 +211,21 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/caddy-sites-tls.md",
       "docs/v1/evidence/macos/hosts-main/behaviors.md",
       "docs/v1/evidence/macos/hosts-main/README.md",
       "docs/v1/evidence/macos/hosts-vhost/README.md",
-      "docs/v1/evidence/macos/hosts-vhost/checks.md"
+      "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "docs/v1/evidence/macos/hosts-restart/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
+        "command": "cargo test --locked --offline -p flyenv-application --test caddy_sites_tls -- --include-ignored --nocapture --test-threads=1",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/hosts-vhost/README.md"
+        "artifact": "docs/v1/evidence/macos/hosts-restart/README.md"
       }
     },
     "reviewDecisions": {
@@ -217,7 +234,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },
@@ -236,28 +253,33 @@
         "stage": "post",
         "resolution": "VHOST HTTP 标记损坏不吞掉 HTTPS，HTTPS 缺块可补回。1.12.2 早退有单列记录，两个版本分别完成双协议正反例。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "R5–R6 覆盖 TLS 配置、用户证书、失败保留以及两个协议的反代回归。保留 1.12.2 偶发早退的过程记录。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "Caddy、FrankenPHP 分别处理 HTTP 与 HTTPS，补回旧版编辑遗漏的 HTTPS 反代。保留两引擎证书、重载和失败恢复。",
+      "actual": "Caddy、FrankenPHP 分别处理 HTTP 与 HTTPS，补回旧版编辑遗漏的 HTTPS 反代。保留两引擎证书、重载和失败恢复。站点联动沿用两个引擎的 HTTPS 预检和按运行实例恢复。",
       "open": [],
       "proof": {
         "hosts.caddy-family-https.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "原版样本两引擎新建各含两段代理，普通编辑后各余一段。新版样本各有两段，实测 TLS 请求在改名、换上游和重复保存后均取得预期响应，旧上游计数不变。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R5–R6 两个引擎在完整配置修复与普通编辑后，HTTP 和 HTTPS 各自访问反代。切换上游后原计数停在 10，清空后新计数停在 8。"
         },
         "hosts.caddy-family-https.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "分别故意删去 HTTPS 代理块，先观察 HTTP 为 first 且 HTTPS 为 404，再普通编辑，两个实例均恢复 HTTPS。移除登记规则时两个协议都回到 404，重开后仍为 404，未改系统信任。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R5–R6 私钥不符、别名覆盖不足与替换链接仍按真实错误返回。恢复后继续校验证书和请求，手工应用没有扩大同配置重启条件。"
         }
       },
       "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "docs/v1/approvals/module.hosts-vhost-caddy-family-https.json",
-        "quote": "Caddy 和 FrankenPHP 新建时会在 HTTP、HTTPS 两段都写反代，普通编辑后，原版的替换逻辑可能只在第一段留下反代。 这个是BUG吧? 直接处理下."
+        "path": "docs/v1/approvals/module.hosts-restart-caddy-family-https.json",
+        "quote": "这个提示也去掉. 原版添加/编辑/删除站点后, 会自动重启已启动的web服务."
       }
     },
     "assertions": {

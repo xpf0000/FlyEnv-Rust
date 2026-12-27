@@ -37,7 +37,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/unix-hosts-writer.md",
@@ -59,7 +59,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },

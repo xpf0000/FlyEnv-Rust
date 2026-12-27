@@ -70,7 +70,10 @@
       "crates/modules/nginx/src/prepare.rs",
       "crates/modules/nginx/src/service.rs",
       "crates/modules/nginx/src/macos/nginx.conf.in",
-      "crates/modules/nginx/src/macos/nginx-legacy.conf.in"
+      "crates/modules/nginx/src/macos/nginx-legacy.conf.in",
+      "crates/application/src/composition/site_restarts.rs",
+      "src/modules/Tomcat/Sites.tsx",
+      "src/app/Composition.ts"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -87,7 +90,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-nginx-include-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/host-sites.md",
@@ -96,13 +99,14 @@
       "docs/v1/evidence/macos/hosts-main/checks.md",
       "docs/v1/evidence/macos/hosts-vhost/README.md",
       "docs/v1/evidence/macos/hosts-vhost/checks.md",
-      "docs/v1/evidence/macos/hosts-nginx-include/README.md"
+      "docs/v1/evidence/macos/hosts-nginx-include/README.md",
+      "docs/v1/evidence/macos/hosts-restart/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
+        "command": "cargo test --locked --offline -p flyenv-application --test host_sites registrations_restart_running_servers -- --ignored --nocapture --test-threads=1",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md"
+        "artifact": "docs/v1/evidence/macos/hosts-restart/README.md"
       }
     },
     "reviewDecisions": {
@@ -111,7 +115,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-nginx-include-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },
@@ -135,28 +139,33 @@
         "stage": "post",
         "resolution": "A1–A8 的两代 macOS 原版配置、首次接入、恢复预览、主动移除保护及默认 80、443 的冲突和重试见增量报告。保持先登记再应用。完整手写 vhost 的既有用户决定仍在 module.hosts-vhost-nginx-sites.json。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "R1–R4 单引擎和多引擎列表均去掉启动提示。观察到首行从 172 pt 回到 136 pt。按次登记重启，首站另验，Tomcat 仍按站点页的运行状态和登记修订处理。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "按 ID 保存原版 Nginx 整份 vhost，手写监听、位置、索引和脚本交引擎处理。保留旧片段、受管套接字、重写和未受信备份隔离。已确认的原版主配置自动接入受管站点，保留旧通配文件。按用户决定，macOS 默认 HTTP 80 与启用的 HTTPS 443 保持 IPv4 通配，核对地址和实际进程归属。",
+      "actual": "按 ID 保存原版 Nginx 整份 vhost，手写监听、位置、索引和脚本交引擎处理。保留旧片段、受管套接字、重写和未受信备份隔离。已确认的原版主配置自动接入受管站点，保留旧通配文件。按用户决定，macOS 默认 HTTP 80 与启用的 HTTPS 443 保持 IPv4 通配，核对地址和实际进程归属。站点保存后不显示停服指引。新增、编辑及删除后，已运行的 Nginx 自动重启，保留应用失败重试和首站策略。",
       "open": [],
       "proof": {
         "hosts.nginx-sites.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
-          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
-          "quote": "两代已发布主配置及启动后的完整变体都能自动接入。原版旧站与新站同用 80，新增及编辑后按主机名返回各自内容，第三个 PHP 站点按默认 80、443 保存无额外对话框，六个请求均按域名响应。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R1、R3 仅登记 Nginx 端口，提交新增、别名、备注、同值保存后均产生一个新 Nginx 进程。静态主域、别名和子站响应可读，原成功提示条及其 36 pt 高度消失。"
         },
         "hosts.nginx-sites.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
-          "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
-          "quote": "关掉受管引用或改动一个字符时不自动改写。真实外部进程占用 443 时旧主进程与已有站点继续工作，释放端口后原登记可重试。删除末站只清空本应用生成的内容，旧通配的站点保持可达。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R1、R3–R4 未启动时普通编辑和删除没有触发冷启动。旧修订删除没有改变任何服务。真实失败仍有可重试入口，重试成功后不转为启动指导。"
         }
       },
       "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "docs/v1/approvals/module.hosts-nginx-ports.json",
-        "quote": "按原版监听所有 IPv4 接口，局域网也可能访问。允许用临时测试站实测 80、443"
+        "path": "docs/v1/approvals/module.hosts-restart-nginx-sites.json",
+        "quote": "这个提示也去掉. 原版添加/编辑/删除站点后, 会自动重启已启动的web服务."
       }
     },
     "assertions": {
@@ -195,7 +204,9 @@
       "src/fork/module/Apache/index.ts",
       "static/tmpl/macOS/httpd.conf",
       "static/tmpl/macOS/apache.vhost",
-      "static/tmpl/macOS/apacheSSL.vhost"
+      "static/tmpl/macOS/apacheSSL.vhost",
+      "src/render/util/Host.ts",
+      "src/render/util/Service.ts"
     ],
     "implementation": [
       "crates/modules/hosts/src/apache.rs",
@@ -227,7 +238,9 @@
       "crates/modules/hosts/src/store/legacy.rs",
       "crates/modules/hosts/src/store/catalog.rs",
       "crates/application/src/legacy_site_backup.rs",
-      "crates/modules/apache/src/runtime.rs"
+      "crates/modules/apache/src/runtime.rs",
+      "crates/application/src/composition/site_restarts.rs",
+      "src/modules/Hosts/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/host-sites.md",
     "depends": [
@@ -244,7 +257,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/apache-host-sites.md",
@@ -252,13 +265,14 @@
       "docs/v1/evidence/macos/hosts-main/README.md",
       "docs/v1/evidence/macos/hosts-main/checks.md",
       "docs/v1/evidence/macos/hosts-vhost/README.md",
-      "docs/v1/evidence/macos/hosts-vhost/checks.md"
+      "docs/v1/evidence/macos/hosts-vhost/checks.md",
+      "docs/v1/evidence/macos/hosts-restart/README.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-application --test host_sites -- --include-ignored --test-threads=1 --nocapture",
+        "command": "cargo test --locked --offline -p flyenv-application --test host_sites registrations_restart_running_servers -- --ignored --nocapture --test-threads=1",
         "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/hosts-vhost/README.md"
+        "artifact": "docs/v1/evidence/macos/hosts-restart/README.md"
       }
     },
     "reviewDecisions": {
@@ -267,7 +281,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },
@@ -286,28 +300,33 @@
         "stage": "post",
         "resolution": "VHOST 补齐 combined 日志和可用模块，排除外部导入隐式启用 .htaccess，联验真实四服务、日志及旧站点。",
         "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "R2–R4 起点 Apache 在 Nginx 单引擎站点新增时 PID 未变。修正后由同一服务生命周期校验可执行文件和代际，配置变化的路径仍保留冲突和证书检查。",
+        "status": "RESOLVED"
       }
     ],
     "parity": {
-      "actual": "Apache HTTP 与 SSL 按原版整篇落盘，手写虚拟主机参与运行。适配受管日志、监听、PHP 套接字及旧表导入保护。",
+      "actual": "Apache HTTP 与 SSL 按原版整篇落盘，手写虚拟主机参与运行。适配受管日志、监听、PHP 套接字及旧表导入保护。站点登记后，已运行的 Apache 在本行无 Apache 监听或配置未变化时也重启一次。",
       "open": [],
       "proof": {
         "hosts.apache-sites.forward": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "两份原版模板和三种登记生成逐字节一致。正式窗口修改 DirectoryIndex 后，只有对应 ID 的 HTTPS 首页改变。两种 PHP 小版本分别提供 FPM 响应，访问日志含真实 GET。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R3 初次登记没有 Apache 端口的站点后，Apache 为 45589。只改备注后从 45646 变为 45923，删除末站后为 46439。首站单独启动的 Apache 实际响应 200。"
         },
         "hosts.apache-sites.reverse": {
-          "artifact": "docs/v1/evidence/macos/hosts-vhost/checks.md",
-          "revision": "9eee6cd816ded9fbf6f2a2483bb90d5676318672",
-          "quote": "改监听并新增 Alias 后 HTTP 与 HTTPS 都返回 apache。保存错误配置能报告实际失败，修复后重开服务仍有自定义响应。旧登记未启用额外的 .htaccess 权限。"
+          "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+          "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+          "quote": "R3 四项服务全停时保存与删除均没有新进程。已运行时重复应用没有额外重启同配置 Apache。原有错证书、端口冲突及恢复断言保留。"
         }
       },
       "origin": "USER_APPROVED",
       "change": "MODIFY",
       "authority": {
-        "path": "docs/v1/approvals/module.hosts-vhost-apache-sites.json",
-        "quote": "完全对齐原版, 不需要保护的阻止."
+        "path": "docs/v1/approvals/module.hosts-restart-apache-sites.json",
+        "quote": "这个提示也去掉. 原版添加/编辑/删除站点后, 会自动重启已启动的web服务."
       }
     },
     "assertions": {
@@ -352,7 +371,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/system-hosts-preview.md",
@@ -372,7 +391,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },

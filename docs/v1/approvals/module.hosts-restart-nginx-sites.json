@@ -1,0 +1,11 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.nginx-sites",
+  "scope": "Nginx 站点增删改、重写与 PHP",
+  "approvedBy": "user",
+  "source": "2026-12-27 用户在站点列表英文启动提示截图下的原话。",
+  "decision": "MODIFY",
+  "statement": "这个提示也去掉. 原版添加/编辑/删除站点后, 会自动重启已启动的web服务.",
+  "appliesTo": "站点保存后不显示停服指引。新增、编辑及删除后，已运行的 Nginx 自动重启，保留应用失败重试和首站策略。",
+  "priorApproval": "docs/v1/approvals/module.hosts-nginx-ports.json"
+}

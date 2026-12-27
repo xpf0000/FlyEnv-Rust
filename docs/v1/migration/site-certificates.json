@@ -31,7 +31,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-nginx-include-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/site-auto-ssl.md",
@@ -53,7 +53,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-nginx-include-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },
@@ -130,7 +130,7 @@
     },
     "reviews": {
       "pre": "docs/v1/reviews/module.hosts-pre.md",
-      "post": "docs/v1/reviews/module.hosts-vhost-post.md"
+      "post": "docs/v1/reviews/module.hosts-restart-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/site-auto-ssl.md",
@@ -150,7 +150,7 @@
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "hosts-vhost-independent-post",
+        "reviewer": "hosts-restart-independent-post",
         "result": "APPROVED"
       }
     },

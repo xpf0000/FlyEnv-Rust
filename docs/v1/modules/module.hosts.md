@@ -2,7 +2,13 @@
 
 ## NOW · VERIFIED
 
-最新增量为[原版 Nginx 主配置自动接入与默认端口实测](../evidence/macos/hosts-nginx-include/README.md)。从 `42860e25` 继续，`5c33d71c` 补齐原版两代工厂配置及启动后版本，`1f38d305` 保持默认 HTTP 80 与启用 TLS 的 HTTPS 443 按原版监听所有 IPv4 接口。**局域网设备可能访问，已登记站点下次应用时同样生效。** 其他默认端口仍走回环。两种旧配置恢复、运行中增删改、同端口旧站、占用重试、三站 PHP 和六个请求均已核对。未改动个人主配置或系统权限。macOS 以外及局域网其他设备未实测。
+[增删改后的重启与提示验收](../evidence/macos/hosts-restart/README.md)从 `ee88b365` 继续，代码与驱动 `322b634c`。正常保存或删除后直接显示站点列表。运行中的 Nginx、Apache、Caddy、FrankenPHP 和 Tomcat 自动重启，保留首站启动例外与真实失败重试。手工 vhost 成功时保留普通保存反馈。macOS arm64 验证了真实请求、PID、运行代际、撤销失败登记和手动更换实例。FrankenPHP 1.12.2 仍有[间歇退出 139](frankenphp-service.md)，已记录实测次数和恢复结果。Windows 和 Linux 未复测。
+
+[前审](../reviews/module.hosts-restart-pre.md) · [后审](../reviews/module.hosts-restart-post.md)。CLOSED 5，DELTA 4，NEW 0。9 项均复核共享文件，4 项引擎行为更新双向证据，更新首次建站和运行实例联动两项专项。站点目标共 39 条断言。全仓检查仍在原有 Apache 目标的独立后审记录处停止。
+
+## 前次 Nginx 接入验收
+
+[原版 Nginx 主配置自动接入与默认端口实测](../evidence/macos/hosts-nginx-include/README.md)。从 `42860e25` 继续，`5c33d71c` 补齐原版两代工厂配置及启动后版本，`1f38d305` 保持默认 HTTP 80 与启用 TLS 的 HTTPS 443 按原版监听所有 IPv4 接口。**局域网设备可能访问，已登记站点下次应用时同样生效。** 其他默认端口仍走回环。两种旧配置恢复、运行中增删改、同端口旧站、占用重试、三站 PHP 和六个请求均已核对。未改动个人主配置或系统权限。macOS 以外及局域网其他设备未实测。
 
 [主配置前审](../reviews/module.hosts-nginx-include-pre.md) · [默认端口前审](../reviews/module.hosts-nginx-ports-pre.md) · [独立后审](../reviews/module.hosts-nginx-include-post.md)。CLOSED 7，DELTA 2，NEW 0。增量覆盖 Nginx 站点和共享渲染的自动证书，更新双向 4 条和首次建站专项 1 条。9 个行为与 39 条断言通过。默认全仓迁移检查仍有范围外的既有审查差异，见实测记录。
 

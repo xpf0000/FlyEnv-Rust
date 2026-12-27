@@ -142,6 +142,10 @@ macOS 本机调试构建会用本仓库 Helper 源离线构建并固定摘要。
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。授权状态、确认写入及私有 Unix Helper 的覆盖见[系统 hosts 写入](v1/modules/unix-hosts-writer.md)。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
 
+### 验证站点保存后自动重启
+
+用 `python3 -B tests/ui/verify-site-operations.py stopped --screenshots-dir "$D/light"` 验证停服时列表不显示启动提示，另用 `stopped --zh-dark --screenshots-dir "$D/dark"` 对照中文。用例会在临时数据根编辑和删除两条静态站点。另跑 `retry` 验证失败提示与恢复。配置好[四引擎环境](v1/evidence/macos/hosts-restart/README.md)后，运行 `cargo test --locked --offline -p flyenv-application --test host_sites registrations_restart_running_servers -- --ignored --nocapture --test-threads=1`，验证实际 PID、进程代际、启动次数、已停服务、旧修订和一次 park 生成三站。全局代际计数仅在串行测试时断言。运行同一测试文件的 `caddy_and_frankenphp_serve_their_registered_sites_and_retain_the_other_owner` 检查拒绝方案、重复失败、手动换代和恢复前后请求。窗口验收逐次运行，开发宿主热更新后需要重测相应窗口。
+
 ### 验证首站与运行中的 Tomcat
 
 macOS 上用 `python3 tests/ui/verify-first-web-site.py --nginx /opt/homebrew/bin/nginx --fpm "$FLYENV_TEST_FPM"` 检查从站点页首次保存，直接执行 PHP 文件并核对版本。将 Nginx 换成 `--httpd /opt/homebrew/bin/httpd` 验证 Apache，不给 `--fpm` 则检查静态站点。使用独立根、可用高端口和本机已有发行版。Caddy 使用 `verify-caddy-first-site.py --caddy /path/to/caddy`，附加 `--conflict` 可验证首选失败不另启服务。完整的 `verify-host-sites.py` 先核实首站自动启动 Nginx，再执行手动启停和多站流程。
@@ -150,7 +154,7 @@ macOS 旧版 Nginx 升级回归使用 `python3 -B tests/ui/verify-host-sites.py 
 
 **默认 80、443 会监听所有 IPv4 接口，局域网设备可能访问。** 在获准的隔离环境显式追加 `--default-ports`，用另一截图目录。该模式先启动旧站，占用 443 验证失败和原进程不变，释放后重试、同端口增删改并检查监听回收。默认使用高端口回环测试。[实测结果与命令](v1/evidence/macos/hosts-nginx-include/README.md)。
 
-`JAVA_HOME="$(/usr/libexec/java_home)" python3 tests/ui/verify-tomcat-sites.py --distribution /path/to/disposable-tomcat --screenshots-dir "$D/tomcat" --web-change` 会在独立 Tomcat 运行时增删 Web 登记，核对 PID 和 JSP 响应。当前站点服务检查只询问已经持有的服务。站点菜单发现已安装的引擎会使用模块原有的安装扫描、目录准备、租约与缓存机制，不主动选择或启动服务。
+`JAVA_HOME="$(/usr/libexec/java_home)" python3 tests/ui/verify-tomcat-sites.py --distribution /path/to/disposable-tomcat --screenshots-dir "$D/tomcat" --web-change` 会在独立 Tomcat 运行时新增 Web 站点、只改备注、取消再确认删除，逐步核对 PID 和 JSP 响应。当前站点服务检查只询问已经持有的服务。站点菜单发现已安装的引擎会使用模块原有的安装扫描、目录准备、租约与缓存机制，不主动选择或启动服务。
 
 ### 验证同根 Apache 与 Nginx 站点
 

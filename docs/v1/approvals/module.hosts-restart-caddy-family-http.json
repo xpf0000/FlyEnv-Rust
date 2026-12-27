@@ -1,0 +1,11 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.caddy-family-http",
+  "scope": "Caddy 和 FrankenPHP 的 HTTP 站点",
+  "approvedBy": "user",
+  "source": "2026-12-27 用户在站点列表英文启动提示截图下的原话。",
+  "decision": "MODIFY",
+  "statement": "这个提示也去掉. 原版添加/编辑/删除站点后, 会自动重启已启动的web服务.",
+  "appliesTo": "已运行的 Caddy 及独立 FrankenPHP 参加每次站点登记重启。精确撤回失败登记按原运行实例处理。",
+  "priorApproval": "docs/v1/approvals/module.hosts-vhost-caddy-family-http.json"
+}

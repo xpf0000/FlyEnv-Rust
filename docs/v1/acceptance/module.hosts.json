@@ -20,9 +20,9 @@
       "result": "PASSED",
       "behavior": "hosts.nginx-sites",
       "assertion": "H04-first-site",
-      "artifact": "docs/v1/evidence/macos/hosts-nginx-include/README.md",
-      "revision": "1f38d30538af926f26abbaa04ad7666ac68a5e2c",
-      "quote": "A1、A3–A5 从站点页向原版旧配置直接添加首站，无需手动添加引用或先打开服务页，HTTP 与已校验证书的 HTTPS 均可访问。A8 新增第三个 PHP 站点后，原有两站和新站在默认端口均可访问。"
+      "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+      "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+      "quote": "R1、R4 从站点页添加首站，Nginx 配合 PHP-FPM 8.4.23、Apache 静态站均返回 200。另验已有站点及全停的单引擎与多引擎列表，正文首行保持在 136 pt。"
     },
     "core.failure": {
       "result": "PASSED",
@@ -36,9 +36,9 @@
       "result": "PASSED",
       "behavior": "hosts.apache-sites",
       "assertion": "H04-web-consumers",
-      "artifact": "docs/v1/evidence/macos/hosts-main/checks.md",
-      "revision": "58ddecdbaa202ecff9ed445ed3de9ed226c06005",
-      "quote": "WEB03、08–10 固定真实私有目录和服务进程。两个 FastCGI 版本按已登记二进制区分，Web 变更后 Tomcat 实例更新，三次请求 JSP 均成功。没有运行时的站点不代替用户选版。"
+      "artifact": "docs/v1/evidence/macos/hosts-restart/README.md",
+      "revision": "322b634cd34c976ad3e17aaa7fd955c06232976c",
+      "quote": "R2–R5 四个受管进程同开时，新增、改别名、只改备注和同值保存每个服务各启动一次。另用真实 Tomcat 验证 Web 新增、备注和删除后的 JSP，取消时 PID 不变。"
     },
     "ui.frame": {
       "result": "PASSED",
