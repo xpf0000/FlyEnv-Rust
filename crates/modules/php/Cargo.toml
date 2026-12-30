@@ -21,3 +21,6 @@ rustix = { version = "1", features = ["fs"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
 tokio = { version = "1", features = ["macros", "fs", "io-util"] }
 flyenv-terminal = { path = "../../terminal" }
+
+[dev-dependencies]
+serde_json = "1"

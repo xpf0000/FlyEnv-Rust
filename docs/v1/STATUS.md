@@ -1,5 +1,7 @@
 # IN_PROGRESS
 
+2026-12-31 [Linux arm64 搜索归档与桥接](evidence/linux/search-archive.md)已通过工作区全目标交叉检查及隔离来宾 101 项测试。三个已注册的搜索模块可用 `cargo test --locked -p flyenv-application --test wire -- search::registered_search_routes --exact` 单独复验。Linux 完整桥接仍停在站点样本的 `hosts.ext.siteQr`。未验 Linux 桌面和真实 JVM。
+
 2026-12-31 [macOS arm64 本地归档](evidence/macos/search-preview.md#本地归档)两轮冷启动核对六个内置安装。复验用 `python3 -B tests/ui/verify-existing-search.py --app "$APP"`。五个模块的导航和选中项由开发宿主验证。锁屏时未完成归档窗口交互，Developer ID 公证、Intel 和其他平台仍待验证。
 
 2026-12-31 [搜索引擎和公共组件复核](evidence/macos/search-preview.md)已通过 5 个搜索目标和 16 个关联语言目标的单目标验收。全库仍有起点相同的 130 条失败。桌面首次读取[等待系统授权](evidence/macos/plugin-desktop-late.md)时，市场查找仍按原期限结束，迟到的有效结果只供当前桌面注册。复验用 `node --experimental-transform-types tests/ui/verify-plugin-market-controller.mjs`。

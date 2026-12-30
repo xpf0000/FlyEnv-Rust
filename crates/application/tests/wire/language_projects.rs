@@ -222,62 +222,70 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
             )
             .unwrap(),
         )
-    } else if matches!(module, "bun" | "deno") {
-        use flyenv_js_runtime::{JsRuntimeModule, Runtime};
-        let runtime = if module == "bun" {
-            Runtime::Bun
-        } else {
-            Runtime::Deno
-        };
-        Box::new(
-            JsRuntimeModule::new(runtime, other.path(), cache, Default::default(), inactive)
-                .unwrap(),
-        )
-    } else if matches!(
-        module,
-        "ruby"
-            | "perl"
-            | "erlang"
-            | "flutter"
-            | "roadrunner"
-            | "swoole-cli"
-            | "zig"
-            | "dotnet"
-            | "rust"
-    ) {
-        use flyenv_interpreters::{InterpreterModule, Runtime};
-        let runtime = match module {
-            "ruby" => Runtime::Ruby,
-            "erlang" => Runtime::Erlang,
-            "flutter" => Runtime::Flutter,
-            "roadrunner" => Runtime::RoadRunner,
-            "swoole-cli" => Runtime::SwooleCli,
-            "zig" => Runtime::Zig,
-            "dotnet" => Runtime::DotNet,
-            "rust" => Runtime::Rust,
-            _ => Runtime::Perl,
-        };
-        Box::new(
-            InterpreterModule::new(runtime, other.path(), cache, Default::default(), inactive)
-                .unwrap(),
-        )
-    } else if module == "java" {
-        Box::new(
-            flyenv_java::JavaModule::new(other.path(), cache, Default::default(), inactive)
-                .unwrap(),
-        )
     } else {
-        Box::new(
-            flyenv_python::PythonModule::new(
-                other.path(),
-                cache,
-                Default::default(),
-                inactive,
-                #[cfg(target_os = "macos")]
-                Default::default(),
-            )
-            .unwrap(),
-        )
+        match module {
+            #[cfg(target_os = "macos")]
+            "bun" | "deno" => {
+                use flyenv_js_runtime::{JsRuntimeModule, Runtime};
+                let runtime = if module == "bun" {
+                    Runtime::Bun
+                } else {
+                    Runtime::Deno
+                };
+                Box::new(
+                    JsRuntimeModule::new(
+                        runtime,
+                        other.path(),
+                        cache,
+                        Default::default(),
+                        inactive,
+                    )
+                    .unwrap(),
+                )
+            }
+            #[cfg(target_os = "macos")]
+            "ruby" | "perl" | "erlang" | "flutter" | "roadrunner" | "swoole-cli" | "zig"
+            | "dotnet" | "rust" => {
+                use flyenv_interpreters::{InterpreterModule, Runtime};
+                let runtime = match module {
+                    "ruby" => Runtime::Ruby,
+                    "erlang" => Runtime::Erlang,
+                    "flutter" => Runtime::Flutter,
+                    "roadrunner" => Runtime::RoadRunner,
+                    "swoole-cli" => Runtime::SwooleCli,
+                    "zig" => Runtime::Zig,
+                    "dotnet" => Runtime::DotNet,
+                    "rust" => Runtime::Rust,
+                    _ => Runtime::Perl,
+                };
+                Box::new(
+                    InterpreterModule::new(
+                        runtime,
+                        other.path(),
+                        cache,
+                        Default::default(),
+                        inactive,
+                    )
+                    .unwrap(),
+                )
+            }
+            "java" => Box::new(
+                flyenv_java::JavaModule::new(other.path(), cache, Default::default(), inactive)
+                    .unwrap(),
+            ),
+            "python" => Box::new(
+                flyenv_python::PythonModule::new(
+                    other.path(),
+                    cache,
+                    Default::default(),
+                    inactive,
+                    #[cfg(target_os = "macos")]
+                    Default::default(),
+                )
+                .unwrap(),
+            ),
+            _ => panic!("No project provider for {module} on this platform"),
+        }
     };
     #[cfg(target_os = "macos")]
     if matches!(module, "node" | "python" | "golang") {

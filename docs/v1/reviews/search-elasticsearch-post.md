@@ -144,10 +144,22 @@ terminal N/A 仅 Static，原版无包管理器终端。
 - elasticsearch.protected-local-profile。查找不会恢复默认或创建缺失文件，保留脏稿确认、旧修订拒写和开发节点保护。9.4.4 在带空格的临时路径下实测认证、HTTPS、写入、停机和重开查询。没有套用 OpenSearch 的 JVM 适配。
 - elasticsearch.static-release-archives。F 仅关联共享探针回执。S3 改动位于服务专用分支，安装表及此处的目录、缓存、JDK 许可链接、归属和删除规则保持原行为。
 
+## 2026-12-31 Linux 归档增量
+
+search_post 独立补审通过，仅覆盖 `elasticsearch.static-release-archives`。核对[本次前审](search-linux-archive-pre.md)、原版 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c` 和 Rust 干净起点 `f5d163d0f1827661e7b18fb748efb83af014d992`。保留原冻结计划、两向观察和七个场景。复算旧摘要与起点相同，26 个文件输入中仅 `releases.rs` 的说明和测试导入有变。另逐行查阅未计入摘要的共享归档开关及新增 `releases/tests.rs`。
+
+正向核对原版 Base 的 Linux 系统及架构参数、Elasticsearch 的非 Windows 包名和顶层目录展开，历史分别见 `bd3e0ca7`、`8fc3e88e`、`860e354e`。正式入口由 Unix 注册的 ElasticsearchModule 经每版本独立的 Packages 调用 Release。桌面布局仍为 `app/elasticsearch/vV/bin/elasticsearch` 与 `static-elasticsearch-V.tar.gz`。Linux arm64 使用 `linux-aarch64` 和 `jdk/bin/java`，macOS arm64 使用 `darwin-aarch64` 和 `jdk.app/Contents/Home/bin/java`。
+
+反向核对 `shared/src/archive.rs` 中的实现和导出从 macOS 对齐到 Unix。原有解包器先在私有树中写常规项，保留 2 GiB 上限和取消检查。发布器只为 JDK legal 下允许的同名文件恢复指向相邻 java.base 的相对链接，再核启动器、Java 和同版 JAR。未改变缓存失败重试、发布收据、删除前归属和非空 data 保护。Java 的 vendors 仍限 macOS，未新增 Windows 入口、请求、写入或用户步骤。
+
+核对起点 Linux arm64 导入失败 E0432、修复后工作区全目标交叉检查和 Debian arm64 来宾 UID 1000 的执行记录。Elasticsearch 5 项、共享库 11 项通过，需官方 Go 包的 1 项跳过。9.4.4 合成包实走 Transfer、提取、校验和发布，核对相对链接、内容和执行位。异名、缺源和硬链接均失败，目标和暂存树均未留下。另验错层、越界、重复项及取消。macOS arm64 的 Elasticsearch 6 项、共享库 12 项通过，另有 1 项跳过。合成包未经过在线目录和下载，也未启动 Linux 桌面或 JVM。V1 全流程验收范围仍限 macOS arm64。
+
+旁查同次构建修复。worker 仅以 i128 无损比较私有时间戳的纳秒，设备、inode、大小和文件身份复核不变。PHP 仅增加测试依赖，command_env 只在 Linux 单元测试编入。来宾补齐动态库后对应的 49、5、8 项分别通过。桥接样本按 composition 中的实际平台注册，macOS 自检匹配 104 个类型和 666 个方法。首次运行到 Linux 桥接用例时，既有 hosts 样本请求未注册的 `ext.siteQr` 失败，本次归档结论不据此认定 Linux 桥接通过。
+
 ## 双向核对摘要
 
 PARITY module.elasticsearch elasticsearch.installed-development-node search_post APPROVED 44edde7413ec73dba8c5634f7458a67c6b3cf6a875538b526f43b92a8be5e5b1
 
-PARITY module.elasticsearch elasticsearch.static-release-archives search_post APPROVED 716c2be20f4dc7727a3635f5e9d11b6c1e9bc17f2f08bb17066f0fa9f5fab2fb
+PARITY module.elasticsearch elasticsearch.static-release-archives search_post APPROVED 330fcb1af0fa0a3937d596f800aba6544f1277fb4144c5d427f009adb284991c
 
 PARITY module.elasticsearch elasticsearch.protected-local-profile search_post APPROVED 8ba05eb25025daaa92544f6247506e754f748a9e19e5cfd3e5e775b20d3da462

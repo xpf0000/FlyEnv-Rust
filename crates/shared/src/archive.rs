@@ -6,9 +6,9 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 mod file_copies;
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 pub use file_copies::unpack_targz_with_file_copies;
 mod prefixed;
 pub use prefixed::{

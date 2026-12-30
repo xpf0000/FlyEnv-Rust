@@ -2,13 +2,18 @@
 use super::{AppContext, installed::CommandSelection, routes};
 #[cfg(target_os = "macos")]
 use flyenv_core::command_env::{self, AliasInterpreter, Change, ProfileApproval};
+#[cfg(any(windows, target_os = "macos"))]
 use flyenv_module_api::{module::InstallationProvider, service::Installation};
+#[cfg(any(windows, target_os = "macos"))]
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "macos")]
 use std::os::unix::fs::MetadataExt;
-use std::path::{Path, PathBuf};
+#[cfg(any(windows, target_os = "macos"))]
+use std::path::Path;
+use std::path::PathBuf;
 
+#[cfg(any(windows, target_os = "macos"))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
@@ -51,6 +56,7 @@ struct Binding {
     command: PathBuf,
 }
 
+#[cfg(any(windows, target_os = "macos"))]
 fn checked_command<'a>(
     provider: &dyn InstallationProvider,
     item: &'a Installation,

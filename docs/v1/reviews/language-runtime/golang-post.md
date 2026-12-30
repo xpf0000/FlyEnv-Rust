@@ -106,7 +106,7 @@ static.partial golang.mac.static.partial 25% 读数对应 44.5/179pt，完成后
 
 static.cancel golang.mac.static.cancel 公共归档控制器核取消、失败重试与跨页恢复。Zig 真实解包中止后缓存保留，坏缓存仅重取一次。此项只外推共用阶段，模块本体另验。
 
-PARITY module.golang golang.official-static-archives runtime_scan_review APPROVED 7818834d34740b1f56853810e2023acfad9aa81cbe93dd8aa898298df9801983
+PARITY module.golang golang.official-static-archives runtime_scan_review APPROVED 526d1c7d78ed735d9852f110e3916a5f58e2efec277783657ab781851505fcfb
 
 ## golang.package-sources
 
@@ -181,3 +181,9 @@ GVM 目录、默认版本、发布源及模板创建各有自己的控制器。�
 `golang.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 共享归档条件编译补审
+
+本轮由 `shared_post` 独立复核 `golang.official-static-archives` 通过，保留历史登记键 `runtime_scan_review`。原版 `c39c72df` 的 GoLang/index.ts 仍以 Unix 包内 bin/go 判断安装。对照 Rust 起点 `f5d163d0`，共享 archive.rs 仅将显式文件副本解包器的模块和导出条件改为 Unix。Go 仍调用默认的可取消解包器，使用 512 MiB 展开上限、bin/go 和 bin/gofmt，未接入许可文件副本规则。
+
+macOS 和 Linux arm64 来宾的共享归档测试均核过路径、链接、重复文件与大文件取消。两次需要官方 Go 归档的用例均标为忽略。本轮沿用[原官方包实测](../../evidence/macos/language-runtime/golang/parity.md)的 go1.26.2 校验、重开和卸载，以及无有效选择不下载、旧收据只能用于匹配身份的反例。未重新联机安装。

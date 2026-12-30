@@ -1,7 +1,7 @@
 //! Resource ownership and composition for a single application data root.
 mod admission;
 mod app_log;
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(test, windows, target_os = "macos"))]
 pub mod command_env;
 mod composition;
 mod desktop_storage;

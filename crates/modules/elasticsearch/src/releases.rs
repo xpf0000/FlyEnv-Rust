@@ -1,4 +1,4 @@
-//! Elasticsearch's macOS distribution includes the launcher and its own JDK.
+//! Elasticsearch's Unix distributions include the launcher and their own JDK.
 use super::discovery::Install;
 use flyenv_core::download::{InstallContext, github_release, managed_zip::Publisher};
 use flyenv_shared::{
@@ -9,6 +9,9 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+#[cfg(test)]
+mod tests;
 
 #[derive(Default)]
 pub(super) struct Release;

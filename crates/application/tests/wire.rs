@@ -18,22 +18,20 @@ mod podman;
 #[cfg(target_os = "macos")]
 #[path = "wire/brew.rs"]
 mod brew;
+#[cfg(target_os = "macos")]
 #[path = "wire/consul.rs"]
 mod consul;
 #[path = "wire/cron.rs"]
 mod cron;
-#[path = "wire/elasticsearch.rs"]
-mod elasticsearch;
 #[path = "wire/groups.rs"]
 mod groups;
 #[path = "wire/hosts.rs"]
 mod hosts;
+#[cfg(target_os = "macos")]
 #[path = "wire/http_serve.rs"]
 mod http_serve;
 #[path = "wire/language_projects.rs"]
 mod language_projects;
-#[path = "wire/meilisearch.rs"]
-mod meilisearch;
 #[path = "wire/memcached.rs"]
 mod memcached;
 #[path = "wire/minio.rs"]
@@ -44,14 +42,19 @@ mod mysql_family;
 mod php;
 #[path = "wire/postgresql.rs"]
 mod postgresql;
+#[cfg(target_os = "macos")]
 #[path = "wire/qdrant.rs"]
 mod qdrant;
 #[path = "wire/rabbitmq.rs"]
 mod rabbitmq;
+#[cfg(target_os = "macos")]
 #[path = "wire/rnacos.rs"]
 mod rnacos;
+#[cfg(target_os = "macos")]
 #[path = "wire/rustfs.rs"]
 mod rustfs;
+#[path = "wire/search.rs"]
+mod search;
 #[path = "wire/tomcat.rs"]
 mod tomcat;
 #[path = "wire/tools.rs"]
@@ -65,6 +68,14 @@ use flyenv_module_api::{
 use flyenv_terminal::{Opened, TerminalBatch};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::PathBuf};
+
+fn cancelled_transfer() -> Progress {
+    Progress {
+        state: TransferState::Cancelled,
+        version: "0.0.3".into(),
+        ..Default::default()
+    }
+}
 
 #[test]
 fn serialize_bridge_contracts() {
@@ -749,7 +760,7 @@ fn serialize_bridge_contracts() {
     let go_ops = language_projects::samples(&app, root.path(), "golang");
     let java_ops = language_projects::samples(&app, root.path(), "java");
     if let Some(dest) = std::env::var_os("FLYENV_WIRE_SAMPLES") {
-        let mut samples = json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"golang":go_ops,"bun":language_projects::samples(&app,root.path(),"bun"),"deno":language_projects::samples(&app,root.path(),"deno"),"ruby":language_projects::samples(&app,root.path(),"ruby"),"perl":language_projects::samples(&app,root.path(),"perl"),"erlang":language_projects::samples(&app,root.path(),"erlang"),"zig":language_projects::samples(&app,root.path(),"zig"),"dotnet":language_projects::samples(&app,root.path(),"dotnet"),"rust":language_projects::samples(&app,root.path(),"rust"),"java":java_ops,"sdkman":{"installManager":{"args":{"confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(42))},"catalog":{"args":{"candidate":"java"},"result":{"available":true,"entries":[{"identifier":"8.0.472-amzn","version":"8.0.472","vendor":"Corretto","installed":true,"local":true,"current":true}]}},"open":{"args":{"candidate":"maven","identifier":"3.9.11","action":"install","confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(41))}},"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"elasticsearch":elasticsearch::samples(&app, root.path()),"meilisearch":meilisearch::samples(&app, root.path()),"memcached":memcached::samples(&app, root.path()),"consul":consul::samples(&app,root.path()),"clickhouse":clickhouse_samples(&app),"temporal":temporal_samples(&app),"temporal-cli":temporal_cli_samples(&app),"neo4j":neo4j_samples(&app,root.path()),"zincsearch":zincsearch_samples(&app),"qdrant":qdrant::samples(&app,root.path()),"rnacos":rnacos::samples(&app,root.path()),"minio":minio::samples(&app,root.path()),"tomcat":tomcat::samples(&app),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}});
+        let mut samples = json!({"common":common,"modules":{"nginx":operations,"redis":redis_ops,"node":node_ops,"python":python_ops,"golang":go_ops,"java":java_ops,"sdkman":{"installManager":{"args":{"confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(42))},"catalog":{"args":{"candidate":"java"},"result":{"available":true,"entries":[{"identifier":"8.0.472-amzn","version":"8.0.472","vendor":"Corretto","installed":true,"local":true,"current":true}]}},"open":{"args":{"candidate":"maven","identifier":"3.9.11","action":"install","confirmed":true,"resumeOnly":false,"rows":24,"cols":80},"result":opened(Some(41))}},"php":php_ops,"hosts":site_ops,"mongodb":mongo_ops,"postgresql":postgres_ops,"rabbitmq":rabbitmq::samples(&app,root.path()),"memcached":memcached::samples(&app, root.path()),"minio":minio::samples(&app,root.path()),"tomcat":tomcat::samples(&app),"mailpit":{"webUrl":{"args":{},"result":serde_json::from_str::<Option<String>>(&app.request("mailpit.ext.webUrl","{}").unwrap()).unwrap()}},"mysql":mysql_ops,"mariadb":mariadb_ops,"startup-group":groups::samples(&app),"cron":cron::samples(&app, root.path()),"tools":tools::samples(&app)}});
         assert!(
             app.request("caddy.ext.reloadChanged", r#"{"bin":"/tmp/other"}"#)
                 .is_err()
@@ -767,44 +778,32 @@ fn serialize_bridge_contracts() {
         samples["modules"]["caddy"] = json!({"reloadChanged":{"args":{},"result":changed},
             "firstSiteReady":{"args":site,"result":ready}});
 
-        #[cfg(unix)]
-        {
-            let query = json!({"attempted":false});
-            let initiated = |args: &Value| -> bool {
-                serde_json::from_str(
-                    &app.request("typesense.ext.brewInitiated", &args.to_string())
-                        .unwrap(),
-                )
-                .unwrap()
-            };
-            assert!(!initiated(&query));
-            assert!(initiated(&json!({"attempted":true})));
-            let saved = initiated(&query);
-            assert!(saved);
-            assert!(
-                app.request(
-                    "typesense.ext.brewInitiated",
-                    r#"{"attempted":false,"tap":"other/tap"}"#
-                )
-                .is_err()
-            );
-            samples["modules"]["typesense"] =
-                json!({"brewInitiated":{"args":query,"result":saved}});
-        }
-        #[cfg(not(unix))]
-        {
-            samples["modules"]["typesense"] =
-                json!({"brewInitiated":{"args":{"attempted":false},"result":false}});
-        }
-        samples["modules"]["flutter"] = language_projects::samples(&app, root.path(), "flutter");
-        samples["modules"]["roadrunner"] =
-            language_projects::samples(&app, root.path(), "roadrunner");
-        samples["modules"]["swoole-cli"] =
-            language_projects::samples(&app, root.path(), "swoole-cli");
-        samples["modules"]["rustfs"] = rustfs::samples(&app, root.path());
-        samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
         #[cfg(target_os = "macos")]
         {
+            for module in [
+                "bun",
+                "deno",
+                "ruby",
+                "perl",
+                "erlang",
+                "zig",
+                "dotnet",
+                "rust",
+                "flutter",
+                "roadrunner",
+                "swoole-cli",
+            ] {
+                samples["modules"][module] = language_projects::samples(&app, root.path(), module);
+            }
+            samples["modules"]["consul"] = consul::samples(&app, root.path());
+            samples["modules"]["clickhouse"] = clickhouse_samples(&app);
+            samples["modules"]["temporal"] = temporal_samples(&app);
+            samples["modules"]["temporal-cli"] = temporal_cli_samples(&app);
+            samples["modules"]["neo4j"] = neo4j_samples(&app, root.path());
+            samples["modules"]["qdrant"] = qdrant::samples(&app, root.path());
+            samples["modules"]["rnacos"] = rnacos::samples(&app, root.path());
+            samples["modules"]["rustfs"] = rustfs::samples(&app, root.path());
+            samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
             assert!(
                 app.request("cliproxyapi.ext.webUrl", r#"{"port":5380}"#)
                     .is_err()
@@ -975,35 +974,8 @@ fn serialize_bridge_contracts() {
                 "confirm":{"args":{"id":44},"result":[]}
             });
         }
-        let stopped = flyenv_module_api::download::Progress {
-            state: flyenv_module_api::download::TransferState::Cancelled,
-            version: "0.0.3".into(),
-            ..Default::default()
-        };
-        for flag in ["elasticsearch", "meilisearch", "typesense", "zincsearch"] {
-            let local = format!("{flag}.ext.localReleases");
-            assert_eq!(app.request(&local, "{}").unwrap(), "[]");
-            assert!(
-                app.request(&local, r#"{"url":"file:///unlisted"}"#)
-                    .is_err()
-            );
-            samples["modules"][flag]["localReleases"] = json!({"args":{},"result":[
-                {"version":"1.24.0","url":"https://example.com/asset","installed":false,"managed":false},
-                {"version":"1.24.1","url":"https://example.com/other","installed":true,"managed":true,"removalIdentity":"snapshot"}
-            ]});
-            let route = format!("{flag}.ext.transfers");
-            let cancel = format!("{flag}.ext.cancelTransfer");
-            assert_eq!(app.request(&route, "{}").unwrap(), "[]");
-            assert!(app.request(&route, r#"{"unknown":true}"#).is_err());
-            assert!(
-                app.request(&cancel, r#"{"version":"1.0","unknown":true}"#)
-                    .is_err()
-            );
-            assert!(app.request(&cancel, r#"{"version":"1.0"}"#).is_err());
-            samples["modules"][flag]["transfers"] = json!({"args":{},"result":[stopped]});
-            samples["modules"][flag]["cancelTransfer"] =
-                json!({"args":{"version":"0.0.3"},"result":stopped});
-        }
+        search::add_samples(&app, root.path(), &mut samples["modules"]);
+        let stopped = cancelled_transfer();
         let task = json!({
             "transfers":{"args":{},"result":[stopped]},
             "cancelTransfer":{"args":{"version":"0.0.3"},"result":stopped},
@@ -1222,30 +1194,4 @@ fn neo4j_samples(app: &AppContext, root: &std::path::Path) -> Value {
         "setJavaBinding":{"args":choice,"result":binding},
         "webUrl":{"args":{},"result":call("neo4j.ext.webUrl", json!({}))}
     })
-}
-
-fn zincsearch_samples(app: &AppContext) -> Value {
-    let config: Value = serde_json::from_str(
-        &app.request("zincsearch.configRead", r#"{"target":"config"}"#)
-            .unwrap(),
-    )
-    .unwrap();
-    assert!(
-        config["path"]
-            .as_str()
-            .unwrap()
-            .ends_with("/zincsearch/zincsearch.env")
-    );
-    assert!(
-        app.request("zincsearch.configRead", r#"{"target":"../../outside.env"}"#)
-            .is_err()
-    );
-    assert!(
-        app.request("zincsearch.ext.webUrl", r#"{"port":4080}"#)
-            .is_err()
-    );
-    let url: Option<String> =
-        serde_json::from_str(&app.request("zincsearch.ext.webUrl", "{}").unwrap()).unwrap();
-    assert!(url.is_none());
-    json!({"webUrl":{"args":{},"result":url}})
 }

@@ -120,7 +120,7 @@ PARITY module.node NPD6 node_review APPROVED 895014e9c18a7ed6c52ad5d61372547d7ef
 
 前审处置核可。核用户根内的 .npmrc 原文与常用设置往返。空与不存在各有入口，未改的保存保持 inode 与修改时间。保留账户目录、符号链接和文件身份约束，不添加还原模板。
 
-PARITY module.node NCM1 node_review APPROVED da8e1e1a1e4b13d3021b489f8b8358e3d58ee7f99aee17eeeb7608e62bd71b33
+PARITY module.node NCM1 node_review APPROVED d989f41c4447c6173021310d1709f44e9066abf1138113b971e1e94d52c621b3
 
 ## NCM2
 
@@ -270,3 +270,9 @@ NCM1–4 使用既有 .npmrc 文档，未传 flushCommon。复核本轮英文私
 `node.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 Linux 编译补丁对 NCM1 的影响
+
+本轮由 `shared_post` 独立复核通过，保留历史登记键 `node_review`。对照原版 `c39c72df` 的 Nodejs/Config.vue 和 Rust 起点 `f5d163d0`，NCM1 唯一变化的引用是 application/src/lib.rs。仅将 command_env 模块纳入单元测试构建，macOS 和 Windows 正式条件不变。Linux 正式入口未注册命令环境操作。
+
+已核 [Node 用户配置](../../../../crates/modules/node/src/npmrc.rs) 仍从校验后的用户家目录取得 .npmrc，私有文件与保存修订检查未动。macOS 应用单元测试 204 例通过、16 例忽略，桥接检查匹配 104 个 DTO 或枚举和 666 个模块方法。沿用[原双向实测](../../evidence/macos/language-runtime/node/releases.md#ncm1)中原样保存、缺失与空文件、跨账户隔离和旧修订拒绝的结论。未重跑 .npmrc 窗口，未扩大平台验收。

@@ -30,7 +30,7 @@ PARITY module.node language.runtime-menu review_shared APPROVED 29df7bc7e9502353
 
 重读 17 份逐模块成功日志及命令断言。普通槽位核解析后的安装根，Python 初轮错误要求根链接，不计通过。依据 slots.rs 的 Shims 分支，复测核 python 和 python3 均指向同一受控解释器。重开后在隔离 Bash、Zsh 中分别加载对应配置，先核 command -v 命中该槽位再执行 --version。移除后槽位不存在且无悬空链接，两份配置均无该路径。
 
-PARITY module.node language.runtime-path review_shared APPROVED 23231bf0deb9aeeb999d8a285c8b22adb9ef505914ecf09901d5551a0fee4a41
+PARITY module.node language.runtime-path review_shared APPROVED d1f36cf3693875d975b5cc1947cf4d29c8107ba798e7d447ce02d62f96808c8c
 
 ### language.runtime-alias
 
@@ -122,3 +122,9 @@ PARITY module.node language.runtime-note-compatibility review_shared APPROVED 5f
 `java.maven-note-identity`、`language.runtime-alias`、`language.runtime-directories`、`language.runtime-issue-rows`、`language.runtime-menu`、`language.runtime-note-compatibility`、`language.runtime-note-refresh`、`language.runtime-note-removal`、`language.runtime-notes`、`language.runtime-path` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 3 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 命令环境测试构建补审
+
+本轮由 `shared_post` 独立复核 `language.runtime-path` 通过，保留历史登记键 `review_shared`。对照原版 `c39c72df` 的 ServiceManager/EXT/store.ts 和 Rust 起点 `f5d163d0`，Windows 上次选择的离线目录仍只用于显示。原 Linux 单元测试调用 desktop_directory 时找不到模块。补丁允许测试编译同一校验器，Empty、checked_command 及专用导入仍限 macOS 或 Windows。Linux 正式构建不增加 PATH、别名或配置写入路由。
+
+Linux arm64 全工作区所有目标编译通过。来宾补齐动态库后，命令环境和离线路径的 8 项定向测试通过。同轮桥接样本在 Hosts 的 ext.siteQr 请求处失败，未计入本项通过范围。macOS 应用测试覆盖 Windows 离线路径、UNC、相对路径拒绝、已有记录不覆盖、别名替换和顺序保护。原命令路径、归属、确认与修订逻辑未变。沿用 Ruby 菜单、Java 和 Gradle 环境及 Python 启动器的原正反向观察，保留同目录不同工具不得互相撤销的限制。未将跨平台单元测试计作 Windows 或 Linux 桌面实测。

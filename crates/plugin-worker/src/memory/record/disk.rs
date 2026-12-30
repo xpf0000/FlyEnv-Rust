@@ -25,7 +25,8 @@ pub(super) struct Version {
     device: u64,
     inode: u64,
     bytes: i64,
-    changed: (i64, i64),
+    // rustix uses signed nanoseconds on macOS and unsigned on Linux arm64.
+    changed: (i64, i128),
 }
 
 fn version(stat: Stat) -> Result<Version> {
@@ -36,7 +37,7 @@ fn version(stat: Stat) -> Result<Version> {
         device: stat.st_dev as u64,
         inode: stat.st_ino,
         bytes: stat.st_size,
-        changed: (stat.st_ctime, stat.st_ctime_nsec),
+        changed: (stat.st_ctime, i128::from(stat.st_ctime_nsec)),
     })
 }
 

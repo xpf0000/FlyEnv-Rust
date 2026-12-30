@@ -82,7 +82,7 @@ static.partial java.mac.static.partial 25% 读数对应 44.5/179pt，完成后�
 
 static.cancel java.mac.static.cancel 公共归档控制器核取消、失败重试与跨页恢复。Zig 真实解包中止后缓存保留，坏缓存仅重取一次。此项只外推共用阶段，模块本体另验。
 
-PARITY module.java java.vendor-static-archives runtime_scan_review APPROVED da44cc1e98b5bc6c11293f8e02fd072ec967bfdafa9070e132f077da38639d2d
+PARITY module.java java.vendor-static-archives runtime_scan_review APPROVED 04f419552a460eb83f5c3b12bf5c7e471203da471fe8821f35de810f50e8efc4
 
 ## java.jdk-package-sources
 
@@ -108,7 +108,7 @@ PARITY module.java java.maven-installed-and-catalogs runtime_scan_review APPROVE
 
 前审处置核可。核 one-env 中的 Maven 源、版本与平台无关的 bin/mvn 层级。真实 3.9.16 解包、重开、探测与删除通过，另核 rc 标识。旧版重复目录仅就包内 jansi-native 处理。保留私有发布与删除凭据，缓存离线时替换目标仍不能获权。
 
-PARITY module.java maven.static-release-archives runtime_scan_review APPROVED 9b6fe0fe0a561881548e8aef18e8ed5430d9500452e94b7ba6af6cc9dce2ba9e
+PARITY module.java maven.static-release-archives runtime_scan_review APPROVED 7ed954428da121c776d0f8ae625eddda76420bfeecca02aec331aa1615d6b61c
 
 ## java.maven-package-sources
 
@@ -175,3 +175,12 @@ JDK 和 Maven 各自保留版本及来源。文件工具不调用 SDKMAN、发�
 `java.maven-installed-and-catalogs`、`java.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 Java 与 Maven 共享归档补审
+
+本轮由 `shared_post` 独立复核以下两项通过，保留历史登记键 `runtime_scan_review`。对照原版 `c39c72df` 的 Java、Maven 入口和 Rust 起点 `f5d163d0`，各项唯一变化的引用均为共享 archive.rs 的两处条件编译。文件副本解包器现在可供 Unix 使用，其实现与既有发布器未改。
+
+- `java.vendor-static-archives` 的供应商分支仍限 macOS。仅 Zulu 使用已核对的包内映射，副本来源须为本次归档中已解出的普通文件，保留展开限额和取消。其他厂商不继承该规则。沿用 Microsoft、Temurin 和 Zulu 的原实测及错源、替换目录和跨厂商删除拒绝的反例。
+- `maven.static-release-archives` 仍走专用的重复目录解包器，仅放行指定版本的 lib/jansi-native 目录头，入口仍为 bin/mvn。原 3.9.16 及预发布版本识别、来源与收据检查继续适用。无 JDK 布局或文件副本例外。
+
+核对 macOS 和 Linux arm64 来宾的共享测试，指定副本、无效来源、重复目录、资源限额及取消均通过。两项[既有双向实测](../../evidence/macos/language-runtime/java/parity.md)的原始文件与摘录不变。本轮未重跑厂商下载或 Java、Maven 实包安装。
