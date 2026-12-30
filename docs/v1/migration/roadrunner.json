@@ -8,29 +8,31 @@
       "src/render/components/RoadRunner/Index.vue"
     ],
     "implementation": [
-      "src/modules/RoadRunner/Module.tsx"
+      "src/modules/RoadRunner/Module.tsx",
+      "src/app/Composition.ts",
+      "src/components/LanguageProjects/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/roadrunner.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/roadrunner-pre.md",
-      "post": "docs/v1/reviews/roadrunner-post.md"
+      "pre": "docs/v1/reviews/language-runtime/roadrunner-pre.md",
+      "post": "docs/v1/reviews/language-runtime/roadrunner-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "roadrunner_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rr_ui_review",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -41,17 +43,53 @@
       {
         "stage": "post",
         "resolution": "双语 AppKit 已运行，托盘联验继续。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/roadrunner/parity.md 的 RR1。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/roadrunner/README.md",
-      "docs/v1/evidence/macos/roadrunner.md"
+      "docs/v1/evidence/macos/roadrunner.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-roadrunner.py --binary BINARY --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module roadrunner --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.roadrunner",
+    "assertions": {
+      "RR1-F": "PASSED",
+      "RR1-R": "PASSED",
+      "roadrunner.mac.core.entry": "PASSED",
+      "roadrunner.mac.core.scope": "PASSED",
+      "roadrunner.mac.ui.frame": "PASSED",
+      "roadrunner.mac.ui.extras": "PASSED",
+      "roadrunner.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "语言侧栏控制服务型项目，首屏项目，依次服务和版本管理。RoadRunner Project，服务表不提供独立 8080 服务开关。图标有效尺寸 28。",
+      "open": [],
+      "proof": {
+        "RR1-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "RoadRunner Project 首开后切到服务和版本，图标的前景在两端同为 18×12。",
+          "result": "PASSED"
+        },
+        "RR1-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "桌面没有直接启动默认 8080 实例的服务按钮。独立实例只沿专用 MCP 调用链操作。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -59,32 +97,47 @@
     "id": "RR2",
     "owner": "RoadRunner 发现与缓存",
     "source": [
-      "src/fork/module/RoadRunner/index.ts"
+      "src/fork/module/RoadRunner/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/RoadRunner/Module.tsx",
       "crates/modules/interpreters/src/roadrunner_probe.rs",
-      "crates/modules/interpreters/src/discovery.rs"
+      "crates/modules/interpreters/src/discovery.rs",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/roadrunner.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/roadrunner-pre.md",
-      "post": "docs/v1/reviews/roadrunner-post.md"
+      "pre": "docs/v1/reviews/language-runtime/roadrunner-pre.md",
+      "post": "docs/v1/reviews/language-runtime/roadrunner-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "roadrunner_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rr_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -96,17 +149,63 @@
       {
         "stage": "post",
         "resolution": "实包与后备命令、缓存失效路径有专项证据。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/roadrunner/parity.md 的 RR2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/roadrunner/README.md",
-      "docs/v1/evidence/macos/roadrunner.md"
+      "docs/v1/evidence/macos/roadrunner.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "FLYENV_ROADRUNNER_ARCHIVE=$ARCHIVE cargo test --offline --locked -p flyenv-interpreters --lib roadrunner -- --include-ignored --nocapture",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module roadrunner --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.roadrunner",
+    "assertions": {
+      "RR2-F": "PASSED",
+      "RR2-R": "PASSED",
+      "roadrunner.mac.core.failure": "PASSED",
+      "roadrunner.mac.ui.controls": "PASSED",
+      "roadrunner.mac.interaction.nested": "PASSED",
+      "roadrunner.mac.messages.error": "PASSED",
+      "roadrunner.mac.messages.lifetime": "PASSED",
+      "roadrunner.mac.installations.first": "PASSED",
+      "roadrunner.mac.installations.coexist": "PASSED",
+      "roadrunner.mac.installations.path": "PASSED",
+      "roadrunner.mac.installations.rows": "PASSED",
+      "roadrunner.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "bin 目录执行 rr --version，未命中再试 version。成功输出含 stderr，优先 rr 或 roadrunner 后版本，回退首个可识别版本。成功探测按真实路径、时间和大小复用，失败可重试。服务表保留错误行，版本仅显示。",
+      "open": [],
+      "proof": {
+        "RR2-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "fallback_uses_binary_directory_caches_success_and_retries_failure 验证工作目录、--version 回退 version、缓存命中与重试。正式运行 2025.1.15。",
+          "result": "PASSED"
+        },
+        "RR2-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "original_banners_and_bare_versions 区分版本前缀和裸版本。损坏路径不能作为新实例的启动凭据。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -118,28 +217,36 @@
       "src/render/components/RoadRunner/Index.vue"
     ],
     "implementation": [
-      "crates/modules/interpreters/src/roadrunner_release.rs"
+      "src/modules/RoadRunner/Module.tsx",
+      "crates/modules/interpreters/src/roadrunner_release.rs",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/interpreters/src/toolchain.rs"
     ],
     "acceptance": "docs/v1/modules/roadrunner.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/roadrunner-pre.md",
-      "post": "docs/v1/reviews/roadrunner-post.md"
+      "pre": "docs/v1/reviews/language-runtime/roadrunner-pre.md",
+      "post": "docs/v1/reviews/language-runtime/roadrunner-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "roadrunner_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rr_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -151,17 +258,58 @@
       {
         "stage": "post",
         "resolution": "冷网与官方缓存均通过，其他版本的上游校验值待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/roadrunner/parity.md 的 RR3。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/roadrunner/README.md",
-      "docs/v1/evidence/macos/roadrunner.md"
+      "docs/v1/evidence/macos/roadrunner.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "FLYENV_ROADRUNNER_ARCHIVE=$ARCHIVE cargo test --offline --locked -p flyenv-interpreters --lib roadrunner -- --include-ignored --nocapture",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module roadrunner --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.roadrunner",
+    "assertions": {
+      "RR3-F": "PASSED",
+      "RR3-R": "PASSED",
+      "roadrunner.mac.versions.catalog": "PASSED",
+      "roadrunner.mac.versions.change": "PASSED",
+      "roadrunner.mac.static.initial": "PASSED",
+      "roadrunner.mac.static.partial": "PASSED",
+      "roadrunner.mac.static.cancel": "PASSED",
+      "roadrunner.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "官方 2025.1.15 包经 Static 安装，实窗移除先取消再确认，原测试程序仍能响应。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "RR3-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "官方 2025.1.15 包经 Static 安装，实窗移除先取消再确认，原测试程序仍能响应。",
+          "result": "PASSED"
+        },
+        "RR3-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "one_env_must_match_the_macos_asset_and_release 拒绝错版本和错平台。取消移除时原安装仍在，确认只移除受管目录。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -173,30 +321,37 @@
       "src/render/components/RoadRunner/project.ts"
     ],
     "implementation": [
+      "src/modules/RoadRunner/Module.tsx",
       "src/modules/RoadRunner/Project.ts",
-      "src/components/LanguageProjects/ProjectEditor.tsx"
+      "src/components/LanguageProjects/ProjectEditor.tsx",
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/roadrunner.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/roadrunner-pre.md",
-      "post": "docs/v1/reviews/roadrunner-post.md"
+      "pre": "docs/v1/reviews/language-runtime/roadrunner-pre.md",
+      "post": "docs/v1/reviews/language-runtime/roadrunner-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "roadrunner_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rr_ui_review",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -207,17 +362,54 @@
       {
         "stage": "post",
         "resolution": "快编保留旧命令，手选预设和新目录的发现并存。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/roadrunner/parity.md 的 RR4。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/roadrunner/README.md",
-      "docs/v1/evidence/macos/roadrunner.md"
+      "docs/v1/evidence/macos/roadrunner.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-roadrunner.py --binary BINARY --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module roadrunner --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.roadrunner",
+    "assertions": {
+      "RR4-F": "PASSED",
+      "RR4-R": "PASSED",
+      "roadrunner.mac.service.direct": "PASSED",
+      "roadrunner.mac.service.transition": "PASSED",
+      "roadrunner.mac.service.consumers": "PASSED",
+      "roadrunner.mac.project.runtime": "PASSED",
+      "roadrunner.mac.tasks.owner": "PASSED",
+      "roadrunner.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "600px 专属项目抽屉。默认 PHP Worker，另有 Existing Config、Laravel Octane、Fileserver、Custom。只在 Worker 与 Octane 显示 PHP，仅 Worker、Existing、Fileserver 显示配置入口。选择配置不推目录。",
+      "open": [],
+      "proof": {
+        "RR4-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "专属项目从 Worker 默认进入，切 Fileserver 后登记的命令为 rr serve -c .rr.yaml -w .。正式进程回读 private-fileserver。",
+          "result": "PASSED"
+        },
+        "RR4-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "配置入口与预设联动，编辑取消不产生替代配置。服务页没有继承项目预设表单或额外 FPM 入口。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -229,30 +421,31 @@
       "src/render/components/RoadRunner/project.ts"
     ],
     "implementation": [
+      "src/modules/RoadRunner/Module.tsx",
       "crates/modules/interpreters/src/roadrunner_project.rs",
       "crates/core/src/language_projects/mod.rs"
     ],
     "acceptance": "docs/v1/modules/roadrunner.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/roadrunner-pre.md",
-      "post": "docs/v1/reviews/roadrunner-post.md"
+      "pre": "docs/v1/reviews/language-runtime/roadrunner-pre.md",
+      "post": "docs/v1/reviews/language-runtime/roadrunner-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "roadrunner_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rr_post",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -263,17 +456,48 @@
       {
         "stage": "post",
         "resolution": "修正未改注册时跳过配置写入，旧 Custom 和 Octane 只同步端口。跨文件部分失败待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/roadrunner/parity.md 的 RR5。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/roadrunner/README.md",
-      "docs/v1/evidence/macos/roadrunner.md"
+      "docs/v1/evidence/macos/roadrunner.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-roadrunner.py --binary BINARY --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/roadrunner.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module roadrunner --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.roadrunner",
+    "assertions": {
+      "RR5-F": "PASSED",
+      "RR5-R": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "加号即时处理。Worker 和 Fileserver 缺配置才建 v3，已有仅改首 address，托管 Worker 才改首 command。快编同版本也同步端口并写 .flyenv。",
+      "open": [],
+      "proof": {
+        "RR5-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缺配置时显式加号生成文件，启动后修改端口可读回 127.0.0.1 的新地址。相同版本快编会重建缺失的 .flyenv。",
+          "result": "PASSED"
+        },
+        "RR5-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "外部修改后保存冲突，两次回读保持外部内容。重载后可恢复，launchRevision 不写入项目列表。旧自定义命令和无关配置保留。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -283,28 +507,38 @@
     "source": [
       "src/fork/module/RoadRunner/index.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/RoadRunner/Module.tsx",
+      "crates/modules/interpreters/src/roadrunner.yaml",
+      "crates/core/src/files/create_private.rs",
+      "crates/module-api/src/module.rs",
+      "crates/modules/interpreters/src/roadrunner_service.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/application/src/composition/mcp/services/lifecycle.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/platform/src/process.rs"
+    ],
     "acceptance": "docs/v1/modules/roadrunner.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/roadrunner-pre.md",
-      "post": "docs/v1/reviews/roadrunner-post.md"
+      "pre": "docs/v1/reviews/language-runtime/roadrunner-pre.md",
+      "post": "docs/v1/reviews/language-runtime/roadrunner-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "roadrunner_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rr_post",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -315,12 +549,53 @@
       {
         "stage": "post",
         "resolution": "MCP 服务未实现，不能用项目启停替代。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/roadrunner/parity.md 的 RR6。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/roadrunner/README.md",
-      "docs/v1/evidence/macos/roadrunner.md"
+      "docs/v1/evidence/macos/roadrunner.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+      "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md"
     ],
-    "platformRuns": {}
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module roadrunner --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.roadrunner",
+    "assertions": {
+      "RR6-F": "PASSED",
+      "RR6-R": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "隔离 MCP 由客户端申请并获准启动、重启和停止，实际 127.0.0.1 的 8080 响应默认页。显式停止发送 INT，超时保留进程，用户重试后释放。MCP 的显式操作通过现有审批与进程归属校验。仅为默认站点发布所需文件，拒绝以站点请求读取项目登记。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "RR6-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "隔离 MCP 由客户端申请并获准启动、重启和停止，实际 127.0.0.1 的 8080 响应默认页。显式停止发送 INT，超时保留进程，用户重试后释放。",
+          "result": "PASSED"
+        },
+        "RR6-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/roadrunner/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "拒绝操作不改变现有实例。默认站点不能下载 projects.json。外部 PID 不受管，主动退出 143 与信号退出区分，stderr 在 UTF-8 边界截取。",
+          "result": "PASSED"
+        }
+      }
+    }
   }
 ]

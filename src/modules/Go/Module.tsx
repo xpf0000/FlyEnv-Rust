@@ -7,6 +7,10 @@ import { gvmTab } from "./Gvm"
 import { goStaticSource } from "./Static"
 import { registerMessages, t } from "../../lang/index"
 
+registerMessages("golang", {
+  cleanup: ["Go was removed. Some files remain.", "已移除 Go，仍有部分文件需要清理。"],
+})
+
 registerMessages("goProjects", {
   title: ["Go Projects", "Go项目"],
   bind: ["Go version", "Go 版本"],
@@ -20,6 +24,7 @@ export function createGoModule(sessions: TerminalSessions, openLicense: () => vo
     moduleType: "language",
     label: { en: "Go", zh: "Go" },
     icon: "golang",
+    asideIcon: { size: 29, contain: true },
     asideIndex: 19,
     isService: true,
     isTray: true,
@@ -30,7 +35,13 @@ export function createGoModule(sessions: TerminalSessions, openLicense: () => vo
     editor: "GoLand",
     runtimeLabel: () => t("goProjects.bind"),
     catalogSessions: sessions,
-    staticSource: goStaticSource,
-    additional: platform.os === "windows" ? undefined : refresh => gvmTab(sessions, refresh),
+    portPresenceOnly: true,
+    catalogHomepage: "https://go.dev/dl/",
+    ...(platform.os === "macos" ? {
+      archiveHomepage: "https://go.dev/dl/",
+      archivePrefix: "go",
+      archiveExecutable: "bin/go",
+    } : { staticSource: goStaticSource }),
+    additional: platform.os === "windows" ? undefined : (refresh, current) => gvmTab(current, refresh),
   })
 }

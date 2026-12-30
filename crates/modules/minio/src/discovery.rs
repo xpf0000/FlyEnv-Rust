@@ -17,6 +17,7 @@ impl InstallationProvider for MinioModule {
             .revision
             .load(std::sync::atomic::Ordering::Acquire)
     }
+    #[cfg(target_os = "macos")]
     fn check_command_target(&self, bin: &Path) -> Result<()> {
         self.verified_version(bin).map(|_| ())
     }

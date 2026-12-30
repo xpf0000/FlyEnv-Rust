@@ -4,7 +4,9 @@
   "GvmEmpty": {},
   "GvmStatus": {"root":"string?","installed":"string[]","cached":"string[]","defaultName":"string?"},
   "GvmSelection": {"name":"string"},
-  "GvmAction": ["install", "uninstall"],
+  "GvmVersion": {"name":"string","version":"string","installed":"boolean","isDefault":"boolean"},
+  "GvmCatalog": {"available":"boolean","versions":"GvmVersion[]"},
+  "GvmAction": ["install", "uninstall", "default", "bootstrap"],
   "GvmOpen": {"name":"string","action":"GvmAction","confirmed":"boolean","cols":"u32","rows":"u32","resumeOnly":"boolean"},
   "GvmOpened": {"id":"uint53","pid":"u32?","resumed":"boolean"},
   "ScaffoldRequest": {"dir":"string","framework":"string","version":"string","bin":"string","confirmed":"boolean","cols":"u32","rows":"u32","resumeOnly":"boolean"},
@@ -13,6 +15,7 @@
   "operations": {
     "createProject": {"args":"ScaffoldRequest","result":"ScaffoldOpened"},
     "openCreatedProject": {"args":"CreatedDirectory","result":"boolean"},
+    "gvmCatalog": {"args":"GvmEmpty","result":"GvmCatalog"},
     "gvmStatus": {"args":"GvmEmpty","result":"GvmStatus"},
     "gvmReleases": {"args":"GvmEmpty","result":"string[]"},
     "gvmSetDefault": {"args":"GvmSelection","result":"GvmStatus"},

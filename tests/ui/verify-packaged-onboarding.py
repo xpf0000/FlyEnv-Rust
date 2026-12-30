@@ -144,24 +144,25 @@ def verify(app, root, *, check_language_write_rejection, check_appearance_load_r
             settings.mkdir()
             try:
                 drive(child, 'press-combo', 'Language')
-                drive(child, 'press-choice', '简体中文')
-                drive(child, 'wait', 'notice-close')
+                drive(child, 'end-language-menu', 'Language')
+                drive(child, 'press-choice', 'zh - 中文-简体')
+                drive(child, 'wait', 'message-text')
                 assert settings.is_dir() and list(settings.iterdir()) == []
                 assert preserved.read_bytes() == appearance
                 drive(child, 'wait-label', 'Language')
-                drive(child, 'press', 'notice-close')
             finally:
                 settings.rmdir()
                 preserved.rename(settings)
         drive(child, 'press-combo', 'Theme')
         drive(child, 'press-choice', 'Dark Theme')
         await_result(lambda: json.loads(settings.read_bytes())['theme'] == 'dark', 'Dark theme was not saved')
-        drive(child, 'press', 'accent-green')
-        await_result(lambda: json.loads(settings.read_bytes())['accent'] == '#07855c', 'Green accent was not saved')
+        drive(child, 'absent', 'accent-green')
+        assert json.loads(settings.read_bytes())['accent'] == '#409eff'
         drive(child, 'press-combo', 'Language')
-        drive(child, 'press-choice', '简体中文')
+        drive(child, 'end-language-menu', 'Language')
+        drive(child, 'press-choice', 'zh - 中文-简体')
         drive(child, 'wait-label', '语言')
-        expected = {'locale': 'zh-CN', 'theme': 'dark', 'accent': '#07855c'}
+        expected = {'locale': 'zh-CN', 'theme': 'dark', 'accent': '#409eff'}
         await_result(lambda: json.loads(settings.read_bytes()) == expected, 'Appearance preferences did not commit')
         quit_app(child, '确定')
     with launch_packaged(program, base, home) as child:
@@ -170,7 +171,7 @@ def verify(app, root, *, check_language_write_rejection, check_appearance_load_r
         drive(child, 'press', 'nav-settings')
         drive(child, 'press', 'tab-base')
         drive(child, 'wait-label', '语言')
-        drive(child, 'selected', 'accent-green')
+        drive(child, 'absent', 'accent-green')
         assert json.loads(settings.read_bytes()) == expected
         if check_about:
             drive(child, 'press', 'tab-about')
@@ -183,7 +184,7 @@ def verify(app, root, *, check_language_write_rejection, check_appearance_load_r
             print(f"About shows the running package version {info['CFBundleShortVersionString']} and three links.",
                   flush=True)
         quit_app(child, '确定')
-    print('Show All and existing settings took their normal startup paths; Chinese, dark, and green settings persisted.',
+    print('Show All and existing settings followed their normal paths. Chinese, dark theme and the saved accent persisted.',
           flush=True)
 
     if check_appearance_load_recovery:
@@ -197,15 +198,17 @@ def verify(app, root, *, check_language_write_rejection, check_appearance_load_r
             drive(child, 'press', 'notice-close')
             drive(child, 'press', 'nav-settings')
             drive(child, 'press', 'tab-base')
-            drive(child, 'press', 'accent-green')
+            drive(child, 'press-combo', 'Theme')
+            drive(child, 'press-choice', 'Light Theme')
             drive(child, 'wait', 'notice-close')
             assert settings.read_bytes() == malformed
             drive(child, 'press', 'notice-close')
             restored = {'locale': 'zh-CN', 'theme': 'dark', 'accent': '#aa6520', 'trayStyle': 'classic'}
             settings.write_text(json.dumps(restored))
-            drive(child, 'press', 'accent-green')
+            drive(child, 'press-combo', 'Theme')
+            drive(child, 'press-choice', 'Light Theme')
             drive(child, 'wait-label', '语言')
-            expected = {**restored, 'accent': '#07855c'}
+            expected = {**restored, 'theme': 'light'}
             assert json.loads(settings.read_bytes()) == expected
             quit_app(child, '确定')
         with launch_packaged(program, base, home) as child:

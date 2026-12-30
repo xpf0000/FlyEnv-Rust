@@ -1,5 +1,7 @@
 //! One directory list per application. A registration is a reference, not a
 //! grant inferred from an imported projects.json. Do not load project code here.
+#[cfg(any(windows, test))]
+pub(crate) mod bash;
 pub(crate) mod profile;
 
 use super::LanguageProjects;
@@ -59,6 +61,21 @@ pub(crate) fn write(path: &Path, text: &str, previous: Option<&ConfigFile>) -> R
     Ok(())
 }
 
+pub(super) fn windows_path(path: &Path) -> Result<String> {
+    let text = path
+        .to_str()
+        .filter(|s| !s.chars().any(char::is_control))
+        .ok_or_else(|| Error::new("path", "Invalid Windows shell path"))?;
+    Ok(flyenv_platform::discovery::windows::external_path(text))
+}
+
+#[cfg(windows)]
+fn valid(path: &str) -> bool {
+    let dir = Path::new(path);
+    dir.is_absolute() && dir.parent().is_some() && windows_path(dir).is_ok()
+}
+
+#[cfg(not(windows))]
 fn valid(path: &str) -> bool {
     path.starts_with('/') && path != "/" && !path.contains(['\0', '\n', '\r'])
 }
@@ -94,24 +111,60 @@ fn render(items: &[Grant]) -> String {
         .join("\n")
 }
 
+fn windows_lists(items: &[Grant]) -> Result<(String, String)> {
+    let paths = items
+        .iter()
+        .map(|g| windows_path(Path::new(&g.path)))
+        .collect::<Result<Vec<_>>>()?;
+    let primary = serde_json::to_string(&paths).map_err(|e| Error::new("shell", e))?;
+    Ok((primary, format!("{}\n", paths.join("\n"))))
+}
+
+enum ListLocation {
+    Local,
+    InstalledWindows,
+    #[cfg(any(windows, test))]
+    PortableWindows,
+}
+
 struct Store {
     _guard: MutexGuard<'static, ()>,
     dir: ManagedDirectory,
     ledger: PathBuf,
     list: PathBuf,
     before: Vec<Grant>,
+    windows: bool,
 }
 impl Store {
-    fn open(root: &Path) -> Result<Self> {
+    fn open(root: &Path, windows: bool) -> Result<Self> {
+        let location = if windows {
+            #[cfg(windows)]
+            if flyenv_platform::paths::portable_profile(root)? {
+                return Self::open_at(root, ListLocation::PortableWindows);
+            }
+            ListLocation::InstalledWindows
+        } else {
+            ListLocation::Local
+        };
+        Self::open_at(root, location)
+    }
+
+    fn open_at(root: &Path, location: ListLocation) -> Result<Self> {
         let guard = lock(&EDIT)?;
         if root.canonicalize()? != root {
             return Err(Error::new("ownership", "Data root changed"));
         }
         let dir = ManagedDirectory::open(root, ROOT)?;
         let ledger = dir.path.join("directories.json");
-        let list = dir
-            .create_subdirectory(Path::new("bin"))?
-            .join(".flyenv.dir");
+        // A portable installation has no Native helper. Its original
+        // bin/.flyenv.dir may already be consumed by an installed shell.
+        let windows = !matches!(location, ListLocation::Local);
+        let list = if matches!(location, ListLocation::InstalledWindows) {
+            flyenv_shared::managed::create_subdirectory_in(root, Path::new("bin"))?
+        } else {
+            dir.create_subdirectory(Path::new("bin"))?
+        }
+        .join(".flyenv.dir");
         let doc = read(&ledger)?;
         if doc.is_none() && read(&list)?.is_some_and(|file| !file.text.is_empty()) {
             return Err(Error::new(
@@ -127,18 +180,41 @@ impl Store {
             ledger,
             list,
             before,
+            windows,
         })
     }
 
-    fn replace(&self, from: &[Grant], to: &[Grant]) -> Result<()> {
+    fn sync(&self, items: &[Grant]) -> Result<Option<String>> {
+        let previous = read(&self.list)?;
+        if self.windows {
+            let (primary, bash) = windows_lists(items)?;
+            write(&self.list, &primary, previous.as_ref())?;
+            let companion = self.list.with_file_name(".flyenv-bash.dir");
+            let result = read(&companion).and_then(|doc| write(&companion, &bash, doc.as_ref()));
+            // An empty result acknowledges a successful companion sync, so
+            // a later failure with the same warning can be displayed again.
+            Ok(Some(
+                result
+                    .err()
+                    .map(|e| format!("Git Bash directory sync failed: {e}"))
+                    .unwrap_or_default(),
+            ))
+        } else {
+            write(&self.list, &render(items), previous.as_ref())?;
+            Ok(None)
+        }
+    }
+
+    fn replace(&self, from: &[Grant], to: &[Grant]) -> Result<Option<String>> {
         let doc = read(&self.ledger)?;
         if grants(doc.as_ref())? != from {
             return Err(Error::new("conflict", "Project shell grants changed"));
         }
-        let list = read(&self.list)?;
+
         let next = serde_json::to_string_pretty(to).map_err(|e| Error::new("shell", e))?;
         write(&self.ledger, &next, doc.as_ref())?;
-        if let Err(error) = write(&self.list, &render(to), list.as_ref()) {
+        let result = self.sync(to);
+        if let Err(error) = result {
             let rollback = || {
                 let current = read(&self.ledger)?;
                 if grants(current.as_ref())? != to {
@@ -152,11 +228,11 @@ impl Store {
             };
             return Err(with_rollback(error, rollback()));
         }
-        Ok(())
+        result
     }
 }
 
-fn with_rollback(error: Error, result: Result<()>) -> Error {
+pub(super) fn with_rollback(error: Error, result: Result<()>) -> Error {
     match result {
         Ok(()) => error,
         Err(rollback) => Error::new(
@@ -171,15 +247,30 @@ fn with_rollback(error: Error, result: Result<()>) -> Error {
 pub(super) struct Pending {
     store: Store,
     next: Vec<Grant>,
+    pub(super) warning: Option<String>,
 }
 impl Pending {
+    #[cfg(any(windows, test))]
+    pub(super) fn added(&self, key: &str, directory: &Path) -> bool {
+        !self
+            .store
+            .before
+            .iter()
+            .any(|g| Path::new(&g.path) == directory && g.owners.iter().any(|owner| owner == key))
+    }
+
     pub(super) fn finish<T>(self, result: Result<T>) -> Result<T> {
-        result.map_err(|e| with_rollback(e, self.store.replace(&self.next, &self.store.before)))
+        result.map_err(|e| {
+            with_rollback(
+                e,
+                self.store.replace(&self.next, &self.store.before).map(drop),
+            )
+        })
     }
 }
 
 impl LanguageProjects {
-    fn shell_root(&self) -> Result<&Path> {
+    pub(super) fn shell_root(&self) -> Result<&Path> {
         let root = self
             .root()
             .parent()
@@ -192,7 +283,7 @@ impl LanguageProjects {
         }
         Ok(root)
     }
-    fn shell_key(&self, id: &str) -> Result<String> {
+    pub(super) fn shell_key(&self, id: &str) -> Result<String> {
         let module = self
             .root()
             .file_name()
@@ -206,8 +297,16 @@ impl LanguageProjects {
             .to_str()
             .filter(|s| valid(s))
             .ok_or_else(|| Error::new("path", "Invalid project shell directory"))?;
+        #[cfg(any(windows, test))]
+        if !confirmed && self.windows.start.is_some() {
+            let store = Store::open(root, self.uses_windows_shell())?;
+            if !store.before.iter().any(|g| g.path == dir) || !root.join("bin/flyenv.ps1").is_file()
+            {
+                return Err(Error::new("shellPermission", dir));
+            }
+        }
         if !confirmed && let Some(home) = profile::home(root) {
-            let store = Store::open(root)?;
+            let store = Store::open(root, self.uses_windows_shell())?;
             if !store.before.iter().any(|g| g.path == dir)
                 || !profile::installed(&home, &store.dir.path.join("server/shell/flyenv.sh"))?
             {
@@ -216,20 +315,36 @@ impl LanguageProjects {
         }
         Ok(())
     }
-    pub(super) fn sync_shell_list(&self) -> Result<()> {
+    pub(super) fn sync_shell_list(&self) -> Result<Option<String>> {
         let root = self.shell_root()?;
         if !root.join(ROOT).try_exists()? {
-            return Ok(());
+            return Ok(None);
         }
-        let store = Store::open(root)?;
+        let store = Store::open(root, self.uses_windows_shell())?;
+        // An absent registration is different from an owned empty list.
+        // Publishing "[]" without its ledger would trip the foreign-list
+        // protection on the very next read.
         if store.ledger.try_exists()? {
-            write(
-                &store.list,
-                &render(&store.before),
-                read(&store.list)?.as_ref(),
-            )?;
+            return store.sync(&store.before);
         }
-        Ok(())
+        Ok(None)
+    }
+
+    /// Release only this project's provisional reference. Another language
+    /// may have authorized the same directory while the installer was waiting.
+    #[cfg(any(windows, test))]
+    pub(super) fn revoke_provisional(&self, key: &str, path: &Path) -> Result<Option<String>> {
+        let store = Store::open(self.shell_root()?, self.uses_windows_shell())?;
+        let mut next = store.before.clone();
+        let Some(grant) = next.iter_mut().find(|g| Path::new(&g.path) == path) else {
+            return Ok(None);
+        };
+        grant.owners.retain(|owner| owner != key);
+        next.retain(|g| g.legacy || !g.owners.is_empty());
+        if next != store.before {
+            return store.replace(&store.before, &next);
+        }
+        Ok(None)
     }
     pub(super) fn update_shell(
         &self,
@@ -241,7 +356,7 @@ impl LanguageProjects {
         if target.is_none() && !root.join(ROOT).try_exists()? {
             return Ok(None);
         }
-        let store = Store::open(root)?;
+        let store = Store::open(root, self.uses_windows_shell())?;
         let owner = self.shell_key(id)?;
         let mut next = store.before.clone();
         let home = profile::home(root);
@@ -282,9 +397,13 @@ impl LanguageProjects {
         } else if next == store.before {
             return Ok(None);
         }
-        store.replace(&store.before, &next)?;
-        let pending = Pending { store, next };
-        if target.is_some() {
+        let warning = store.replace(&store.before, &next)?;
+        let pending = Pending {
+            store,
+            next,
+            warning,
+        };
+        if target.is_some() && !self.uses_windows_shell() {
             let install = || {
                 let script = pending
                     .store
@@ -298,5 +417,52 @@ impl LanguageProjects {
             }
         }
         Ok(Some(pending))
+    }
+}
+
+#[cfg(test)]
+mod windows_tests {
+    use super::*;
+    #[test]
+    fn portable_registrations_do_not_replace_or_trust_previous_shell_lists() {
+        use std::fs;
+        for text in ["[]", r#"["D:/old"]"#, "unreadable"] {
+            let home = tempfile::tempdir().unwrap();
+            let root = home.path().canonicalize().unwrap();
+            let bin = root.join("bin");
+            fs::create_dir(&bin).unwrap();
+            fs::write(bin.join(".flyenv.dir"), text).unwrap();
+            fs::write(bin.join(".flyenv-bash.dir"), "D:/old").unwrap();
+            assert!(Store::open_at(&root, ListLocation::InstalledWindows).is_err());
+            let store = Store::open_at(&root, ListLocation::PortableWindows).unwrap();
+            assert!(store.before.is_empty());
+            let entry = Grant {
+                path: root.join("new").to_string_lossy().into_owned(),
+                legacy: false,
+                owners: vec!["bun/fixture".into()],
+            };
+            store.replace(&[], &[entry]).unwrap();
+            assert!(store.list.starts_with(root.join(ROOT)));
+            assert_eq!(fs::read_to_string(bin.join(".flyenv.dir")).unwrap(), text);
+            assert_eq!(
+                fs::read_to_string(bin.join(".flyenv-bash.dir")).unwrap(),
+                "D:/old"
+            );
+            assert!(!fs::read_to_string(&store.list).unwrap().contains("D:/old"));
+        }
+    }
+
+    #[test]
+    fn both_lists_share_native_windows_paths_in_registration_order() {
+        let entries = [r"\\?\C:\a'b", r"\\?\UNC\files\shared\中"].map(|path| Grant {
+            path: path.into(),
+            legacy: false,
+            owners: vec!["node/x".into()],
+        });
+        let (json, bash) = windows_lists(&entries).unwrap();
+        let list = serde_json::from_str::<Vec<String>>(&json).unwrap();
+        assert_eq!(list, [r"C:\a'b", r"\\files\shared\中"]);
+        assert_eq!(bash, format!("{}\n{}\n", list[0], list[1]));
+        assert_eq!(windows_lists(&[]).unwrap(), ("[]".into(), "\n".into()));
     }
 }

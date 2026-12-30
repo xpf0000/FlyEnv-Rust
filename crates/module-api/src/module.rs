@@ -24,13 +24,19 @@ pub trait InstallationProvider: Send + Sync {
     fn alias_interpreter(&self) -> Option<&'static str> {
         None
     }
+    /// A provider may initialize its own files after a confirmed binding.
+    /// The caller never retries the machine write if this best-effort step fails.
+    #[cfg(windows)]
+    fn path_committed(&self, _item: &Installation) -> Result<()> {
+        Ok(())
+    }
     fn needs_python_shims(&self) -> bool {
         false
     }
 
     /// Called again inside the command environment transaction, so that a
     /// pending removal cannot race the creation of a PATH entry or alias.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     fn check_command_target(&self, _bin: &Path) -> Result<()> {
         Ok(())
     }
@@ -70,6 +76,10 @@ pub struct LocalDatabaseEndpoint {
 }
 
 pub trait ServiceProvider: Send + Sync {
+    /// A repeated explicit start may restart the selected instance.
+    fn restart_on_repeated_start(&self) -> bool {
+        false
+    }
     /// A TCP-only database can report its live listener without inventing a user or socket.
     fn database_tcp_endpoint(
         &self,
@@ -95,6 +105,11 @@ pub trait ServiceProvider: Send + Sync {
             "Stop this service manually before upgrading",
         ))
     }
+    /// MCPTools.start_service supplies a version without renderer extension
+    /// arguments. Most providers already use exactly this invocation.
+    fn start_from_mcp(&self, executable: &Path) -> Result<ServiceStatus> {
+        self.control(ServiceAction::StartVersion, Some(executable))
+    }
     fn control(&self, action: ServiceAction, executable: Option<&Path>) -> Result<ServiceStatus>;
 }
 
@@ -109,12 +124,26 @@ pub trait ConfigProvider: Send + Sync {
     fn read_target(&self, _target: &str) -> Result<ConfigFile> {
         self.read()
     }
+    /// The module may validate a reveal target without fetching protected contents.
+    fn config_path_for_reveal(&self, target: &str) -> Result<PathBuf> {
+        Ok(self.read_target(target)?.path)
+    }
     fn default_for_target(&self, _target: &str) -> Result<Option<String>> {
         self.default_text()
     }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile>;
 }
 pub trait LogProvider: Send + Sync {
+    fn log_path_for_reveal(&self, kind: &str) -> Result<PathBuf> {
+        let chunk = self.read_log(kind, None)?;
+        if !chunk.exists {
+            return Err(flyenv_shared::Error::new(
+                "missing",
+                "Log file does not exist",
+            ));
+        }
+        Ok(chunk.path)
+    }
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk>;
     fn clear(&self, kind: &str) -> Result<LogChunk>;
     fn clear_confirmed(&self, _kind: &str, _id: &str) -> Result<LogChunk> {
@@ -126,8 +155,18 @@ pub trait LogProvider: Send + Sync {
 }
 pub trait VersionProvider: Send + Sync {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>>;
+    /// Re-read a previously admitted installation without accessing the release feed.
+    fn removal_identity(&self, _version: &str) -> Result<Option<String>> {
+        Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "Local installation receipt",
+        ))
+    }
     fn install(&self, version: &str) -> Result<Progress>;
     fn progress(&self) -> Result<Progress>;
+    fn progress_for(&self, _version: &str) -> Result<Progress> {
+        self.progress()
+    }
     fn cancel(&self) -> Result<Progress>;
     /// A managed directory removal needs the user's exact text on both sides of the bridge.
     fn requires_delete_phrase(&self) -> bool {
@@ -248,6 +287,11 @@ pub trait SoftwareModule: Send + Sync {
     }
     fn service(&self) -> Option<&dyn ServiceProvider> {
         None
+    }
+    /// Most modules use the regular service provider for approved MCP calls.
+    /// An independent MCP lifecycle does not grant desktop service routes.
+    fn mcp_service(&self) -> Option<&dyn ServiceProvider> {
+        self.service()
     }
     /// Project file names and paths without creating, importing or editing them.
     fn managed_files(

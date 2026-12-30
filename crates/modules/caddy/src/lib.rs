@@ -42,9 +42,7 @@ use flyenv_platform::{
     scan::ScanControl,
     version_cache::{Fingerprint, VersionCache},
 };
-#[cfg(target_os = "macos")]
-use flyenv_shared::Error;
-use flyenv_shared::{Result, lock, managed::ManagedDirectory};
+use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -56,6 +54,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     capabilities: &[
         "installations",
         "packageCatalog",
+        #[cfg(target_os = "macos")]
         "versions",
         "service",
         "check",

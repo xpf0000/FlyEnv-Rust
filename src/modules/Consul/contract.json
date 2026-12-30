@@ -2,5 +2,5 @@
   "module":"consul",
   "Selected":{"bin":"string"},
   "Storage":{"root":"string","path":"string"},
-  "operations":{"storage":{"args":"Selected","result":"Storage"},"consoleUrl":{"args":"Selected","result":"string"}}
+  "operations":{"pendingStorage":{"args":"Selected","result":"string?"},"storage":{"args":"Selected","result":"Storage"},"consoleUrl":{"args":"Selected","result":"string"}}
 }

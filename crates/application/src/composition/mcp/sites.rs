@@ -66,13 +66,11 @@ fn conflict() -> Error {
 // Hosts projects only editable Web sites. Read other projects from the same
 // validated document, without ever forwarding those rows as editable drafts.
 fn rows(root: &Path, revision: &str) -> Result<Vec<Value>> {
-    let dir = root.canonicalize()?.join("hosts");
-    let path = flyenv_core::files::checked_private_file(&dir.join("host.json"), &dir)?;
-    let doc = flyenv_core::files::read_config(&path, &dir)?;
-    if doc.revision != revision {
+    let (saved, rows) = flyenv_hosts::read_registry(&root.canonicalize()?)?;
+    if saved != revision {
         return Err(conflict());
     }
-    serde_json::from_str(&doc.text).map_err(|_| Error::new("host", "Invalid site document"))
+    Ok(rows)
 }
 
 fn editable<'a>(sites: &'a [Value], row: &Value) -> Option<&'a Value> {

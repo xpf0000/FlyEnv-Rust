@@ -29,6 +29,7 @@ export function createPostgresModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("postgresql")
     const { list, provider } = serviceInstallationTable("postgresql", "PostgreSQL", client, current, {
+      catalogSelection: true,
       switchVersion: client.startVersion, onError: messageError,
     })
     provider.keepColumns = true
@@ -98,6 +99,7 @@ export function createPostgresModule(sessions: TerminalSessions) {
         {extension.page()}
       </>,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => profileBusy() || list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => profileBusy() || list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

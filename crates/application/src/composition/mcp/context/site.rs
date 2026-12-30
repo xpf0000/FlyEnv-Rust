@@ -6,16 +6,12 @@ type Batch = BTreeMap<String, Versions>;
 fn raw_site(root: &Path, name: &str) -> Result<Value> {
     // Sites::list deliberately projects only editable Web rows. Context also
     // needs the stored Java and direct-runtime rows, without editing the store.
-    let dir = root.join("hosts");
     let missing = || Error::new("missing", format!("Site {name} not found"));
-    let path = dir.join("host.json");
+    let path = flyenv_hosts::registry_path(root)?;
     if !path.try_exists()? {
         return Err(missing());
     }
-    let file = flyenv_core::files::checked_private_file(&path, &dir)?;
-    let document = flyenv_core::files::read_config(&file, &dir)?;
-    let rows: Vec<Value> = serde_json::from_str(&document.text)
-        .map_err(|_| Error::new("sites", "Invalid site document"))?;
+    let (_, rows) = flyenv_hosts::read_registry(root)?;
     let site = rows
         .into_iter()
         .find(|site| site["legacyReview"] != true && site["name"] == name)

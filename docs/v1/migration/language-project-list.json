@@ -6,32 +6,34 @@
       "src/render/components/LanguageProjects/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/LanguageProjects/ProjectStore.ts",
-      "src/components/LanguageProjects/Projects.tsx"
+      "src/components/LanguageProjects/Projects.tsx",
+      "src/components/LanguageProjects/ProjectRow.tsx"
     ],
     "acceptance": "docs/v1/modules/language-project-list.md",
     "depends": [
       "language.project-rows"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-project-list-pre.md",
-      "post": "docs/v1/reviews/language-project-list-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "lang_projects_original",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lang_projects_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "review_shared",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -42,16 +44,47 @@
       {
         "stage": "post",
         "resolution": "LPL1 的通过范围与待验见 language-project-list-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 LPL1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-project-list.md"
+      "docs/v1/evidence/macos/language-project-list.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-project-list.md",
-        "command": "python3 -B tests/ui/verify-language-list.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LPL1.mac.forward": "PASSED",
+      "LPL1.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "项目卡的搜索框清除后复原，按大小写匹配路径、备注和版本。七列依次为路径、链接、端口、版本、备注、服务、操作。",
+      "open": [],
+      "proof": {
+        "LPL1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "language-list 实窗用 Node、Python、Go 的项目回放七列。输入两端带空格的 Local API 命中，改小写无结果，路径和版本也能过滤。",
+          "result": "PASSED"
+        },
+        "LPL1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "非服务行没有端口按钮或运行开关。切回各语言仍有独立搜索值，清除后看到已保存的两行逆序。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -62,33 +95,35 @@
       "src/render/components/LanguageProjects/ports.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/LanguageProjects/ProjectRow.tsx",
       "src/components/LanguageProjects/ProjectLinks.tsx",
-      "src/components/LanguageProjects/ProjectPorts.ts"
+      "src/components/LanguageProjects/ProjectPorts.ts",
+      "src/components/LanguageProjects/Projects.tsx"
     ],
     "acceptance": "docs/v1/modules/language-project-list.md",
     "depends": [
       "LPL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-project-list-pre.md",
-      "post": "docs/v1/reviews/language-project-list-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "lang_projects_original",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lang_projects_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "review_shared",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -99,16 +134,47 @@
       {
         "stage": "post",
         "resolution": "LPL2 的通过范围与待验见 language-project-list-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 LPL2。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-project-list.md"
+      "docs/v1/evidence/macos/language-project-list.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-project-list.md",
-        "command": "python3 -B tests/ui/verify-language-list.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LPL2.mac.forward": "PASSED",
+      "LPL2.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "服务行有主链接和去重的额外链接。坏数据警告，不改存储。主链接与额外链接均指向本地回环地址。",
+      "open": [],
+      "proof": {
+        "LPL2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 主链接为 3000。弹层另有 4000 与 5000 两条 320×32 的回环地址。project-ports 将数值与字符串形式的重复端口合并。",
+          "result": "PASSED"
+        },
+        "LPL2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "删除某附加端口后，旧点击不能再解析链接。主端口字符串、空值及越界值会产生无效标记，不能拼入 URL。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -119,32 +185,43 @@
       "src/render/components/LanguageProjects/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/LanguageProjects/QuickProject.tsx",
-      "src/components/LanguageProjects/Projects.tsx"
+      "src/components/LanguageProjects/Projects.tsx",
+      "crates/modules/node/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs",
+      "src/components/UI/MessageLayer.tsx",
+      "src/core/Notification.ts",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/language-project-list.md",
     "depends": [
       "LPL2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-project-list-pre.md",
-      "post": "docs/v1/reviews/language-project-list-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "lang_projects_original",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lang_projects_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "review_shared",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -155,16 +232,47 @@
       {
         "stage": "post",
         "resolution": "LPL3 的通过范围与待验见 language-project-list-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 LPL3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-project-list.md"
+      "docs/v1/evidence/macos/language-project-list.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-project-list.md",
-        "command": "python3 -B tests/ui/verify-node-projects.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LPL3.mac.forward": "PASSED",
+      "LPL3.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "快编仅在端口或版本变化且原本运行时重启。仅备注不重启。版本变化与 RoadRunner、Swoole CLI 的快编重新同步环境。",
+      "open": [],
+      "proof": {
+        "LPL3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "quick_note_preserves_process_and_full_edit_restarts_with_checked_pid 对照快编前后 PID。预设快编测试确认 RoadRunner 与 Swoole CLI 同步环境而不重写全部配置。",
+          "result": "PASSED"
+        },
+        "LPL3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "node-project-runs 的终端重启需要新修订的显式回执。无运行服务、等价输入、后台动作均不能借此申请终端。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -175,6 +283,7 @@
       "src/render/components/LanguageProjects/sort.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/LanguageProjects/ProjectMenu.tsx",
       "src/components/LanguageProjects/Projects.tsx",
       "src/components/LanguageProjects/ProjectRow.tsx"
@@ -184,24 +293,24 @@
       "LPL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-project-list-pre.md",
-      "post": "docs/v1/reviews/language-project-list-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "lang_projects_original",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lang_projects_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "review_shared",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -212,16 +321,47 @@
       {
         "stage": "post",
         "resolution": "LPL4 的通过范围与待验见 language-project-list-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 LPL4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-project-list.md"
+      "docs/v1/evidence/macos/language-project-list.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-project-list.md",
-        "command": "python3 -B tests/ui/verify-language-list.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LPL4.mac.forward": "PASSED",
+      "LPL4.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "悬停三点显示按项目类型有序的完整菜单。排序滑杆依全表逆序实时预览，外点关闭有变才保存。",
+      "open": [],
+      "proof": {
+        "LPL4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "三种语言各核对 14 个按纵坐标排列的菜单项。拖动位置后，worker 已排在 API 前，关闭时才在磁盘看到这个顺序。",
+          "result": "PASSED"
+        },
+        "LPL4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未配置文件时没有配置项，非 Node 不出现 package 项。预览期间读取的磁盘顺序没变，关闭后逐字段比较仅顺序变化。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -232,34 +372,36 @@
       "src/render/components/LanguageProjects/ASide.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/LanguageProjects/ProjectRuns.ts",
       "src/components/LanguageProjects/ProjectRow.tsx",
       "src/components/LanguageProjects/Module.tsx",
-      "src/app/layout/Notifications.tsx"
+      "src/app/layout/Notifications.tsx",
+      "src/components/LanguageProjects/Projects.tsx"
     ],
     "acceptance": "docs/v1/modules/language-project-list.md",
     "depends": [
       "LPL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-project-list-pre.md",
-      "post": "docs/v1/reviews/language-project-list-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "lang_projects_original",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lang_projects_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "review_shared",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -270,16 +412,47 @@
       {
         "stage": "post",
         "resolution": "LPL5 的通过范围与待验见 language-project-list-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 LPL5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-project-list.md"
+      "docs/v1/evidence/macos/language-project-list.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-project-list.md",
-        "command": "python3 -B tests/ui/verify-node-running.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LPL5.mac.forward": "PASSED",
+      "LPL5.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "行启停与侧栏共享状态。忙时禁止重复动作，重启以停止成功为前提。侧栏按主端口首项启动、停止全部运行服务，单条汇总。",
+      "open": [],
+      "proof": {
+        "LPL5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 两个真实 HTTP 项目经行操作和侧栏整组重启，过滤隐藏的另一行也产生新 PID。退出后两个端口都关闭。",
+          "result": "PASSED"
+        },
+        "LPL5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "node-project-runs 的重复请求、停失败及部分失败分别断言。仅已派发的有效主端口参与去重，两条坏记录的占位 0 不互相遮蔽。",
+          "result": "PASSED"
+        }
       }
     }
   }

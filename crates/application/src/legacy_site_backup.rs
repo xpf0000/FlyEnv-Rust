@@ -1,16 +1,24 @@
 //! Decode the fixed original Site registry without loading the old Electron owner.
-use base64::{Engine, engine::general_purpose::STANDARD};
 use flyenv_hosts::{LegacySiteBackup, MAX_SITE_BACKUP as MAX_JSON};
 use flyenv_shared::{Error, Result};
-use rsa::{RsaPublicKey, pkcs8::DecodePublicKey, traits::PublicKeyParts};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::{path::Path, sync::OnceLock};
+use std::path::Path;
 
-const PUBLIC_KEY: &str = include_str!("legacy-site-public.pub");
-// Original NodeRSA splits private-encryption input at 86 bytes for this 1024-bit key.
-const MAX_ENCODED: usize = (MAX_JSON.div_ceil(86) * 128).div_ceil(3) * 4;
-static KEY: OnceLock<Option<RsaPublicKey>> = OnceLock::new();
+#[cfg(target_os = "macos")]
+use {
+    crate::settings::legacy::{read_copy, read_copy as read_companion},
+    base64::{Engine, engine::general_purpose::STANDARD},
+    rsa::{RsaPublicKey, pkcs8::DecodePublicKey, traits::PublicKeyParts},
+    std::sync::OnceLock,
+};
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use {
+    toolbar_rows as rows,
+    windows::{read_companion, read_copy},
+};
 
 fn invalid() -> Error {
     Error::new(
@@ -26,7 +34,29 @@ fn over_limit() -> Error {
     )
 }
 
-fn rows(source: &str) -> Result<Vec<Value>> {
+// Host/Index.vue validates the complete array before looking up any companions.
+// The Windows toolbar accepts a JSON export, never an internal registry copy.
+#[cfg(any(windows, test))]
+fn toolbar_rows(source: &str) -> Result<Vec<Value>> {
+    let rows: Vec<Value> = serde_json::from_str(source).map_err(|_| invalid())?;
+    let keys = [
+        "id", "name", "alias", "useSSL", "ssl", "port", "nginx", "root",
+    ];
+    if !rows
+        .iter()
+        .all(|row| keys.iter().all(|key| row.get(key).is_some()))
+    {
+        return Err(invalid());
+    }
+    Ok(rows)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn rows(source: &str) -> Result<Vec<Value>> {
+    const PUBLIC_KEY: &str = include_str!("legacy-site-public.pub");
+    // Original NodeRSA splits private-encryption input at 86 bytes for this 1024-bit key.
+    const MAX_ENCODED: usize = (MAX_JSON.div_ceil(86) * 128).div_ceil(3) * 4;
+    static KEY: OnceLock<Option<RsaPublicKey>> = OnceLock::new();
     let text = source.trim();
     if text.is_empty() || matches!(text.as_bytes()[0], b'[' | b'{') {
         if source.len() > MAX_JSON {
@@ -61,18 +91,20 @@ fn rows(source: &str) -> Result<Vec<Value>> {
 }
 
 pub(crate) fn read(root: &Path, path: &Path) -> Result<LegacySiteBackup> {
-    let source = crate::settings::legacy::read_copy(root, path)?;
+    let source = read_copy(root, path)?;
     let mut backup = LegacySiteBackup {
         digest: format!("{:x}", Sha256::digest(source.as_bytes())),
         rows: rows(&source)?,
     };
-    backup.read_companions(path, |p| crate::settings::legacy::read_copy(root, p))?;
+    backup.read_companions(path, |p| read_companion(root, p))?;
     Ok(backup)
 }
 
 impl crate::AppContext {
     /// Called only with a path returned by the app's native Save dialog.
     pub fn export_site_backup(&self, path: &Path) -> Result<usize> {
+        #[cfg(windows)]
+        windows::check_destination(&self.root, path)?;
         let response = self.request("hosts.ext.exportSites", "{}")?;
         let source: String = serde_json::from_str(&response).map_err(|_| invalid())?;
         self.admission.request(false, || {
@@ -81,7 +113,7 @@ impl crate::AppContext {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use std::path::PathBuf;
@@ -91,6 +123,32 @@ mod tests {
             "id":id, "type":"php", "name":name, "alias":"", "root":root, "useSSL":false,
             "port":{"nginx":port, "nginx_ssl":0}, "nginx":{"rewrite":""}, "ssl":{}
         })
+    }
+
+    #[test]
+    fn toolbar_validates_all_eight_fields_before_opening_companion_files() {
+        let row = registration(11, "same.test", 18081, Path::new("/tmp"));
+        assert_eq!(
+            toolbar_rows(&serde_json::json!([row]).to_string()).unwrap(),
+            std::slice::from_ref(&row)
+        );
+        assert!(toolbar_rows("[]").unwrap().is_empty());
+        // cloneTomcatSiteHost and our Tomcat provider both omit the two
+        // Web-only fields. The original Windows toolbar rejects such a mix.
+        let mut tomcat = serde_json::to_value(flyenv_tomcat::site::Site::default()).unwrap();
+        tomcat["type"] = Value::from("tomcat");
+        assert!(tomcat.get("alias").is_none() && tomcat.get("nginx").is_none());
+        assert!(toolbar_rows(&serde_json::json!([row, tomcat]).to_string()).is_err());
+        for text in ["", "  ", "null", "{}", "not a backup", "[null]"] {
+            assert!(toolbar_rows(text).is_err());
+        }
+        for key in [
+            "id", "name", "alias", "useSSL", "ssl", "port", "nginx", "root",
+        ] {
+            let mut bad = row.clone();
+            bad.as_object_mut().unwrap().remove(key);
+            assert!(toolbar_rows(&serde_json::json!([row, bad]).to_string()).is_err());
+        }
     }
 
     #[test]

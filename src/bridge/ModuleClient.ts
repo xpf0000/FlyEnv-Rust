@@ -1,3 +1,4 @@
+import { importSelected } from "./SelectedFiles"
 import { FlyEnv } from "flyenv-native"
 import {
   request,
@@ -10,6 +11,8 @@ import {
   type BrewUpgradeCatalog,
   type BrewUpdatesRequest,
   type PackageCatalog,
+  type CatalogPart,
+  type CatalogQuery,
   type PackageManagers,
   type LogChunk,
   type LogCursor,
@@ -25,8 +28,8 @@ export class ModuleClient<
 > {
   constructor(private readonly moduleId: string) {}
 
-  private call<T>(name: string, args: object | boolean = {}) {
-    return request<T>(this.moduleId + "." + name, args)
+  private call<T>(name: string, args: object | boolean = {}, interactive = true) {
+    return request<T>(this.moduleId + "." + name, args, interactive)
   }
 
   specific<K extends keyof Operations & string>(name: K, args: Operations[K]["args"]) {
@@ -43,25 +46,27 @@ export class ModuleClient<
     }
   }
   openInstallation = (bin: string) => FlyEnv.openInstallation(this.moduleId, bin)
-  chooseScanDirectory = () => FlyEnv.chooseScanDirectory(this.moduleId)
+  chooseScanDirectory = (showHidden?: boolean) => FlyEnv.chooseScanDirectory(this.moduleId, showHidden)
   scan = async (dirs: string[], force = true): Promise<Item[]> => {
     const result = await this.scanReport(dirs, force)
     if (result.error) throw result.error
     return result.items
   }
   status = () => this.call<Service>("status")
-  control = (action: "start" | "stop" | "restart", bin: string) =>
-    this.call<Service>(action, { bin })
-  startVersion = (bin: string) => this.call<Service>("startVersion", { bin })
-  stopVersion = (bin: string) => this.call<Service>("stopVersion", { bin })
+  control = (action: "start" | "stop" | "restart", bin: string, interactive = true) =>
+    this.call<Service>(action, { bin }, interactive)
+  startVersion = (bin: string, interactive = true) => this.call<Service>("startVersion", { bin }, interactive)
+  stopVersion = (bin: string, interactive = true) => this.call<Service>("stopVersion", { bin }, interactive)
   restartSaved = (bin: string, generation: number) =>
     this.call<Service>("restartSaved", { bin, generation })
   check = (bin: string) => this.call<{ output: string }>("check", { bin })
   packageManagers = () => this.call<PackageManagers>("packageManagers")
-  packageCatalog = (source: "brew" | "port") => this.call<PackageCatalog>("packageCatalog", { source })
+  packageCatalog = (source: "brew" | "port", part?: CatalogPart) =>
+    this.call<PackageCatalog>("packageCatalog", { source, part } satisfies CatalogQuery)
   brewUpdates = (managerPath: string, names: string[], relatedBin?: string) =>
     this.call<BrewUpgradeCatalog>("brewUpdates", { managerPath, names, relatedBin } satisfies BrewUpdatesRequest)
   catalog = () => this.call<Version[]>("catalog")
+  removalIdentity = (version: string) => this.call<string | null>("removalIdentity", { version })
   download = (args: Readonly<{ version: string }>) => this.call<Download>("download", args)
   cancel = () => this.call<Download>("cancel")
   uninstall = (args: Readonly<VersionRemoval & { confirmed: true }>) =>
@@ -69,8 +74,8 @@ export class ModuleClient<
   private modeWrite = Promise.resolve()
   configTools = {
     reveal: () => FlyEnv.revealConfig(this.moduleId),
-    importFile: () => FlyEnv.importConfig(),
-    exportFile: (name: string, text: string) => FlyEnv.exportConfig(name, text),
+    importFile: () => importSelected(() => FlyEnv.importConfig()),
+    exportFile: (name: string, text: string, filter?: string) => FlyEnv.exportConfig(name, text, filter),
     defaults: () => this.call<string | null>("configDefault"),
     readMode: () => this.modeWrite.then(() => this.call<boolean>("configMode")),
     setMode: (common: boolean) => {
@@ -79,9 +84,13 @@ export class ModuleClient<
       return saved
     },
   }
-  configToolsFor(target: string) {
+  configToolsFor(target: string, showHidden?: boolean) {
     return {
       ...this.configTools,
+      ...(showHidden ? {
+        importFile: () => importSelected(() => FlyEnv.importConfig(true)),
+        exportFile: (name: string, text: string, filter?: string) => FlyEnv.exportConfig(name, text, filter, true),
+      } : {}),
       reveal: () => FlyEnv.revealConfig(this.moduleId, target),
       defaults: () => this.call<string | null>("configDefault", { target }),
     }

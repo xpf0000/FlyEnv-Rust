@@ -15,7 +15,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 #[derive(Default)]
 pub struct SiteApply {
     registration: bool,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     trust_certificate: bool,
     running: Vec<SiteOwner>,
     retained: Vec<SiteOwner>,
@@ -99,7 +99,11 @@ pub struct HostModule {
     apply: Apply,
     mutation: Mutex<Option<FailedEdit>>,
     writer: crate::writer::Writer,
-    #[cfg(target_os = "macos")]
+    #[cfg(windows)]
+    trust: Arc<crate::WindowsSiteTrust>,
+    #[cfg(windows)]
+    backup_selection: Arc<crate::SiteBackupSelection>,
+    #[cfg(any(target_os = "macos", windows))]
     legacy: Option<crate::store::legacy::Import>,
     #[cfg(target_os = "macos")]
     site_services: Arc<dyn Fn(bool) -> Result<SiteServices> + Send + Sync>,
@@ -110,6 +114,12 @@ pub struct HostModule {
 struct Empty {}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct HostsView {
+    #[serde(default)]
+    manual: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Save {
     revision: String,
     id: Option<String>,
@@ -118,7 +128,7 @@ struct Save {
     park: bool,
     #[serde(rename = "rewriteStamp")]
     rewrite_stamp: Option<String>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     #[serde(default, rename = "trustCertificate")]
     trust_certificate: bool,
 }
@@ -137,8 +147,41 @@ struct SiteRevision {
 }
 
 impl HostModule {
+    #[cfg(windows)]
+    pub fn with_windows_authorization(
+        mut self,
+        authorize: crate::WindowsHostsAuthorization,
+    ) -> Self {
+        self.writer.authorize(authorize);
+        self
+    }
+
+    #[cfg(windows)]
+    pub fn with_windows_site_authorization(mut self, trust: Arc<crate::WindowsSiteTrust>) -> Self {
+        self.trust = trust;
+        self
+    }
+
     pub fn new(sites: Arc<Sites>, apply: Apply) -> Self {
         Self::with_writer(sites, apply, crate::writer::Writer::new())
+    }
+
+    // Only cold startup reconciles the pre-existing macOS resolver state.
+    // A lazily created module must never publish before its first request.
+    #[cfg(target_os = "macos")]
+    pub fn synchronize_at_startup(&self) {
+        let _ = self.sites.dns.startup(&self.sites);
+    }
+
+    // macOS has already attempted publication on cold open. An empty profile
+    // has no receipt and must not acquire a site directory lease to ask for it.
+    #[cfg(target_os = "macos")]
+    pub fn startup_receipt(owner: Option<&Self>) -> ModuleOperation<'_> {
+        ModuleOperation::new("syncSiteHosts", move |_: Empty| {
+            let Some(owner) = owner else { return Ok(true) };
+            let _edit = lock(&owner.mutation)?;
+            owner.sites.dns.take_startup_result()
+        })
     }
 
     pub(super) fn with_writer(
@@ -146,7 +189,6 @@ impl HostModule {
         apply: Apply,
         writer: crate::writer::Writer,
     ) -> Self {
-        let _ = sites.dns.refresh(&sites);
         Self {
             php_versions: Arc::new(|| None),
             entitled: Arc::new(|| Ok(false)),
@@ -155,7 +197,11 @@ impl HostModule {
             apply,
             mutation: Mutex::default(),
             writer,
-            #[cfg(target_os = "macos")]
+            #[cfg(windows)]
+            trust: Default::default(),
+            #[cfg(windows)]
+            backup_selection: Arc::default(),
+            #[cfg(any(target_os = "macos", windows))]
             legacy: None,
             #[cfg(target_os = "macos")]
             site_services: Arc::new(|_| Ok(SiteServices::default())),
@@ -195,8 +241,16 @@ impl HostModule {
         self
     }
 
-    #[cfg(target_os = "macos")]
-    pub fn with_legacy_backup(mut self, read: crate::ReadLegacySiteBackup) -> Self {
+    #[cfg(any(target_os = "macos", windows))]
+    pub fn with_legacy_backup(
+        mut self,
+        read: crate::ReadLegacySiteBackup,
+        #[cfg(windows)] selection: Arc<crate::SiteBackupSelection>,
+    ) -> Self {
+        #[cfg(windows)]
+        {
+            self.backup_selection = selection;
+        }
         self.legacy = Some(crate::store::legacy::Import::new(read));
         self
     }
@@ -266,15 +320,34 @@ impl HostModule {
         // This is an independent result of the UI save, not a Web apply error.
         // If an older Helper was replaced, the existing refresh below reconciles
         // its new PID and restores DNS using the same user settings.
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         let saved = {
             let mut saved = saved;
             if action.trust_certificate
                 && let Some(id) = saved.automatic_leaf.as_deref()
-                && let Err(err) =
-                    crate::certificates::trust::ensure(&self.sites, &saved.revision, id)
+                && let Err(err) = crate::certificates::trust::ensure(
+                    &self.sites,
+                    &saved.revision,
+                    id,
+                    crate::certificates::LeafProfile::Web,
+                )
             {
+                #[cfg(target_os = "linux")]
+                if err.code == "helperUnavailable" {
+                    saved.certificate_needs_helper = Some(true);
+                }
                 saved.certificate_error = Some(err.message);
+            }
+            saved
+        };
+        #[cfg(windows)]
+        let saved = {
+            let mut saved = saved;
+            if let Err(error) =
+                self.trust
+                    .prepare(&self.sites, &mut saved, action.trust_certificate)
+            {
+                saved.certificate_error = Some(error.message);
             }
             saved
         };
@@ -310,6 +383,7 @@ impl HostModule {
         };
         // The UI reads the network outcome separately via siteDnsStatus.
         // A failed resolver must not prompt the user to restart web servers.
+        #[cfg(not(any(target_os = "linux", windows)))]
         let _ = self.sites.dns.refresh(&self.sites);
         if !feedback.is_empty() {
             result.apply_error = Some(match result.apply_error {
@@ -317,6 +391,8 @@ impl HostModule {
                 None => feedback,
             });
         }
+        #[cfg(any(unix, windows))]
+        self.sites.release_applied_leaf(&mut result);
         result
     }
 }
@@ -334,26 +410,36 @@ impl SoftwareModule for HostModule {
         #[cfg(target_os = "macos")]
         self.writer.drain()?;
         let network = self.sites.dns.shutdown(&self.sites);
-        network.and(self.writer.shutdown())
+        let writer = self.writer.shutdown();
+        #[cfg(windows)]
+        if let Err(error) = writer {
+            // Exit cleanup is best effort. Never ask for a new choice or
+            // hold the application open after a denied or uncertain write.
+            eprintln!("Windows hosts cleanup did not finish ({})", error.code);
+            return network;
+        }
+        network.and(writer)
     }
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             ModuleOperation::new("previewLegacySites", |args| {
+                #[cfg(windows)]
+                let args = self.backup_selection.take(args)?;
                 self.legacy
                     .as_ref()
                     .ok_or_else(legacy_unavailable)?
                     .preview(&self.sites, args)
             }),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             ModuleOperation::new("cancelLegacySites", |args| {
                 self.legacy
                     .as_ref()
                     .ok_or_else(legacy_unavailable)?
                     .cancel(args)
             }),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             ModuleOperation::new("applyLegacySites", |args| {
                 let _edit = lock(&self.mutation)?;
                 let list = self
@@ -363,16 +449,32 @@ impl SoftwareModule for HostModule {
                     .apply(&self.sites, args)?;
                 // Registration is already committed. As for saveSite, network
                 // feedback belongs to siteDnsStatus, not the Web retry action.
+                #[cfg(target_os = "macos")]
                 let _ = self.sites.dns.refresh(&self.sites);
                 Ok(list)
             }),
-            ModuleOperation::new("systemHostsPreview", |_: Empty| {
-                crate::system_hosts::preview(&self.sites)
+            ModuleOperation::new("systemHostsPreview", |view: HostsView| {
+                #[cfg(windows)]
+                {
+                    let _ = view.manual;
+                    let _edit = lock(&self.mutation)?;
+                    self.writer.preview(&self.sites)
+                }
+                #[cfg(not(windows))]
+                {
+                    #[cfg(any(target_os = "macos", target_os = "linux"))]
+                    if view.manual {
+                        return self.writer.preview(&self.sites);
+                    }
+                    crate::system_hosts::preview(&self.sites)
+                }
             }),
             ModuleOperation::new("systemHostsWriterStatus", |_: Empty| {
                 self.writer.status(&self.sites)
             }),
             ModuleOperation::new("prepareSystemHosts", |args| {
+                #[cfg(windows)]
+                let _edit = lock(&self.mutation)?;
                 self.writer.prepare(&self.sites, args)
             }),
             ModuleOperation::new("commitSystemHosts", |args: crate::writer::Ticket| {
@@ -386,7 +488,7 @@ impl SoftwareModule for HostModule {
                 let _edit = lock(&self.mutation)?;
                 self.sites.dns.install(&self.sites, args)
             }),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             ModuleOperation::new("siteQr", |args| crate::links::qr(&self.sites, args)),
             #[cfg(target_os = "macos")]
             ModuleOperation::new("openSiteTemplates", |target| {
@@ -404,23 +506,71 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("siteServices", |args: SiteRevision| {
                 (self.site_services)(self.sites.only_site_at(&args.revision)?)
             }),
+            #[cfg(target_os = "macos")]
+            Self::startup_receipt(Some(self)),
+            #[cfg(any(target_os = "linux", windows))]
+            ModuleOperation::new("syncSiteHosts", |_: Empty| {
+                let _edit = lock(&self.mutation)?;
+                self.sites.dns.sync_hosts(&self.sites, &self.writer)
+            }),
+            ModuleOperation::new("syncAfterHelper", |_: Empty| {
+                let _edit = lock(&self.mutation)?;
+                // Completion is independent of installation. Do not route its
+                // failure back into a new request for administrator privileges.
+                #[cfg(windows)]
+                let result = self.sites.dns.sync_hosts(&self.sites, &self.writer);
+                #[cfg(not(windows))]
+                let result = self.sites.dns.after_helper(
+                    &self.sites,
+                    #[cfg(target_os = "macos")]
+                    &self.writer,
+                );
+                result.map_err(|mut e| {
+                    if e.code == "helperUnavailable" {
+                        e.code = "siteNetwork";
+                    }
+                    e
+                })
+            }),
             ModuleOperation::new("siteDnsStatus", |_: Empty| {
                 let _edit = lock(&self.mutation)?;
                 self.sites.dns.status(&self.sites)
             }),
+            #[cfg(target_os = "macos")]
+            ModuleOperation::new("revealSiteResolver", |args| {
+                let file = {
+                    let _edit = lock(&self.mutation)?;
+                    self.sites.dns.resolver_file(&self.sites, args)?
+                };
+                crate::links::show_in_finder(file)
+            }),
             ModuleOperation::new("configureSiteDns", |args| {
                 let _edit = lock(&self.mutation)?;
+                #[cfg(any(target_os = "linux", windows))]
+                return self
+                    .sites
+                    .dns
+                    .configure_hosts(&self.sites, args, &self.writer);
+                #[cfg(not(any(target_os = "linux", windows)))]
                 self.sites.dns.configure(&self.sites, args)
+            }),
+            #[cfg(windows)]
+            ModuleOperation::new("trustSiteCertificate", |request| {
+                let _edit = lock(&self.mutation)?;
+                self.trust.finish(&self.sites, request)
             }),
             ModuleOperation::new("siteCertificateAuthority", |_: Empty| {
                 self.sites.site_authority()
             }),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             ModuleOperation::new("revealSiteAuthority", |_: Empty| {
                 let Some(authority) = self.sites.site_authority()? else {
                     return Ok(false);
                 };
-                crate::links::show_in_finder(authority.certificate)
+                #[cfg(target_os = "macos")]
+                return crate::links::show_in_finder(authority.certificate);
+                #[cfg(any(target_os = "linux", windows))]
+                crate::reveal::show(&authority.certificate)
             }),
             ModuleOperation::new("siteCertificateTrust", |_: Empty| {
                 self.sites.site_certificate_trust()
@@ -476,13 +626,24 @@ impl SoftwareModule for HostModule {
             ModuleOperation::new("exportSites", |_: Empty| {
                 self.sites.export_sites(&*self.php_versions)
             }),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             ModuleOperation::new("revealSiteMappings", |_: Empty| {
-                crate::links::show_in_finder(self.sites.mappings_file()?)
+                let file = self.sites.mappings_file()?;
+                #[cfg(target_os = "macos")]
+                return crate::links::show_in_finder(file);
+                #[cfg(any(target_os = "linux", windows))]
+                crate::reveal::show(&file)
             }),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             ModuleOperation::new("revealSystemHosts", |_: Empty| {
-                crate::links::show_in_finder(std::path::PathBuf::from("/private/etc/hosts"))
+                #[cfg(target_os = "macos")]
+                return crate::links::show_in_finder(std::path::PathBuf::from(
+                    "/private/etc/hosts",
+                ));
+                #[cfg(target_os = "linux")]
+                return crate::reveal::show(std::path::Path::new("/etc/hosts"));
+                #[cfg(windows)]
+                crate::reveal::show(&flyenv_platform::windows_helper::hosts_path()?)
             }),
             ModuleOperation::new("saveSite", |args: Save| {
                 self.save_registration(
@@ -492,7 +653,7 @@ impl SoftwareModule for HostModule {
                     args.park,
                     args.rewrite_stamp.as_deref(),
                     SiteApply {
-                        #[cfg(target_os = "macos")]
+                        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
                         trust_certificate: args.trust_certificate,
                         ..SiteApply::registration()
                     },
@@ -516,7 +677,7 @@ impl SoftwareModule for HostModule {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn legacy_unavailable() -> flyenv_shared::Error {
     flyenv_shared::Error::new(
         "unsupported_capability",

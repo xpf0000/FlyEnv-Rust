@@ -81,7 +81,7 @@ def run(base, screenshots, lang):
             or not base.name.startswith("flyenv-profile-") or any(base.iterdir())):
         raise ValueError("An empty disposable HOME is required")
     zh = lang == "zh"
-    root = base / "Library/Application Support/FlyEnv-Native-PoC"
+    root = base / "Library/Application Support/FlyEnv"
     root.mkdir(parents=True)
     show_node_navigation(root)
     settings = dict(locale="zh-CN" if zh else "en", theme="dark" if zh else "light", accent="#409eff",

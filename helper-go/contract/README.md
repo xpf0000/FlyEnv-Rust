@@ -2,7 +2,7 @@
 
 `helper-contract.json` is the machine-readable contract for the Go helper API.
 
-The original Electron contract is kept here with three macOS v51 extensions.
+The original Electron contract retains the macOS v51 extensions. Linux and Windows use v52 for native calls. Each nativeVariant or entry of nativeVariants identifies its platform, typed arguments and result. Linux service.launchLowPort transfers descriptors on the authenticated Unix connection. Windows and Linux site CA requests bind the authority directory, fixed file or common name and public DER fingerprint. Windows sslFindCertificate returns a strict boolean. Linux returns execResult. Both sslAddTrustedCert variants return a boolean. Windows hosts reads and writes bind the system file and the expected revision.
 The Rust client lives in `crates/platform/src/helper.rs`. See [the local build
 and test guide](../README.md) for the site operations. Run the Go tests
 from `helper-go`, and `python3 scripts/check-wire.py --write --self-test`
@@ -27,3 +27,9 @@ inspect capability-bearing services' socket descriptors, even with the same UID.
 environment, path, signal or extra option can be supplied. The contract's privileged flag reflects
 Linux's root ownership query; Windows retains its existing ordinary query routing. Linux process
 termination continues to use ordinary account signals, and generic root kill RPCs remain denied.
+
+Windows native document requests use distinct argument counts for the fixed hosts file and installation-owned PHP documents. The desktop and elevated peer validate the role independently. An ini template permits reads only. A managed PHP error log permits reads and an empty write. Each update matches the previewed file identity and content digest before writing. The request size limit applies to the entire serialized message, including Base64 and authentication fields. A missing receipt cannot authorize another write.
+
+Windows selected documents use a separate role and a dialog-owned target in the authenticated account's configured data directory. A selected text read returns the file identity and Base64 payload. The importer also checks the original byte length. A selected image uses an existing file stamp or `create.<volume and directory file index>`. Creation requires a checked directory handle and a non-replacing rename. Only `changed` confirms creation. Overwriting identical bytes may return `unchanged`. Batch exports, caller-supplied image bytes and unrestricted filesystem paths do not enter this route.
+
+A PHP request may also include the exact relative CGI path. Recheck the installation root and selected launcher even when several launchers share the same ini file. Keep the older argument variants for existing clients. The native app sends the launcher for each scoped PHP operation.

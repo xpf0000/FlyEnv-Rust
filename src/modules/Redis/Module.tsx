@@ -48,12 +48,12 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
     scan: (force) => redis.scanReport(selection.directories(), force),
     confirmedSelection: selection.confirmed,
     status: redis.status,
-    control: async (action, bin) => {
+    control: async (action, bin, interactive) => {
       if (mode === "product" && action === "start" && bin !== selection.confirmed()) {
         await selectVersion(bin)
         if (!current() || selection.confirmed() !== bin) throw new Error(t("notSelected"))
       }
-      return redis.control(action, bin)
+      return redis.control(action, bin, interactive)
     },
     startVersion: redis.startVersion, stopVersion: redis.stopVersion,
     restartSaved: redis.restartSaved,
@@ -177,6 +177,7 @@ function createRuntime(sessions: TerminalSessions, current: () => boolean, mode:
       <ModulePage id="redis-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />
     ),
     service: {
+      fetching: service.serviceBusy,
       running: service.running,
       disabled: () => service.serviceBusy() || (!service.running() && !service.selected()) || !service.service(),
       disabledReason: () => service.serviceBusy() ? "busy" : !service.selected() ? "notSelected" : "serviceStatusUnavailable",

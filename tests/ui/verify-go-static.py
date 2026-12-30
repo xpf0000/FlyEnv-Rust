@@ -1,6 +1,8 @@
 """Download, reopen, and uninstall an official Go archive in the normal macOS window."""
 
 import argparse
+import hashlib
+import shutil
 import json
 import os
 from pathlib import Path
@@ -34,6 +36,7 @@ def action(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--screenshots-dir', type=Path)
+    parser.add_argument('--archive', type=Path, help='Optional original go1.26.2.darwin-arm64.tar.gz')
     args = parser.parse_args()
     if args.screenshots_dir:
         args.screenshots_dir.mkdir(parents=True, exist_ok=True)
@@ -63,15 +66,27 @@ def main():
         destination = home / 'golang/packages' / ('go-' + VERSION)
         receipt = destination / '.flyenv-install.json'
         bin = destination / 'bin/go'
+        cache = home / "golang/cache"
+        cache.mkdir(parents=True)
+        (cache.parent / "initialized").touch()
+        url = f"https://go.dev/dl/go{VERSION}.darwin-arm64.tar.gz"
+        (cache / "versions-mac-arm64.json").write_text(json.dumps([dict(version=VERSION,url=url)]))
+        saved = cache / f"go-{VERSION}.tar.gz"
+        if args.archive:
+            with args.archive.open("rb") as stream:
+                assert hashlib.file_digest(stream, "sha256").hexdigest() == SHA256
+            shutil.copyfile(args.archive, saved)
         row = 'select-poc-' + VERSION
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
-            steps(versions + reveal + action('Install') + press('package-' + VERSION) + action('Cancel'))
+            steps(versions + reveal + action('Install') + press('package-' + VERSION))
             deadline = time.monotonic() + 360
             while not receipt.is_file() and time.monotonic() < deadline:
                 time.sleep(0.25)
             if not receipt.is_file():
                 steps('throw Error("Official archive did not publish. " + app.texts().join(" · "))')
-            assert json.loads(receipt.read_text())['sha256'] == SHA256
+            assert json.loads(receipt.read_text())['url'] == url
+            with saved.open("rb") as stream:
+                assert hashlib.file_digest(stream,"sha256").hexdigest() == SHA256
             output = subprocess.check_output([bin, 'tool', 'compile', '-V'],
                                              env={**env, 'GOROOT': str(destination)}, text=True, timeout=15)
             assert 'compile version go' + VERSION in output, output
@@ -85,13 +100,16 @@ def main():
             proxy = f'http://127.0.0.1:{closed_proxy.getsockname()[1]}'
             offline = {**env, 'HTTPS_PROXY': proxy, 'https_proxy': proxy}
             with live_window('App.tsx', home, env=offline, startup_timeout=900) as steps:
-                steps(versions + reveal + action('Uninstall') + 'app.onDialog(()=>"Cancel")\n' +
-                      press('package-' + VERSION) + action('Uninstall'))
+                steps(versions + reveal + action('Uninstall') + press('package-' + VERSION)
+                      + wait('version-delete-force') + shot('go-static-delete') + press('version-delete-cancel')
+                      + action('Uninstall'))
                 assert bin.is_file()
-                steps('app.onDialog(()=>"Confirm")\n' + press('package-' + VERSION) + action('Install'))
+                steps(press('package-' + VERSION) + wait('version-delete-force') + press('version-delete-force')
+                      + wait('version-delete-input') + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
+                      + press("version-delete-confirm") + action('Install'))
                 assert not destination.exists()
                 steps(press('tab-service') + f'expect(app.count("id:{row}")).toBe(0)')
-        print(f'Normal Go static window downloaded go{VERSION}, verified its SHA256 and real compiler, '
+        print(f'Normal Go static window installed go{VERSION}, verified its SHA256 and real compiler, '
               'rediscovered the same executable after launch, and removed only its owned directory.')
 
 

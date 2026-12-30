@@ -1,20 +1,28 @@
 //! Shared suggestions and the active settings in a specific PHP installation
 //! are independent. Only the latter writes php.ini.
-use super::*;
-use flyenv_shared::Error;
-use serde::Serialize;
+use super::ini;
+#[cfg(unix)]
+use super::{PhpModule, document};
+#[cfg(unix)]
+use flyenv_module_api::module::ConfigProvider;
+use flyenv_shared::{Error, Result, lock};
+use serde::{Deserialize, Serialize};
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 
 const FILE: &str = "disable-functions.json";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Row {
-    bin: PathBuf,
+    pub(super) bin: PathBuf,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Edit {
-    bin: PathBuf,
+    pub(super) bin: PathBuf,
     previous: Vec<String>,
     selected: Vec<String>,
 }
@@ -67,6 +75,53 @@ fn changed() -> Error {
     )
 }
 
+pub(super) fn settings(root: &Path, text: &str) -> Result<Settings> {
+    Ok(Settings {
+        selected: selected(text),
+        candidates: candidates(root)?,
+    })
+}
+
+impl Edit {
+    pub(super) fn apply(&self, text: &str) -> Result<String> {
+        if selected(text) != self.previous {
+            return Err(changed());
+        }
+        // Retain existing non-standard values without accepting new ini syntax.
+        if self.selected.iter().any(|name| {
+            !valid(name)
+                && (!self.previous.contains(name)
+                    || name.contains(['\r', '\n', ';', '#', '"', '\'']))
+        }) {
+            return Err(Error::new("argument", "Invalid PHP function name"));
+        }
+        let next = patch(text, &self.selected.join(","));
+        if selected(&next) != self.selected {
+            return Err(Error::new("config", "Could not update disable_functions"));
+        }
+        Ok(next)
+    }
+}
+
+pub(super) fn store_candidates<T>(root: &Path, files: &Mutex<T>, edit: Candidates) -> Result<bool> {
+    let _guard = lock(files)?;
+    if candidates(root)? != edit.previous {
+        return Err(changed());
+    }
+    let mut seen = std::collections::HashSet::new();
+    if edit
+        .candidates
+        .iter()
+        .any(|name| !valid(name) || !seen.insert(name))
+    {
+        return Err(Error::new("argument", "Invalid or duplicate PHP function"));
+    }
+    flyenv_shared::preferences::write(root, FILE, edit.candidates)
+        .map_err(|e| Error::new("preferences", e))?;
+    Ok(true)
+}
+
+#[cfg(unix)]
 impl PhpModule {
     fn disabled_file(&self, bin: &Path) -> Result<flyenv_module_api::files::ConfigFile> {
         let kind = self.paths(bin)?.target(document::Document::Ini).kind;
@@ -75,29 +130,12 @@ impl PhpModule {
 
     pub(super) fn disabled(&self, row: Row) -> Result<Settings> {
         let file = self.disabled_file(&row.bin)?;
-        Ok(Settings {
-            selected: selected(&file.text),
-            candidates: candidates(&self.owner.path)?,
-        })
+        settings(&self.owner.path, &file.text)
     }
 
     pub(super) fn save_disabled(&self, edit: Edit) -> Result<bool> {
         let file = self.disabled_file(&edit.bin)?;
-        if selected(&file.text) != edit.previous {
-            return Err(changed());
-        }
-        // Retain existing non-standard values without accepting new ini syntax.
-        if edit.selected.iter().any(|name| {
-            !valid(name)
-                && (!edit.previous.contains(name)
-                    || name.contains(['\r', '\n', ';', '#', '"', '\'']))
-        }) {
-            return Err(Error::new("argument", "Invalid PHP function name"));
-        }
-        let next = patch(&file.text, &edit.selected.join(","));
-        if selected(&next) != edit.selected {
-            return Err(Error::new("config", "Could not update disable_functions"));
-        }
+        let next = edit.apply(&file.text)?;
         if next != file.text {
             ConfigProvider::save(self, &next, &file.revision)?;
         }
@@ -105,21 +143,7 @@ impl PhpModule {
     }
 
     pub(super) fn save_candidates(&self, edit: Candidates) -> Result<bool> {
-        let _guard = lock(&self.files)?;
-        if candidates(&self.owner.path)? != edit.previous {
-            return Err(changed());
-        }
-        let mut seen = std::collections::HashSet::new();
-        if edit
-            .candidates
-            .iter()
-            .any(|name| !valid(name) || !seen.insert(name))
-        {
-            return Err(Error::new("argument", "Invalid or duplicate PHP function"));
-        }
-        flyenv_shared::preferences::write(&self.owner.path, FILE, edit.candidates)
-            .map_err(|e| Error::new("preferences", e))?;
-        Ok(true)
+        store_candidates(&self.owner.path, &self.files, edit)
     }
 }
 

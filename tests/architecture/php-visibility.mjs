@@ -40,6 +40,10 @@ try {
     { bin: "/fpm", phpBin: "/fpm", version: "8.1.0" },
   ]
   assert.deepEqual(projectRuntimes(rows).map(row => row.bin), ["/opt/bin/php84", "/local/bin/php"])
+  assert.deepEqual(projectRuntimes(rows, true).map(row => row.bin), ["/opt/bin/php84"])
+  const cgi = {bin:"C:/php/php-cgi.exe",version:"8.4.1",installDir:"C:/php"}
+  assert.deepEqual(projectRuntimes([cgi], true), [])
+  assert.equal(projectRuntimes([{...cgi, phpBin:"C:/php/php.exe"}], true)[0].bin, "C:/php/php.exe")
   assert.equal(rows[0].bin, "/opt/sbin/php-fpm84")
   const projects = {
     initialize: async () => true, service: { disabled: () => false }, monitor: () => false, startupTargets: async () => ["site"],

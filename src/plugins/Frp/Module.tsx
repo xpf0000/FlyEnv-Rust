@@ -48,7 +48,7 @@ function createRuntime(id: "frpc" | "frps", current: () => boolean) {
   const frps = id === "frps" ? new ModuleClient<Installation, ServerOperations>(id) : undefined
   const client = frpc ?? frps!
   const table = serviceInstallationTable(id, title, client, current, {
-    switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
+    switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
   })
   const { list, provider } = table
   provider.keepColumns = true
@@ -122,6 +122,7 @@ function createRuntime(id: "frpc" | "frps", current: () => boolean) {
   return {
     page: () => <Page />,
     service: {
+      fetching: list.serviceBusy,
       running: list.running,
       disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
       disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

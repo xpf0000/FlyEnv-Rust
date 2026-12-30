@@ -1,3 +1,4 @@
+import type { tomcatFiles } from "./Files"
 import { TomcatPanel } from "flyenv-native"
 import { SiteActionMenu, SiteSort, siteTextColor, siteRow } from "../../components/SiteTable"
 import { UrlQr } from "../../components/UI/UrlQr"
@@ -28,6 +29,7 @@ function siteUrl(row: Site) {
 
 export function SiteRow(p: {
   client: ModuleClient<Installation, Operations>
+  files: ReturnType<typeof tomcatFiles>
   depth: number
   branch: boolean
   collapsed: boolean
@@ -112,10 +114,11 @@ export function SiteRow(p: {
           <Text class={font}>{p.site.name}</Text>
         </View>
         <LogView editorId="tc-access-log" label={p.site.name} presentation="drawer" monacoLayout
-          read={cursor => p.client.readLog(kind, cursor)} reveal={() => p.client.revealLog(kind)}
+          observe={p.files.logState ? () => p.files.logState!(kind) : undefined}
+          read={cursor => p.files.log(kind, cursor)} reveal={() => p.files.reveal(kind)}
           clear={async cursor => {
             if (!cursor) throw new Error(t("tomcat.logChanged"))
-            return p.client.clearLog(kind, cursor.id)
+            return p.files.clear(kind, cursor.id)
           }} fail={fail} />
       </View>
     </Sheet>

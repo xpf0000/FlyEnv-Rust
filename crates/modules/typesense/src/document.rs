@@ -6,7 +6,12 @@ use std::io::{Read, Write};
 pub(super) const LIVE: &str = "typesense-server.ini";
 pub(super) const DEFAULT: &str = "typesense-server.ini.default";
 
-pub(super) fn initialize(root: &Path) -> Result<()> {
+fn initialize(module: &Path) -> Result<()> {
+    let live = flyenv_core::user_config::server_config_path(module, LIVE)?;
+    if live.try_exists()? || live.is_symlink() {
+        return Ok(());
+    }
+    let root = &flyenv_core::user_config::prepare_server_root(module, LIVE)?;
     let template = format!(
         "[server]\napi-key = {}\ndata-dir = {}\napi-port = 8108\npeering-port = 8107\napi-address = 127.0.0.1\npeering-address = 127.0.0.1\nenable-cors = false\nenable-access-logging = false\n",
         settings::STORED,
@@ -33,13 +38,18 @@ pub(super) fn initialize(root: &Path) -> Result<()> {
 }
 
 impl TypesenseModule {
+    pub(super) fn files_root(&self) -> Result<PathBuf> {
+        flyenv_core::user_config::server_file_root(&self.owner.path, LIVE)
+    }
     fn raw(&self, name: &str) -> Result<ConfigFile> {
-        let path = self.owner.path.join(name);
-        files::checked_private_file(&path, &self.owner.path)?;
-        files::read_config(&path, &self.owner.path)
+        if name == LIVE {
+            initialize(&self.owner.path)?;
+        }
+        flyenv_core::user_config::read_server_config(&self.owner.path, name)
     }
     pub(super) fn settings(&self) -> Result<settings::Settings> {
-        settings::Settings::parse(&self.owner.path, &self.raw(LIVE)?.text)
+        let settings = self.raw(LIVE)?;
+        settings::Settings::parse(&self.files_root()?, &settings.text)
     }
     fn log(&self, kind: &str) -> Result<PathBuf> {
         let file = match kind {
@@ -48,9 +58,10 @@ impl TypesenseModule {
             "startup" => "startup.log",
             _ => return Err(Error::new("argument", "Unknown Typesense log")),
         };
-        let p = self.owner.create_subdirectory(Path::new("log"))?.join(file);
+        let root = self.files_root()?;
+        let p = root.join("log").join(file);
         if p.try_exists()? || p.is_symlink() {
-            files::checked_private_file(&p, &self.owner.path)?;
+            files::checked_private_file(&p, &root)?;
         }
         Ok(p)
     }
@@ -62,14 +73,21 @@ fn masked(mut doc: ConfigFile) -> ConfigFile {
 impl ConfigProvider for TypesenseModule {
     fn read(&self) -> Result<ConfigFile> {
         let _guard = lock(&self.files)?;
+        files::check_editor_path(&self.files_root()?.join(LIVE))?;
         Ok(masked(self.raw(LIVE)?))
     }
     fn default_text(&self) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
+        files::check_editor_path(&self.files_root()?.join(LIVE))?;
+        let path = flyenv_core::user_config::server_config_path(&self.owner.path, DEFAULT)?;
+        if !path.try_exists()? && !path.is_symlink() {
+            return Ok(None);
+        }
         Ok(Some(masked(self.raw(DEFAULT)?).text))
     }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
         let _guard = lock(&self.files)?;
+        files::check_editor_path(&self.files_root()?.join(LIVE))?;
         let old = self.raw(LIVE)?;
         if old.revision != revision {
             return Err(Error::new(
@@ -100,10 +118,10 @@ impl ConfigProvider for TypesenseModule {
                 v.into()
             }
         });
-        settings::Settings::parse(&self.owner.path, &raw)?;
-        Ok(masked(files::save_private_config(
-            &old.path,
+        settings::Settings::parse(&self.files_root()?, &raw)?;
+        Ok(masked(flyenv_core::user_config::save_server_config(
             &self.owner.path,
+            &old.path,
             &raw,
             revision,
         )?))
@@ -112,14 +130,14 @@ impl ConfigProvider for TypesenseModule {
 impl LogProvider for TypesenseModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::read_log(&self.log(kind)?, &self.owner.path, kind, cursor)
+        files::read_log(&self.log(kind)?, &self.files_root()?, kind, cursor)
     }
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_module_log(&self.log(kind)?, &self.owner.path, kind, Some(id))
+        files::clear_module_log(&self.log(kind)?, &self.files_root()?, kind, Some(id))
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_log(&self.log(kind)?, &self.owner.path, kind)
+        files::clear_log(&self.log(kind)?, &self.files_root()?, kind)
     }
 }

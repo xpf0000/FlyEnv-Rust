@@ -216,10 +216,10 @@ function Plugins(p: { model: Model }) {
             onChange={value => model.tab.set(value)} />
         </View>
       </View>
-      <Button testID="ai-plugin-refresh" class={link + " size-[30px]"} accessibilityLabel={t("refresh")}
+      <Button testID="ai-plugin-refresh" class={link + " size-[30px]"} accessibilityLabel={t("refresh")} busy={model.loading()}
         disabled={model.inUse() || (model.id === "claudeCode" && task.active())} onPress={() => void model.refresh()}>
         <Image src={icon("icon_refresh")}
-          class={"size-6 tint-dialog-foreground group-hover:tint-primary" + (model.loading() || task.active() ? spin() : "")} />
+          class={"size-6 tint-dialog-foreground group-hover:tint-primary" + (model.loading() ? spin() : "")} />
       </Button>
     </View>
     <View class="flex-1 min-w-0 min-h-0 overflow-hidden p-5">

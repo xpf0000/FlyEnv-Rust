@@ -1,9 +1,13 @@
 //! Installed Node runtimes for projects and modules which require a Node executable.
+#[cfg(any(target_os = "macos", windows, test))]
+mod local;
 #[cfg(unix)]
 mod managers;
 #[cfg(target_os = "macos")]
 mod npmrc;
 mod package;
+#[cfg(target_os = "macos")]
+mod probe;
 mod scripts;
 #[cfg(target_os = "macos")]
 mod tools;
@@ -11,6 +15,8 @@ mod tools;
 mod unpack;
 #[cfg(target_os = "macos")]
 mod versions;
+#[cfg(any(windows, test))]
+mod windows;
 use flyenv_core::language_projects::{
     LanguageProject, LanguageProjects, ProjectEntitlement, ProjectRuntime,
 };
@@ -21,8 +27,10 @@ use flyenv_module_api::{
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::{Installation, InstallationScan},
 };
+#[cfg(not(windows))]
+use flyenv_platform::discovery::discover;
 use flyenv_platform::{
-    discovery::{discover, version_components},
+    discovery::version_components,
     discovery_env::DiscoveryEnvironment,
     scan::{self, ScanControl},
     version_cache::VersionCache,
@@ -91,6 +99,15 @@ pub fn confirmed_selection(
 }
 
 impl NodeModule {
+    #[cfg(windows)]
+    pub fn with_windows_shell(
+        mut self,
+        install: Option<flyenv_core::language_projects::StartShell>,
+    ) -> Self {
+        self.projects.set_windows_shell(install);
+        self
+    }
+
     #[cfg(target_os = "macos")]
     pub fn with_scaffold_verifier(
         mut self,
@@ -139,7 +156,8 @@ impl NodeModule {
             tools: Default::default(),
             #[cfg(target_os = "macos")]
             updates: Default::default(),
-            projects: LanguageProjects::with_entitlement(owner, entitlement),
+            projects: LanguageProjects::with_entitlement(owner, entitlement)
+                .with_runtime_defaults(),
             scans: Default::default(),
             cache,
             environment,
@@ -191,6 +209,27 @@ impl InstallationProvider for NodeModule {
         directories: &[PathBuf],
         batch: &DirectoryBatch,
     ) -> Result<InstallationScan> {
+        self.scans.with_owner(|| self.discover(directories, batch))
+    }
+}
+
+impl NodeModule {
+    fn discover_binding(&self, bin: &Path) -> Result<()> {
+        self.scans.with_owner(|| {
+            if !lock(&self.verified)?.contains_key(bin) {
+                self.environment.generation();
+                self.discover(&self.get_preferences()?.dirs, &Default::default())?
+                    .verified()?;
+            }
+            Ok(())
+        })
+    }
+
+    fn discover(
+        &self,
+        directories: &[PathBuf],
+        batch: &DirectoryBatch,
+    ) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
         #[cfg(unix)]
         let managers = managers::binaries(
@@ -221,7 +260,16 @@ impl InstallationProvider for NodeModule {
             .filter_map(|(path, source)| Some((path.canonicalize().ok()?, source)))
             .collect();
         let mut report = InstallationScan::default();
-        for item in discover(
+        #[cfg(windows)]
+        let candidates = flyenv_platform::discovery::windows::installations(
+            "node.exe",
+            &roots,
+            self.projects.installation_root()?,
+            &permit,
+            batch,
+        )?;
+        #[cfg(not(windows))]
+        let candidates = discover(
             "node",
             "node",
             None,
@@ -229,14 +277,38 @@ impl InstallationProvider for NodeModule {
             &permit,
             &self.environment,
             batch,
-        )? {
+        )?;
+        for item in candidates {
             permit.check()?;
             let version = self.cache.version(
                 &item.bin,
-                "node/-v/1",
+                if cfg!(target_os = "macos") {
+                    "node/-v/2"
+                } else {
+                    "node/-v/1"
+                },
                 || permit.check(),
                 |s| version_components(s).is_some(),
-                |path| parse_version(permit.version_output(path, "-v")?),
+                |path| {
+                    #[cfg(windows)]
+                    {
+                        use flyenv_platform::discovery::windows::{probe, version_output};
+                        let value = version_output(permit.command_output(
+                            probe(path).arg("-v"),
+                            std::time::Duration::from_secs(5),
+                        )?);
+                        parse_version((
+                            value.status.success(),
+                            String::from_utf8_lossy(&value.stdout).into_owned(),
+                        ))
+                    }
+                    #[cfg(target_os = "macos")]
+                    {
+                        probe::installed_version(&permit, path)
+                    }
+                    #[cfg(not(any(target_os = "macos", windows)))]
+                    parse_version(permit.version_output(path, "-v")?)
+                },
             );
             let source = if item.source == "Custom" {
                 manager_sources
@@ -286,19 +358,51 @@ impl InstallationProvider for NodeModule {
     }
 }
 
+impl NodeModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(self.projects.root()).with_entries(
+            &self.verified,
+            |_, row| (&row.0, &row.1),
+            |a, b| a == b,
+        )
+    }
+}
+
 impl VersionPreferencesProvider for NodeModule {
+    fn versioned_notes(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(self.projects.root())
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.preferences_lock)?;
-        version_preferences::save(self.projects.root(), value, |path| {
-            Ok(lock(&self.verified)?.contains_key(path))
-        })
+        self.desktop_preferences()
+            .save(value, |bin| self.known(bin))
     }
 }
 
 impl ProjectRuntime for NodeModule {
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo_in_groups(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo_on_edit(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn project_pid_file(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn restart_on_full_edit(&self) -> bool {
+        true
+    }
     #[cfg(target_os = "macos")]
     fn inherited_runtime(&self, path: Option<&std::ffi::OsStr>) -> Result<Option<PathBuf>> {
         let inherited = std::env::var_os("PATH");
@@ -323,14 +427,11 @@ impl ProjectRuntime for NodeModule {
             .ok_or_else(|| Error::new("selection", "Select a verified Node runtime"))
     }
     fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
-        use flyenv_module_api::{
-            module::InstallationProvider, preferences::VersionPreferencesProvider,
-        };
         let bin = Path::new(&project.bin_bin);
         #[cfg(target_os = "macos")]
         self.check_tool_runtime(bin)?;
         if !lock(&self.verified)?.contains_key(bin) {
-            self.scan(&self.get_preferences()?.dirs)?;
+            self.discover_binding(bin)?;
         }
         let version = lock(&self.verified)?.get(bin).map(|x| x.0.clone());
         if version.as_deref() != Some(&project.bin_version)
@@ -391,6 +492,11 @@ impl SoftwareModule for NodeModule {
         }
         use flyenv_module_api::module::ModuleOperation;
         let mut operations = self.projects.operations(self);
+        #[cfg(windows)]
+        operations.push(ModuleOperation::new(
+            "localVersions",
+            |_: windows::Empty| windows::list(self.projects.installation_root()?),
+        ));
         #[cfg(target_os = "macos")]
         {
             operations.extend(

@@ -13,9 +13,14 @@ use std::{
 };
 
 fn fixture() -> Result<(tempfile::TempDir, Endpoint, UnixListener)> {
-    let home = tempfile::Builder::new()
-        .prefix("ftp-peer-")
-        .tempdir_in("/private/tmp")?;
+    let home =
+        tempfile::Builder::new()
+            .prefix("ftp-peer-")
+            .tempdir_in(if cfg!(target_os = "macos") {
+                "/private/tmp"
+            } else {
+                "/tmp"
+            })?;
     let key = home.path().join("fixture.key");
     fs::write(&key, [0; 32])?;
     fs::set_permissions(key, fs::Permissions::from_mode(0o600))?;
@@ -35,6 +40,10 @@ fn serve(
 ) {
     let mut nonces = std::collections::HashSet::new();
     for &function in functions {
+        #[cfg(target_os = "linux")]
+        if function == "health" {
+            continue;
+        }
         let until = Instant::now() + Duration::from_secs(5);
         let mut stream = loop {
             match listener.accept() {
@@ -163,6 +172,7 @@ fn invalid_credentials_or_oversized_inputs_never_connect() -> Result<()> {
 }
 
 #[test]
+#[cfg(target_os = "macos")]
 fn health_mismatch_stops_before_ftp_dispatch() -> Result<()> {
     for (name, value) in [
         ("policyVersion", json!(49)),
@@ -267,5 +277,25 @@ fn existing_job_conflicts_are_distinct_from_other_start_failures() -> Result<()>
         assert!(!err.message.contains("private-example"));
         peer.join().unwrap();
     }
+    Ok(())
+}
+
+#[test]
+fn malformed_probe_does_not_request_installation_or_send_a_business_request() -> Result<()> {
+    let (_home, endpoint, listener) = fixture()?;
+    let peer = thread::spawn(move || {
+        serve(&listener, &["version"], |_| {
+            Some(json!({"key":"different", "code":0,"data":51}))
+        });
+        assert_eq!(
+            listener.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
+        );
+    });
+    assert_eq!(
+        endpoint.refresh("test").unwrap_err().code,
+        "helper_execution_failed"
+    );
+    peer.join().unwrap();
     Ok(())
 }

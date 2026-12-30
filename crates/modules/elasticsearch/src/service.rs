@@ -22,7 +22,7 @@ pub(super) struct Plan {
     install: discovery::Install,
     work: tempfile::TempDir,
     profile: PathBuf,
-    settings: Settings,
+    development: Option<Settings>,
 }
 fn read_json(pid: u32, port: u16, path: &str) -> Result<Value> {
     let mut socket = owned_connection(pid, port)?;
@@ -78,6 +78,28 @@ impl Plan {
     fn prepare(module: &ElasticsearchModule, bin: &Path) -> Result<Arc<Self>> {
         let install = module.installation(bin)?;
         let profile = module.profile(&install)?;
+        let work = tempfile::Builder::new()
+            .prefix("node-")
+            .tempdir_in(module.owner.create_subdirectory(Path::new("runtime"))?)?;
+        let w = work.path();
+        if profile == install.root {
+            distribution::validate(&profile)?;
+            for name in ["config", "data", "logs"] {
+                let dir = profile.join(name);
+                if dir.is_symlink() || dir.try_exists()? {
+                    safe_tree(&dir)?;
+                }
+            }
+            for name in ["tmp", "user"] {
+                fs::create_dir(w.join(name))?;
+            }
+            return Ok(Arc::new(Self {
+                install,
+                work,
+                profile,
+                development: None,
+            }));
+        }
         for dir in ["data", "logs"] {
             safe_tree(&profile.join(dir))?;
         }
@@ -89,10 +111,6 @@ impl Plan {
         let settings = Settings::parse(&read("elasticsearch.yml")?)?;
         let options = settings::jvm_options(&read("jvm.options")?)?;
         let logging = settings::logging(&read("log4j2.properties")?)?;
-        let work = tempfile::Builder::new()
-            .prefix("node-")
-            .tempdir_in(module.owner.create_subdirectory(Path::new("runtime"))?)?;
-        let w = work.path();
         for name in [
             "bin",
             "config",
@@ -149,20 +167,25 @@ impl Plan {
             install,
             work,
             profile,
-            settings,
+            development: Some(settings),
         }))
     }
-    fn ports(&self) -> [u16; 2] {
-        [self.settings.http, self.settings.transport]
+    fn ports(&self) -> impl Iterator<Item = u16> + '_ {
+        self.development.iter().flat_map(|s| [s.http, s.transport])
     }
     fn ready(&self, pid: u32) -> Result<bool> {
-        let version = read_json(pid, self.settings.http, "/")?;
+        let Some(settings) = &self.development else {
+            // A distribution keeps its native authentication. Unix FlyEnv
+            // checks the foreground launcher's survival, not an anonymous API.
+            return Ok(true);
+        };
+        let version = read_json(pid, settings.http, "/")?;
         if version["version"]["number"] != self.install.version {
             return Ok(false);
         }
         let node = read_json(
             pid,
-            self.settings.http,
+            settings.http,
             "/_nodes/_local/process?filter_path=nodes.*.process.id",
         )?;
         let is_owner = node["nodes"].as_object().is_some_and(|map| {
@@ -174,12 +197,8 @@ impl Plan {
         if !is_owner {
             return Ok(false);
         }
-        drop(owned_connection(pid, self.settings.transport)?);
-        let health = read_json(
-            pid,
-            self.settings.http,
-            "/_cluster/health?filter_path=status",
-        )?;
+        drop(owned_connection(pid, settings.transport)?);
+        let health = read_json(pid, settings.http, "/_cluster/health?filter_path=status")?;
         Ok(matches!(
             health["status"].as_str(),
             Some("green" | "yellow")
@@ -201,6 +220,8 @@ impl ElasticsearchModule {
                 })?;
             }
         }
+        // Keep the existing JVM drain budget. In 8.19 a closing node can
+        // wait 30s for its deprecation index batch after it logs "stopped".
         let until = Instant::now() + Duration::from_secs(60);
         loop {
             let status = self.status()?;
@@ -208,10 +229,8 @@ impl ElasticsearchModule {
                 return Ok(status);
             }
             if Instant::now() >= until {
-                return Err(Error::new(
-                    "stopping",
-                    "Waiting for Elasticsearch processes to exit",
-                ));
+                return Err(lock(&self.service)?
+                    .stop_timeout("Waiting for Elasticsearch processes to exit"));
             }
             thread::sleep(Duration::from_millis(40));
         }
@@ -227,27 +246,45 @@ impl ElasticsearchModule {
         }
         let w = plan.work.path();
         let receipt = w.join("launcher.pid");
-        let pidfile = w.join("server.pid");
-        for path in [&receipt, &pidfile] {
+        let server = w.join("server.pid");
+        for path in [&receipt, &server] {
             if path.try_exists()? {
                 files::checked_private_file(path, w)?;
                 fs::remove_file(path)?;
             }
         }
-        let mut cmd = std::process::Command::new(w.join("bin/elasticsearch"));
-        cmd.current_dir(w)
-            .env_clear()
-            .env("HOME", w.join("user"))
-            .env("PATH", "/usr/bin:/bin")
-            .env("TMPDIR", w.join("tmp"))
-            .env("ES_TMPDIR", w.join("tmp"))
-            .env("ES_PATH_CONF", w.join("config"))
-            .env("LANG", "en_US.UTF-8")
-            .arg("-p")
-            .arg(&pidfile);
+        let direct = plan.development.is_none();
+        let cmd = if direct {
+            distribution::validate(&plan.profile)?;
+            let mut command = plan.install.command(
+                &w.join("user"),
+                &plan.profile.join("config"),
+                &w.join("tmp"),
+            );
+            command
+                .current_dir(plan.profile.join("bin"))
+                .env("ES_HOME", &plan.profile)
+                .arg("-p")
+                .arg(distribution::pid_path(&self.owner.path)?);
+            command
+        } else {
+            let mut cmd = std::process::Command::new(w.join("bin/elasticsearch"));
+            cmd.current_dir(w)
+                .env_clear()
+                .env("HOME", w.join("user"))
+                .env("PATH", "/usr/bin:/bin")
+                .env("TMPDIR", w.join("tmp"))
+                .env("ES_TMPDIR", w.join("tmp"))
+                .env("ES_PATH_CONF", w.join("config"))
+                .env("LANG", "en_US.UTF-8")
+                .arg("-p")
+                .arg(&server);
+            cmd
+        };
         let log = fs::File::options()
             .create(true)
-            .append(true)
+            .write(true)
+            .truncate(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .mode(0o600)
             .open(w.join("launcher.log"))?;
@@ -263,7 +300,9 @@ impl ElasticsearchModule {
             owner.attach(child);
             *lock(&self.runtime)? = Some(plan.clone());
         }
-        let until = Instant::now() + Duration::from_secs(90);
+        let started = Instant::now();
+        let identity = if direct { &receipt } else { &server };
+        let until = started + Duration::from_secs(90);
         loop {
             check_active()?;
             lock(&self.service)?.require_intent(*action)?;
@@ -276,7 +315,8 @@ impl ElasticsearchModule {
                     }),
                 ));
             }
-            if let Ok(text) = fs::read_to_string(&pidfile)
+            if (!direct || started.elapsed() >= Duration::from_secs(5))
+                && let Ok(text) = fs::read_to_string(identity)
                 && let Ok(pid) = text.trim().parse::<u32>()
                 && lock(&self.service)?.owns_group_member(pid)
                 && plan.ready(pid).unwrap_or(false)
@@ -309,10 +349,17 @@ impl CheckProvider for ElasticsearchModule {
                 format!("Elasticsearch profile preflight: {}", e.message),
             )
         })?;
-        Ok(format!(
-            "Elasticsearch {} · HTTP {} · transport {}",
-            plan.install.version, plan.settings.http, plan.settings.transport
-        ))
+        Ok(match &plan.development {
+            Some(settings) => format!(
+                "Elasticsearch {} · HTTP {} · transport {}",
+                plan.install.version, settings.http, settings.transport
+            ),
+            None => format!(
+                "Elasticsearch {} · {}",
+                plan.install.version,
+                plan.profile.join("config").display()
+            ),
+        })
     }
 }
 impl ServiceProvider for ElasticsearchModule {
@@ -363,7 +410,10 @@ impl ServiceProvider for ElasticsearchModule {
         let previous = lock(&self.runtime)?.clone();
         let mut reservations = Vec::new();
         for port in plan.ports() {
-            if !previous.as_ref().is_some_and(|p| p.ports().contains(&port)) {
+            if !previous
+                .as_ref()
+                .is_some_and(|p| p.ports().any(|p| p == port))
+            {
                 reservations.push(TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(
                     |_| {
                         Error::new(

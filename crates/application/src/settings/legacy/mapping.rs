@@ -1,10 +1,26 @@
 //! Map the app-level settings from FlyEnv c39c72d that have native consumers.
-use super::{Change, Warning};
 use crate::settings::{EditorConfig, EditorTheme, Settings, TrayStyle};
 use flyenv_shared::{Error, Result};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Copy, PartialOrd, Ord, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) enum Warning {
+    UnsupportedLanguage,
+    InvalidPreference,
+    UnsupportedModules,
+    #[cfg(target_os = "macos")]
+    ExistingVisibility,
+}
+
+#[derive(Serialize)]
+pub(super) struct Change {
+    pub(super) field: &'static str,
+    pub(super) from: String,
+    pub(super) to: String,
+}
 
 #[derive(Default)]
 pub(super) struct Changes {
@@ -89,9 +105,18 @@ fn number(value: &Value) -> Option<f64> {
     value.as_f64().filter(|n| n.is_finite() && *n >= 0.0)
 }
 
+#[cfg(target_os = "macos")]
 pub(super) fn apply(raw: &str, modules: &BTreeSet<&str>, target: &mut Settings) -> Result<Changes> {
     let data: Value = serde_json::from_str(raw)
         .map_err(|_| Error::new("legacyPreferences", "The selected file is not valid JSON"))?;
+    apply_value(&data, modules, target)
+}
+
+pub(crate) fn appearance(data: &Value, target: &mut Settings) -> Result<()> {
+    apply_value(data, &BTreeSet::new(), target).map(|_| ())
+}
+
+fn apply_value(data: &Value, modules: &BTreeSet<&str>, target: &mut Settings) -> Result<Changes> {
     let setup = data
         .get("setup")
         .and_then(Value::as_object)

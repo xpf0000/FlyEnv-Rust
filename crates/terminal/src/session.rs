@@ -43,20 +43,33 @@ pub(super) enum Request {
 struct Process {
     #[cfg(target_os = "macos")]
     managed: Option<crate::managed::Managed>,
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     after_success: Option<crate::AfterSuccess>,
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     finishing: Option<thread::JoinHandle<Result<(), String>>>,
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     postprocess_error: Option<String>,
     child: Box<dyn Child + Send + Sync>,
     exit: Option<(u32, Option<String>)>,
     error: Option<String>,
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     cancel_requested: bool,
 }
 
 impl Process {
+    #[cfg(unix)]
+    fn canceled(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if self
+            .managed
+            .as_ref()
+            .is_some_and(crate::managed::Managed::canceled)
+        {
+            return true;
+        }
+        self.cancel_requested
+    }
+
     fn poll(&mut self) -> Result<bool, String> {
         self.update(Request::Poll)
     }
@@ -67,7 +80,7 @@ impl Process {
             self.cancel_requested = true;
         }
         if self.exit.is_some() {
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             if let Some(worker) = self.finishing.take() {
                 if !worker.is_finished() {
                     self.finishing = Some(worker);
@@ -95,11 +108,10 @@ impl Process {
             // Never run file I/O under the process lock. While the worker is
             // alive the command tree is already reaped, so no more signals
             // are sent, but the session still owns its mutation slot.
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             if let Some(work) = self.after_success.take()
                 && status.success()
-                && !self.cancel_requested
-                && self.managed.as_ref().is_none_or(|tree| !tree.canceled())
+                && !self.canceled()
             {
                 match thread::Builder::new()
                     .name("terminal-after-success".into())
@@ -130,12 +142,13 @@ pub(crate) struct Session {
 }
 
 pub(super) struct Prepared {
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     pub(super) after_success: Option<crate::AfterSuccess>,
     pair: portable_pty::PtyPair,
     reader: Box<dyn std::io::Read + Send>,
     input: Box<dyn Write + Send>,
     command: portable_pty::CommandBuilder,
+    command_echo: String,
 }
 
 impl Prepared {
@@ -148,12 +161,13 @@ impl Prepared {
         let reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
         let input = pair.master.take_writer().map_err(|e| e.to_string())?;
         Ok(Self {
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             after_success: None,
             pair,
             reader,
             input,
             command,
+            command_echo: spec.command_echo(),
         })
     }
 }
@@ -167,12 +181,13 @@ impl Session {
         _lifetime: Lifetime,
     ) -> Result<Self, String> {
         let Prepared {
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             after_success,
             pair,
             reader,
             input,
             command,
+            command_echo,
         } = prepared;
         let child = pair
             .slave
@@ -184,19 +199,21 @@ impl Session {
         let process = Arc::new(Mutex::new(Process {
             #[cfg(target_os = "macos")]
             managed: matches!(_lifetime, Lifetime::Managed).then(crate::managed::Managed::default),
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             after_success,
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             finishing: None,
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             postprocess_error: None,
             child,
             exit: None,
             error: None,
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             cancel_requested: false,
         }));
-        let output = Arc::new(Mutex::new(Output::default()));
+        let mut output = Output::default();
+        output.push(command_echo);
+        let output = Arc::new(Mutex::new(output));
         let shared_output = Arc::clone(&output);
         thread::spawn(move || drain(reader, shared_output));
         let watched = Arc::clone(&process);
@@ -241,24 +258,20 @@ impl Session {
             return Err(error.clone());
         }
         let exit = proc.exit.as_ref();
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         let exit = exit.filter(|_| proc.finishing.is_none());
         let code = exit.map(|s| s.0);
         let signal = exit.and_then(|s| s.1.as_deref());
         let batch = lock(&self.output).read(after, code, signal);
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         {
             Ok(TerminalBatch {
-                canceled: proc.cancel_requested
-                    || proc
-                        .managed
-                        .as_ref()
-                        .is_some_and(crate::managed::Managed::canceled),
+                canceled: proc.canceled(),
                 postprocess_error: proc.postprocess_error.clone(),
                 ..batch
             })
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(unix))]
         Ok(batch)
     }
 
@@ -266,12 +279,13 @@ impl Session {
         if data.len() > 1024 * 1024 {
             return Err("terminal.input_too_large".into());
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         if data == "\x03" {
             let mut proc = lock(&self.process);
             if proc.exit.is_none() {
                 proc.cancel_requested = true;
             }
+            #[cfg(target_os = "macos")]
             if proc.managed.is_some() {
                 return proc.update(Request::Cancel).map(|_| ());
             }
@@ -303,7 +317,7 @@ impl Session {
         if proc.poll()? {
             return Ok(());
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         if proc.exit.is_some() {
             while !proc.poll()? {
                 drop(proc);
@@ -312,8 +326,8 @@ impl Session {
             }
             return Ok(());
         }
-        #[cfg(target_os = "macos")]
-        if proc.managed.is_none() {
+        #[cfg(unix)]
+        {
             proc.cancel_requested = true;
         }
         #[cfg(unix)]

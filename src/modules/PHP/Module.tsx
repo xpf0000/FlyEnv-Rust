@@ -2,15 +2,15 @@ import { cleanup, platform, signal, View } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation, Service } from "../../bridge"
 import ModulePage, { type ModuleTab } from "../../components/ModulePage/Index"
-import { VersionDocuments, type FileOwner } from "../../components/ModulePage/VersionDocuments"
+import type { FileOwner } from "../../components/ModulePage/VersionDocuments"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import VersionManager from "../../components/VersionManager/Index"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { BrewUpdates as BrewMetadata, PackageSources } from "../../components/VersionManager/PackageSources"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
+import { commandModule } from "../../components/ServiceManager/CommandModule"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { installationTable } from "../../components/ServiceManager/Installations"
-import { confirm } from "../../components/UI"
 import type { ModuleDefinition } from "../../core/AppModules"
 import type { projectCreation } from "./Create/Page"
 import { projectRuntimes } from "./ProjectRuntimes"
@@ -24,10 +24,9 @@ import { registerMessages, t } from "../../lang/index"
 import { ExtensionLists } from "./ExtensionLists"
 import { ExtensionSourceView } from "./ExtensionSourceView"
 import { ExtensionsView } from "./ExtensionsView"
-import { PhpSettings } from "./PhpSettings"
-import { DisabledFunctions } from "./DisabledFunctions"
-import { VersionDrawer, type VersionPanel } from "./VersionDrawer"
-import type { DocumentType, Operations } from "./Wire"
+import { phpDocuments, windowsPhpFiles } from "./Files"
+import { VersionDrawer } from "./VersionDrawer"
+import type { Operations } from "./Wire"
 
 registerMessages("phpFiles", {
   extensions: ["Extensions", "扩展"],
@@ -59,7 +58,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
   createComposer?: (current: () => boolean, php: () => Installation[]) => Child, creation?: ReturnType<typeof projectCreation>) {
   let versionsList: ReturnType<typeof installationTable>["list"] | undefined
   let loaded = false
-  const php: ModuleDefinition = lazyService({
+  const metadata: ModuleDefinition = {
     typeFlag: "php",
     moduleType: "language",
     label: { en: "PHP", zh: "PHP" },
@@ -70,7 +69,30 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     isTray: true,
     platforms: ["macOS", "Linux"],
     capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog", "projectServices", "terminal"],
-  }, current => {
+  }
+  if (platform.os === "windows") {
+    const title = () => t("php.projects")
+    const cli = commandModule(metadata, {
+      secondary: () => active() === "php-fpm",
+      documents: () => windowsPhpFiles(new ModuleClient<Installation, Operations>("php")),
+      additional: createComposer,
+      projects: {
+        title,
+        create: (current, list) => projectWorkspace("php", current, {
+          title, runtimeLabel: () => t("php.runtime"), openLicense,
+          noServices: "php.projectSwitchDisabledTip",
+        }, { ...list, installations: () => projectRuntimes(list.installations(), true) }),
+      },
+    })
+    const pools: ModuleDefinition = {
+      ...cli, typeFlag: "php-fpm", label: {en: "PHP-FPM", zh: "PHP-FPM"}, asideIndex: 6,
+      isService: false, isTray: false, capabilities: cli.capabilities?.filter(cap => cap === "installations"),
+      groupControl: undefined, startupTargets: undefined, service: undefined, tick: undefined,
+      monitor: undefined, dispose: undefined, refreshInstalled: undefined,
+    }
+    return [cli,pools]
+  }
+  const php: ModuleDefinition = lazyService(metadata, current => {
     const client = new ModuleClient<Installation, Operations>("php")
     const table = installationTable("php", "PHP", client, current)
     const { list, provider } = table
@@ -89,7 +111,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     }, current)
     const catalogs = new PackageSources(platform.os, true, client)
     const operations = new CatalogOperations(sessions, catalogs, {
-      module: "php", label: "PHP", warnSeries: true, tap: "shivammathur/php", portPresenceOnly: true,
+      module: "php", label: "PHP", warnSeries: true, tap: "shivammathur/php", portPresenceOnly: true, inlineBrew: true,
       tapAttempted: attempted => client.specific("brewInitiated", { attempted }),
       conflictTip: source => t("php.conflict", { source }),
       installed: async () => (await Promise.all([list.refreshAfterChange(), runs.refresh()])).every(Boolean),
@@ -170,35 +192,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       if (value.revision !== revision) committed?.()
       return value
     }
-    const ca = signal("")
-    const prepareCa = () => {
-      void client.specific("initCaCert", {}).then(path => ca.set(path)).catch(fail)
-    }
-    const documents = (document: DocumentType, log?: "logKind" | "slowLogKind" | "errorLogKind") => new VersionDocuments({
-      current: fileVersion,
-      target: async bin => {
-        const info = await client.specific("documentTarget", { bin, document })
-        return { bin, kind: log ? info[log] : info.kind }
-      },
-      read: client.readConfig,
-      save,
-      tools: target => client.configToolsFor(target),
-      log: client.readLog,
-      clear: client.clearLog,
-      clearConfirmed: client.clearConfirmedLog,
-      reveal: client.revealLog,
-      discard: () => confirm(t("reload"), t("discard")),
-    }, {
-      drawer: true,
-      common: document === "ini" && !log ? (model, setValid) =>
-        <PhpSettings document={model} setValid={setValid} ca={ca()} /> : undefined,
-      configId: "php-" + document + "-editor",
-      logId: log === "slowLogKind" ? "php-slow-log" : log === "errorLogKind" ? "php-error-log" : "php-fpm-log",
-      language: "ini",
-      logLabel: () => t(log === "slowLogKind" ? "phpFiles.slowLog" : log === "errorLogKind" ? "errorLog" : "phpFiles.fpmLog"),
-    })
-    const ini = documents("ini"), fpm = documents("fpm"), logs = documents("fpm", "logKind")
-    const slow = documents("fpm", "slowLogKind"), errors = documents("ini", "errorLogKind")
+    const { ini, fpm, dialogs } = phpDocuments(client, fileVersion, opened, save, configFlights)
     const extensions = new ExtensionLists(
       bin => client.specific("loadedExtensions", { bin }),
       bin => client.specific("extensionFiles", { bin }),
@@ -209,8 +203,6 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
     // row and source only after a terminal detour, never on a fresh row click.
     const resumeExtensions = new Map<boolean, Installation>()
     const servicePage = (pools: boolean) => {
-      const panel = signal<VersionPanel | null>(null)
-      const disabledFor = signal<Installation | null>(null)
       const resume = resumeExtensions.get(pools)
       resumeExtensions.delete(pools)
       const extensionFor = signal<Installation | null>(resume ?? null)
@@ -220,69 +212,38 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
         if (selected && inSource && sessions.current()?.target.namespace === "php")
           resumeExtensions.set(pools, selected)
       })
-      const openIni = (row: Installation) => {
-        opened.set(row)
-        prepareCa()
-        panel.set({ title: "php.ini - " + row.version + " - " + row.installDir, page: ini.config })
-      }
+      const { panel, disabledFor, openIni, DisabledPanel, actions } = dialogs(pools, extensionFor.set)
       const ExtensionPanel = (props: { row: Installation }) => {
         const row = props.row, bin = row.bin
         const state = extensions.row(bin)
         void state.open()
-        const Packages = () => <ExtensionSourceView bin={bin} state={state} operations={operations} />
+        const iniTarget = async () => {
+          const { kind } = await client.specific("documentTarget", { bin, document: "ini" })
+          return { bin, kind }
+        }
+        const Packages = () => <ExtensionSourceView bin={bin} state={state} operations={operations}
+          editing={!!panel()}
+          readIni={async () => client.readConfig((await iniTarget()).kind)}
+          saveIni={async (text, revision) => {
+            configFlights.update(n => n + 1)
+            try {
+              const target = await iniTarget()
+              const doc = ini.document(target)
+              if (doc.dirty() || doc.saving()) throw Error(t("phpExtensionCopy.draft"))
+              return await client.saveConfig(text, revision)
+            } finally {
+              configFlights.update(n => n - 1)
+            }
+          }} />
         return <ExtensionsView resume={inSource} sourceChanged={show => { inSource = show }} source={state.source.value()} sourceBusy={state.source.busy()} packages={Packages}
-          packageBusy={state.packageBusy() || operations.brewBusy() ||
-            (operations.updates.port() && operations.updates.relatedBin() === bin && operations.updates.visible())} packageRefresh={() => void state.loadPackages(true)}
+          packageBusy={state.packageBusy() ||
+            (state.source.value() === "port" ? operations.portBusy() : operations.brewBusy())}
+          packageRefresh={() => void state.loadPackages(true)}
           close={() => { inSource = false; extensionFor.set(null) }} openIni={() => openIni(row)}
           folder={() => void client.specific("extensionFolder", { bin, open: true }).catch(fail)}
           directory={state.folder.value()?.path ?? ""} directoryError={state.folder.error()}
           names={state.names.value() ?? []} busy={state.names.busy()} error={state.names.error() || state.source.error()}
           refresh={() => { void state.load(true) }} />
-      }
-      const DisabledPanel = (props: { row: Installation }) => {
-        const row = props.row
-        const bin = row.bin
-        const identity = row.version + " - " + row.installDir
-        let last: { selected: string[]; candidates: string[] }
-        const saving = async (persist: () => Promise<void>) => {
-          configFlights.update(n => n + 1)
-          try { await persist() } finally { configFlights.update(n => n - 1) }
-        }
-        return <DisabledFunctions title={t("phpDisabled.title") + " - " + identity}
-          close={() => disabledFor.set(null)}
-          openIni={() => openIni(row)}
-          read={async () => last = await client.specific("disabledFunctions", { bin })}
-          save={selected => saving(async () => {
-            await client.specific("saveDisabledFunctions", { bin, previous: last.selected, selected })
-            last.selected = selected
-          })}
-          saveCandidates={candidates => saving(async () => {
-            await client.specific("saveFunctionCandidates", { previous: last.candidates, candidates })
-            last.candidates = candidates
-          })} />
-      }
-      const actions = (row: Installation) => {
-        const bind = (id: string, label: string, title: string, page: VersionPanel["page"], icon = "config") => ({
-          id, label, icon,
-          run: () => {
-            opened.set(row)
-            panel.set({ title, page, dismissOutside: page === fpm.config })
-          },
-        })
-        const identity = row.version + " - " + row.installDir
-        return [
-          { id: "php-open-ini", label: t("phpFiles.ini"), icon: "config", run: () => openIni(row) },
-          { id: "php-open-disabled", label: t("phpDisabled.title"), icon: "config",
-            run: () => { opened.set(row); disabledFor.set(row) } },
-          bind("php-open-error", t("errorLog"), t("errorLog") + " - " + identity, errors.log, "log"),
-          ...(pools ? [
-            bind("php-open-fpm", "php-fpm.conf", identity + " - php-fpm.conf", fpm.config),
-            bind("php-open-log", t("phpFiles.fpmLog"), t("phpFiles.fpmLog"), logs.log, "log"),
-            bind("php-open-slow", t("phpFiles.slowLog"), t("phpFiles.slowLog"), slow.log, "log"),
-          ] : []),
-          { id: "php-open-extensions", label: t("phpFiles.extensions"), icon: "extend",
-            run: () => extensionFor.set(row) },
-        ]
       }
       const display = {
         ...provider, name: pools ? "PHP-FPM" : "PHP", keepColumns: true, rowActions: actions,
@@ -317,6 +278,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
       page: () => <ModulePage id="php-tabs" tabs={active() === "php" ? phpTabs : fpmTabs} selected={selectedTab()()} onChange={id => selectedTab().set(id)} />,
       initialize: async () => (await Promise.all([scan(), runs.refresh()])).every(Boolean),
       service: {
+        fetching: runs.groupBusy,
         running,
         runningVersions: () => list.installations()
           .filter(row => runs.state(row.bin)?.state === "running").map(row => row.version),

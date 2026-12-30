@@ -66,6 +66,7 @@ export function createMongoModule(sessions: TerminalSessions, resolveNode: (curr
     return {
       page: () => <ModulePage id="mongodb-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || (!list.running() && !list.selected()) || !list.service(),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

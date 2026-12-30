@@ -1,0 +1,37 @@
+# 八个语言与运行时模块独立前审
+
+审查人 review_special。结论为 **PASS，可以在核定的 macOS 范围实施**。这只批准以下原版对齐、已有保护延续和独立验证计划。没有完成系统验收、后审签章，也没有授权新请求、删除保护、改变业务或将 Windows 和 Linux 记为已验。
+
+先从固定原版 ../FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c 的正式窗口注册、组件、后台、历史和测试独立形成 special-original.md 的 SP01 至 SP19，发送后再看 Rust 起点 a8715b64e8bbe9b2e6c9ee9defabbe160453200d 与已冻结 dirty.json、base/，随后和主审交换处置。dirty.json 共 1523 个条目，原文件 SHA-256 为 b721e9d3dc6d42d7115e799d59c21596db96d14edbd386b39570683c5554fc09。下方各计划记录自身实现与直接消费入口的相关脏内容，均逐个对照 base/ 字节。完整冻结表另存。源路径 C 为原版 src/render/components，F 为原版 src/fork/module，H 为 C/Host/CreateProject。Rust 路径从本仓库根开始。
+
+我只读源码、Git 历史、脚本与主审的本地发行样例，做临时计划静态校验。没有自行发出网络请求、运行构建、打开 UI、操作 shell 配置、安装或启动任何被审服务。这里的正向、反向和系统检查均为待运行断言。既有历史记录的局部验证不充当本轮证据。
+
+## 交换与差异处置
+
+| 独立项与原版效果 | 起点反查与实施裁定 | 正向与反向抽查 |
+| --- | --- | --- |
+| SP01–02。各模块 Module.ts、aside.vue、Index.vue。注册按 asideIndex，C/Aside/Index.vue 第 352–367 行最终按小写 typeFlag 排序。C/VueSvgIcon/use.vue 和 src/render/style/index.scss 第 2424–2440 行控制 padding。 | PASS。src/core/AppModules.ts 第 123–136 行已有终排。src/app/layout/Aside.tsx 第 86–87 行默认 18。外框扣默认或显式内边距后名义宽为 Node 18、Go 29、Java 20、Gradle 23、Python 19、Rust 17、Flutter 18、Zig 19。以同状态实窗 ink、裁切和留白为准。 | 800、常宽、宽屏，折叠/展开，双语和明暗模式。Java 保留 JAVA 服务标题，Gradle 无组控，Flutter 用 flutter.svg，不能因注册号重排其余模块。 |
+| SP03。C/ServiceManager/base.vue 第 27–159 行扫已装、版本文本、路径与错误、备注、环境、别名和操作。C/VersionManager/local/index.vue 第 18–42 行 Maven 版本文本为 200 宽。 | PASS。src/components/LanguageProjects/Module.tsx 第 79、114–115 行，src/modules/{Flutter,Gradle}/Module.tsx 的 keepColumns 没有禁止版本点击。ServiceManager/Index.tsx 第 326、354–388、598–600 行及 Installations.ts 第 95–107 行会写偏好，还多出空表捷径。限定运行时 provider 令 versionLabelOnly 生效并去掉额外跳转。Maven/Module.tsx 的 selectable 也会写偏好，须核其已有绑定消费者。 | 同版本不同目录分别点路径、备注、PATH 和别名。纯版本点按不调用选择，空表不新增操作。保留保护、错误路径可开和其他服务类模块原有选择。 |
+| SP04–05。C/VersionManager/{index,all}.vue、F/Base/index.ts 第 715–868 行和 src/render/util/Brew.ts 第 50–91 行。原版 POST one-env，mac、arm 或 x86，30 秒。非 Flutter 一小时目录缓存，Java -v2，命中复核本地 archive/bin。 | PASS。Java 和 Maven 应补齐独立来源、下载、卸载，保留所有权、受管收据、目标身份和私有解包。crates/core/src/download/github_release.rs 名为 github_release，实为 one-env POST。不得为图省事再发独立目录、摘要、探测或统计请求。SDKMAN、Brew 和 Port 复用必须核实实际消费的默认命令与刷新。 | 冷开、缓存命中、过期、重试、坏包优先清理回退、安装/取消、同名目录误删、重开、未勾选的来源不请求。SDKMAN 安装只在用户明确操作后运行，核实 brew bash、代理、source 和候选身份。 |
+| SP06。H 下 nodejs、go、python 共 36 模板，命令按语言独立，目录交接不登记。 | PASS。src/components/ProjectCreation/Language.tsx 第 79–99 行只复用在途请求，重开会再 scanReport。需区分桥接和真实探测次数，保留固定命令白名单、已有文件、选定二进制和取消保护。 | 冷启动默认首个安装，空运行时走系统，目录带空格，模板执行实际 argv、cwd、环境、输入、重挂和成功确认。对照原版旧错误字符串不应削弱已有文件保护。 |
+| SP07。C/Nodejs/projects/{package.vue,scripts/index.vue,dependencies/index.vue}。原版抽屉 scripts 在前，npm run、yarn 和 pnpm 直接脚本名，经 tools.runInTerminal。依赖检查自动和手动，写选中键不安装。 | PASS 维持项目绑定、可靠 argv 和可回收 PTY，列作差异。src/modules/Nodejs/Package.tsx 第 48–51 行启动时关闭抽屉，crates/modules/node/src/scripts.rs 第 193–225 行均传 run。既有 node-package-scripts-post.md 仅证明该范围的既有验证。ProjectPackage/State.ts 第 75–94 行已经自动检查，按组和名称区分，原版同名先消费普通组。 | 选与内建命令同名脚本，核 argv、cwd、运行时、抽屉状态、退出码和过期清单保护。正常与 Dev 同名包只选 Dev，核写入差异。检查私有 scope、404、迟到结果、取消、无额外安装和 lock 变化。 |
+| SP08–10。C/Nodejs/Config.vue、node.ts、List.vue、default、fnm、nvm。 | PASS。.npmrc 原文/常用、预置组和延迟同步。src/modules/Nodejs/Versions/State.ts 第 44–116 行共用远端和本地刷新，macOS 首次检测，已命中不应再下载目录，ARM 过滤只对 FlyEnv。 | 改镜像取消和保存，含注释、等号与自定义值。Node 目录一小时内刷新、安装两版本、环境占用和空闲，fnm 与 nvm 复制 use 和执行 default 分开，取消 PID 回收。 |
+| SP11。F/GoLang/{index,gvm}.ts、C/GoLang/gvm/{setup,command}.ts、src/shared/Gvm.ts。版本页官网 go.dev/dl/。 | PASS。起点 src/modules/Go/Gvm.tsx 缺管理器初装和虚拟化，crates/modules/golang/src/gvm.rs 使用另一网络目录、直接写默认。改按原版 source 后并行 listall 与 list、官方三段、数值倒序，交互终端执行操作。lib.rs 第 180–202 行对所有 Go 设 GOROOT 且未 trim GVM_ROOT，核仅 GVM 工具链的覆盖。 | 自定义根带空格、单引号及外侧空格，旧默认失效、卸默认成功/失败、混入非官方版本；验证两列举调用重叠，跨页和终态确认无额外重查，取消只回收本任务。 |
+| SP11。F/GoLang/index.ts 第 67–83 行静态表与 GVM 独立。 | PASS。crates/modules/golang/src/{static_packages,releases}.rs 为 go.dev JSON、15 分钟、拼 dl.google.com，未复用归档。恢复 one-env 和 row.url，不附加摘要请求。原 docs/v1/modules/golang.md 的 SHA256 叙述过时。git show 3cca3746 已删 Pinned.sha256、parse_sha256 和 write_verified，起点 http.rs 第 107–145 行仅写归档。保留现有可信 URL、文件名、收据与隔离发布。 | 主审样例 go.dev/dl 含 1.28rc1，Static 保留，GVM 才要求三段。核有效缓存无下载、无另一次目录请求，坏缓存一次回退，卸载只处理本目标。 |
+| SP12。F/Python/index.ts 第 139–147 行同目录首个有效项优先。 | PASS。crates/modules/python/src/lib.rs 第 230–236 行先排序再只对成功项去重，错误另存。需按目录验证成功覆盖错误，同时保留真正失败目录与不同路径。 | 同目录坏/好、好/好、全坏、不同路径同版本；Brew python@ 与 Port python数字、py数字-pip 同装卸。 |
+| SP13。C/Java/Index.vue、C/VersionManager/all.vue 与 F/{Java,Maven,Gradle}/index.ts。 | PASS。src/app/Composition.ts 第 196–205 行与 src/modules/{Java,Maven}/Module.tsx 仅挂 Java 独立 SDKMAN 与无 Static 的 Maven。Java 接四源及官方 Microsoft 链接，Maven 保留本地后接四源。版本身份必须含厂商。Gradle 维持独立无项目服务。 | 主审样例 Java 有四段 openjdk 和 aka.ms，另放两种厂商同一版本。Maven 覆盖 archive.apache.org 与 dlcdn.apache.org、4.0.0-rc-7。Gradle 不误装 completion，核 SDKMAN 复制非 Java 旧缺陷与实际命令。 |
+| SP14。F/Rust/index.ts、C/Rust/{setup.ts,rustup.vue}。 | PASS。crates/modules/interpreters/src/rustup_actions.rs 第 214–232 行安装前重复 .archive.catalog()，toolchain.rs、managed_zip.rs 和 github_release.rs 可在缓存过期后再 POST。应使用已发布可信快照验证。src/modules/Rust/RustupActions.tsx 第 46–49、74–83 行终态和确认均额外扫已装，原版只重查 rustupData。保留定向工具链校验。 | 选中后令目录过期，查额外请求及安装表扫描计数。核 default 完整标识与原版短名、target --toolchain 与原版隐式选择。rust_release.rs 会将 Intel URL 重构为 Apple Silicon，记录原始、复制和 GET 三者。 |
+| SP15。F/Zig/index.ts。 | PASS。保留 zig version 完整文本、开发后缀和精确包管理策略。Zig 与 Gradle 解包后核原版尽力处理 macOS 属性的可观察结果。 | 稳定版与包含 dev、+ 的版本共存、缓存、安装和指定卸载。属性处理不引入额外权限提示。 |
+| SP16。C/Flutter/General.vue、F/Flutter/index.ts。 | PASS。src/modules/Flutter/GeneralState.ts 第 61–95 行将 SDK 和 Doctor 串行，失败也刷新 SDK 与整个已装。恢复四路独立启动，只有升级或切频道成功重查 SDK。保留既有超时、代次和任务回收。 | 一路挂起验证其他三路，16 项命令，独立失败不扫已装。Static 只查 Google macOS feed，Stable 默认，核架构、beta、无目录缓存、git init 和重开。 |
+| SP17。C/Flutter/AndroidToolchain.vue 与 F/Flutter/android.ts。 | PASS。保留已有确认和用户 shell 保护，SDK、设备和 doctor 互不阻断。crates/modules/interpreters/src/flutter_android.rs 第 504 行后写入需限定私有 HOME。 | SDK 缺失链接、adb 来源、断开与详情、目标仅进程有效、run 才带 -d、写 .zshrc 两遍无重复，部分失败仍刷新。不改真实用户配置或 .bashrc。 |
+| SP18–19。C/Flutter/{CreateProject,EditProject}.vue 与 F/Flutter/project.ts。 | PASS。crates/modules/interpreters/src/flutter_project.rs 第 318–341 行保留模板依赖，flutter_files/pubspec.rs 第 138 行因旧依赖或模板合并触发额外 pub get。按用户提交的命名依赖或图标决定，保留模板、复杂依赖及路径保护。ProjectState.ts 第 38 行预设已绑定 SDK，原版编辑默认空，保留绑定安全并记录差异。 | 五种模板、创建后登记、未勾选不登记、搜索并行与独立详情失败。测试删空、仅 Linux 图标、仅 outdated、创建无新增依赖。pub get 失败后仍执行独立图标/过期检查，已写文件不回滚。 |
+
+## 边界、回收和遗漏
+
+原版回归脚本和提交见 special-original.md。补充原版 043533fa41973ca81e9bb3863a99314fb637bbe3 的 scripts/version-manager-online-cache-test.ts，验证 Java v1 绕过、v2 复用与各静态项重新读取本地标志，885e2c2b 已删除。脚本只读。起点受管识别、所有权、目录替换防护、代理凭据保护、项目绑定、明确 argv、文件不覆盖与可回收终端按 AGENTS.md 的“涉及既有安全保护、数据保护或强制平台约束的冲突，保留相关保护，明确记录差异及影响，单独处理。”保留。该条款不能授权其他额外产品行为。
+
+任务所有权按模块、来源、目标或项目身份界定。一个管理器操作或项目终端持有自身进程，离页保留原会话，取消及退出核系统 PID 结束，确认后回到列表。静态安装按版本拥有临时目录、受管收据和目标，失败或取消不影响其他已装版本。列表请求按来源和代次隔离，重开后迟到结果不得覆盖当前目标。Android 变量、SDK 路径、配置和项目文件均先在私有数据根验证真实落点。任何新增用户步骤、权限、网络源、额外请求、默认值和失败条件都需逐项留依据。
+
+尚未核销的存量差异包括 Node 终端宿主和 run 形态、同名依赖键语义、管理器确认和命令复制、Go GOROOT 范围、Java 厂商冲突、Maven 本地点击、Python 去重、Rust 架构 URL 和 Rustup 定向保护、Flutter 绑定与 Linux 单图标、三语言模板扫描次数。已明确处置者按表实施，其余保留保护并另记，不能以本次 PASS 标成 ORIGINAL 或 VERIFIED。Windows 与 Linux 只审了原版边界及明显缺口，例如非 macOS 三种新建、Windows Node 远端与 .npmrc、Flutter General/Android/版本和 Windows 静态安装差异。未作其他平台验收或用户延期判断。
+
+公共项目的六个门禁 ID 已交 review_shared，分别为 node.project-registration、node.project-documents、node.project-foreground、golang.bound-foreground-projects、java.bound-foreground-projects、python.foreground-projects。公共审查另核 PID、sudo、冷启、项目文件与跨页回收。下列每项均从本模块正式入口验证，不能只借用公共组件的测试。

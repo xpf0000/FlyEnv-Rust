@@ -113,11 +113,7 @@ fn apache_wrapper_matches(old: &Path, row: &Installation) -> bool {
 
 fn same_version(module: &str, original: &str, current: &str) -> bool {
     original == current
-        || module == "java"
-            && original == "1.8.0"
-            && current.strip_prefix("1.8.0_").is_some_and(|suffix| {
-                !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
-            })
+        || module == "java" && flyenv_platform::java::same_original_version(original, current)
 }
 
 fn match_installation<'a>(
@@ -262,11 +258,26 @@ pub(super) fn apply(
                     .push("The original selection did not match a verified installation".into());
             }
         }
-        let mut by_installation: BTreeMap<&Path, BTreeSet<&str>> = BTreeMap::new();
+        let mut by_installation: BTreeMap<(&str, String), BTreeSet<&str>> = BTreeMap::new();
         let mut missing_notes = 0;
         for (old, note) in &notes {
-            if let Some(row) = match_installation(id, old, &list.items, &observed) {
-                by_installation.entry(&row.bin).or_default().insert(note);
+            if let Some(row) = match_installation(id, old, &list.items, &observed)
+                && let Some(bin) = row.bin.to_str()
+            {
+                // Keep the native, verified identity. Exported paths may use
+                // a symlink or an older directory convention.
+                let key = if preferences.versioned_notes() {
+                    serde_json::json!([
+                        id,
+                        row.version,
+                        bin.replace('\\', "/"),
+                        row.install_dir.to_string_lossy().replace('\\', "/")
+                    ])
+                    .to_string()
+                } else {
+                    bin.to_owned()
+                };
+                by_installation.entry((bin, key)).or_default().insert(note);
             } else {
                 missing_notes += 1;
             }
@@ -277,14 +288,14 @@ pub(super) fn apply(
                 .push("Version notes without verified installations were skipped".into());
         }
         let mut saved_notes = 0;
-        for (bin, texts) in by_installation {
+        for ((bin, key), texts) in by_installation {
             if texts.len() > 1 {
                 result
                     .warnings
                     .push("Different notes for the same installation were skipped".into());
-            } else if let (Some(bin), Some(note)) = (bin.to_str(), texts.first())
-                && let std::collections::btree_map::Entry::Vacant(entry) =
-                    after.notes.entry(bin.to_owned())
+            } else if !after.notes.contains_key(bin)
+                && let Some(note) = texts.first()
+                && let std::collections::btree_map::Entry::Vacant(entry) = after.notes.entry(key)
             {
                 entry.insert((*note).into());
                 saved_notes += 1;

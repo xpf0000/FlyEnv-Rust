@@ -10,6 +10,7 @@ flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
 
+[target.'cfg(not(windows))'.dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "stream"] }
 
 [dev-dependencies]

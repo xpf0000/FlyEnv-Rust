@@ -23,7 +23,8 @@ def app_root():
 ROOT = app_root()
 sys.path.insert(0, str(ROOT / "tests/ui"))
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from search_window import show_search_navigation
 
 tools = runpy.run_path(str(ROOT / "tests/ui/verify-temporal.py"))
 wait, press, label, capture = (tools[name] for name in ("wait", "press", "label", "capture"))
@@ -56,11 +57,7 @@ def initialize(home):
     cache.mkdir(parents=True)
     (cache.parent / "initialized").touch()
     write_json(cache / "versions-mac-arm64.json", RELEASES)
-    show_node_navigation(home)
-    visibility = home / "module-visibility.json"
-    settings = json.loads(visibility.read_text())
-    settings["showItem"].update(zincsearch=True, node=False)
-    write_json(visibility, settings)
+    show_search_navigation(home, "zincsearch")
     return cache
 
 
@@ -192,7 +189,11 @@ def install(step, binary, version, output):
         if binary.is_file() and receipt.is_file():
             step(f'await app.waitUntil(() => app.accessibility({identifier})?.label.startsWith("Uninstall "))\n')
             verified = json.loads(receipt.read_text())
-            assert verified["sha256"] == DIGESTS[version]
+            cached = binary.parents[2] / "cache" / f"zincsearch-{version}.tar.gz"
+            with cached.open("rb") as archive:
+                assert hashlib.file_digest(archive, "sha256").hexdigest() == DIGESTS[version]
+            assert verified["executable"]["size"] == binary.stat().st_size
+            assert verified["directory"] == [binary.parent.stat().st_dev, binary.parent.stat().st_ino]
             assert verified["url"] == (
                 f"https://github.com/zincsearch/zincsearch/releases/download/v{version}/"
                 f"zincsearch_{version}_darwin_arm64.tar.gz"
@@ -212,7 +213,7 @@ def save_config(step, config, data, port):
     step(press_configuration() + f'await app.paste("id:{EDITOR}", {{text:" "}})\n'
          'await app.keyboard.press("mod+a")\n'
          f'await app.paste("id:{EDITOR}", {{text:{json.dumps(expected)}}})\n'
-         'await app.keyboard.press("mod+s")\n' + contains("Saved") + press("notice-close"))
+         'await app.keyboard.press("mod+s")\n' + contains("Success") + press("message-close"))
     assert config.read_text() == expected
     return expected
 
@@ -254,12 +255,15 @@ def release_workflow(home, env, output, version, archive):
                     occupant.listen()
                     step(press(control_start) + contains(f"ZincSearch cannot listen on {HOST}:{port}", 12000)
                          + absent(WEB) + shot("port-error")
-                         + press("notice-close") + enabled(control_start))
+                         + press("message-close") + enabled(control_start))
             else:
                 assert config.read_text() == saved
                 step(press_configuration() + shot("config") + press("tab-service"))
 
-            step(press(control_start) + enabled(WEB) + enabled(control_stop)
+            step(enabled(control_start) + press(control_start)
+                 + f'await app.waitUntil(()=>app.shows("id:{WEB}") || app.shows("id:message-error"),{{timeout:22000}})\n'
+                 + 'if (app.shows("id:message-error")) throw new Error(app.accessibility("id:message-error").label)\n')
+            step(enabled(WEB) + enabled(control_stop)
                  + 'await app.hover("id:tab-service")\n' + shot("service-running")
                  + f'const globe = app.layout("id:{WEB}")\n'
                  + 'const directory = app.layout("id:service-directories")\n'

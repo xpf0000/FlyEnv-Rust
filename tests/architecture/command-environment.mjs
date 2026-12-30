@@ -109,3 +109,37 @@ await sync.load()
 assert.equal(sync.state().revision,"e")
 assert.equal(timers.size,0)
 console.log("PASS command reads coalesce, cool down only on success, release on timeout and failure, and never supersede writes")
+
+const aliasRows=[{id:"0a4b1cc9",name:"php84",path:"alias/php84.bat",bin:"php-cgi.exe"}]
+const snapshots=[
+  {...sample("one"),inherited:["first"]},
+  {...sample("two"),aliases:aliasRows,inherited:[],refreshError:"unavailable"},
+  {...sample("three"),aliases:aliasRows,inherited:["second"]},
+]
+const win=new CommandStore(async()=>snapshots.shift())
+await win.load()
+win.invalidate()
+await win.load()
+assert.deepEqual(win.state().aliases,aliasRows)
+assert.deepEqual(win.state().inherited,["first"])
+assert.equal(win.unavailable(),true)
+await win.load()
+assert.equal(win.unavailable(),false)
+assert.deepEqual(win.state().inherited,["second"])
+assert.equal(timers.size,0)
+console.log("PASS Windows aliases survive machine PATH failures with immediate retry")
+
+const updated = {...sample("saved"), inherited:[], managed:["new"], aliases:aliasRows, refreshError:"read blocked"}
+const receipt = await win.change("new", async()=>updated)
+assert.equal(receipt.revision,"saved")
+assert.equal(win.state().revision,"saved")
+assert.deepEqual(win.state().managed,["new"])
+assert.deepEqual(win.state().inherited,["second"])
+assert.equal(win.unavailable(),true)
+snapshots.push({...sample("checked"),managed:["new"],inherited:["third"]})
+await win.load()
+assert.equal(snapshots.length,0)
+assert.deepEqual(win.state().inherited,["third"])
+assert.equal(win.unavailable(),false)
+assert.equal(timers.size,0)
+console.log("PASS successful Windows write survives refresh failure and retries the read without replay")

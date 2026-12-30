@@ -13,6 +13,8 @@ export interface StartupTarget {
   legacyPath?: string
   label: string
   port?: number
+  /** A saved path can still resolve when the editor excludes it from new groups. */
+  candidate?: boolean
   state(): MemberState
   run(action: MemberAction, interactive: boolean): Promise<void>
 }
@@ -20,7 +22,7 @@ export interface StartupTarget {
 export function serviceTargets<Item extends Installation>(
   controller: InstalledController<Item>,
   load: () => Promise<boolean>,
-  options?: {switchVersion: boolean},
+  options?: { switchVersion: boolean; selectOnStart?: boolean },
 ): () => Promise<StartupTarget[]> {
   return async () => {
     if (!(await load()))
@@ -45,15 +47,16 @@ export function serviceTargets<Item extends Installation>(
         bin: row.bin,
         label: row.version,
         state,
-        async run(action) {
+        async run(action, interactive) {
           const previous = controller.service()
-          // A cold group start preserves the preferred version. An explicit replacement
-          // must follow the service table's successful switch before changing selection.
+          // Most providers bind a cold start to the row without changing preferences.
+          // Services that select on start use the same path as the service table.
           const switching = action === "start" && !!previous?.pid && previous.bin !== row.bin
           if (switching && !options?.switchVersion) {
             throw new Error("Another version is already running")
           }
-          if (!(await controller.serviceAction(action, row.bin, !switching))) {
+          const bound = !switching && !(action === "start" && options?.selectOnStart)
+          if (!(await controller.serviceAction(action, row.bin, bound, interactive))) {
             throw new Error(controller.service()?.error || "Service operation failed")
           }
           if (state() !== (action === "start" ? "running" : "stopped")) {

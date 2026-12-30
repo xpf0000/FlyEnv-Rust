@@ -13,7 +13,10 @@
       "src/modules/Setup/Index.tsx",
       "src/lang/index.ts",
       "src/store/Preferences.ts",
-      "crates/application/src/settings.rs"
+      "crates/application/src/settings.rs",
+      "src/modules/Setup/General/Appearance.tsx",
+      "crates/application/src/settings/language.rs",
+      "crates/application/src/settings/locales.json"
     ],
     "acceptance": "docs/v1/modules/settings-language.md",
     "depends": [
@@ -24,16 +27,25 @@
     "strategy": "ADAPT",
     "status": "IN_PROGRESS",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/settings-language-pre.md"
+      "pre": "docs/v1/reviews/settings-language-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md"
-    ]
+      "docs/v1/evidence/macos/packaged-onboarding-9fcd5da.md",
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "exitCode": 0,
+        "command": "python3 -B tests/ui/verify-settings-base.py --workflow-only"
+      }
+    }
   },
   {
     "id": "settings.language-commit",

@@ -70,6 +70,7 @@ fn directory(version: &str) -> String {
 }
 
 impl Publisher for Zig {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const BIN: &'static str = "zig";
     const ARCHIVE: (Format, &'static str) = (Format::TarXz, "tar.xz");
     fn url(version: &str) -> String {

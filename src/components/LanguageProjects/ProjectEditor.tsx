@@ -1,4 +1,5 @@
-import { cleanup, computed, effect, Image, keymap, Scroll, signal, Text, View, windowSize } from "nsh"
+import { hideFloatingActionsWhileEditing } from "../../store/FloatingActions"
+import { cleanup, computed, effect, Image, keymap, platform, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Button, Select, Sheet, Tab, Tabs } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
@@ -8,6 +9,7 @@ import { icon } from "../UI/icons"
 import type { LanguageProject, ProjectList } from "./Wire"
 import { runtimeSelection } from "./RuntimeSelection"
 import type { ProjectStore } from "./ProjectStore"
+import { splitProjectFile } from "./ProjectPaths"
 import { portInputs, prepareProject, startFile } from "./ProjectDraft"
 import { Block, Browse, CheckLine, FormInput, label, Mode, outlined } from "./ProjectFields"
 import { FileEntries } from "./ProjectFileEntries"
@@ -37,6 +39,7 @@ export type LaunchPresets = {
 
 export function ProjectEditor(p: {
   presets?: LaunchPresets
+  nativePaths?: boolean
   moduleId: string
   runtimeLabel: string
   project: LanguageProject
@@ -48,6 +51,7 @@ export function ProjectEditor(p: {
   close: () => void
   touched: () => void
 }) {
+  hideFloatingActionsWhileEditing()
   const read = (item: LanguageProject, saved?: ProjectList) =>
     portInputs(item, saved?.portInputs.find((raw) => raw.id === item.id))
   const presets = p.presets
@@ -137,10 +141,17 @@ export function ProjectEditor(p: {
       if (pending) await pending
       if (!active) return
       const before = draft()
-      const value = await (key === "path" ? FlyEnv.chooseProjectDirectory() : FlyEnv.chooseProjectLaunchFile())
+      // The ordinary ProjectEdit calls chooseRoot("envFile") in directory
+      // mode. Both specialised editors have their own file chooser.
+      const directory = key === "path" ||
+        (p.nativePaths && platform.os === "macos" && !presets && key === "envFile")
+      const hidden = p.nativePaths && platform.os === "macos"
+      const value = await (directory ? FlyEnv.chooseProjectDirectory(hidden) : FlyEnv.chooseProjectLaunchFile(hidden))
       if (active && value && draft().path === before.path && draft()[key] === before[key]) {
-        if (key === "launchScript") update({ launchScript: value, path: before.path || value.slice(0, value.lastIndexOf("/")) || "/" })
-        else update(key === "runFile" ? startFile(draft(), value, true) : { [key]: value })
+        if (key === "launchScript") {
+          const inferDirectory = !presets?.config && !before.path
+          update({ launchScript: value, ...(inferDirectory ? { path: splitProjectFile(value).directory } : {}) })
+        } else update(key === "runFile" ? startFile(draft(), value, true, !!p.nativePaths) : { [key]: value })
         if (key === "path" || key === "launchScript") await inspect(key === "path")
       }
     } catch (error) {
@@ -156,9 +167,9 @@ export function ProjectEditor(p: {
     if (!root || !row || busy()) return
     choosing.set(true)
     try {
-      const file = await FlyEnv.chooseProjectFile(p.moduleId, root, kind)
+      const file = await FlyEnv.chooseProjectFile(p.moduleId, root, kind, p.nativePaths && platform.os === "macos")
       if (file && current()) {
-        const name = row.name.trim() || file.path.split("/").pop() || ""
+        const name = row.name.trim() || splitProjectFile(file.path, !!p.nativePaths).name
         update({ [kind]: draft()[kind].map((item, i) => i === index ? { ...file, name } : item) })
       }
     } catch (error) {
@@ -185,7 +196,7 @@ export function ProjectEditor(p: {
     }
   }
   if (secondary) void loadVersions()
-  if (presets?.config && draft().path) void inspect()
+  if (presets && draft().path) void inspect()
   const createConfig = async () => {
     if (!presets?.config || busy()) return
     choosing.set(true)
@@ -233,9 +244,8 @@ export function ProjectEditor(p: {
       }
       if (!active || message()) return
     }
-    const result = prepareProject(draft(), ports().primary, ports().additional)
+    const result = prepareProject(draft(), ports().primary, ports().additional, !!presets)
     errors.set(result.errors)
-    if (presets && result.errors.additional) message.set(label("invalidPorts"))
     if (result.item && await p.store.save(revision(), result.item, true) && active) p.close()
   }
   const reload = async () => {
@@ -257,7 +267,7 @@ export function ProjectEditor(p: {
       lastDirectory = fresh.path.trim()
       draft.set(generate({ ...fresh }))
       ports.set(read(fresh, saved))
-      if (presets?.config) void inspect()
+      if (presets && fresh.path) void inspect()
     }
     message.set("")
     errors.set({ path: false, launch: false, primary: false, additional: false })
@@ -442,7 +452,7 @@ export function ProjectEditor(p: {
                   <View class="flex-row items-end">
                     <View class="flex-1 min-w-0">
                       <FormInput composition={composing.set} id="project-file" placeholder={label("runFile")} value={draft().runFile} error={errors().launch}
-                        change={(value) => update(startFile(draft(), value, false))} disabled={busy()} />
+                        change={(value) => update(startFile(draft(), value, false, !!p.nativePaths))} disabled={busy()} />
                     </View>
                     <Browse id="project-file-choose" disabled={busy()} choose={() => void choose("runFile")} />
                   </View>
@@ -451,8 +461,10 @@ export function ProjectEditor(p: {
                     value={draft().runCommand} change={(runCommand) => update({ runCommand })}
                     error={errors().launch} disabled={busy()} /></View>
                 </If>
-                <CheckLine id="project-sudo" title={label("sudo")} value={draft().isSudo} disabled={busy()}
-                  change={() => update({ isSudo: !draft().isSudo })} />
+                <If when={platform.os !== "windows"}>
+                  <CheckLine id="project-sudo" title={label("sudo")} value={draft().isSudo} disabled={busy()}
+                    change={() => update({ isSudo: !draft().isSudo })} />
+                </If>
               </Block>
               <Block title={label("portSetting")}>
                 <View class="mb-4 flex-row items-end gap-10">
@@ -523,10 +535,12 @@ export function ProjectEditor(p: {
                 files={draft().configPath} set={(configPath) => update({ configPath })} disabled={busy()} />
               </If>
               <If when={!presets} else={
-                <Block title={label("sudo")}>
-                  <CheckLine standalone id="project-sudo" title={label("sudo")} value={draft().isSudo} disabled={busy()}
-                    change={() => update({ isSudo: !draft().isSudo })} />
-                </Block>
+                <If when={platform.os !== "windows"}>
+                  <Block title={label("sudo")}>
+                    <CheckLine standalone id="project-sudo" title={label("sudo")} value={draft().isSudo} disabled={busy()}
+                      change={() => update({ isSudo: !draft().isSudo })} />
+                  </Block>
+                </If>
               }>
               <FileEntries composition={composing.set} id="project-log" root={draft().path.trim()} kind="logPath" pick={(i) => void pickEntry("logPath", i)}
                 files={draft().logPath} set={(logPath) => update({ logPath })} disabled={busy()} />

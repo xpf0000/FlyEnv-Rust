@@ -538,3 +538,43 @@ func TestLinuxServiceBusinessPathsAcceptDataAliases(t *testing.T) {
 		t.Fatal("unrelated configuration path accepted")
 	}
 }
+
+func TestLinuxNativeSiteCAKeepsForeignAnchorAndChecksBoundArguments(t *testing.T) {
+	dir := canonicalTempDir(t)
+	p := unixPolicy{Version: Helper_Version, UID: 1000, DataRoot: dir}
+	caDir := filepath.Join(dir, "hosts", "certificates", "authority")
+	cert, fp := makeSiteCA(t, nil)
+	other, otherFP := makeSiteCA(t, nil)
+	anchor := filepath.Join(dir, unixCAFile)
+	if err := checkLinuxAnchor(dir, fp); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(anchor, cert, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkLinuxAnchor(dir, fp); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkLinuxAnchor(dir, otherFP); err == nil {
+		t.Fatal("foreign root may be replaced")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "other"), other, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(anchor); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("other", anchor); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkLinuxAnchor(dir, otherFP); err == nil {
+		t.Fatal("symlink anchor accepted")
+	}
+	for _, args := range [][]any{{dir, unixCAName, fp}, {caDir, "other", fp}, {caDir, unixCAName, "xx"}, {caDir, unixCAName, []any{fp}}, {caDir, unixCAFile, ""}, {caDir, unixCAName, fp, fp}} {
+		for _, op := range []string{"sslFindCertificate", "sslAddTrustedCert"} {
+			if _, err := dispatchLinux(TaskItem{Module: "host", Function: op, Args: args}, p); err == nil {
+				t.Fatal("accepted invalid CA request", op, args)
+			}
+		}
+	}
+}

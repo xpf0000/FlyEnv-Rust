@@ -1,0 +1,545 @@
+[
+  {
+    "id": "HLP01",
+    "owner": "Unix 设置与修复",
+    "source": [
+      "src/render/components/Setup/Index.vue",
+      "src/render/style/index.scss",
+      "src/render/style/light.scss",
+      "src/render/style/dark.scss",
+      "src/render/components/Setup/FlyEnvHelper/index.vue",
+      "src/render/components/Setup/FlyEnvHelper/setup.ts",
+      "src/render/components/Setup/Common.vue",
+      "src/render/components/Setup/Common/macOS.vue",
+      "src/render/components/Setup/Common/Linux.vue",
+      "src/render/util/Element.ts",
+      "src/main/core/IPCHandler.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/Index.tsx",
+      "src/modules/Setup/Layout.tsx",
+      "src/app/layout/Main.tsx",
+      "src/components/FlyEnvHelper/Index.tsx",
+      "src/components/FlyEnvHelper/lang.ts",
+      "src/components/FlyEnvHelper/Controller.ts",
+      "src/app/AppShell.tsx",
+      "src/modules/Setup/lang.ts",
+      "src/lang/common.ts",
+      "src/theme/index.ts",
+      "src/core/Notification.ts",
+      "src/components/UI/MessageLayer.tsx",
+      "src/theme/tokens.json",
+      "ext/flyenv-native/src/lib.rs",
+      "ext/flyenv-native/src/http_serve_drop.rs",
+      "src/components/UI/ToastMotion.tsx"
+    ],
+    "acceptance": "docs/v1/modules/helper.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "OS_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/helper-pre.md",
+      "post": "docs/v1/reviews/helper-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "OPEN"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 helper.md 的 HLP01 和独立前审。"
+      },
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "resolution": "已在 macOS 已登记的健康服务和独立 Linux GTK 系统验证设置入口、提示与终端维护。尚未在隔离 macOS 实际替换服务或验证拒绝后的系统状态。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/helper.md",
+      "docs/v1/evidence/linux/helper.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "command": "python3 -B tests/ui/verify-helper.py --screenshots-dir OUTPUT",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/helper.md",
+        "command": "python3 -B tests/parity/verify-helper-linux-desktop.py --vfkit \"$VF\" --packages \"$D\" --kernel-deb \"$D/linux-image-6.12.117+deb13-cloud-arm64.deb\" --binaries \"$D\" --screenshots-dir \"$D/helper-desktop\" --scenario settings",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "setting.FlyEnvHelper",
+    "assertions": [
+      {
+        "id": "HLP01.forward",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "macOS 健康检查返回成功，三个窗口宽度都可以从设置末行进入。"
+      },
+      {
+        "id": "HLP01.reverse",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "健康及二进制缺失都未开终端、未安装或补写。"
+      }
+    ],
+    "parity": {
+      "actual": "基础设置末行修复先检查 macOS 服务，Linux 直接打开维护。",
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "open": [
+        "已在 macOS 已登记的健康服务和独立 Linux GTK 系统验证设置入口、提示与终端维护。尚未在隔离 macOS 实际替换服务或验证拒绝后的系统状态。"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "HLP02",
+    "owner": "终端安装和就绪",
+    "source": [
+      "src/main/core/AppHelper.ts",
+      "src/helper-go/build.sh",
+      "build/Icon.icns",
+      "build/afterPack.ts",
+      "build/plist/com.flyenv.helper.plist",
+      "configs/electron-builder.ts",
+      "static/sh/macOS/flyenv-helper-init.sh",
+      "src/shared/Sudo.ts",
+      "src/main/core/NodePTY.ts",
+      "src/render/util/XTerm.ts",
+      "src/render/components/FlyEnvHelper/setup.ts",
+      "src/helper-go/main.go",
+      "src/helper-go/linux.go",
+      "src/shared/AppHelperCheck.ts",
+      "src/render/components/FlyEnvHelper/index.vue",
+      "src/main/Application.ts",
+      "src/main/core/IPCHandler.ts",
+      "src/render/util/Element.ts",
+      "src/render/store/helper.ts"
+    ],
+    "implementation": [
+      "crates/application/src/helper.rs",
+      "crates/platform/build.rs",
+      "helper-go/build-darwin.sh",
+      "crates/platform/src/helper/maintenance.rs",
+      "crates/platform/src/elevation.rs",
+      "crates/platform/src/elevation/prompt.rs",
+      "crates/platform/src/elevation/prompt/build.sh",
+      "crates/platform/src/elevation/prompt/main.applescript",
+      "crates/platform/src/elevation/prompt/Icon.icns",
+      "crates/platform/src/install-helper.sh",
+      "crates/platform/src/helper/linux-install.sh",
+      "crates/terminal/src/session.rs",
+      "crates/terminal/src/output.rs",
+      "src/components/FlyEnvHelper/Controller.ts",
+      "crates/platform/src/helper/flyenv-helper-init.sh",
+      "crates/platform/src/helper/com.flyenv.helper.plist",
+      "crates/platform/src/helper/linux.rs",
+      "crates/application/src/lib.rs",
+      "crates/application/src/helper/data.rs",
+      "crates/application/src/settings.rs",
+      "crates/platform/src/helper.rs",
+      "crates/terminal/src/lib.rs",
+      "crates/terminal/src/command.rs",
+      "src/components/Terminal/Session.ts",
+      "src/components/FlyEnvHelper/Index.tsx",
+      "src/store/Editor.ts",
+      "src/theme/index.ts",
+      "src/theme/tokens.json",
+      "helper-go/main.go",
+      "helper-go/linux.go",
+      "helper-go/version_native.go",
+      "src/core/Notification.ts",
+      "src/components/UI/MessageLayer.tsx",
+      "src/components/Terminal/Provider.ts"
+    ],
+    "acceptance": "docs/v1/modules/helper.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "OS_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/helper-pre.md",
+      "post": "docs/v1/reviews/helper-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "OPEN"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 helper.md 的 HLP02 和独立前审。"
+      },
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "resolution": "Linux 真实 sudo 终端中断、安装、重装、验活和退出已验。macOS 已验健康探针、私有终端、归档和隔离安装脚本，仍缺正式签名包和独立机器的系统安装、升级与拒绝。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/helper.md",
+      "docs/v1/evidence/linux/helper.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "command": "nsh test tests/ui/Helper.test.tsx --target macos",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/helper.md",
+        "command": "python3 -B tests/parity/verify-helper-linux.py --vfkit \"$VF\" --packages \"$D\" --kernel-deb \"$D/linux-image-6.12.117+deb13-cloud-arm64.deb\" --binaries \"$D\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "setting.FlyEnvHelper",
+    "assertions": [
+      {
+        "id": "HLP02.forward",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "隔离会话一次启动、验活、补写和关闭。Linux 真实 sudo 安装及重装成功。"
+      },
+      {
+        "id": "HLP02.reverse",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "健康失败未补写，丢失打开回执只恢复会话，未重复执行。"
+      }
+    ],
+    "parity": {
+      "actual": "固定 PTY 启动命令，等待结束和就绪，关闭出错仍持有原会话。",
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "open": [
+        "Linux 真实 sudo 终端中断、安装、重装、验活和退出已验。macOS 已验健康探针、私有终端、归档和隔离安装脚本，仍缺正式签名包和独立机器的系统安装、升级与拒绝。"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "HLP03",
+    "owner": "业务失败与单次授权",
+    "source": [
+      "src/fork/Helper.ts",
+      "src/shared/Sudo.ts",
+      "src/render/store/helper.ts",
+      "src/render/util/GlobalIPCOn.ts",
+      "src/main/core/AppHelper.ts",
+      "src/render/components/Setup/AutoStartService/index.vue",
+      "src/shared/AppHelperCheck.ts",
+      "src/render/components/FlyEnvHelper/index.vue",
+      "src/main/Application.ts",
+      "src/shared/WindowsHelperState.ts",
+      "src/main/core/IPCHandler.ts",
+      "src/render/util/Element.ts",
+      "src/main/core/NodePTY.ts",
+      "src/render/util/Host.ts"
+    ],
+    "implementation": [
+      "src/components/FlyEnvHelper/Controller.ts",
+      "App.tsx",
+      "src/bridge/index.ts",
+      "src/core/Notification.ts",
+      "src/app/Bootstrap.ts",
+      "src/app/StartupSync.ts",
+      "src/app/AppShell.tsx",
+      "src/modules/StartupGroup/AutoStart.ts",
+      "src/modules/StartupGroup/Module.ts",
+      "src/modules/StartupGroup/Power.ts",
+      "src/modules/Setup/AutoStartService.tsx",
+      "src/core/Module/OwnedServiceControls.ts",
+      "src/core/Module/StartupTargets.ts",
+      "src/core/AppModules.ts",
+      "src/components/UI/MessageLayer.tsx",
+      "src/components/UI/confirm.ts",
+      "src/app/Composition.ts",
+      "src/modules/Hosts/HostsConfirmation.tsx",
+      "src/modules/Hosts/SystemHosts.tsx",
+      "src/bridge/ModuleClient.ts",
+      "crates/application/src/helper.rs",
+      "crates/application/src/lib.rs",
+      "crates/application/src/settings.rs",
+      "crates/application/src/admission.rs",
+      "crates/platform/src/command.rs",
+      "crates/platform/src/elevation.rs",
+      "crates/platform/src/elevation/prompt.rs",
+      "crates/platform/src/helper/linux.rs",
+      "crates/platform/src/helper/maintenance.rs",
+      "src/bridge/Wire.ts",
+      "crates/shared/src/error.rs",
+      "crates/platform/src/helper.rs",
+      "src/modules/Hosts/Module.tsx",
+      "src/modules/Tomcat/Sites.tsx",
+      "src/modules/Tomcat/Deployment.ts",
+      "crates/modules/nginx/src/lib.rs",
+      "src/modules/CliProxyAPI/Module.tsx",
+      "src/modules/ClickHouse/Module.tsx",
+      "src/modules/CloudflareTunnel/Module.tsx",
+      "src/modules/Consul/Module.tsx",
+      "src/modules/Elasticsearch/Module.tsx",
+      "src/modules/Etcd/Module.tsx",
+      "src/modules/FtpSrv/Module.tsx",
+      "src/modules/MCP/State.ts",
+      "src/modules/Mailpit/Module.tsx",
+      "src/modules/MeiliSearch/Module.tsx",
+      "src/modules/Memcached/Module.tsx",
+      "src/modules/Minio/Module.tsx",
+      "src/modules/MongoDB/Module.tsx",
+      "src/modules/MySQLFamily/Module.tsx",
+      "src/modules/N8N/Module.tsx",
+      "src/modules/Neo4j/Module.tsx",
+      "src/modules/Nginx/Lifecycle.ts",
+      "src/modules/Nginx/Store.ts",
+      "src/modules/Ollama/Module.tsx",
+      "src/modules/PostgreSQL/Module.tsx",
+      "src/modules/Qdrant/Module.tsx",
+      "src/modules/RabbitMQ/Module.tsx",
+      "src/modules/Redis/Module.tsx",
+      "src/modules/Rnacos/Module.tsx",
+      "src/modules/RustFS/Module.tsx",
+      "src/modules/Temporal/Module.tsx",
+      "src/modules/TemporalCli/Module.tsx",
+      "src/modules/Typesense/Module.tsx",
+      "src/modules/ZincSearch/Module.tsx",
+      "src/plugins/Frp/Module.tsx",
+      "src/plugins/Kafka/Module.tsx",
+      "src/plugins/NtpServer/Module.tsx",
+      "src/plugins/OpenSearch/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/helper.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "OS_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/helper-pre.md",
+      "post": "docs/v1/reviews/helper-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/post",
+        "result": "OPEN"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 helper.md 的 HLP03 和独立前审。"
+      },
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "resolution": "Linux GTK 下确认、授权允许、主动取消、图形拒绝后手工回退及 300 秒超时均已执行。macOS 系统授权、Windows 实际 UAC 与完整启动组仍待对应平台复核。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/helper.md",
+      "docs/v1/evidence/linux/helper.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "command": "nsh test tests/ui/Helper.test.tsx --target macos",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/helper.md",
+        "command": "python3 -B tests/parity/verify-helper-linux.py --vfkit \"$VF\" --packages \"$D\" --kernel-deb \"$D/linux-image-6.12.117+deb13-cloud-arm64.deb\" --binaries \"$D\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "surface.helper",
+    "assertions": [
+      {
+        "id": "HLP03.forward",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "两个并发业务失败只确认一次，普通图形失败进入一台手工终端。"
+      },
+      {
+        "id": "HLP03.reverse",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "取消、超时或签名不符没有发起后续终端，也没有重放旧业务。"
+      }
+    ],
+    "parity": {
+      "actual": "业务失败后等待确认，安装中合并发起，复查健康，取消静默，按错误类型选择提示或手工终端。",
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "open": [
+        "Linux GTK 下确认、授权允许、主动取消、图形拒绝后手工回退及 300 秒超时均已执行。macOS 系统授权、Windows 实际 UAC 与完整启动组仍待对应平台复核。"
+      ],
+      "proof": {}
+    }
+  },
+  {
+    "id": "HLP04",
+    "owner": "就绪后的站点登记补写",
+    "source": [
+      "src/render/util/Host.ts",
+      "src/fork/module/Host/index.ts",
+      "src/fork/module/Host/UnixHosts.ts",
+      "src/render/components/Host/UnixHosts.ts",
+      "src/fork/Helper.ts",
+      "src/helper-go/main.go",
+      "src/render/store/helper.ts",
+      "src/render/components/Host/Index.vue",
+      "src/render/components/Host/Hosts.vue",
+      "src/render/util/Editor.ts",
+      "src/render/util/Element.ts",
+      "src/render/util/UI.ts",
+      "src/render/style/index.scss",
+      "src/main/core/AppNodeFn.ts",
+      "src/main/core/ServerManager.ts",
+      "src/helper-go/unix_hosts.go"
+    ],
+    "implementation": [
+      "crates/modules/hosts/src/split_dns.rs",
+      "crates/modules/hosts/src/split_dns/linux.rs",
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/writer/transport.rs",
+      "helper-go/unix_site_hosts.go",
+      "crates/application/src/composition.rs",
+      "crates/application/src/helper.rs",
+      "crates/modules/hosts/src/split_dns/hosts.rs",
+      "crates/modules/hosts/src/writer.rs",
+      "crates/modules/hosts/src/writer/unix.rs",
+      "crates/modules/hosts/src/system_hosts.rs",
+      "crates/modules/hosts/src/store.rs",
+      "helper-go/main.go",
+      "helper-go/darwin_sites.go",
+      "helper-go/linux.go",
+      "src/app/StartupSync.ts",
+      "src/modules/Hosts/Module.tsx",
+      "src/modules/Hosts/Page.tsx",
+      "src/modules/Hosts/SiteNetwork.ts",
+      "src/modules/Hosts/Toolbar.tsx",
+      "src/modules/Hosts/contract.json",
+      "src/modules/Hosts/SystemHosts.tsx",
+      "src/modules/Hosts/HostsConfirmation.tsx",
+      "src/modules/Hosts/Wire.ts",
+      "src/components/UI/confirm.ts",
+      "src/components/FlyEnvHelper/Controller.ts",
+      "src/modules/Hosts/lang.ts",
+      "src/lang/common.ts",
+      "src/components/UI/styles.ts",
+      "src/components/UI/Buttons.tsx",
+      "src/components/UI/MessageLayer.tsx",
+      "src/core/Notification.ts",
+      "src/store/Editor.ts",
+      "src/bridge/index.ts",
+      "crates/platform/src/helper.rs",
+      "helper-go/unix_hosts.go"
+    ],
+    "acceptance": "docs/v1/modules/helper.md",
+    "depends": [],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "OS_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/helper-pre.md",
+      "post": "docs/v1/reviews/helper-consumers-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/consumers_post",
+        "result": "OPEN"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "见 helper.md 的 HLP04 和独立前审。"
+      },
+      {
+        "stage": "post",
+        "status": "OPEN",
+        "resolution": "Linux 已核安装后补写、登记损坏、系统拒写与 root 专属文件的手工读写。macOS 健康服务保持原登记，仍需隔离根的系统写入、DNS 和退出清理复测。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/helper.md",
+      "docs/v1/evidence/linux/helper.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "command": "cargo test --offline --locked -p flyenv-hosts --lib",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/helper.md",
+        "command": "python3 -B tests/parity/verify-helper-linux.py --vfkit \"$VF\" --packages \"$D\" --kernel-deb \"$D/linux-image-6.12.117+deb13-cloud-arm64.deb\" --binaries \"$D\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "surface.helper",
+    "assertions": [
+      {
+        "id": "HLP04.forward",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "安装成功触发一次同步，补写失败没有撤销安装成功。"
+      },
+      {
+        "id": "HLP04.reverse",
+        "result": "PASSED",
+        "artifact": "docs/v1/evidence/macos/helper.md",
+        "quote": "单独健康检查没有写入，过期修订和回执丢失都未重放系统写入。"
+      }
+    ],
+    "parity": {
+      "actual": "安装就绪后按偏好同步或清理站点，补写失败独立报告。手工编辑通过签名快照保存，区分保存失败与重读失败，保护并发草稿。",
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "open": [
+        "Linux 已核安装后补写、登记损坏、系统拒写与 root 专属文件的手工读写。macOS 健康服务保持原登记，仍需隔离根的系统写入、DNS 和退出清理复测。"
+      ],
+      "proof": {}
+    }
+  }
+]

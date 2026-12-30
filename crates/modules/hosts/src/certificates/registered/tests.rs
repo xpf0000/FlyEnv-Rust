@@ -27,6 +27,7 @@ fn setup() -> std::result::Result<(TempDir, Sites, String, String), Box<dyn std:
     ))
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn managed_web_save_updates_a_legacy_leaf_once_without_changing_the_root() {
     let (_workspace, sites, primary, _) = setup().unwrap();
@@ -56,10 +57,13 @@ fn managed_web_save_updates_a_legacy_leaf_once_without_changing_the_root() {
     let home = sites.application_root().to_owned();
     drop(sites);
     let owner = ManagedDirectory::open(&home, "hosts").unwrap();
-    let old = leaf(&owner, &primary, &names, None, LeafProfile::Tomcat).unwrap();
+    let old = leaf(&owner, &primary, &names, None, LeafProfile::Legacy).unwrap();
     assert!(!issuer_matches(&fs::read(&old.certificate).unwrap(), &pem));
     fs::copy(old.certificate, &draft.cert).unwrap();
     fs::copy(old.key, &draft.key).unwrap();
+    // As in Sites::drop, a concurrent fork can briefly inherit this
+    // fixture's open file description. Release our exclusive lease first.
+    owner.lease.unlock().unwrap();
     drop(owner);
     let sites = Sites::open(&home).unwrap();
     let label = serde_json::to_vec(&(&root.fingerprint, &names)).unwrap();
@@ -142,6 +146,9 @@ fn only_committed_automatic_sites_identify_a_local_authority() {
     }
     for (index, field, value) in [
         (1, "type", json!("tomcat")),
+        // Only the default macOS filesystem folds case. Linux keeps
+        // distinct directories. An exact duplicate is rejected on both.
+        #[cfg(target_os = "macos")]
         (0, "id", json!(primary.to_uppercase())),
     ] {
         let mut changed = rows.clone();
@@ -153,6 +160,10 @@ fn only_committed_automatic_sites_identify_a_local_authority() {
             "{field}"
         );
     }
+    let mut duplicate = rows.clone();
+    duplicate[0]["id"] = json!(primary);
+    fs::write(&file, serde_json::to_vec(&duplicate).unwrap()).unwrap();
+    assert!(sites.registered_authority(&revision, &primary).is_err());
     fs::remove_file(&file).unwrap();
     assert!(sites.registered_authority(&revision, &primary).is_err());
     assert!(!file.exists());
@@ -210,6 +221,29 @@ fn verify_the_actual_chain_names_and_keys_even_with_a_matching_marker() {
 }
 
 #[test]
+fn unchanged_automatic_site_does_not_arm_another_system_import() {
+    let (_workspace, sites, primary, _) = setup().unwrap();
+    let before = sites.list().unwrap();
+    let draft = before
+        .items
+        .iter()
+        .find(|site| site.id == primary)
+        .unwrap()
+        .draft
+        .clone();
+    let save = |revision: &str| {
+        sites
+            .save_with_entitlement(revision, Some(&primary), draft.clone(), || Ok(true), false)
+            .unwrap()
+    };
+    let unchanged = save(&before.revision);
+    assert_eq!(unchanged.automatic_leaf, None);
+    fs::remove_file(&draft.key).unwrap();
+    let repaired = save(&unchanged.revision);
+    assert_eq!(repaired.automatic_leaf.as_ref(), Some(&primary));
+}
+
+#[test]
 fn an_external_parent_does_not_nominate_a_root_but_a_new_managed_child_can() {
     let (_workspace, sites, primary, existing) = setup().unwrap();
     let registry = sites.application_root().join("hosts/host.json");
@@ -260,4 +294,294 @@ fn an_external_parent_does_not_nominate_a_root_but_a_new_managed_child_can() {
             .is_some()
     );
     assert_eq!(park().automatic_leaf, None);
+}
+
+#[test]
+fn tomcat_trust_requires_its_own_committed_sni_pair_and_a_new_issuance() {
+    let (_workspace, sites, web_id, _) = setup().unwrap();
+    let original = sites.list().unwrap().revision;
+    let draft = json!({"id":321,"type":"tomcat","name":"Sni.test","useSSL":true,
+        "autoSSL":true,"ssl":{"cert":"","key":""},"alias":"legacy.other"});
+    let attempt = sites.save_tomcat(
+        &original,
+        "add",
+        draft.clone(),
+        || Ok(true),
+        |_| Ok(()),
+        |_| Err(Error::new("fixture", "descriptor refused")),
+    );
+    assert!(attempt.is_err());
+    assert_eq!(sites.list().unwrap().revision, original);
+    let (revision, _, issued, _) = sites
+        .save_tomcat(
+            &original,
+            "add",
+            draft.clone(),
+            || Ok(true),
+            |_| Ok(()),
+            |_| Ok(()),
+        )
+        .unwrap();
+    assert!(issued);
+    assert!(
+        sites
+            .registered_for(&revision, &web_id, LeafProfile::Tomcat)
+            .is_err()
+    );
+    assert!(sites.registered_authority(&revision, "321").is_err());
+    assert!(
+        sites
+            .registered_for(&original, "321", LeafProfile::Tomcat)
+            .is_err()
+    );
+    let authority = sites
+        .registered_for(&revision, "321", LeafProfile::Tomcat)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        authority.fingerprint,
+        sites.site_authority().unwrap().unwrap().fingerprint
+    );
+    let (same, _, issued, _) = sites
+        .save_tomcat(
+            &revision,
+            "edit",
+            draft.clone(),
+            || Ok(true),
+            |_| Ok(()),
+            |_| Ok(()),
+        )
+        .unwrap();
+    assert!(!issued);
+    let key = sites.tomcat_rows().unwrap().1.rows[0]["ssl"]["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    fs::remove_file(key).unwrap();
+    assert!(
+        sites
+            .registered_for(&same, "321", LeafProfile::Tomcat)
+            .is_err()
+    );
+    let (renewed, _, issued, _) = sites
+        .save_tomcat(&same, "edit", draft, || Ok(true), |_| Ok(()), |_| Ok(()))
+        .unwrap();
+    assert!(issued);
+    assert!(
+        sites
+            .registered_for(&renewed, "321", LeafProfile::Tomcat)
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[test]
+fn tomcat_sibling_repairs_follow_the_deployment_transaction() {
+    let (_workspace, sites, _, _) = setup().unwrap();
+    let original = sites.list().unwrap().revision;
+    let auto = json!({"id":80,"type":"tomcat","name":"sni.test","useSSL":true,"autoSSL":true,"ssl":{"cert":"","key":"","extension":{"preserved":true}}});
+    let manual = json!({"id":81,"type":"tomcat","name":"manual.test","useSSL":true,"autoSSL":false,"ssl":{"cert":"unseen.crt","key":"unseen.key"}});
+    let (saved, _, _, _) = sites
+        .save_tomcat(&original, "add", auto, || Ok(true), |_| Ok(()), |_| Ok(()))
+        .unwrap();
+    let leaf = |rows: &[Value]| -> PathBuf {
+        let active = rows.iter().find(|row| row["id"] == 80).unwrap();
+        PathBuf::from(active["ssl"]["key"].as_str().unwrap())
+    };
+    let missing = leaf(&sites.tomcat_rows().unwrap().1.rows);
+    fs::remove_file(&missing).unwrap();
+    let mut attempted = PathBuf::new();
+    let failure = sites.save_tomcat(
+        &saved,
+        "add",
+        manual.clone(),
+        || Ok(true),
+        |_| Ok(()),
+        |listing| {
+            attempted = leaf(&listing.rows);
+            assert_ne!(attempted, missing);
+            assert!(attempted.is_file());
+            Err(Error::new("fixture", "descriptor refused"))
+        },
+    );
+    assert!(failure.is_err());
+    assert!(!attempted.exists());
+    assert_eq!(sites.tomcat_rows().unwrap().0, saved);
+    let (revision, _, issued, repaired) = sites
+        .save_tomcat(
+            &saved,
+            "add",
+            manual.clone(),
+            || Ok(true),
+            |_| Ok(()),
+            |_| Ok(()),
+        )
+        .unwrap();
+    assert!(
+        !issued,
+        "a repaired sibling must not authorize trust for the edited manual row"
+    );
+    assert_eq!(repaired, Some(80));
+    let kept = sites.tomcat_rows().unwrap().1.rows;
+    assert_eq!(
+        kept.iter().find(|row| row["id"] == 81).unwrap()["ssl"],
+        manual["ssl"]
+    );
+    assert_eq!(
+        kept.iter().find(|row| row["id"] == 80).unwrap()["ssl"]["extension"]["preserved"],
+        true
+    );
+    let new = leaf(&kept);
+    assert!(new.is_file());
+    assert_ne!(new, missing);
+    assert!(
+        sites
+            .registered_for(&revision, "80", LeafProfile::Tomcat)
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[test]
+fn failed_deployment_drops_only_the_new_automatic_pair() {
+    let (_workspace, sites, _, _) = setup().unwrap();
+    let original = sites.list().unwrap().revision;
+    let auto = json!({"id":80,"type":"tomcat","name":"recover.test","useSSL":true,"autoSSL":true,"ssl":{"cert":"","key":"","extension":{"preserved":true}}});
+    let (revision, _, _, _) = sites
+        .save_tomcat(&original, "add", auto, || Ok(true), |_| Ok(()), |_| Ok(()))
+        .unwrap();
+    let key = |rows: &[Value]| PathBuf::from(rows[0]["ssl"]["key"].as_str().unwrap());
+    let old = key(&sites.tomcat_rows().unwrap().1.rows);
+    fs::remove_file(&old).unwrap();
+    let mut staged = PathBuf::new();
+    assert!(
+        sites
+            .deploy_tomcat(|rows| {
+                staged = key(&rows);
+                assert!(staged.is_file());
+                Err(Error::new("fixture", "XML rejected"))
+            })
+            .is_err()
+    );
+    assert!(!staged.exists());
+    assert!(old.with_file_name("site.crt").is_file());
+    assert_eq!(sites.tomcat_rows().unwrap().0, revision);
+    let receipt = sites.deploy_tomcat(|_| Ok(())).unwrap();
+    let repaired = sites.tomcat_rows().unwrap();
+    assert_eq!(receipt, Some((repaired.0.clone(), 80)));
+    assert_ne!(repaired.0, revision);
+    assert_eq!(repaired.1.rows[0]["ssl"]["extension"]["preserved"], true);
+    let live = key(&repaired.1.rows);
+    assert!(live.is_file() && live != old);
+    sites
+        .deploy_tomcat(|rows| {
+            assert_eq!(key(&rows), live);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(sites.tomcat_rows().unwrap().0, repaired.0);
+}
+
+#[test]
+fn committed_web_removal_releases_only_the_unreferenced_owned_leaf() {
+    let (_workspace, sites, primary, _) = setup().unwrap();
+    let list = sites.list().unwrap();
+    let root = sites.site_authority().unwrap().unwrap();
+    let main = &list.items[1].draft;
+    let marker = main.cert.with_file_name("certificate.json");
+    let keep = main.cert.with_file_name("user.txt");
+    fs::write(&keep, "keep").unwrap();
+    assert!(sites.remove("stale", &primary).is_err());
+    assert!(marker.is_file() && main.key.is_file() && main.cert.is_file());
+    let mut result = sites.remove(&list.revision, &primary).unwrap();
+    assert!(main.cert.is_file() && main.key.is_file());
+    sites.release_applied_leaf(&mut result);
+    assert!(result.apply_error.is_none(), "{:?}", result.apply_error);
+    assert!(!main.key.exists() && !main.cert.exists() && !marker.exists());
+    assert!(root.certificate.is_file() && root.certificate.with_extension("key").is_file());
+    assert_eq!(fs::read(keep).unwrap(), b"keep");
+    assert!(list.items[0].draft.cert.is_file() && list.items[0].draft.key.is_file());
+}
+
+#[test]
+fn web_removal_preserves_shared_modified_and_linked_credentials() {
+    for mode in ["shared", "marker", "key", "hardlink", "alias"] {
+        let (_workspace, sites, primary, _) = setup().unwrap();
+        let list = sites.list().unwrap();
+        let main = &list.items[1].draft;
+        let marker = main.cert.with_file_name("certificate.json");
+        let file = sites.application_root().join("hosts/host.json");
+        let mut rows: Vec<Value> = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        match mode {
+            "shared" => rows[0]["ssl"]["cert"] = json!(main.cert),
+            "marker" => fs::write(&marker, "user-owned").unwrap(),
+            "key" => fs::copy(&list.items[0].draft.key, &main.key)
+                .map(drop)
+                .unwrap(),
+            "hardlink" => fs::hard_link(&marker, marker.with_extension("backup")).unwrap(),
+            _ => {
+                let alias = marker.with_file_name("alternate.pem");
+                symlink(&main.cert, &alias).unwrap();
+                rows[0]["ssl"]["cert"] = json!(alias);
+            }
+        }
+        fs::write(file, serde_json::to_vec(&rows).unwrap()).unwrap();
+        let mut saved = sites
+            .remove(&sites.list().unwrap().revision, &primary)
+            .unwrap();
+        sites.release_applied_leaf(&mut saved);
+        assert!(
+            marker.is_file() && main.key.is_file() && main.cert.is_file(),
+            "{mode}"
+        );
+    }
+}
+
+#[test]
+fn certificate_rebuild_retires_the_old_generation_only_after_a_successful_commit() {
+    let (_workspace, sites, primary, _) = setup().unwrap();
+    let list = sites.list().unwrap();
+    let previous = &list.items[1].draft;
+    let mut draft = previous.clone();
+    draft.name = "renamed.test".to_string();
+    let save = |rev: &str| {
+        sites.save_with_entitlement(rev, Some(&primary), draft.clone(), || Ok(true), false)
+    };
+    assert!(save("stale").is_err());
+    assert!(previous.cert.exists() && previous.key.exists());
+    let mut saved = save(&list.revision).unwrap();
+    assert!(previous.cert.is_file() && previous.key.is_file());
+    sites.release_applied_leaf(&mut saved);
+    let next = &saved.items.iter().find(|s| s.id == primary).unwrap().draft;
+    assert_ne!(next.cert, previous.cert);
+    assert!(!previous.cert.exists() && !previous.key.exists());
+    assert!(next.cert.exists() && next.key.exists());
+    assert!(
+        sites
+            .registered_authority(&saved.revision, &primary)
+            .unwrap()
+            .is_some()
+    );
+}
+
+#[test]
+fn failed_apply_preserves_the_last_running_web_credentials() {
+    let (_workspace, sites, primary, _) = setup().unwrap();
+    let list = sites.list().unwrap();
+    let previous = &list.items[1].draft;
+    let mut removed = sites.remove(&list.revision, &primary).unwrap();
+    removed.apply_error = Some("old plan still serving".into());
+    sites.release_applied_leaf(&mut removed);
+    assert!(previous.cert.is_file() && previous.key.is_file());
+}
+
+#[test]
+fn intervening_registration_invalidates_an_earlier_cleanup() {
+    let (_workspace, sites, primary, child) = setup().unwrap();
+    let list = sites.list().unwrap();
+    let previous = &list.items[1].draft;
+    let mut removed = sites.remove(&list.revision, &primary).unwrap();
+    sites.remove(&removed.revision, &child).unwrap();
+    sites.release_applied_leaf(&mut removed);
+    assert!(previous.cert.is_file() && previous.key.is_file());
 }

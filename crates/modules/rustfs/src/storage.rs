@@ -1,5 +1,6 @@
 //! Directory assignments use the exact, currently verified RustFS binary as their key.
 use super::RustFsModule;
+use flyenv_core::user_config::DirectoryUse;
 use flyenv_shared::{Error, Result, lock, preferences};
 use serde::{Deserialize, Serialize};
 use std::os::unix::fs::MetadataExt;
@@ -34,6 +35,12 @@ fn pin(path: &Path) -> Result<Choice> {
 }
 
 impl RustFsModule {
+    pub(super) fn display_directory(&self, bin: &Path) -> Result<PathBuf> {
+        let _files = lock(&self.files)?;
+        self.verified_installation(bin)?;
+        self.resolve_storage(bin, DirectoryUse::Display)
+    }
+
     pub(super) fn storage_directory(&self, bin: &Path) -> Result<PathBuf> {
         let _files = lock(&self.files)?;
         self.verified_installation(bin)?;
@@ -41,9 +48,28 @@ impl RustFsModule {
     }
 
     pub(super) fn read_storage(&self, bin: &Path) -> Result<PathBuf> {
+        self.resolve_storage(bin, DirectoryUse::Access)
+    }
+
+    fn resolve_storage(&self, bin: &Path, purpose: DirectoryUse) -> Result<PathBuf> {
         let mut values: Choices = preferences::read(&self.owner.path, FILE)
             .map_err(|error| Error::new("preferences", error))?;
         let Some(choice) = values.get(bin) else {
+            if let Some(old) = flyenv_core::user_config::desktop_directory(
+                &self.owner.path,
+                "flyenv-rustfs-storage-dir",
+                bin,
+                "rustfs/data",
+                false,
+            )? {
+                if purpose == DirectoryUse::Display {
+                    return Ok(old);
+                }
+                return Err(Error::new(
+                    "ownership",
+                    "Choose the desktop RustFS directory again before starting",
+                ));
+            }
             return Ok(self.owner.path.join("data"));
         };
         let path = match choice {

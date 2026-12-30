@@ -63,7 +63,7 @@ pub fn render_apache(
             0
         };
         for port in [&mut http, &mut https] {
-            if (1..1024).contains(port) {
+            if (1..crate::MIN_WEB_PORT).contains(port) {
                 out.warnings.push(format!(
                     "{}: binding Apache port {} needs separate authorization",
                     draft.name, port

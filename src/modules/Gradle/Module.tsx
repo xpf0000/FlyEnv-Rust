@@ -1,8 +1,8 @@
+import { commandModule } from "../../components/ServiceManager/CommandModule"
 import { platform, signal } from "nsh"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
-import ServiceManager from "../../components/ServiceManager/Index"
-import { installationTable } from "../../components/ServiceManager/Installations"
+import { runtimeServiceTable } from "../../components/LanguageProjects/RuntimeService"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager from "../../components/VersionManager/Index"
@@ -19,7 +19,7 @@ registerMessages("gradle", {
 export function createGradleModule(sessions: TerminalSessions,
   createSdkman: (current: () => boolean, installed: () => Promise<boolean>) => ExtraSource,
 ) {
-  return lazyModule({
+  const metadata = {
     typeFlag: "gradle",
     moduleType: "language",
     label: { en: "Gradle", zh: "Gradle" },
@@ -29,30 +29,34 @@ export function createGradleModule(sessions: TerminalSessions,
     isService: false,
     platforms: ["macOS"],
     capabilities: ["installations", "versions", "packageCatalog"],
-  }, current => {
+  } as const
+  if (platform.os === "windows") return commandModule(metadata, { catalogSelection: true })
+  return lazyModule(metadata, current => {
     const client = new ModuleClient("gradle")
-    const table = installationTable("gradle", "Gradle", client, current)
-    const { list, provider } = table
-    provider.keepColumns = true
+    const table = runtimeServiceTable("gradle", "Gradle", client, current)
+    const { list } = table
     const tab = signal("service")
     const archive = managedArchiveSource("gradle", "Gradle", client, table, {
       prefix: "gradle", executable: "bin/gradle",
+      localRemoval: platform.os === "macos" ? client.removalIdentity : undefined,
+      refreshOnTransferEnd: platform.os === "macos",
     })
     const Removal = archive.removal.view
     const catalogs = new PackageSources(platform.os, true, client)
     const operations = new CatalogOperations(sessions, catalogs, {
-      module: "gradle", label: "Gradle", installed: list.refreshAfterChange, portPresenceOnly: true,
+      module: "gradle", label: "Gradle", installed: list.refreshAfterChange, portPresenceOnly: true, inlineBrew: true,
+      brewInstalled: table.refreshPreservingPreferences,
     })
     const sdkman = createSdkman(current, list.refreshAfterChange)
     const useSdkman = signal(false)
     const versions = {
-      catalogs, operations, static: archive.source,
+      catalogs, operations, static: archive.source, insetLibrary: platform.os === "macos",
       extra: { ...sdkman, id: "sdkman", title: "SDKMAN", selected: useSdkman, select: useSdkman.set },
       homepage: { label: "Gradle", url: "https://gradle.org/releases/" },
     }
     const tabs = [
       { id: "service", title: () => t("service"),
-        page: () => <ServiceManager provider={provider} onNavigate={tab.set} /> },
+        page: table.page },
       { id: "versions", title: () => t("versions"),
         page: () => <><VersionManager provider={versions} /><Removal /></> },
     ]

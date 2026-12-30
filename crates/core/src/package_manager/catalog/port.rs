@@ -2,6 +2,13 @@ use super::*;
 use flyenv_module_api::package_catalog::{PackageRow, PortQuery};
 
 fn matches_name(query: PortQuery, name: &str) -> bool {
+    if let Some((_, accepts)) = query.family {
+        return name.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"_+.-".contains(&b))
+            && accepts(name);
+    }
     let Some(suffix) = name.strip_prefix(query.name) else {
         return false;
     };
@@ -34,7 +41,10 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     } else {
         "[0-9]*"
     };
-    let pattern = format!("^{}{suffix}$", query.name);
+    let pattern = query.family.map_or_else(
+        || format!("^{}{suffix}$", query.name),
+        |(pattern, _)| pattern.into(),
+    );
     let category: Vec<_> = query.category.split_ascii_whitespace().collect();
     let mut result = PackageCatalog::default();
     let search = reader.read(&["search", "--name", "--line", "--regex", &pattern])?;
@@ -55,7 +65,10 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
             .supports_version
             .is_some_and(|accept| !accept(fields[1]))
             || !matches_category(&category, fields[2])
-            || !fields[3].contains(spec.port_description)
+            || !query.description.map_or_else(
+                || fields[3].contains(spec.port_description),
+                |accept| accept(fields[3]),
+            )
         {
             continue;
         }
@@ -68,6 +81,7 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
             installed: vec![],
             active: None,
             installation_known: false,
+            trust_required: false,
             companions,
             conflicting_formula: None,
             port_install_option: query
@@ -85,10 +99,14 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     if result.rows.len() > 64 {
         return Err(malformed("Too many ports for this module"));
     }
-    if let Some(installed) = query.installed {
+    if query.installed.is_some() || query.installed_release.is_some() {
         for row in &mut result.rows {
             row.installation_known = true;
-            if installed(&row.name) {
+            if query.installed.is_some_and(|probe| probe(&row.name))
+                || query
+                    .installed_release
+                    .is_some_and(|probe| probe(&row.version))
+            {
                 row.installed.push(row.version.clone());
             }
         }

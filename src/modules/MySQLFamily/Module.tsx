@@ -57,6 +57,7 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
     const client = new ModuleClient<Installation, Operations>(id)
     const mysql = id === "mysql"
     const { list, provider } = serviceInstallationTable(id, label, client, current, {
+      catalogSelection: true,
       switchVersion: client.startVersion, onError: messageError,
     })
     const catalogs = new PackageSources(platform.os, false, client, undefined, "availableVersion")
@@ -143,6 +144,7 @@ function createSqlModule(server: (typeof servers)[number], sessions: TerminalSes
         </Each>
       </>,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

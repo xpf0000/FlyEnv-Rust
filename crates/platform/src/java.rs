@@ -36,6 +36,9 @@ pub fn release_order(value: &str) -> Option<(Vec<u32>, bool, u32)> {
 }
 
 pub fn probe(bin: &Path, home: &Path) -> Command {
+    #[cfg(windows)]
+    let mut command = crate::discovery::windows::probe(bin);
+    #[cfg(not(windows))]
     let mut command = Command::new(bin);
     command
         .arg("-version")
@@ -66,4 +69,14 @@ pub fn version(output: Output) -> Result<String> {
         "java",
         "Expected the version of a usable Java installation",
     ))
+}
+
+/// Java/index.ts reports 1.8.0 for a Java 8 update. Accept that historical
+/// spelling only for the same installation and a numeric update component.
+pub fn same_original_version(stored: &str, current: &str) -> bool {
+    stored == current
+        || stored == "1.8.0"
+            && current
+                .strip_prefix("1.8.0_")
+                .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
 }

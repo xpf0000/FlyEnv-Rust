@@ -31,6 +31,28 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+/// Inspect the same wildcard used by the service without starting a provider,
+/// opening a listener or creating a prefix when a site editor is opened first.
+#[cfg(target_os = "macos")]
+pub fn desktop_vhosts(server: &Path) -> Result<(String, BTreeSet<String>)> {
+    use flyenv_core::files as checked;
+    let root = server.join("nginx");
+    let main = root.join("common/conf/nginx.conf");
+    for dir in [&root, &root.join("common"), &root.join("common/conf")] {
+        if dir.is_symlink() || dir.try_exists()? && !dir.is_dir() {
+            return Err(Error::new("ownership", dir.display()));
+        }
+    }
+    let (text, revision) = if !main.is_symlink() && !main.try_exists()? {
+        (files::factory_text(&root)?, String::new())
+    } else {
+        checked::checked_private_file(&main, &root)?;
+        let config = checked::read_config(&main, &root)?;
+        (config.text, config.revision)
+    };
+    Ok((revision, prepare::original_vhosts(&root, &text)?))
+}
+
 pub struct NginxModule {
     installed_revision: Arc<std::sync::atomic::AtomicU64>,
     cache: std::sync::Arc<VersionCache>,
@@ -67,6 +89,20 @@ fn server_directory(
         }
         None => Ok(owned.path.clone()),
     }
+}
+
+/// Match SetupNginxConfig on a shared desktop profile without instantiating
+/// a service or its package manager. The factory publishes without clobber.
+#[cfg(target_os = "macos")]
+pub fn prepare_shared_config(run: &Path) -> Result<()> {
+    use flyenv_shared::managed::create_subdirectory_in;
+    let root = create_subdirectory_in(run, Path::new("server/nginx"))?;
+    let dir = create_subdirectory_in(&root, Path::new("common/conf"))?;
+    let main = dir.join("nginx.conf");
+    if !main.is_symlink() && !main.try_exists()? {
+        files::install_factory(&main, &root)?;
+    }
+    Ok(())
 }
 
 impl NginxModule {

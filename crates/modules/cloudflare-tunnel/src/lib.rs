@@ -70,6 +70,19 @@ fn validate(items: &[Entry]) -> Result<()> {
     }
     Ok(())
 }
+/// The desktop converter checks the actual model and rules without opening
+/// a module, contacting an API, loading a license or starting a process.
+pub fn validate_desktop_entries(data: &serde_json::Value) -> Result<()> {
+    let entries: Vec<Entry> = serde_json::from_value(data.clone())
+        .map_err(|_| Error::new("config", "Cannot read tunnel settings"))?;
+    validate(&entries)?;
+    for entry in entries {
+        if entry.item.tunnel_name.is_empty() {
+            api::tunnel_name(&entry.api_token)?;
+        }
+    }
+    Ok(())
+}
 impl Tunnels {
     pub fn new(root: &Path, client: Client, licensed: Entitlement) -> Result<Self> {
         let owner = ManagedDirectory::open(root, MANIFEST.type_flag)?;

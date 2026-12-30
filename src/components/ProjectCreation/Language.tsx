@@ -46,7 +46,7 @@ function native(module: string): LanguageProvider {
       if (report.error) throw report.error
       return report.items
     },
-    choose: () => FlyEnv.chooseCreationDirectory(module),
+    choose: () => FlyEnv.chooseCreationDirectory(module, true),
     open: args => client.specific("createProject", args),
     channel: nativeTerminalChannel,
     reveal: dir => client.specific("openCreatedProject", { dir }),

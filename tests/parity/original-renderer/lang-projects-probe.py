@@ -12,6 +12,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--original-checkout", type=Path, default=HERE.parents[3] / "FlyEnv")
     parser.add_argument("--screenshots-dir", type=Path, required=True)
+    parser.add_argument("--files-only", action="store_true", help="Replay the configuration and log drawers")
     args = parser.parse_args()
     if sys.platform != "darwin":
         parser.error("Requires macOS and the pinned checkout's Electron dependencies")
@@ -30,7 +31,7 @@ if __name__ == "__main__":
             (base / ("composer-" + suffix)).symlink_to(HERE / ("lang-projects-" + suffix))
         composer.RESOURCES = base
         shots = base / "shots"
-        composer.capture(args.original_checkout.resolve(), shots)
+        composer.capture(args.original_checkout.resolve(), shots, capture_mode="files" if args.files_only else None)
         output.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(shots / "composer-renderer.log", output / "lang-projects-renderer.log")
         for shot in shots.glob("original-*.png"):

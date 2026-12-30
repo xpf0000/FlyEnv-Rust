@@ -1,6 +1,6 @@
 import type { ServiceAction } from "../../core/Module/ModuleInstalledItem"
 
-type Action = (action: ServiceAction, bin?: string, bound?: boolean) => Promise<boolean>
+type Action = (action: ServiceAction, bin?: string, bound?: boolean, interactive?: boolean) => Promise<boolean>
 
 // Nginx admits one start across all versions. A queued start spends its budget
 // waiting for the preceding stop, including a stop that never replies.
@@ -22,20 +22,20 @@ export class NginxLifecycle {
   }
 
   wrap(run: Action): Action {
-    return (action, bin, bound) => {
+    return (action, bin, bound, interactive) => {
       if (action === "stop") {
         if (this.stopping) return this.stopping
         const previous = this.starting
         const task = previous
-          ? previous.then(ok => ok && this.stopping === stop && run(action, bin, bound))
-          : run(action, bin, bound)
+          ? previous.then(ok => ok && this.stopping === stop && run(action, bin, bound, interactive))
+          : run(action, bin, bound, interactive)
         const stop: Promise<boolean> = task.finally(() => {
           if (this.stopping === stop) this.stopping = undefined
         })
         this.stopping = stop
         return stop
       }
-      if (action !== "start") return run(action, bin, bound)
+      if (action !== "start") return run(action, bin, bound, interactive)
       if (this.starting) return this.starting
 
       const previous = this.stopping
@@ -50,7 +50,7 @@ export class NginxLifecycle {
         if (this.deadline !== deadline) return false
         // The provider races the bridge call so the controller releases busy
         // and ignores any late result before resolving our shared promise.
-        return run(action, bin, bound)
+        return run(action, bin, bound, interactive)
       })().catch(error => {
         if (this.deadline === deadline) this.report(error)
         return false

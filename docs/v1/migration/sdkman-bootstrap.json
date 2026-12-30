@@ -7,9 +7,15 @@
       "src/render/components/VersionManager/sdkman/setup.ts"
     ],
     "implementation": [
+      "src/modules/Java/Module.tsx",
       "crates/modules/sdkman/src/actions/setup.rs",
       "crates/core/src/package_manager/homebrew.rs",
-      "src/modules/Sdkman/Setup.tsx"
+      "src/modules/Sdkman/Setup.tsx",
+      "src/modules/Sdkman/Module.tsx",
+      "src/modules/Sdkman/Versions.tsx",
+      "crates/modules/sdkman/src/actions.rs",
+      "crates/modules/sdkman/src/catalog.rs",
+      "crates/modules/sdkman/src/snapshot.rs"
     ],
     "acceptance": "docs/v1/modules/sdkman-bootstrap.md",
     "depends": [
@@ -18,40 +24,75 @@
       "explicit shell profile ownership"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "N/A",
+      "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/sdkman-bootstrap-pre.md",
-      "post": "docs/v1/reviews/sdkman-bootstrap-post.md"
+      "pre": "docs/v1/reviews/language-runtime/java-pre.md",
+      "post": "docs/v1/reviews/language-runtime/java-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "erlang_visual",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "sdk_setup_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "补齐已装但目录失败、任务互斥和首次安装结束后确认重查。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 sdkman.manager-bootstrap。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/sdkman-bootstrap.md"
+      "docs/v1/evidence/macos/sdkman-bootstrap.md",
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/sdkman-bootstrap.md",
-        "command": "TMPDIR=/private/tmp python3 -B tests/ui/verify-sdkman-bootstrap.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.java",
+    "assertions": {
+      "sdkman.manager-bootstrap.mac.forward": "PASSED",
+      "sdkman.manager-bootstrap.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "中英文实窗在缺 SDKMAN 的隔离根验证安装确认、切页复挂、取消与完成重探测。受控 brew bash 和脚本记录初始化顺序。原版直接执行安装步骤。保留 Native 对安装 Bash 和可能写入 shell 启动文件的 SDKMAN 引导的明确确认与取消。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "sdkman.manager-bootstrap.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "中英文实窗在缺 SDKMAN 的隔离根验证安装确认、切页复挂、取消与完成重探测。受控 brew bash 和脚本记录初始化顺序。",
+          "result": "PASSED"
+        },
+        "sdkman.manager-bootstrap.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "拒绝与取消不会伪造已装状态。初始化不取得候选安装的额外代理行为，存在有效管理器时不再次启动初装脚本。",
+          "result": "PASSED"
+        }
       }
     }
   }

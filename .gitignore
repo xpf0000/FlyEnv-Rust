@@ -12,6 +12,19 @@ node_modules/
 /dist/
 /.ohmyrust/
 *.nshpkg
+*.tsbuildinfo
+*.dSYM/
+/*.app/
+/*.dmg
+/*.pkg
+
+# CI can check out the original FlyEnv inside this repository.
+/.original/
+/.worktrees/
+
+# Runtime logs are local. Keep the measurements cited by verification records.
+*.log
+!/docs/**/evidence/**/*.log
 
 # Temporary suite created by scripts/verify-workflow.py
 /VerifyWorkflow*.test.tsx
@@ -19,6 +32,12 @@ node_modules/
 __pycache__/
 *.py[cod]
 .venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+/.coverage.*
+/coverage/
 
 # Optional local data root for FLYENV_POC_HOME
 /.flyenv-poc/
@@ -28,9 +47,12 @@ __pycache__/
 .env.*
 !.env.example
 !.env.template
+/.npmrc
 *.secret
 *.key
 *.pem
+# PHP bundles a public CA certificate list as a source dependency.
+!/crates/modules/php/src/cacert.pem
 *.p8
 *.p12
 *.pfx
@@ -43,3 +65,6 @@ Thumbs.db
 xcuserdata/
 *.swp
 *.swo
+*~
+*.orig
+*.rej

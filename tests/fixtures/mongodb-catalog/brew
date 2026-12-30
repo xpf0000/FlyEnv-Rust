@@ -19,7 +19,7 @@ case "$1" in
     info)
         format=$2
         if [ -f "$state/restricted" ] && [ "$4" = "$formula" ]; then
-            echo 'untrusted tap mongodb/brew' >&2
+            echo "Error: Refusing to load formula $formula from untrusted tap mongodb/brew." >&2
             exit 1
         fi
         shift 3
@@ -41,7 +41,10 @@ case "$1" in
         fi ;;
     trust)
         [ "$#" -eq 3 ] && [ "$2" = --formula ] && [ "$3" = "$formula" ] || exit 89
-        [ -f "$state/restricted" ] || exit 90
+        if [ ! -f "$state/restricted" ]; then
+            echo "Already trusted $3"
+            exit 0
+        fi
         echo "Trusting $3"
         attempts=0
         while [ -f "$state/wait-for-repair" ]; do

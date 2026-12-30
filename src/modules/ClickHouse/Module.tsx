@@ -42,7 +42,7 @@ export function createClickHouseModule() {
     const client = new ModuleClient<Installation, Operations>("clickhouse")
     const table = serviceInstallationTable("clickhouse", "ClickHouse", client, current, {
       onError: report,
-      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
     provider.keepColumns = true
@@ -119,6 +119,7 @@ export function createClickHouseModule() {
     return {
       page: () => <ModulePage id="clickhouse-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

@@ -8,6 +8,7 @@ export interface Target {
   log: string
   caCert: string
   caKey: string
+  cachedDevMode: boolean
 }
 export interface Switch {
   bin: string

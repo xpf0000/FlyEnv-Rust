@@ -107,7 +107,7 @@ def managers(base, env, version):
 
 
 def verify(base, supplied, output):
-    home = base / "Library/Application Support/FlyEnv-Native-PoC"
+    home = base / "Library/Application Support/FlyEnv"
     owner = home / "rust"
     (owner / "cache").mkdir(parents=True)
     (owner / "initialized").touch()
@@ -188,7 +188,7 @@ def verify(base, supplied, output):
                   + "".join(wait("select-" + quote(str(p), safe="")) for p in bins)
                   + absent("service-start-" + key) + shot("service"))
             if not zh:
-                steps(press("select-" + key) + press("note-" + key)
+                steps(f'expect(app.enabled("id:select-{key}")).toBe(false)\n' + press("note-" + key)
                       + f'await app.type("id:edit-note-{key}", "Local")\nawait app.submit("id:edit-note-{key}")\n'
                       + label("Local") + 'app.onDialog(()=>"Confirm")\n' + press("environment-" + key)
                       + f'await app.waitUntil(()=>app.accessibility("id:environment-{key}")?.label==="Environment variables set by FlyEnv")\n')
@@ -210,7 +210,7 @@ def verify(base, supplied, output):
             first, second = [running_pid(row) for row in rows]
             assert first != second
             steps(press("project-logs-rust-0") + wait("project-log-editor") + shot("log")
-                  + press("project-file-close") + press("project-restart-rust-0") + running(0, True))
+                  + 'await app.keyboard.press("escape")\n'  + press("project-restart-rust-0") + running(0, True))
             replacement = running_pid(rows[0], first)
             retired([first])
             assert running_pid(rows[1]) == second

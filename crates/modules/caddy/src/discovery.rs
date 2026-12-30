@@ -36,6 +36,7 @@ impl InstallationProvider for CaddyModule {
     fn installation_revision(&self) -> u64 {
         self.packages.revision()
     }
+    #[cfg(target_os = "macos")]
     fn check_command_target(&self, bin: &Path) -> Result<()> {
         self.verified_bin(bin).map(drop)
     }

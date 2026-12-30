@@ -1,0 +1,494 @@
+[
+  {
+    "id": "OSP06",
+    "owner": "opensearch 发现与缓存",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/discovery.rs",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/version_order.rs",
+      "crates/platform/src/discovery_env.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-opensearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "再次重开两个计数均为零。JVM 版本号与构建号未被当作 OpenSearch 版本，查询路径按真实程序区分。"
+      }
+    ],
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+        "command": "cargo test --offline --locked -p flyenv-application --lib approved_opensearch_package_and_host_lifecycle -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "plugin.opensearch",
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "清目录缓存，优先 bin 启动器再常规探测，文件变化使版本失效",
+      "open": [],
+      "proof": {
+        "OSP06.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "隔离的 2.19.0 和 2.18.0 首次各执行一次版本命令，再开两行都可见且没有新执行。替换第二个启动器后仅它重新探测。"
+        },
+        "OSP06.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "再次重开两个计数均为零。JVM 版本号与构建号未被当作 OpenSearch 版本，查询路径按真实程序区分。"
+        }
+      }
+    },
+    "assertions": {
+      "OSP06.forward": "PASSED",
+      "OSP06.reverse": "PASSED",
+      "opensearch.cache.restart": "PASSED"
+    }
+  },
+  {
+    "id": "OSP07",
+    "owner": "opensearch 安装布局",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/homebrew.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/discovery.rs",
+      "crates/modules/opensearch/src/document.rs",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/version_order.rs",
+      "crates/platform/src/discovery_env.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "REUSE",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-opensearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "有 libexec 配置而无对应启动器时，YML 取 libexec，JVM 文件按自身是否存在独立回退。配置链接改向和引擎替换会使既有绑定失效。"
+      }
+    ],
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+        "command": "cargo test --offline --locked -p flyenv-application --lib approved_opensearch_package_and_host_lifecycle -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "plugin.opensearch",
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "后端按 libexec 启动器判 home，配置优先已存在的 libexec 文件",
+      "open": [],
+      "proof": {
+        "OSP07.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实测 Homebrew 3.9.0 的安装选择与隔离 wrapper 两种布局，按 libexec 下实际入口定位 home，逐个解析配置来源。"
+        },
+        "OSP07.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "有 libexec 配置而无对应启动器时，YML 取 libexec，JVM 文件按自身是否存在独立回退。配置链接改向和引擎替换会使既有绑定失效。"
+        }
+      }
+    },
+    "assertions": {
+      "OSP07.forward": "PASSED",
+      "OSP07.reverse": "PASSED",
+      "opensearch.installations.path": "PASSED"
+    }
+  },
+  {
+    "id": "OSP08",
+    "owner": "opensearch 启动监管",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/service.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-opensearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "停止后两个监听均不能再连接。启动器失败按本次进程组收尾，不按进程名称批量停止其他 Java。"
+      }
+    ],
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "docs/v1/evidence/macos/search-engines/processes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+        "command": "cargo test --offline --locked -p flyenv-application --lib approved_opensearch_package_and_host_lifecycle -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "plugin.opensearch",
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "保留 wrapper 与 home、conf、PID 参数，失败仅清本次进程树",
+      "open": [],
+      "proof": {
+        "OSP08.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗启动包装脚本明确校验当前目录、OPENSEARCH_HOME、OPENSEARCH_PATH_CONF 及第一个参数 -p。真实服务启动后 JVM 为 87677，启动前核对旧版安装导入、四项备注和自定义目录。"
+        },
+        "OSP08.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "停止后两个监听均不能再连接。启动器失败按本次进程组收尾，不按进程名称批量停止其他 Java。"
+        }
+      }
+    },
+    "assertions": {
+      "OSP08.forward": "PASSED",
+      "OSP08.reverse": "PASSED"
+    }
+  },
+  {
+    "id": "OSP09",
+    "owner": "opensearch 就绪信号",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/startup.ts",
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/startup.rs",
+      "crates/modules/opensearch/src/service.rs",
+      "crates/module-api/src/module.rs",
+      "crates/core/src/service.rs",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/components/ServiceManager/Installations.ts"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-opensearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "近似目录、缺主类或旧的 started 行不会触发就绪。独立测试用当前内核进程表核验二进制路径。"
+      }
+    ],
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "docs/v1/evidence/macos/search-engines/processes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+        "command": "cargo test --offline --locked -p flyenv-application --lib approved_opensearch_package_and_host_lifecycle -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "plugin.opensearch",
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "核 PID 树、JVM 主类及目录参数、本轮 Node started 才登记服务",
+      "open": [],
+      "proof": {
+        "OSP09.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "核对启动器 PID 树、Java 主类和两个目录参数。真实 3.9.0 复测使用 59905/59906。status 返回同一 JVM，后端可访问。"
+        },
+        "OSP09.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "近似目录、缺主类或旧的 started 行不会触发就绪。独立测试用当前内核进程表核验二进制路径。"
+        }
+      }
+    },
+    "assertions": {
+      "OSP09.forward": "PASSED",
+      "OSP09.reverse": "PASSED",
+      "opensearch.service.direct": "PASSED"
+    }
+  },
+  {
+    "id": "OSP10",
+    "owner": "opensearch 日志轮转",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/startup.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/startup.rs"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-opensearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "NodeX 与 startedLater 都被排除。截断后旧状态清零，诊断只保留 SSL failed。读取和尾部保留上限均为 65536 字节。"
+      }
+    ],
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+        "command": "cargo test --offline --locked -p flyenv-application --lib approved_opensearch_package_and_host_lifecycle -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "plugin.opensearch",
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "只读新增日志，尾部限 64 KiB，截断或轮转重置，旧标志无效",
+      "open": [],
+      "proof": {
+        "OSP10.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "测试先放旧标志，再追加分两次写完的新 Node 行，只有完成后才就绪。轮转后 JSON 形式的标志再次被识别。"
+        },
+        "OSP10.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "NodeX 与 startedLater 都被排除。截断后旧状态清零，诊断只保留 SSL failed。读取和尾部保留上限均为 65536 字节。"
+        }
+      }
+    },
+    "assertions": {
+      "OSP10.forward": "PASSED",
+      "OSP10.reverse": "PASSED"
+    }
+  },
+  {
+    "id": "OSP11",
+    "owner": "opensearch 独立停止",
+    "source": [
+      "plugins/opensearch/fork/OpenSearch/index.ts",
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/opensearch/src/service.rs",
+      "crates/modules/opensearch/src/panel.rs",
+      "crates/core/src/service.rs",
+      "src/core/Module/ModuleInstalledItem.ts"
+    ],
+    "acceptance": "docs/v1/modules/opensearch-plugin.md",
+    "depends": [
+      "PH18"
+    ],
+    "strategy": "ADAPT",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-opensearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "面板停止后的旧 generation 无法重开。清理路径分别收集主进程与面板结果，一个错误不吞掉另一项结果。重试后收回进程，保留所选安装。"
+      }
+    ],
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/opensearch-plugin.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "docs/v1/evidence/macos/search-engines/processes.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+        "command": "cargo test --offline --locked -p flyenv-application --lib approved_opensearch_package_and_host_lifecycle -- --ignored --nocapture",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "plugin.opensearch",
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "主服务和面板分别尝试停止并聚合结果，单独停面板保留主服务",
+      "open": [],
+      "proof": {
+        "OSP11.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "真实面板独立停止释放 5602 及两份标记，主服务仍响应。重开面板后停止主服务，两者的监听和面板标记均消失。停止使用 TERM，超时后仍可对原 PID 重试。"
+        },
+        "OSP11.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "面板停止后的旧 generation 无法重开。清理路径分别收集主进程与面板结果，一个错误不吞掉另一项结果。重试后收回进程，保留所选安装。"
+        }
+      }
+    },
+    "assertions": {
+      "OSP11.forward": "PASSED",
+      "OSP11.reverse": "PASSED",
+      "opensearch.service.transition": "PASSED"
+    }
+  }
+]

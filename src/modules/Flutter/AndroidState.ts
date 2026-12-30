@@ -1,4 +1,4 @@
-import { doctorReport } from "./Doctor"
+import { doctorReport, releaseDoctorReport } from "./Doctor"
 import { Clipboard, computed, openUrl, signal } from "nsh"
 import { AlertDialog } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
@@ -27,7 +27,7 @@ export function androidState(client: ModuleClient<Installation, Operations>, cur
   let disposed = false
   const live = () => !disposed && current()
   // Invalidate earlier probes after edits, including a refresh already in progress.
-  function query<T>(read: () => Promise<T>, timeout = 0) {
+  function query<T>(read: () => Promise<T>, timeout = 0, expire?: (request: Promise<T>) => void) {
     const data = signal<T | undefined>(undefined)
     const loading = signal(false)
     let sequence = 0
@@ -37,14 +37,17 @@ export function androidState(client: ModuleClient<Installation, Operations>, cur
       const id = ++sequence
       clearTimeout(timer)
       loading.set(true)
-      if (timeout) timer = setTimeout(() => {
-        if (id !== sequence || !live()) return
-        ++sequence
-        loading.set(false)
-        notify("flutterAndroid.timeout", undefined, true)
-      }, timeout)
       try {
-        const response = await read()
+        const request = read()
+        if (timeout) timer = setTimeout(() => {
+          if (id !== sequence || !live()) return
+          // Release the button without starting another probe. A late answer
+          // remains useful until a retry supersedes it or this page closes.
+          expire?.(request)
+          loading.set(false)
+          notify("flutterAndroid.timeout", undefined, true)
+        }, timeout)
+        const response = await request
         if (live() && id === sequence) data.set(response)
       } catch (error) {
         if (live() && id === sequence) fail(error)
@@ -59,7 +62,7 @@ export function androidState(client: ModuleClient<Installation, Operations>, cur
   }
   const readiness = query<AndroidReadiness>(() => client.specific("androidReadiness", {}))
   const devices = query<AndroidDevices>(() => client.specific("androidDevices", {}))
-  const doctor = query<Doctor>(() => doctorReport(client), 45000)
+  const doctor = query<Doctor>(() => doctorReport(client), 45000, request => releaseDoctorReport(client, request))
   const probes = [readiness, devices, doctor]
   const refresh = (force = false) => probes.forEach(probe => void probe.load(force && probe !== doctor))
   const sdk = computed(() => readiness.data()?.checks.find(check => check.key === "sdk" && check.ok)?.value ?? "")
@@ -119,7 +122,7 @@ export function androidState(client: ModuleClient<Installation, Operations>, cur
   }
   async function browse() {
     try {
-      const path = await FlyEnv.chooseProjectDirectory()
+      const path = await FlyEnv.chooseProjectDirectory(true)
       if (live() && path) project.set(path)
     } catch (error) { reportError(error) }
   }

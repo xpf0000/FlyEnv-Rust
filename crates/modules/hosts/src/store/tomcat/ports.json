@@ -1,0 +1,20 @@
+[
+  ["same real HTTP port", {"tomcat":80}, {"nginx":80,"apache":80,"caddy":80,"tomcat":80}, false, false, false],
+  ["different real HTTP port", {"tomcat":8080}, {"nginx":80,"apache":80,"caddy":80,"tomcat":80}, false, false, false],
+  ["old Web missing Apache", {"tomcat":80}, {"nginx":80,"caddy":80}, false, false, true],
+  ["explicit null differs from missing", {"tomcat":80}, {"nginx":80,"apache":null,"caddy":80}, false, false, false],
+  ["old Tomcat with Web port", {"tomcat":8080,"apache":80}, {"nginx":80,"apache":80,"caddy":80}, false, false, true],
+  ["old Tomcat with distinct Web fields", {"tomcat":80,"apache":81}, {"nginx":80,"apache":80,"caddy":80}, false, false, false],
+  ["type matters", {"tomcat":80,"nginx":"80"}, {"nginx":80,"apache":80,"caddy":80}, false, false, false],
+  ["disabled port zero retained", {"tomcat":80,"nginx":0}, {"nginx":0,"apache":80,"caddy":80}, false, false, true],
+  ["frankenphp on old Tomcat", {"tomcat":80,"frankenphp":81}, {"nginx":80,"apache":80,"caddy":81}, false, false, true],
+  ["frankenphp on Web", {"tomcat":80,"caddy":81}, {"nginx":80,"apache":80,"caddy":80,"frankenphp":81}, false, false, true],
+  ["frankenphp null uses caddy", {"tomcat":80,"caddy":81,"frankenphp":null}, {"nginx":80,"apache":80,"caddy":80,"frankenphp":81}, false, false, true],
+  ["same SSL but only first enabled", {"tomcat":80,"nginx_ssl":443}, {"nginx":80,"apache":80,"caddy":80,"nginx_ssl":443}, true, false, false],
+  ["same SSL but only second enabled", {"tomcat":80,"nginx_ssl":443}, {"nginx":80,"apache":80,"caddy":80,"nginx_ssl":443}, false, true, false],
+  ["both SSL missing fields", {"tomcat":80,"tomcat_ssl":8443}, {"nginx":80,"apache":80,"caddy":80,"nginx_ssl":443}, true, true, true],
+  ["Tomcat SSL is independent", {"tomcat":80,"tomcat_ssl":443}, {"nginx":80,"apache":80,"caddy":80,"nginx_ssl":443,"apache_ssl":443,"caddy_ssl":443,"tomcat_ssl":443}, true, true, false],
+  ["both SSL same", {"tomcat":80,"apache_ssl":443}, {"nginx":80,"apache":80,"caddy":80,"nginx_ssl":443,"apache_ssl":443,"caddy_ssl":443}, true, true, true],
+  ["frankenphp SSL fallback", {"tomcat":80,"frankenphp_ssl":8443}, {"nginx":80,"apache":80,"caddy":80,"nginx_ssl":443,"apache_ssl":443,"caddy_ssl":8443}, true, true, true],
+  ["explicit equal null", {"tomcat":80,"apache":null}, {"nginx":80,"apache":null,"caddy":80}, false, false, true]
+]

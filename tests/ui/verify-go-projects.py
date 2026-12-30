@@ -149,7 +149,7 @@ def main():
 
             steps(shot('go-projects-running') + 'await app.scroll("id:project-scroll",940)\n' + press('project-more-' + records[0]['id']) +
                   press('project-logs-' + records[0]['id']) +
-                  wait('project-log-editor') + shot('go-project-log') + press('project-file-close'))
+                  wait('project-log-editor') + shot('go-project-log') + 'await app.keyboard.press("escape")\n')
             assert 'Go start 1' in (home / 'golang/project-logs' / f'{records[0]["id"]}.out.log').read_text()
             steps(press('project-run-' + records[1]['id']) + run_state(records[1]['id'], 'Start'))
             closed(ports[1])

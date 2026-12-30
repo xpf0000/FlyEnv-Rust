@@ -50,6 +50,7 @@ esac
     program(tools / "curl", r'''
 [ -f "$FLYENV_SETUP_FIXTURE/fixture-authorized" ] || exit 79
 [ "${!#}" = https://get.sdkman.io ] || exit 78
+[ "${https_proxy:-}" != http://127.0.0.1:3999 ] || exit 81
 echo curl >> "$FLYENV_SETUP_FIXTURE/calls"
 [ ! -f "$FLYENV_SETUP_FIXTURE/fail-fetch" ] || exit 22
 /bin/cat <<'SH'
@@ -65,9 +66,10 @@ SH
     settings["showItem"].update(node=False, gradle=True, java=True)
     visibility.write_text(json.dumps(settings))
     zh = locale == "zh"
-    (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN" if zh else "en",
+    (home / "settings.json").write_text(json.dumps(dict(proxy=dict(on=True, proxy="export https_proxy=http://127.0.0.1:3999"), locale="zh-CN" if zh else "en",
         accent="#409eff", theme="dark" if zh else "light")))
     env = application_environment(base, base / "fnm", base / "nvm")
+    env.pop("https_proxy", None)
     env.update(HOME=str(base), SDKMAN_DIR=str(manager), ZDOTDIR=str(base),
                CFFIXED_USER_HOME=str(base), FLYENV_SETUP_FIXTURE=str(base))
     env["PATH"] = str(tools) + os.pathsep + env["PATH"]
@@ -116,7 +118,7 @@ SH
         pid = fixture["waiting_pid"](base / "pid")
         steps(press("tab-service") + press("tab-versions") + wait("sdkman-setup-terminal")
               + 'expect(app.enabled("id:catalog-refresh")).toBe(false)\n' + shot("running"))
-        steps(press("nav-java") + press("tab-sdkman") + wait("sdkman-setup-terminal")
+        steps(press("nav-java") + press("tab-versions") + press("tab-sdkman") + wait("sdkman-setup-terminal")
               + press("nav-gradle") + press("tab-versions") + wait("sdkman-setup-terminal"))
         assert fixture["waiting_pid"](base / "pid") == pid
         steps(press(end) + missing)

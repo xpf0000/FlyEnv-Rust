@@ -67,7 +67,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-split-dns-") as temp:
               + f'expect(app.value("id:site-link-url-{alias_index}")).toBe("http://api.demo.invalid:18083/")\n'
               + click("site-links-close")
               + click("site-dns")
-              + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("api.demo.invalid")&&s.includes("test")))\n'
+              + 'await app.waitFor("text:FlyEnv DNS")\n'
+              + 'await app.waitFor("id:site-dns-reveal-api.demo.invalid")\n'
+              + 'expect(app.count("text:api.demo.invalid")).toBe(1)\n'
+              + 'expect(app.count("text:test")).toBe(1)\n'
+              + 'expect(app.count("id:site-dns-reveal-test")).toBe(1)\n'
               + 'expect(app.texts().some(s=>s.includes("sub.localhost"))).toBe(false)\n'
               + 'await app.waitFor("text:Helper unavailable")\n'
               + 'expect(app.count("id:site-dns-ipv6")).toBe(0)\n'

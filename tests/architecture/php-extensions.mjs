@@ -175,3 +175,53 @@ assert.equal(await port.loadPackages(true),true)
 assert.equal(port.rows()[0].status,true)
 ports.dispose()
 console.log("PASS MacPorts directory failure is distinct from package metadata and can be retried")
+
+const { extensionIni } = await import("../../src/modules/PHP/ExtensionConfig.ts")
+const redis = { name: "phpredis", soname: "redis.so", zend: false }
+const original = "; extension=redis.so\r\nextension=redisplus.so\r\n[PATH=/site]\r\nextension=redis.so\r\n[HOST=local]\r\n"
+const initial = extensionIni(original)
+assert.equal(initial.enabled(redis), false)
+const on = initial.toggle(redis)
+assert.equal(on, original.replace("[PATH", "extension=redis.so\r\n[PATH"))
+assert.equal(extensionIni(on).enabled(redis), true)
+assert.equal(extensionIni(on).toggle(redis), original)
+const existing = '  EXTENSION = "/a;b/redis.so" ; retain\n' + "extension='redis'\n" + original
+assert.equal(extensionIni(existing).toggle(redis), "; retain\n" + original)
+assert.equal(extensionIni('foo="one\nextension=redis.so\ntwo"\n').enabled(redis), false)
+assert.equal(extensionIni("extension=xdebug.so\n").enabled(xdebug), false)
+assert.equal(extensionIni('  extension="xdebug.so" ; old\n').toggle(xdebug), '  zend_extension="xdebug.so" ; old\n')
+assert.equal(extensionIni("\uFEFFextension=redis.so\r\n[PHP]\r\n").toggle(redis), "\uFEFF[PHP]\r\n")
+assert.equal(extensionIni("").toggle(xdebug), "zend_extension=xdebug.so\n")
+assert.equal(extensionIni('zend_extension = "/a/xdebug.so"\n[xdebug]\nxdebug.mode=debug\n').toggle(xdebug),
+  "[xdebug]\nxdebug.mode=debug\n")
+console.log("PASS PHP extension loader directives, duplicates, comments, local sections and Zend")
+
+const brewRedis = { ...redis, dependencies: ["/opt/igbinary.so", "/opt/msgpack.so"] }
+const custom = 'extension="/mine/igbinary.so"\r\n' + original
+const withRedis = extensionIni(custom).toggle(brewRedis)
+assert.equal(withRedis, custom.replace("[PATH", 'extension="/opt/msgpack.so" ; FlyEnv phpredis dependency\r\nextension=redis.so\r\n[PATH'))
+assert.equal(extensionIni(withRedis).toggle(brewRedis), custom)
+assert.equal(extensionIni(extensionIni("").toggle(brewRedis)).toggle(redis), "")
+
+const pecl = "/opt/Test Prefix/Cellar/php/8.6.1/pecl/20261112"
+const absolute = extensionIni("").toggle(brewRedis, pecl)
+assert.equal(absolute.split("\n")[2], `extension="${pecl}/redis.so"`)
+assert.equal(extensionIni(absolute).enabled(redis), true)
+assert.equal(extensionIni(absolute).toggle(brewRedis, pecl), "")
+assert.equal(extensionIni("extension=redis.so\n").toggle(brewRedis, pecl), "")
+assert.equal(extensionIni("").toggle(redis, '/broken"\nsetting=1'), undefined)
+console.log("PASS Homebrew phpredis uses php-config directory and recognizes old relative loaders")
+
+const httpModule = { name: "pecl_http", soname: "http.so", zend: false }
+for (const row of [httpModule, xdebug]) {
+  const dir = pecl + ";modules"
+  const key = row.zend ? "zend_extension" : "extension"
+  const configured = extensionIni(original).toggle(row, dir)
+  assert.equal(configured, original.replace("[PATH", `${key}="${dir}/${row.soname}"\r\n[PATH`))
+  assert.equal(extensionIni(configured).enabled(row), true)
+  assert.equal(extensionIni(configured).toggle(row, dir), original)
+}
+assert.equal(extensionIni('  extension="xdebug.so" ; old\r\n').toggle(xdebug, pecl),
+  `  zend_extension="${pecl}/xdebug.so" ; old\r\n`)
+assert.equal(extensionIni("").toggle(httpModule), "extension=http.so\n")
+console.log("PASS Homebrew normal and Zend loader paths, mapped filenames, legacy Xdebug and MacPorts")

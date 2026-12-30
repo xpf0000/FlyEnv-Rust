@@ -59,38 +59,39 @@ impl OpenSearchModule {
             lock(&self.files)?
         };
         let install = self.installation(bin)?;
-        let dir = &install.config;
-        let path = dir.join("opensearch.yml");
-        if !path.try_exists()? && !path.is_symlink() {
-            let Some(enabled) = enable else {
-                return Ok(false);
-            };
-            if !dir.try_exists()? {
-                fs::create_dir(dir)?;
-            }
-            install.verify()?;
-            let mut output = tempfile::NamedTempFile::new_in(dir)?;
-            output.write_all(change("", enabled).as_bytes())?;
-            output.as_file().sync_all()?;
-            output.persist_noclobber(path).map_err(|e| e.error)?;
-            return Ok(enabled);
-        }
-        files::checked_private_file(&path, dir)?;
-        let id = files::file_id(&path.metadata()?)?;
-        let doc = files::read_config(&path, dir)?;
-        let Some(enabled) = enable else {
-            return Ok(active(&doc.text));
-        };
-        install.verify()?;
-        files::save_private_config_bound(
-            &path,
-            dir,
-            &change(&doc.text, enabled),
-            &doc.revision,
-            &id,
-        )?;
+        let enabled = read_or_apply(&install, enable)?;
+        // The UI cache is best-effort. The file result is authoritative.
+        let _ = desktop::record(&self.owner.path, &install.install_dir, enabled);
         Ok(enabled)
     }
+}
+
+fn read_or_apply(install: &discovery::Install, enable: Option<bool>) -> Result<bool> {
+    let dir = &install.config;
+    let path = dir.join("opensearch.yml");
+    if !path.try_exists()? && !path.is_symlink() {
+        let Some(enabled) = enable else {
+            return Ok(false);
+        };
+        if !dir.try_exists()? {
+            fs::create_dir(dir)?;
+        }
+        install.verify()?;
+        let mut output = tempfile::NamedTempFile::new_in(dir)?;
+        output.write_all(change("", enabled).as_bytes())?;
+        output.as_file().sync_all()?;
+        output.persist_noclobber(path).map_err(|e| e.error)?;
+        return Ok(enabled);
+    }
+    files::checked_private_file(&path, dir)?;
+    let id = files::file_id(&path.metadata()?)?;
+    let doc = files::read_config(&path, dir)?;
+    let Some(enabled) = enable else {
+        return Ok(active(&doc.text));
+    };
+    install.verify()?;
+    files::save_private_config_bound(&path, dir, &change(&doc.text, enabled), &doc.revision, &id)?;
+    Ok(enabled)
 }
 
 #[test]

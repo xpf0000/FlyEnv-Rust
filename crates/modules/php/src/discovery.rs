@@ -28,7 +28,9 @@ fn version(bin: &Path, permit: &ScanPermit<'_>) -> Result<String> {
         .find(|s| s.starts_with("PHP ") && s.contains("(fpm-fcgi)"));
     banner
         .and_then(|s| s.split_whitespace().nth(1))
-        .filter(|v| out.status.success() && version_components(v).is_some_and(|n| n.len() >= 2))
+        // PHP development builds report e.g. 8.7.0-dev. FlyEnv uses the numeric part.
+        .map(|v| v.split_once('-').map_or(v, |(number, _)| number))
+        .filter(|v| out.status.success() && version_components(v).is_some())
         .map(str::to_owned)
         .ok_or_else(|| Error::new("version", "The executable did not report a PHP-FPM version"))
 }
@@ -210,7 +212,7 @@ impl PhpModule {
         for c in candidates {
             let result = self.cache.probe_with_fingerprint(
                 &c.bin,
-                "php-fpm/-n/-v/1",
+                "php-fpm/-n/-v/2",
                 || permit.check(),
                 |s: &String| version_components(s).is_some(),
                 |bin| version(bin, &permit),

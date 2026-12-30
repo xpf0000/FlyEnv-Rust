@@ -235,7 +235,7 @@ function CommandCenter(p: { state: GeneralState }) {
     if (choosing()) return
     choosing.set(true)
     try {
-      const value = await FlyEnv.chooseProjectDirectory()
+      const value = await FlyEnv.chooseProjectDirectory(true)
       if (s.live() && value) s.dir.set(value)
     } catch (error) {
       if (s.live()) fail(error)
@@ -303,9 +303,8 @@ function Console(p: { state: GeneralState }) {
   </View>
 }
 
-export function createGeneral(client: ModuleClient<Installation, Operations>, current: () => boolean,
-  refreshInstalled: () => Promise<boolean>) {
-  const state = generalState(client, current, refreshInstalled)
+export function createGeneral(client: ModuleClient<Installation, Operations>, current: () => boolean) {
+  const state = generalState(client, current)
   function page() {
     untracked(state.mount)
     return <View testID="flutter-general" class="flex-1 min-h-0 gap-2.5 pt-0.5 pb-1 overflow-hidden">

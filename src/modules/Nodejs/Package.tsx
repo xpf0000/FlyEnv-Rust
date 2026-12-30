@@ -35,9 +35,9 @@ export function PackageDrawer(p: { id: string; sessions: TerminalSessions; dismi
           <View class="size-6 items-center justify-center"><Image class="size-[18px] tint-foreground hover:tint-[#fdab1f]" src={icon("delete")} /></View>
           <Text class="ml-3 min-w-0 shrink text-base text-foreground" style={{numberOfLines: 1}}>{title()}</Text>
         </Button>
-        <View class={hover() || !state.data()?.exists ? "" : "opacity-0 focus-within:opacity-100"}>
+        <View class={hover() || state.loading() || !state.data()?.exists ? "" : "opacity-0 focus-within:opacity-100"}>
           <IconButton id="package-reload" name="icon_refresh" label={t("refresh")}
-            disabled={state.updating()} onPress={() => void state.load()} />
+            loading={state.loading()} disabled={state.updating() || state.loading()} onPress={() => void state.load()} />
         </View>
       </View>
       <View class="flex-1 overflow-hidden px-5 pb-5 bg-background">

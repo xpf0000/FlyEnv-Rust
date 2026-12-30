@@ -114,7 +114,10 @@ def main():
             id = records[0]['id']
             steps(shot('java-projects-running') + 'await app.scroll("id:project-scroll",940)\n' + press('project-more-' + id) +
                   press('project-logs-' + id) +
-                  wait('project-log-editor') + shot('java-project-log') + press('project-file-close'))
+                  wait('project-log-editor') + text('Java start 1') + shot('java-project-log') +
+                  # Escape dismisses active toasts before it closes the log drawer.
+                  'await app.waitUntil(()=>!app.count("id:notice-icon") && !app.count("id:message-icon"),{timeout:12000})\n' +
+                  'await app.keyboard.press("escape")\nawait app.waitUntil(()=>!app.count("id:project-file-tabs"))\n')
             assert 'Java start 1' in (home / 'java/project-logs' / f'{id}.out.log').read_text()
             steps(press('project-run-' + records[1]['id']) + run_state(records[1]['id'], 'Start'))
             closed(ports[1])

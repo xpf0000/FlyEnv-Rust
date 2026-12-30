@@ -9,6 +9,7 @@ const imports = {
   "../../../core/Notification": `
     export const notice = () => globalThis.currentNotice
     notice.set = value => { globalThis.currentNotice = value }
+    export function recordNotice(key, detail) { globalThis.recorded = {key, detail} }
     export function notify(key) { notice.set({key}) }
     export function fail(error) { globalThis.errors.push(error) }
   `,
@@ -19,7 +20,8 @@ registerHooks({resolve(name, context, next) {
     return next(name + (/\/(lang|bridge)$/.test(name) ? "/index.ts" : ".ts"), context)
   return next(name, context)
 }})
-const {brewUpdates} = await import("../../src/components/VersionManager/brew/Updates.ts")
+const {packageUpdates} = await import("../../src/components/VersionManager/brew/Updates.ts")
+const brewUpdates = scope => packageUpdates(scope).brew
 const settle = () => new Promise(resolve => setImmediate(resolve))
 const backend = {}
 globalThis.errors = []
@@ -122,6 +124,23 @@ assert.equal(count("fixture.brewCleanup"),1)
 controller.dismiss()
 console.log("Passed 65536 tail, reattachment, resize and ordered input, independent refresh without replay")
 
+reset()
+const visible = brewUpdates({})
+const unbind = visible.bind({focus(){},reset(){},write(){}})
+const prior = globalThis.currentNotice
+visible.cleanup(owner, selection)
+open.resolve({id:12})
+await settle()
+read.resolve({...done,code:7})
+refresh.resolve(true)
+await settle()
+assert.equal(visible.phase(),"failed")
+assert.equal(visible.diagnostic(),"")
+assert.ok(visible.error().includes("7"))
+assert.equal(globalThis.currentNotice,prior)
+assert.equal(globalThis.recorded.detail,visible.error())
+unbind()
+visible.dismiss()
 reset()
 const unrelated = globalThis.currentNotice = {key:"another operation"}
 controller.cleanup(owner, selection)
@@ -238,7 +257,7 @@ assert.equal(count("fixture.relatedInstall"),1)
 console.log("Passed unknown submission remains locked after closing the extension drawer")
 
 reset()
-const port = brewUpdates({})
+const port = packageUpdates({}).port
 const portOwner = { ...related, source:"port", related:() => true }
 port.installRelated(portOwner,"/fixture/port","php84-xdebug")
 assert.equal(calls[0][1].source,"port")
@@ -252,7 +271,7 @@ assert.equal(port.status(),"brewTask.portPartial")
 assert.match(port.diagnostic(),/missing xdebug.so/)
 assert.equal(count("fixture.relatedInstall"),1)
 port.dismiss()
-assert.equal(port.port(),false)
+assert.equal(port.visible(),false)
 console.log("Passed MacPorts command source, partial success and terminal dismissal")
 
 // The installer has its own interactive confirmation. Exit 0 also covers N.

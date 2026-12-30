@@ -9,6 +9,7 @@ base64 = "0.22"
 png = "0.18"
 qrcode = { version = "0.14", default-features = false }
 flyenv-core = { path = "../../core" }
+flyenv-platform = { path = "../../platform" }
 flyenv-module-api = { path = "../../module-api" }
 flyenv-shared = { path = "../../shared" }
 getrandom = "0.4"
@@ -20,6 +21,17 @@ url = "2"
 
 [target.'cfg(unix)'.dependencies]
 x509-cert = "0.3.1"
-flyenv-platform = { path = "../../platform" }
 libc = "0.2"
 socket2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+getrandom = { version = "0.4", features = ["sys_rng"] }
+rsa = { version = "=0.10.0-rc.19", features = ["sha2"] }
+x509-cert = { version = "0.3.1", features = ["builder"] }
+zeroize = "1"
+
+[dev-dependencies]
+getrandom = { version = "0.4", features = ["sys_rng"] }
+rsa = { version = "=0.10.0-rc.19", features = ["sha2"] }
+x509-cert = { version = "0.3.1", features = ["builder"] }
+zeroize = "1"

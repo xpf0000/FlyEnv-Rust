@@ -75,7 +75,7 @@ fn round_trip_native_and_complex_dependencies() {
     };
     let applied = apply(&dir, &before.revision, &settings).unwrap();
     assert!(applied.warnings.is_empty(), "{:?}", applied.warnings);
-    assert!(applied.requires_pub_get);
+    assert!(applied.requires_pub_get(&settings.dependencies));
     let snapshot = Snapshot::load(&dir).unwrap();
     let after = snapshot.config().unwrap();
     assert_eq!(after.project_name, "new_app");
@@ -136,7 +136,7 @@ fn firebase_icon_and_independent_failures() {
         ..Default::default()
     };
     let result = apply(&dir, &before.revision, &settings).unwrap();
-    assert!(result.requires_pub_get && result.has_icon_config);
+    assert!(result.requires_pub_get(&[]) && result.has_icon_config);
     assert_eq!(result.warnings.len(), 3, "{:?}", result.warnings);
     assert_eq!(
         fs::read_to_string(dir.join("android/app/google-services.json")).unwrap(),

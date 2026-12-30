@@ -3,7 +3,7 @@ use flyenv_core::{
     download::managed_zip::Publisher,
     files,
     service::OwnedService,
-    web_panel::{owned_connection_at, reserve_listener},
+    web_panel::{owned_connection_at, reserve_http_listener},
 };
 use flyenv_module_api::{
     module::ServiceProvider,
@@ -28,6 +28,7 @@ use std::{
 
 struct Plan {
     bin: PathBuf,
+    config: PathBuf,
     install: Installed,
     settings: Settings,
 }
@@ -85,10 +86,11 @@ impl ZincSearchModule {
     fn plan(&self, bin: &Path) -> Result<Plan> {
         let install = self.verified_installation(bin)?;
         let config = self.config_document()?;
-        let settings = Settings::read(&config.text, &self.owner.path)?;
+        let settings = Settings::read(&config.text, &self.files_root()?)?;
         Ok(Plan {
             bin: bin.into(),
             install,
+            config: config.path,
             settings,
         })
     }
@@ -108,8 +110,9 @@ impl ZincSearchModule {
                 "Store ZincSearch indexes outside its installation directory",
             ));
         }
-        if settings.data == self.owner.path.join("data") {
-            return self.owner.create_subdirectory(Path::new("data"));
+        let root = self.files_root()?;
+        if settings.data == root.join("data") {
+            return flyenv_shared::managed::create_subdirectory_in(&root, Path::new("data"));
         }
         fs::create_dir_all(&settings.data)?;
         let directory = settings.data.canonicalize()?;
@@ -181,7 +184,10 @@ impl ZincSearchModule {
     }
 
     fn wait_ready(&self, plan: &Plan, action: ServiceAction) -> Result<ServiceStatus> {
-        let deadline = Instant::now() + Duration::from_secs(30);
+        // ServiceStart keeps early exits in the current launch attempt for two
+        // seconds, including a process that briefly opens a listening socket.
+        let launched = Instant::now();
+        let deadline = launched + Duration::from_secs(30);
         loop {
             let status = self.status()?;
             if status.state != Phase::Starting {
@@ -200,7 +206,8 @@ impl ZincSearchModule {
                     .as_ref()
                     .and_then(|runtime| runtime.pid(&owner))
             };
-            if let Some(pid) = pid
+            if launched.elapsed() >= Duration::from_secs(2)
+                && let Some(pid) = pid
                 && plan.healthy(pid).is_ok()
             {
                 let mut owner = lock(&self.service)?;
@@ -223,6 +230,14 @@ impl ZincSearchModule {
     }
 
     pub(super) fn stop_service(&self, action: ServiceAction) -> Result<ServiceStatus> {
+        self.stop_with_timeout(action, Duration::from_secs(10))
+    }
+
+    pub(super) fn stop_with_timeout(
+        &self,
+        action: ServiceAction,
+        timeout: Duration,
+    ) -> Result<ServiceStatus> {
         {
             let mut owner = lock(&self.service)?;
             owner.check_before_stop(action)?;
@@ -230,10 +245,12 @@ impl ZincSearchModule {
             if status.state != Phase::Stopping {
                 let runtime = lock(&self.runtime)?;
                 let pid = status.pid.or_else(|| runtime.as_ref()?.pid(&owner));
-                if let Some(pid) = pid {
+                if status.pid.is_none()
+                    && let Some(pid) = pid
+                {
                     owner.ready(pid);
                 }
-                let signaled = match owner.begin_graceful_stop() {
+                let signaled = match owner.begin_interrupt_stop() {
                     Ok(value) => value,
                     Err(error) if pid.is_some_and(|pid| owner.owns_group_member(pid)) => {
                         return Err(error.into());
@@ -250,17 +267,15 @@ impl ZincSearchModule {
                 }
             }
         }
-        let deadline = Instant::now() + Duration::from_secs(65);
+        let deadline = Instant::now() + timeout;
         loop {
             let status = self.status()?;
             if status.state != Phase::Stopping {
                 return Ok(status);
             }
             if Instant::now() >= deadline {
-                return Err(Error::new(
-                    "stopping",
-                    "Waiting for ZincSearch to finish closing its indexes",
-                ));
+                return Err(lock(&self.service)?
+                    .stop_timeout("Waiting for ZincSearch to finish closing its indexes"));
             }
             thread::sleep(Duration::from_millis(45));
         }
@@ -279,12 +294,27 @@ impl ZincSearchModule {
             .as_ref()
             .map(|runtime| runtime.plan.clone())
             .ok_or_else(|| Error::new("ownership", "Missing ZincSearch runtime"))?;
-        let _socket = owned_connection_at(pid, plan.settings.connect)?;
+        let text = if plan.config.try_exists()? {
+            let file = flyenv_core::user_config::read_server_config(
+                &self.owner.path,
+                super::document::ENV_FILE,
+            )?;
+            if file.path != plan.config {
+                return Ok(None);
+            }
+            file.text
+        } else {
+            String::new()
+        };
+        let Some(address) = plan.settings.web_address(&text) else {
+            return Ok(None);
+        };
+        let _socket = owned_connection_at(pid, address)?;
         if !lock(&self.service)?.owns_group_member(pid) {
             return Ok(None);
         }
         let scheme = if plan.settings.tls { "https" } else { "http" };
-        Ok(Some(format!("{scheme}://{}/", plan.settings.connect)))
+        Ok(Some(format!("{scheme}://{address}/")))
     }
 }
 
@@ -331,7 +361,7 @@ impl ServiceProvider for ZincSearchModule {
             .as_ref()
             .map(|runtime| runtime.plan.clone());
         let bind = plan.settings.bind;
-        let reserved = reserve_listener(
+        let reserved = reserve_http_listener(
             bind,
             plan.settings.connect,
             before

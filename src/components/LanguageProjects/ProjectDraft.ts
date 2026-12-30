@@ -1,4 +1,5 @@
 import type { LanguageProject, ProjectPortInputs } from "./Wire"
+import { splitProjectFile } from "./ProjectPaths"
 import { inspectPorts, projectPort } from "./ProjectPorts"
 
 export function portInputs(row: LanguageProject, raw?: ProjectPortInputs) {
@@ -9,16 +10,16 @@ export function portInputs(row: LanguageProject, raw?: ProjectPortInputs) {
   }
 }
 
-export function startFile(row: LanguageProject, file: string, picked: boolean) {
-  const split = file.lastIndexOf("/")
+export function startFile(row: LanguageProject, file: string, picked: boolean, nativePaths = true) {
+  const { directory, name } = splitProjectFile(file, nativePaths)
   return {
     runFile: file,
-    ...(picked ? { path: file.slice(0, split) || "/" } : {}),
-    ...(file.trim() && !row.runCommand.trim() ? { runCommand: "./" + file.slice(split + 1).trim() } : {}),
+    ...(picked ? { path: directory } : {}),
+    ...(file.trim() && !row.runCommand.trim() ? { runCommand: "./" + name.trim() } : {}),
   }
 }
 
-export function prepareProject(row: LanguageProject, primary: string, additional: string[] | null) {
+export function prepareProject(row: LanguageProject, primary: string, additional: string[] | null, primaryOnly = false) {
   const item = {
     ...row, comment: row.comment.trim(), path: row.path.trim(), runCommand: row.runCommand.trim(),
     runFile: row.runFile.trim(), pidPath: row.pidPath.trim(), envVar: row.envVar.trim(), envFile: row.envFile.trim(),
@@ -29,19 +30,23 @@ export function prepareProject(row: LanguageProject, primary: string, additional
     errors.launch = !(item.commandType === "command" ? item.runCommand : item.runFile)
     const port = projectPort(primary)
     errors.primary = !port
-    errors.additional = !additional
-    const seen = new Set([port])
-    const extra: number[] = []
-    for (const value of additional ?? []) {
-      const number = projectPort(value)
-      if (!number || seen.has(number)) errors.additional = true
-      else {
-        seen.add(number)
-        extra.push(number)
+    // The two preset editors do not expose additional ports. Preserve any
+    // imported data and let the backend merge its unchanged raw field.
+    if (!primaryOnly) {
+      errors.additional = !additional
+      const seen = new Set([port])
+      const extra: number[] = []
+      for (const value of additional ?? []) {
+        const number = projectPort(value)
+        if (!number || seen.has(number)) errors.additional = true
+        else {
+          seen.add(number)
+          extra.push(number)
+        }
       }
+      item.additionalProjectPorts = extra
     }
     if (port) item.projectPort = port
-    item.additionalProjectPorts = extra
   }
   return { errors, item: Object.values(errors).some(Boolean) ? undefined : item }
 }

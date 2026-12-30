@@ -1,5 +1,5 @@
 import { serverLabels, type SiteConfigMenu } from "./SiteVhost"
-import { Image, signal, Text, View, type JSX } from "nsh"
+import { Image, platform, signal, Text, View, type JSX } from "nsh"
 import { Button, HoverCard, Input } from "nsh/base"
 import linkIcon from "../../../assets/icons/tomcat-link.svg"
 import { SiteActionMenu, SiteSort, siteTextColor, type SiteMenuEntry } from "../../components/SiteTable"
@@ -10,6 +10,8 @@ import { fail } from "../../core/Notification"
 import type { Installation } from "../../bridge"
 import { siteText as text } from "./lang"
 import type { Site, SiteDraft, SiteList } from "./Wire"
+
+export const minWebPort = platform.os === "linux" ? 1 : 1024
 
 interface Entry { site: Site; depth: number; branch: boolean }
 
@@ -46,7 +48,14 @@ export function siteRows(sites: Site[], search: string, folded: Set<string>): En
 export interface SiteActions {
   load(id: string, revision: string, href: string): Promise<string>
   save(id: string, revision: string, href: string): Promise<void>
-  reveal(id: string, revision: string): Promise<boolean>
+  reveal?(id: string, revision: string): Promise<boolean>
+}
+
+// Web-site QR generation and Finder selection have separate platform routes.
+export function siteActions(actions: Required<SiteActions>): SiteActions | undefined {
+  if (platform.os === "macos") return actions
+  if (platform.os === "windows") return { load: actions.load, save: actions.save }
+  return undefined
 }
 
 export function SiteCells(p: {
@@ -101,9 +110,10 @@ export function SiteCells(p: {
   }
   const entries = (): SiteMenuEntry[] => {
     const items: SiteMenuEntry[] = []
-    if (p.actions && !row().legacyReview && row().root) items.push({
+    const reveal = p.actions?.reveal
+    if (reveal && !row().legacyReview && row().root) items.push({
       id:"site-reveal-"+id, icon:"folder", title:text("open"),
-      run:() => void p.actions!.reveal(id, p.snapshot.revision).catch(fail),
+      run:() => void reveal(id, p.snapshot.revision).catch(fail),
     })
     if (p.edit) items.push({id:"site-edit-"+id, icon:"edit", title:text("editAction"), run:p.edit})
     if (!row().legacyReview) {
@@ -253,7 +263,7 @@ export function SiteLinks(p: { site: Site; apache: boolean; close(): void; child
           // Apache's low-port restriction applies only to its own Open action.
           links.push({
             url: (tls ? "https://" : "http://") + name + suffix + "/",
-            disabled: apache && (!p.apache || port < 1024),
+            disabled: apache && (!p.apache || port < minWebPort),
           })
         }
       }

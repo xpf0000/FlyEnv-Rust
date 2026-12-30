@@ -1,3 +1,4 @@
+import { platform } from "nsh"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
@@ -21,7 +22,7 @@ export function createComposerTab(sessions: TerminalSessions, current: () => boo
   return combinedVersions({
     ...Composer,
     homepage: "https://getcomposer.org/download/",
-    static: true,
+    static: platform.os !== "windows",
     managers: ["brew"],
     interpreters: {
       title: () => t("composer.php"),
@@ -29,7 +30,7 @@ export function createComposerTab(sessions: TerminalSessions, current: () => boo
       system: () => t("composer.system"),
       versionLabel: version => "php-" + version,
       options: () => php().map(item => ({
-        version: item.version, bin: item.bin, command: item.phpBin ?? item.installDir + "/bin/php",
+        version: item.version, bin: item.bin, command: item.phpBin ?? item.installDir + (platform.os === "windows" ? "\\php.exe" : "/bin/php"),
       })),
       reveal: id => FlyEnv.revealAliasInterpreter(id),
     },

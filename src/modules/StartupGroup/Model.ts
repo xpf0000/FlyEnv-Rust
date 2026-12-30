@@ -90,7 +90,7 @@ export class GroupModel {
   }
   readonly candidates = (): Candidate[] =>
     [...this.targets()].flatMap(([module, rows]) =>
-      rows.map((target) => ({
+      rows.filter((target) => target.candidate !== false).map((target) => ({
         label: target.label,
         path: target.path,
         port: target.port,

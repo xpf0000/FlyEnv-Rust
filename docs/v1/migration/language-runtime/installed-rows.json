@@ -1,0 +1,716 @@
+[
+  {
+    "id": "language.runtime-table",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/base.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-table。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-table.mac.forward": "PASSED",
+      "language.runtime-table.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "首次挂载发起扫描，显示可用行、诊断和绑定状态，按版本、路径、备注、环境、别名、操作排列。",
+      "open": [],
+      "equivalence": "Vue 的响应式列表转为 signals 和原生控件。AppKit 中以测试控件、界面墨迹及实际动作核对展示，不依赖 DOM。",
+      "proof": {
+        "language.runtime-table.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "16 个入口的 1200、800、1480 三组实窗均进入已装表，版本是不可触发的文本，路径、备注、环境、别名、操作顺序与原版核对。",
+          "result": "PASSED"
+        },
+        "language.runtime-table.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "行菜单没有服务启停、版本切换或额外打开项。空偏好首次确认才记录有效候选。已有及失联的显式路径未被点击前操作替换。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.runtime-directories",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/customPath.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-directories。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/ServiceManager/Directories.tsx",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-directories.mac.forward": "PASSED",
+      "language.runtime-directories.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "macOS 自定义目录窗口实际宽 500pt。增换删即时保存，有变更时关闭后重扫。首次和手动扫描支持加载、失败重试及合并重复请求。",
+      "open": [],
+      "equivalence": "前审记下了组件属性 600。原版 style/index.scss 对 .host-edit.custom-path 的规则覆盖属性，1200pt 居中时两端为 350 和 850。Native 直接应用渲染结果 500pt。",
+      "proof": {
+        "language.runtime-directories.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "原版自定义目录的实测样式覆盖了 600 的属性。原版与 Native 在 1200 窗口右缘均为 850。Node、Gradle 经 AppKit 增换删并在关窗后刷新。",
+          "result": "PASSED"
+        },
+        "language.runtime-directories.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "每次取消两次均未改文件，关闭未编辑的弹窗也不改偏好。移除后目标行消失，替换只保留新目录。Maven 与 Java 另作对照。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.runtime-notes",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/util/InstalledVersionNote.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/shared/bindings.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-notes。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/core/Module/ModuleStaticItem.ts"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/shared/bindings.md",
+        "command": "python3 -B tests/ui/verify-runtime-bindings.py",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-notes.mac.forward": "PASSED",
+      "language.runtime-notes.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "已装行以铅笔进入备注编辑。Node 使用原来的路径备注后，保存转换为含模块、实际版本、二进制和安装根的完整键，重开能读回。编辑按四项键区分，限制 200 字，Enter 或失焦去掉首尾空白。普通重扫缺行时保留既有备注，只有确认移除或明确清空后才删除相应身份，避免临时失联造成丢失。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.runtime-notes.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "已装行以铅笔进入备注编辑。Node 使用原来的路径备注后，保存转换为含模块、实际版本、二进制和安装根的完整键，重开能读回。",
+          "result": "PASSED"
+        },
+        "language.runtime-notes.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在 16 个模块三种窗口输入 do not persist 后按 Esc，文件字节未变。相同二进制换版本不会继承另一版本的新键，临时失联记录保留。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.runtime-menu",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/EXT/index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-menu。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/CommandEnvironment.ts",
+      "src/components/ServiceManager/AliasDialogs.tsx",
+      "src/components/ServiceManager/Commands.ts"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-menu.mac.forward": "PASSED",
+      "language.runtime-menu.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "三点悬停左侧菜单仅添加到环境变量、设置别名，顺序固定。可用状态联动，打开前读 PATH，同请求合并，成功冷却 60 秒，20 秒超时。",
+      "open": [],
+      "proof": {
+        "language.runtime-menu.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗三点菜单中 PATH 在前、别名在后。command-environment 中并发八次读取合并为一次，控制时钟验证 60 秒冷却和 20 秒超时。",
+          "result": "PASSED"
+        },
+        "language.runtime-menu.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "读取失败保留已有修订并允许重试，写入不被晚到读取覆盖。菜单没有额外 command-open，退出不提交路径写入。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.runtime-alias",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/EXT/alias.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/shared/bindings.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-alias。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/CommandEnvironment.ts",
+      "src/components/ServiceManager/AliasDialogs.tsx",
+      "src/components/ServiceManager/Commands.ts"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/shared/bindings.md",
+        "command": "python3 -B tests/ui/verify-runtime-bindings.py",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-alias.mac.forward": "PASSED",
+      "language.runtime-alias.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Ruby 在隔离 Bash 和 Zsh 下以别名执行原始程序，回读空参数、带空格参数和星号。重开后重命名、取消和确认删除均实测。别名冲突、被替换的文件和其他所有者不接受覆盖。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.runtime-alias.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Ruby 在隔离 Bash 和 Zsh 下以别名执行原始程序，回读空参数、带空格参数和星号。重开后重命名、取消和确认删除均实测。",
+          "result": "PASSED"
+        },
+        "language.runtime-alias.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无效名称、全局冲突、陈旧行或被替换的 wrapper 不会覆盖无关文件。写入账本失败回滚，删除只回收这一项的包装程序。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.runtime-note-refresh",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/core/Module/Module.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-note-refresh。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/core/Module/ModuleStaticItem.ts"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-note-refresh.mac.forward": "PASSED",
+      "language.runtime-note-refresh.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "scheduling 的实际偏好控制器处理普通刷新与 Homebrew 保护请求，三次等待合并成两次扫描。保护阶段记录写入次数不变。普通扫描不据列表缺行批量删除未证实移除的备注。明确移除只清准确身份，Homebrew 保护刷新既不改备注也不改首选，并发时保留较严格的刷新约束。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.runtime-note-refresh.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "scheduling 的实际偏好控制器处理普通刷新与 Homebrew 保护请求，三次等待合并成两次扫描。保护阶段记录写入次数不变。",
+          "result": "PASSED"
+        },
+        "language.runtime-note-refresh.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "有效 A 变成错误行时界面回退到 B，显式路径 A 与原版本备注仍保留。未证实删除的离线项不执行原版的全量清理。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.runtime-issue-rows",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/base.vue",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts",
+      "src/fork/module/Node/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-issue-rows。"
+      },
+      {
+        "stage": "post",
+        "resolution": "失败行保留真实错误与退出状态，刷新可恢复，项目不能选失败版本。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/UI/MessageLayer.tsx",
+      "src/core/Notification.ts",
+      "crates/module-api/src/service.rs",
+      "crates/platform/src/paths.rs",
+      "crates/modules/node/src/probe.rs",
+      "crates/platform/src/scan.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-issue-rows.mac.forward": "PASSED",
+      "language.runtime-issue-rows.mac.reverse": "PASSED",
+      "node.mac.core.failure": "PASSED",
+      "node.mac.messages.error": "PASSED",
+      "node.mac.messages.lifetime": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "node-installed 和 maven-installed 覆盖真实探测失败与无可用版本，坏行仍能打开备注并按空版本保存。dotnet-static 另核对目录回退。只有已验证的程序文件可用于环境和别名。诊断行保留版本提示和备注入口。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.runtime-issue-rows.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "node-installed 和 maven-installed 覆盖真实探测失败与无可用版本，坏行仍能打开备注并按空版本保存。dotnet-static 另核对目录回退。",
+          "result": "PASSED"
+        },
+        "language.runtime-issue-rows.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无验证凭据的行不能启用别名或获得受管环境。相同路径的成功版本与诊断备注不串用，失效扫描缓存不授权新写入。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.runtime-note-compatibility",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/util/InstalledVersionNote.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-note-compatibility。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/core/Module/ModuleStaticItem.ts"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-note-compatibility.mac.forward": "PASSED",
+      "language.runtime-note-compatibility.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按模块、实际版本、规范化 bin 与安装根组成的完整键取值，编辑仅更新该行，清空删除该键。",
+      "open": [],
+      "proof": {
+        "language.runtime-note-compatibility.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实际控制器把旧路径键第一次编辑转换为去空白的四项键，另一路及未知项保留，原路径的升级版本能单独编辑和读取。",
+          "result": "PASSED"
+        },
+        "language.runtime-note-compatibility.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "清除诊断备注不影响正常版本。未经核验的版本不能领取同路径旧注释。未启用运行时选项的调用仍读写原路径键。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

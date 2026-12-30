@@ -9,28 +9,29 @@
     ],
     "implementation": [
       "src/modules/Flutter/Module.tsx",
-      "crates/modules/interpreters/src/lib.rs"
+      "crates/modules/interpreters/src/lib.rs",
+      "src/app/Composition.ts"
     ],
     "acceptance": "docs/v1/modules/flutter.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/flutter-pre.md",
-      "post": "docs/v1/reviews/flutter-post.md"
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "flutter_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "flt_visual",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -42,17 +43,53 @@
       {
         "stage": "post",
         "resolution": "普通窗口已测，托盘和 MCP 待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 FLT1。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/flutter/VISUAL.md",
-      "docs/v1/evidence/macos/flutter.md"
+      "docs/v1/evidence/macos/flutter.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/flutter.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.flutter",
+    "assertions": {
+      "FLT1.mac.forward": "PASSED",
+      "FLT1.mac.reverse": "PASSED",
+      "flutter.mac.core.entry": "PASSED",
+      "flutter.mac.core.scope": "PASSED",
+      "flutter.mac.ui.frame": "PASSED",
+      "flutter.mac.ui.extras": "PASSED",
+      "flutter.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Flutter 语言组 20，使用 flutter.svg 侧栏，按 General、项目、服务、版本、Android 排列。",
+      "open": [],
+      "proof": {
+        "FLT1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "以 Flutter 侧栏进入，首项 General，再分别到项目、服务、版本、Android。800、1200、1480 宽窗口中保留五项和 flutter.svg 的轮廓。",
+          "result": "PASSED"
+        },
+        "FLT1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "普通项目回到原记录，Android 快捷命令仍在独立页。项目没有被做成第一个默认页，Gradle 与 Rustup 均未出现在该导航。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -60,33 +97,41 @@
     "id": "FLT2",
     "owner": "Flutter 安装发现",
     "source": [
-      "src/fork/module/Flutter/index.ts"
+      "src/fork/module/Flutter/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/Flutter/Module.tsx",
       "crates/modules/interpreters/src/discovery.rs",
-      "crates/modules/interpreters/src/flutter_probe.rs"
+      "crates/modules/interpreters/src/flutter_probe.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/flutter.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/flutter-pre.md",
-      "post": "docs/v1/reviews/flutter-post.md"
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "flutter_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "flt_recheck",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -97,17 +142,55 @@
       {
         "stage": "post",
         "resolution": "启动前复核 SDK 元数据。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 FLT2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/flutter/VISUAL.md",
-      "docs/v1/evidence/macos/flutter.md"
+      "docs/v1/evidence/macos/flutter.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/flutter.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.flutter",
+    "assertions": {
+      "FLT2.mac.forward": "PASSED",
+      "FLT2.mac.reverse": "PASSED",
+      "flutter.mac.installations.coexist": "PASSED",
+      "flutter.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "首选 PATH 的 flutter，再查 FLUTTER_ROOT、平台默认、自定义和受管目录，--version --machine 失败回退文本。",
+      "open": [],
+      "proof": {
+        "FLT2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "先取可用的 PATH 候选，SDK 根、额外扫描目录及受管目录补充查找。Flutter 3.50.4 在实际命令中复用绑定路径，机器输出与文本回退均有断言。",
+          "result": "PASSED"
+        },
+        "FLT2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "模拟 SDK 被 doctor 锁定 16 秒仍能在 macOS 探测预算内回读。错误退出或无法解析的二进制不会成为可绑定 SDK。其他解释器不套用长超时。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -119,31 +202,39 @@
       "src/render/components/Flutter/Index.vue"
     ],
     "implementation": [
+      "src/modules/Flutter/Module.tsx",
       "crates/modules/interpreters/src/flutter_release.rs",
       "crates/modules/interpreters/src/flutter_archive.rs",
-      "src/modules/Flutter/Channels.ts"
+      "src/modules/Flutter/Channels.ts",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/interpreters/src/toolchain.rs"
     ],
     "acceptance": "docs/v1/modules/flutter.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/flutter-pre.md",
-      "post": "docs/v1/reviews/flutter-post.md"
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "flutter_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "flt_recheck",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -154,17 +245,58 @@
       {
         "stage": "post",
         "resolution": "升级受管版本需经版本管理，避免回执失效。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 FLT3。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/flutter/VISUAL.md",
-      "docs/v1/evidence/macos/flutter.md"
+      "docs/v1/evidence/macos/flutter.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "FLYENV_FLUTTER_ARCHIVE=\"$ZIP\" cargo test --offline --locked -p flyenv-interpreters --lib flutter_release::tests -- --include-ignored --nocapture",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/flutter.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.flutter",
+    "assertions": {
+      "FLT3.mac.forward": "PASSED",
+      "FLT3.mac.reverse": "PASSED",
+      "flutter.mac.versions.catalog": "PASSED",
+      "flutter.mac.versions.change": "PASSED",
+      "flutter.mac.static.initial": "PASSED",
+      "flutter.mac.static.partial": "PASSED",
+      "flutter.mac.static.cancel": "PASSED",
+      "flutter.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Google 目录取得 277 个候选，按 macOS 架构和频道匹配真实路径，Stable 与 Beta 分开。3.41.9 从官方归档缓存解包、检测 bin/flutter、检查 git 初始化并卸载。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "FLT3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Google 目录取得 277 个候选，按 macOS 架构和频道匹配真实路径，Stable 与 Beta 分开。3.41.9 从官方归档缓存解包、检测 bin/flutter、检查 git 初始化并卸载。",
+          "result": "PASSED"
+        },
+        "FLT3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "错误架构、频道和 URL 不混入选择。命中本体缓存不再取第二份，初始化及文件发布必须经过受管检查。原版未规定必须提交额外摘要。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -176,30 +308,34 @@
       "src/render/components/Flutter/General.vue"
     ],
     "implementation": [
+      "src/modules/Flutter/Module.tsx",
       "crates/modules/interpreters/src/flutter_commands.rs",
-      "src/modules/Flutter/General.tsx"
+      "src/modules/Flutter/General.tsx",
+      "src/modules/Flutter/Doctor.ts",
+      "src/modules/Flutter/GeneralState.ts",
+      "crates/modules/interpreters/src/flutter_probe.rs"
     ],
     "acceptance": "docs/v1/modules/flutter.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/flutter-pre.md",
-      "post": "docs/v1/reviews/flutter-post.md"
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "flutter_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "flt_recheck",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -210,17 +346,48 @@
       {
         "stage": "post",
         "resolution": "命令期间保护 SDK，版本先于 Doctor。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 FLT4。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/flutter/VISUAL.md",
-      "docs/v1/evidence/macos/flutter.md"
+      "docs/v1/evidence/macos/flutter.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/flutter.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.flutter",
+    "assertions": {
+      "FLT4.mac.forward": "PASSED",
+      "FLT4.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "General 首次 SDK、doctor -v、Android readiness、devices 并行，各自独立完成。状态卡和来源可查。",
+      "open": [],
+      "proof": {
+        "FLT4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "启动 General 时依序派发 sdkInfo、doctor、androidReadiness、androidDevices。控制器挂起 SDK 请求，doctor 已显示 ready，真实窗口核对 SDK 和 doctor。",
+          "result": "PASSED"
+        },
+        "FLT4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "失败项不会撤销已就绪的结果。新一次命令更新 SDK 后，迟到的旧探测不能把结果覆盖回旧版本。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -232,30 +399,34 @@
       "src/render/components/Flutter/AndroidToolchain.vue"
     ],
     "implementation": [
+      "src/modules/Flutter/Module.tsx",
       "crates/modules/interpreters/src/flutter_android.rs",
-      "src/modules/Flutter/AndroidToolchain.tsx"
+      "src/modules/Flutter/AndroidToolchain.tsx",
+      "src/modules/Flutter/Doctor.ts",
+      "src/modules/Flutter/AndroidState.ts",
+      "crates/modules/interpreters/src/flutter_commands.rs"
     ],
     "acceptance": "docs/v1/modules/flutter.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/flutter-pre.md",
-      "post": "docs/v1/reviews/flutter-post.md"
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "flutter_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "flt_recheck",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -266,17 +437,49 @@
       {
         "stage": "post",
         "resolution": "验证部分成功与幂等，真机未测。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 FLT5。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/flutter/VISUAL.md",
-      "docs/v1/evidence/macos/flutter.md"
+      "docs/v1/evidence/macos/flutter.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/doctor.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-flutter.py --sdk SDK --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/flutter.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/doctor.md",
+        "command": "python3 -B tests/ui/verify-flutter.py --sdk \"$FLUTTER\" --screenshots-dir \"$OUT/doctor\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.flutter",
+    "assertions": {
+      "FLT5.mac.forward": "PASSED",
+      "FLT5.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Android SDK 相关七项、设备、doctor 独立读取，45s 界面超时，报告可复制，缺 SDK 有官方链接。",
+      "open": [],
+      "proof": {
+        "FLT5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Android 实窗依次检查七行 readiness、设备表、doctor 原文及复制入口，实测最后一行 Gradle 仍在表格内，页面可滚至快捷操作输出。",
+          "result": "PASSED"
+        },
+        "FLT5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无 ADB 的用例给出 ADB 缺省显示，缺少 SDK 时打开目录按钮禁用。45 秒超时只释放按钮，显式重试发新请求，过期结果不覆盖新报告。受控复制内容与多行原文一致。失败时其他结果仍可用。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -290,32 +493,36 @@
       "src/render/components/Flutter/EditProject.vue"
     ],
     "implementation": [
+      "src/modules/Flutter/Module.tsx",
       "crates/modules/interpreters/src/flutter_project.rs",
       "crates/modules/interpreters/src/flutter_files.rs",
       "crates/modules/interpreters/src/flutter_pub.rs",
-      "src/modules/Flutter/ProjectDrawer.tsx"
+      "src/modules/Flutter/ProjectDrawer.tsx",
+      "src/modules/Flutter/ProjectState.ts",
+      "src/modules/Flutter/ProjectPackages.tsx",
+      "crates/modules/interpreters/src/flutter_files/pubspec.rs"
     ],
     "acceptance": "docs/v1/modules/flutter.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/flutter-pre.md",
-      "post": "docs/v1/reviews/flutter-post.md"
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "flutter_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "flt_recheck",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -326,17 +533,48 @@
       {
         "stage": "post",
         "resolution": "保留模板依赖和苹果测试目标后缀，真实项目创建和编辑通过。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 FLT6。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/flutter/VISUAL.md",
-      "docs/v1/evidence/macos/flutter.md"
+      "docs/v1/evidence/macos/flutter.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --offline --locked -p flyenv-interpreters --lib flutter",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/flutter.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.flutter",
+    "assertions": {
+      "FLT6.mac.forward": "PASSED",
+      "FLT6.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "项目页可建 app/package/plugin/module/skeleton，默认 com.example、自动 SDK、登记和检查过期，先建再应用配置。",
+      "open": [],
+      "proof": {
+        "FLT6.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在真实 Flutter 创建窗口输入 Native-Demo，规范为 native_demo，经原生目录选择、选择 SDK 后生成 pubspec 和 lib/main.dart，再登记非服务项目。核对五种模板和默认组织。",
+          "result": "PASSED"
+        },
+        "FLT6.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消和已有目录不覆盖原项目。首扫尚未完成时可以先开抽屉，结果返回后仍能选 SDK，未因等待而丢失草稿。",
+          "result": "PASSED"
+        }
       }
     }
   }

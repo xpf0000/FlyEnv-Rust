@@ -7,8 +7,7 @@ import type { AdvancedAction, AndroidReadiness, DeviceSummary, DoctorItem, Opera
 
 // The SDK, Doctor and two Android queries have independent outcomes. The module
 // retains the command and its console when the page is temporarily unmounted.
-export function generalState(client: ModuleClient<Installation, Operations>, current: () => boolean,
-  refreshInstalled: () => Promise<boolean>) {
+export function generalState(client: ModuleClient<Installation, Operations>, current: () => boolean) {
   const sdk = signal<SdkInfo | undefined>(undefined)
   const sdkLoading = signal(false)
   const doctor = signal<DoctorItem[]>([])
@@ -70,8 +69,8 @@ export function generalState(client: ModuleClient<Installation, Operations>, cur
     const id = ++generation
     const latest = () => live() && id === generation
     const failed = (error: unknown) => { if (latest()) fail(error) }
-    // Doctor can hold the SDK startup lock while fetching its tools.
-    void loadSdk().then(() => { if (latest()) void loadDoctor() })
+    void loadSdk()
+    void loadDoctor()
     void client.specific("androidReadiness", {}).then(row => { if (latest()) android.set(row) }).catch(failed)
     void client.specific("androidDevices", {}).then(row => { if (latest()) devices.set(row.summary) }).catch(failed)
   }
@@ -84,6 +83,7 @@ export function generalState(client: ModuleClient<Installation, Operations>, cur
       if (!live()) return
       output.update(text => text + (data.output || data.message))
       notify(undefined, data.message, !data.ok)
+      if (data.ok && (action === "upgrade" || action === "channel-switch")) void loadSdk(true)
     } catch (error) {
       if (live()) {
         output.update(text => text + (error instanceof Error ? error.message : String(error)))
@@ -91,11 +91,6 @@ export function generalState(client: ModuleClient<Installation, Operations>, cur
       }
     } finally {
       active.set("")
-      // Flutter may have updated the checkout before a later step failed.
-      if (live() && (action === "upgrade" || action === "channel-switch")) {
-        void loadSdk(true)
-        void refreshInstalled().catch(error => { if (live()) fail(error) })
-      }
     }
   }
   return { sdk, sdkLoading, doctor, doctorLoading, android, showDirs, dir, tab, active, output,

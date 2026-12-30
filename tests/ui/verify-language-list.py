@@ -136,6 +136,9 @@ await app.waitUntil(()=>app.layout("id:project-row-{worker}").y<app.layout("id:p
           + shot("saved"))
     assert json.loads(doc.read_text()) == rows[::-1], "Only the order should change on close"
 
+    # An additional port alone must not match a row.
+    if all("5000" not in r["path"] for r in rows):
+        steps(search("5000") + wait("project-empty") + press("project-clear") + wait("project-row-" + api))
     steps(search("  local api  ") + f'await app.waitFor("text:{empty}")\n'
           + f'expect(app.count("id:project-row-{api}")).toBe(0)\n'
           + f'expect(app.count("id:project-row-{worker}")).toBe(0)\n'
@@ -179,6 +182,41 @@ def run(base, locale, output):
                   + f'expect(app.layout("id:project-row-{worker}").y<app.layout("id:project-row-{api}").y).toBe(true)\n')
             assert json.loads((home / name / "projects.json").read_text()) == rows[::-1]
         print(locale, "cross-language filters and persisted order passed", flush=True)
+
+
+    if zh:
+        return
+    # A damaged old record shares its root with every other row. A filter
+    # must keep the identity of the last row and the license uses the total.
+    doc = home / "node" / "projects.json"
+    template = projects["node"][0]
+    records = [dict(template, id=f"edge-{i}", comment=f"shared root #{i:02d}") for i in range(30)]
+    records[0].update(projectPort=70000, additionalProjectPorts=[49139, 49139, "broken"])
+    doc.write_text(json.dumps(records))
+    snapshot = doc.stat().st_mtime_ns
+    with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
+        steps("await app.setViewport(1480,800)\n" + visit("node") +
+              wait("project-invalid-ports-edge-0") + press("project-ports-edge-0") +
+              wait("project-link-edge-0-49139") + """
+expect(app.count("id:project-link-edge-0-49139")).toBe(1)
+expect(app.count("id:project-link-edge-0-70000")).toBe(0)
+expect(app.count("id:project-quick-port-edge-0")).toBe(0)
+await app.keyboard.press("escape")
+await app.waitUntil(()=>!app.count("id:project-link-edge-0-49139"))
+""")
+        steps(search("shared root #29") + wait("project-row-edge-29") + """
+expect(app.count("id:project-row-edge-0")).toBe(0)
+await app.hover("id:project-more-edge-29")
+""" + press("project-edit-edge-29") + wait("project-comment") + """
+expect(app.value("id:project-comment")).toBe("shared root #29")
+await app.keyboard.press("escape")
+await app.waitUntil(()=>!app.count("id:project-comment"))
+""")
+        steps(search("missing item") + wait("project-empty") + """
+await app.waitUntil(()=>app.enabled("id:project-add") && app.accessibility("id:project-add").label==="The free edition supports three projects.")
+""" + press("project-add") + wait("license-status"))
+    assert doc.stat().st_mtime_ns == snapshot and json.loads(doc.read_text()) == records
+    print("Shared root, damaged ports, filter identity, no rewrite and license count passed", flush=True)
 
 
 if __name__ == "__main__":

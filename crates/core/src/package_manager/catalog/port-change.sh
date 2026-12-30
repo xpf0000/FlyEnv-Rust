@@ -2,8 +2,12 @@ port=$1
 action=$2
 mode=$3
 option=$4
-shift 4
+display_port=$5
+shift 5
 run_port() {
+    printf '%s' "$display_port"
+    printf ' %s' "$@"
+    printf '\n'
     if [ "$mode" = system ]; then
         /usr/bin/sudo /opt/local/bin/port "$@"
     else

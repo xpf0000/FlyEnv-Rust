@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+tempfile = "3"
 base64 = "0.22"
 sha2 = "0.10"
 rsa = { version = "=0.10.0-rc.19", features = ["hazmat"] }
@@ -15,6 +16,7 @@ flyenv-startup-group = { path = "../modules/startup-group" }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 flyenv-core = { path = "../core" }
 flyenv-apache = { path = "../modules/apache" }
+flyenv-tomcat = { path = "../modules/tomcat" }
 flyenv-hosts = { path = "../modules/hosts" }
 flyenv-module-api = { path = "../module-api" }
 flyenv-rabbitmq = { path = "../modules/rabbitmq" }
@@ -42,37 +44,42 @@ flyenv-shared = { path = "../shared" }
 flyenv-terminal = { path = "../terminal" }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
+regex = "1"
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.10"
+getrandom = "0.4"
 
 [dev-dependencies]
 url = "2"
-tempfile = "3"
 
 [target.'cfg(unix)'.dev-dependencies]
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 
 [target.'cfg(unix)'.dependencies]
-flyenv-tomcat = { path = "../modules/tomcat" }
 getrandom = "0.4"
 rustix = { version = "1", features = ["fs"] }
 sha2 = "0.10"
-regex = "1"
+
+[target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
+flyenv-numa = { path = "../modules/numa" }
+flyenv-pure-ftpd = { path = "../modules/pure-ftpd" }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+flyenv-gradle = { path = "../modules/gradle" }
+flyenv-composer = { path = "../modules/composer" }
+flyenv-js-runtime = { path = "../modules/js-runtime" }
+flyenv-interpreters = { path = "../modules/interpreters" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 uuid = { version = "1", features = ["v4"] }
 reqwest = { version = "0.12", default-features = false, features = ["native-tls","stream"] }
-tempfile = "3"
 flyenv-clickhouse = { path = "../modules/clickhouse" }
 flyenv-neo4j = { path = "../modules/neo4j" }
 flyenv-temporal = { path = "../modules/temporal" }
-flyenv-gradle = { path = "../modules/gradle" }
-flyenv-composer = { path = "../modules/composer" }
 flyenv-consul = { path = "../modules/consul" }
 flyenv-etcd = { path = "../modules/etcd" }
-flyenv-interpreters = { path = "../modules/interpreters" }
-flyenv-js-runtime = { path = "../modules/js-runtime" }
 flyenv-qdrant = { path = "../modules/qdrant" }
 flyenv-ntp-server = { path = "../modules/ntp-server" }
 flyenv-frp = { path = "../modules/frp" }
@@ -81,10 +88,8 @@ flyenv-llama-cpp = { path = "../../plugins/llama-cpp/fork" }
 flyenv-kafka = { path = "../modules/kafka" }
 flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-cliproxyapi = { path = "../modules/cliproxyapi" }
-flyenv-numa = { path = "../modules/numa" }
 flyenv-ollama = { path = "../modules/ollama" }
 flyenv-cloudflare-tunnel = { path = "../modules/cloudflare-tunnel" }
-flyenv-pure-ftpd = { path = "../modules/pure-ftpd" }
 flyenv-n8n = { path = "../modules/n8n" }
 flyenv-ai-cli = { path = "../modules/ai-cli" }
 flyenv-podman = { path = "../modules/podman" }

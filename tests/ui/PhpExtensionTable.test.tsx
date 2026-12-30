@@ -35,10 +35,11 @@ for (const mode of ["en", "zh"]) {
         closeTo(row.height, height)
         top += height
         const installed = name === "redis" || name === "xdebug"
-        for (const kind of ["installed", "copy", "delete"]) expect(app.count(id(kind + "-" + name))).toBe(installed ? 1 : 0)
+        for (const kind of ["installed", "toggle", "copy", "delete"]) expect(app.count(id(kind + "-" + name))).toBe(installed ? 1 : 0)
         expect(app.count(id("install-" + name))).toBe(installed ? 0 : 1)
         expect(app.count(id("template-" + name))).toBe(name === "xdebug" ? 1 : 0)
       }
+      expect(app.layout(id("toggle-redis"))!.x - app.layout(id("installed-redis"))!.x).toBeGreaterThan(80)
       const calls: string[] = []
       const click = async (kind: string, name: string) => {
         await app.press(id(kind + "-" + name))

@@ -31,12 +31,12 @@ export function createNumaModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "numa", moduleType: "dnsServer",
     label: { en: "Numa", zh: "Numa" }, icon: "numa",
-    asideIcon: { size: 28 }, asideIndex: 1, isService: true, isTray: true, platforms: ["macOS"],
+    asideIcon: { size: 28 }, asideIndex: 1, isService: true, isTray: true, platforms: ["macOS", "Linux"],
     capabilities: ["installations", "service", "config", "logs", "versions", "packageCatalog"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("numa")
     const table = serviceInstallationTable("numa", "Numa", client, current, {
-      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
     provider.keepColumns = true

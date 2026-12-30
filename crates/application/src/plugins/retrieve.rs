@@ -40,9 +40,13 @@ fn fetch(item: &MarketItem, proxy: Option<&str>, limit: usize) -> Result<Vec<u8>
         .filter(|url| matches!(url.scheme(), "http" | "https") && url.has_host())
         .ok_or_else(|| Error::new("url", "Plugin sources must use http or https"))?;
     request_io(async {
-        let mut builder = Client::builder()
-            .timeout(Duration::from_secs(120))
-            .user_agent("FlyEnv-Native-PoC");
+        let mut builder = if proxy.is_some_and(|p| !p.is_empty()) {
+            Client::builder()
+        } else {
+            flyenv_core::download::client_builder()
+        }
+        .timeout(Duration::from_secs(120))
+        .user_agent("FlyEnv-Native-PoC");
         if let Some(proxy) = proxy.filter(|s| !s.is_empty()) {
             builder = builder.proxy(
                 Proxy::all(proxy)

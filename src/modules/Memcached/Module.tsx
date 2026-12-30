@@ -55,6 +55,7 @@ export function createMemcachedModule() {
     return {
       page: () => <ModulePage id="memcached-tabs" tabs={tabs} selected={tab()} onChange={tab.set} />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

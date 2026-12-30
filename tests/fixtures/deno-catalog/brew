@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Exercise Deno's exact Homebrew queries and PTY in a throwaway Cellar."""
+import json
+import os
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[0]).resolve().parent
+if not (root / "isolated-test").exists():
+    sys.exit(120)
+args = " ".join(sys.argv[1:])
+with (root / "calls").open("a") as out:
+    print("brew", args, file=out)
+marker = root / "brew-deno"
+keg = root / "Cellar/deno/2.9.9"
+receipt = keg / "INSTALL_RECEIPT.json"
+formula = dict(name="deno", full_name="deno", tap="homebrew/core", versions=dict(stable=keg.name),
+               installed=[dict(version=keg.name)] if receipt.is_file() else [], outdated=False)
+if args == "--prefix":
+    print(root)
+elif args == "--cellar":
+    print(root / "Cellar")
+elif sys.argv[1] == "shellenv":
+    print(f'export HOMEBREW_CELLAR="{root}/Cellar";')
+elif args == "search -q --formula /^deno$/":
+    print("deno")
+elif args == "info --json --formula deno":
+    print(json.dumps([formula]))
+elif args in ("info --json=v2 --formula homebrew/core/deno", "info --json=v2 --installed --formula"):
+    print(json.dumps(dict(formulae=[formula])))
+elif args == "outdated --json=v2 --formula homebrew/core/deno":
+    print(json.dumps(dict(formulae=[])))
+elif args in ("install --formula --verbose homebrew/core/deno", "uninstall --formula --verbose homebrew/core/deno"):
+    assert os.isatty(0) and os.isatty(1) and os.getuid() != 0
+    assert all(os.environ.get("HOMEBREW_" + k) == "1" for k in ("NO_AUTO_UPDATE", "NO_INSTALL_CLEANUP", "NO_ANALYTICS"))
+    if sys.argv[1] == "install":
+        keg.mkdir(parents=True)
+        receipt.write_text(json.dumps({"source": {"tap": "homebrew/core"}}))
+        marker.touch(exist_ok=False)
+    else:
+        marker.unlink()
+        receipt.unlink()
+        keg.rmdir()
+else:
+    sys.exit(91)

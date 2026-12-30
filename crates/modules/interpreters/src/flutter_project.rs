@@ -1,9 +1,8 @@
 //! Project drawers share the Flutter command owner. After create succeeds,
 //! report configuration failures separately so registration can still proceed.
-use super::{
-    InterpreterModule, ProjectRuntime,
-    flutter_files::{self, Config, Settings},
-};
+use super::flutter_files::{self, Config, Settings};
+#[cfg(target_os = "macos")]
+use super::{InterpreterModule, ProjectRuntime};
 use flyenv_platform::command::catalog_output;
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -11,7 +10,7 @@ use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, MutexGuard},
+    sync::{Mutex, MutexGuard},
     time::Duration,
 };
 
@@ -104,15 +103,12 @@ fn trim_output(text: &mut String) {
     }
 }
 
-struct Sdk<'a> {
-    module: &'a InterpreterModule,
-    bin: PathBuf,
-    _lease: Arc<()>,
+pub(super) struct Sdk<'a> {
+    pub(super) command: Box<dyn Fn() -> Result<Command> + 'a>,
 }
 impl Sdk<'_> {
     fn run(&self, dir: &Path, args: &[&str], output: &mut String) -> Result<String> {
-        let mut command = Command::new(&self.bin);
-        self.module.android.configure(&mut command)?;
+        let mut command = (self.command)()?;
         let out = catalog_output(
             command.current_dir(dir).args(args),
             Duration::from_secs(if args == ["pub", "outdated", "--json"] {
@@ -143,24 +139,26 @@ impl Report {
         &mut self,
         revision: &str,
         settings: &Settings,
+        template_count: usize,
         check: bool,
         sdk: Result<&Sdk<'_>>,
     ) -> Result<()> {
         let dir = &self.project_path;
         let applied = flutter_files::apply(dir, revision, settings)?;
+        let pub_get = applied.requires_pub_get(&settings.dependencies[template_count..]);
         self.logs = applied.logs;
         self.warnings = applied.warnings;
         let sdk = match sdk {
             Ok(sdk) => sdk,
             Err(e) => {
-                if check || applied.requires_pub_get || applied.has_icon_config {
+                if check || pub_get {
                     self.warnings.push(e.message)
                 }
                 return Ok(());
             }
         };
         for (enabled, args) in [
-            (applied.requires_pub_get, &["pub", "get"][..]),
+            (pub_get, &["pub", "get"][..]),
             (
                 applied.has_icon_config,
                 &["pub", "run", "flutter_launcher_icons"][..],
@@ -188,21 +186,13 @@ impl Report {
     }
 }
 
-impl InterpreterModule {
-    fn project_dir(&self, path: &Path) -> Result<PathBuf> {
-        if !path.is_absolute() || !path.is_dir() {
-            return Err(Error::new("path", "Invalid Flutter project directory"));
-        }
-        let dir = path.canonicalize()?;
-        if self
-            .projects
-            .root()
-            .parent()
-            .is_some_and(|base| dir.starts_with(base))
-        {
-            return Err(Error::new("path", "Choose a project outside FlyEnv data"));
-        }
-        Ok(dir)
+#[cfg(target_os = "macos")]
+impl ProjectCommands for InterpreterModule {
+    fn projects(&self) -> &flyenv_core::language_projects::LanguageProjects {
+        &self.projects
+    }
+    fn command_lock(&self) -> &Mutex<()> {
+        &self.flutter_action
     }
     fn project_sdk(&self, choice: &str) -> Result<Sdk<'_>> {
         let bin = if choice.is_empty() {
@@ -215,17 +205,45 @@ impl InterpreterModule {
         };
         let lease = self.flutter_lease(&bin)?;
         Ok(Sdk {
-            module: self,
-            bin,
-            _lease: lease,
+            command: Box::new(move || {
+                let _keep_installation = &lease;
+                let mut command = Command::new(&bin);
+                self.android.configure(&mut command)?;
+                Ok(command)
+            }),
         })
     }
+}
+
+// Creation, configuration, partial results and outdated checks have one
+// implementation. Each host owns SDK discovery, the installation lease and
+// the environment of the verified command.
+pub(super) trait ProjectCommands {
+    fn projects(&self) -> &flyenv_core::language_projects::LanguageProjects;
+    fn command_lock(&self) -> &Mutex<()>;
+    fn project_sdk(&self, choice: &str) -> Result<Sdk<'_>>;
+
+    fn project_dir(&self, path: &Path) -> Result<PathBuf> {
+        if !path.is_absolute() || !path.is_dir() {
+            return Err(Error::new("path", "Invalid Flutter project directory"));
+        }
+        let dir = path.canonicalize()?;
+        if self
+            .projects()
+            .root()
+            .parent()
+            .is_some_and(|base| dir.starts_with(base))
+        {
+            return Err(Error::new("path", "Choose a project outside FlyEnv data"));
+        }
+        Ok(dir)
+    }
     fn project_command(&self) -> Result<MutexGuard<'_, ()>> {
-        self.flutter_action
+        self.command_lock()
             .try_lock()
             .map_err(|_| Error::new("busy", "A Flutter command is already running"))
     }
-    pub(super) fn read_flutter(&self, req: Read) -> Result<State> {
+    fn read_flutter(&self, req: Read) -> Result<State> {
         let _active = self.project_command()?;
         let dir = self.project_dir(&req.project_dir)?;
         let config = flutter_files::read(&dir)?;
@@ -238,7 +256,7 @@ impl InterpreterModule {
         };
         Ok(State { config, outdated })
     }
-    pub(super) fn apply_flutter(&self, req: Apply) -> Result<Report> {
+    fn apply_flutter(&self, req: Apply) -> Result<Report> {
         let _active = self.project_command()?;
         let mut report = Report {
             project_path: self.project_dir(&req.project_dir)?,
@@ -251,12 +269,13 @@ impl InterpreterModule {
         report.configure(
             &req.revision,
             &req.settings,
+            0,
             req.check_outdated,
             sdk.as_ref().map_err(Clone::clone),
         )?;
         Ok(report)
     }
-    pub(super) fn create_flutter(&self, req: Create) -> Result<Report> {
+    fn create_flutter(&self, req: Create) -> Result<Report> {
         let _active = self.project_command()?;
         let parent = self.project_dir(&req.parent_dir)?;
         let name = &req.settings.project_name;
@@ -320,9 +339,16 @@ impl InterpreterModule {
                     .iter()
                     .any(|new| new.name.trim() == old.name)
             });
+            let template_count = template.len();
             template.append(&mut settings.dependencies);
             settings.dependencies = template;
-            report.configure(&state.revision, &settings, req.check_outdated, Ok(&sdk))
+            report.configure(
+                &state.revision,
+                &settings,
+                template_count,
+                req.check_outdated,
+                Ok(&sdk),
+            )
         }) {
             report.warnings.push(e.message);
         }
@@ -330,5 +356,7 @@ impl InterpreterModule {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
+use std::sync::Arc;
+#[cfg(all(test, target_os = "macos"))]
 mod tests;

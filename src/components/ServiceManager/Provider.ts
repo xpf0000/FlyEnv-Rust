@@ -1,3 +1,4 @@
+import type { NoteIdentity } from "../../core/Module/VersionPreferences"
 import type { JSX } from "nsh"
 import type { InstallationIssue } from "../../bridge"
 
@@ -32,6 +33,9 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   moduleId?: string
   installations(): Item[]
   issues?(): InstallationIssue[]
+  issueDetails?: { neutralPath: boolean }
+  /** Show a clipped path independently of the delayed version error. */
+  pathOverflow?: boolean
   issueVersion?(issue: InstallationIssue): string | undefined
   staleInstallations?(): Item[]
   scanError?(): string
@@ -41,11 +45,16 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   /** Show the row menu on press, by default with these actions between Open and PATH. */
   rowActions?(item: Item): InstallationAction[]
   keepColumns?: boolean
-  highlightEnvironment?: boolean
+  /** Scroll all columns together even in narrow windows. */
+  scrollActions?: boolean
+  highlightEnvironment?: boolean | "none"
+  /** Old desktop links can mark a row without granting write access. */
+  inDesktopEnvironment?(item: InstalledVersion, paths: readonly string[]): boolean
   environment?: boolean
   aliases?: boolean
   selected(): string
   versionLabelOnly?: boolean
+  announceSelection?: boolean
   selectVersion(bin: string): void
   fetching(): boolean
   scan(): Promise<unknown>
@@ -59,8 +68,8 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
     run(action: "start" | "stop" | "restart", bin: string): Promise<unknown>
   }
   notes?: {
-    get(bin: string): string
-    save(bin: string, text: string): Promise<void>
+    get(bin: string, row?: NoteIdentity): string
+    save(bin: string, text: string, row?: NoteIdentity): Promise<void>
   }
   directories?: {
     load?(): Promise<void>

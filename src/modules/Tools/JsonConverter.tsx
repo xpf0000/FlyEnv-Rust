@@ -1,3 +1,4 @@
+import { importSelected } from "../../bridge/SelectedFiles"
 // Source: FlyEnv Tools/Json/Index.vue and store.ts, c39c72d.
 import { cleanup, Image, PanResponder, Scroll, signal, Text, View, type ImageAsset } from "nsh"
 import { Button, Editor, Select } from "nsh/base"
@@ -46,7 +47,7 @@ type FileActions = {
   exportFile(name: string, text: string): Promise<boolean>
 }
 const fileActions: FileActions = {
-  importFile: () => FlyEnv.importJsonConverter(),
+  importFile: () => importSelected(() => FlyEnv.importJsonConverter()),
   exportFile: (name, text) => FlyEnv.exportJsonConverter(name, text),
 }
 

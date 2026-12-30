@@ -22,7 +22,7 @@ def profile(module, versions):
                 static=[dict(name=module.title()+"-"+v, version=v, installed=i == 0, url="") for i,v in enumerate(versions)])
 
 
-def capture(original, output, *, capture_module=None, capture_mode=None):
+def capture(original, output, *, capture_module=None, capture_mode=None, prepare=None):
     output.mkdir(parents=True, exist_ok=True)
     snapshots = {"composer": profile("composer", ["2.8.7", "2.7.9"]),
                  "maven": profile("maven", ["3.9.9", "3.9.6"])}
@@ -31,6 +31,8 @@ def capture(original, output, *, capture_module=None, capture_mode=None):
         src = subprocess.check_output(["git", "-C", original, "archive", PIN, "src", "package.json",
                                        "postcss.config.mjs", "tailwind.config.ts"])
         subprocess.run(["tar", "-xf", "-", "-C", root], input=src, check=True)
+        if prepare:
+            prepare(root, original, PIN)
         subprocess.run(["cp", "-cR", original / "node_modules", root / "node_modules"], check=True)
         # Keep the common Vite aliases, Electron sandbox and original source unchanged.
         for name in ("vite.proof.mjs", "host.cjs", "preload.cjs", "service-renderer.mjs",

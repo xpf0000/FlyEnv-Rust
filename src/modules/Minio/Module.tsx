@@ -232,8 +232,9 @@ export function createMinioModule(sessions: TerminalSessions) {
     (current) => {
       const client = new ModuleClient<Installation, Operations>("minio")
       const table = serviceInstallationTable("minio", "MinIO", client, current, {
+        catalogSelection: true,
         selectFirst: true, bindRowStop: true, onError: messageError,
-        switchVersion: bin => client.control("start", bin),
+        switchVersion: (bin, interactive) => client.control("start", bin, interactive),
       })
       const { list, provider } = table
       provider.keepColumns = true
@@ -421,6 +422,7 @@ export function createMinioModule(sessions: TerminalSessions) {
       return {
         page: () => <ModulePage id="minio-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
         service: {
+          fetching: list.serviceBusy,
           running: list.running,
           disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
           disabledReason: () =>

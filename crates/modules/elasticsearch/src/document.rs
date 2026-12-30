@@ -45,12 +45,39 @@ struct Registration {
     data_device: u64,
     data_inode: u64,
 }
+fn document_id(install: &discovery::Install, directory: &Path) -> Result<String> {
+    let mut id = format!("{}:{}", install.id, install.identity);
+    if directory == install.root {
+        let dir = fs::symlink_metadata(directory.join("config"))?;
+        id.push_str(&format!(":dist-{}-{}", dir.dev(), dir.ino()));
+    }
+    Ok(id)
+}
+
 impl ElasticsearchModule {
     fn profiles(&self) -> Result<PathBuf> {
         self.owner.create_subdirectory(Path::new("profiles"))
     }
+    // An explicitly activated private node always wins, including when its
+    // registration is damaged. Never fall through to a different database.
+    pub(super) fn profile_path(&self, install: &discovery::Install) -> Result<PathBuf> {
+        let private = self.profiles()?.join(&install.id);
+        if private.is_symlink() || private.try_exists()? {
+            return Ok(private);
+        }
+        let config = install.root.join("config");
+        if config.is_symlink() || config.try_exists()? {
+            checked_dir(&install.root)?;
+            checked_dir(&config)?;
+            return Ok(install.root.clone());
+        }
+        Ok(private)
+    }
     pub(super) fn profile(&self, install: &discovery::Install) -> Result<PathBuf> {
-        let path = self.profiles()?.join(&install.id);
+        let path = self.profile_path(install)?;
+        if path == install.root {
+            return Ok(path);
+        }
         if !path.try_exists()? {
             return Err(Error::new(
                 "developmentMode",
@@ -83,15 +110,16 @@ impl ElasticsearchModule {
     }
     pub(super) fn document_target(&self, bin: &Path) -> Result<Target> {
         let install = self.installation(bin)?;
-        let directory = self.profiles()?.join(&install.id);
+        let directory = self.profile_path(&install)?;
         let enabled = directory.try_exists()? || directory.is_symlink();
         if enabled {
             self.profile(&install)?;
         }
+        let id = document_id(&install, &directory)?;
         Ok(Target {
             enabled,
             directory,
-            id: format!("{}:{}", install.id, install.identity),
+            id,
         })
     }
     pub(super) fn enable_development(&self, bin: &Path) -> Result<Target> {
@@ -140,7 +168,8 @@ impl ElasticsearchModule {
         dir: &str,
     ) -> Result<(String, PathBuf, PathBuf)> {
         let install = self.selected()?;
-        let prefix = format!("{}:{}:", install.id, install.identity);
+        let profile = self.profile(&install)?;
+        let prefix = format!("{}:", document_id(&install, &profile)?);
         let name = match key {
             None => names[0],
             Some(key) => key
@@ -150,8 +179,14 @@ impl ElasticsearchModule {
                     Error::new("superseded", "Elasticsearch document selection changed")
                 })?,
         };
-        let profile = self.profile(&install)?;
-        let path = profile.join(dir).join(name);
+        let parent = profile.join(dir);
+        if parent.is_symlink() || parent.try_exists()? {
+            checked_dir(&parent)?;
+        }
+        let path = parent.join(name);
+        if dir == "config" {
+            files::check_editor_path(&path)?;
+        }
         if path.try_exists()? || path.is_symlink() {
             files::checked_private_file(&path, &profile)?;
         }
@@ -160,6 +195,12 @@ impl ElasticsearchModule {
     fn read_bound(&self, bound: Option<&str>) -> Result<ConfigFile> {
         let _files = lock(&self.files)?;
         let (id, path, root) = self.file(bound, &CONFIGS, "config")?;
+        if !path.try_exists()? {
+            return Err(Error::new(
+                "missing",
+                "Elasticsearch configuration file not found",
+            ));
+        }
         let mut file = files::read_config(&path, &root)?;
         file.revision = format!("{id}:{}", file.revision);
         Ok(file)
@@ -178,15 +219,21 @@ impl ConfigProvider for ElasticsearchModule {
             .rsplit_once(':')
             .ok_or_else(|| Error::new("conflict", "Expected a selected configuration revision"))?;
         let (id, path, root) = self.file(Some(target), &CONFIGS, "config")?;
-        match path.file_name().and_then(|n| n.to_str()) {
-            Some("elasticsearch.yml") => {
-                settings::Settings::parse(text)?;
+        if root == self.selected()?.root {
+            if path.ends_with("elasticsearch.yml") {
+                distribution::check_edit(&files::read_config(&path, &root)?.text, text)?;
             }
-            Some("jvm.options") => {
-                settings::jvm_options(text)?;
-            }
-            _ => {
-                settings::logging(text)?;
+        } else {
+            match path.file_name().and_then(|n| n.to_str()) {
+                Some("elasticsearch.yml") => {
+                    settings::Settings::parse(text)?;
+                }
+                Some("jvm.options") => {
+                    settings::jvm_options(text)?;
+                }
+                _ => {
+                    settings::logging(text)?;
+                }
             }
         }
         let mut saved = files::save_private_config(&path, &root, text, digest)?;

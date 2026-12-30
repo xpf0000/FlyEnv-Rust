@@ -6,8 +6,9 @@ import stoppedRowIcon from "../../assets/tray-state-stopped.png"
 import runningRowIcon from "../../assets/tray-state-running.png"
 import type { AppModules, ModuleDefinition, StartupGroupMenu } from "../core/AppModules"
 import { fail } from "../core/Notification"
-import { locale, registerMessages, t } from "../lang"
-import { trayStyle } from "../store/Preferences"
+import { localizedLabel, registerMessages, t } from "../lang"
+import { FlyEnv } from "flyenv-native"
+import { settings, trayStyle } from "../store/Preferences"
 import { openTrayPanel, type TrayEntry } from "./TrayPanel"
 
 registerMessages("tray", {
@@ -19,7 +20,20 @@ registerMessages("tray", {
 
 export const supportsTray = ["macos", "windows", "linux"].includes(platform.os)
 
-function showMain() {
+let hiddenAtLaunch = false
+
+export function applyStartupVisibility() {
+  if (!supportsTray || !settings().autoHide) return
+  const main = Window.get("main")
+  if (!main) return
+  hiddenAtLaunch = true
+  main.hide()
+  if (platform.os === "macos") FlyEnv.setDockVisibility("hidden")
+}
+
+export function showMain() {
+  if (hiddenAtLaunch && platform.os === "macos") FlyEnv.setDockVisibility("visible")
+  hiddenAtLaunch = false
   Window.get("main")?.focus()
 }
 
@@ -74,7 +88,7 @@ export function installTray(modules: AppModules, power: StartupGroupMenu, reques
       if (!module.isTray || !service) return []
       return [{
         id: "service-" + module.typeFlag,
-        label: locale() === "zh-CN" ? module.label.zh : module.label.en,
+        label: localizedLabel(module.label),
         icon: module.icon,
         checked: service.running(),
         disabled: service.disabled(),

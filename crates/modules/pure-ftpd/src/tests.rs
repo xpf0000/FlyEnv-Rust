@@ -226,3 +226,19 @@ fn stop_failure_retains_owner_and_ambiguous_start_never_implicitly_replays() -> 
     }
     Ok(())
 }
+
+#[test]
+fn saving_an_account_only_offers_installation_for_a_confirmed_missing_helper() {
+    for (cause, code) in [
+        ("helperUnavailable", "helperUnavailable"),
+        ("helperUncertain", "ftpRefresh"),
+        ("helperRejected", "ftpRefresh"),
+        ("superseded", "ftpRefresh"),
+        ("directory", "ftpRefresh"),
+    ] {
+        let error = refresh_failure(Error::new(cause, "private input"));
+        assert_eq!(error.code, code);
+        assert!(error.message.contains("saved locally"));
+        assert!(!error.message.contains("private input"));
+    }
+}

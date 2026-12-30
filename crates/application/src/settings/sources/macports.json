@@ -1,0 +1,86 @@
+[
+  {
+    "key": "common.value.default",
+    "url": "rsync://rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "",
+    "directory": ""
+  },
+  {
+    "key": "util.macPortsSrcAustraliBrisbane",
+    "url": "rsync://aarnet.au.rsync.macports.org/pub/macports/ports/",
+    "server": "",
+    "directory": ""
+  },
+  {
+    "key": "util.macPortsSrcCanadaManitoba",
+    "url": "rsync://ywg.ca.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "ywg.ca.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcCanadaWaterloo",
+    "url": "rsync://ykf.ca.rsync.macports.org/mprelease/tarballs/ports.tar",
+    "server": "ykf.ca.rsync.macports.org",
+    "directory": "mprelease/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcChinaBeijing",
+    "url": "rsync://pek.cn.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "pek.cn.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcDenmarkCopenhagen",
+    "url": "rsync://cph.dk.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "cph.dk.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcGermanyErlangen",
+    "url": "rsync://nue.de.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "nue.de.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcGermanyLimburg",
+    "url": "rsync://fra.de.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "fra.de.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcIndonesiaYogyakarta",
+    "url": "rsync://jog.id.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "jog.id.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcJapanNomiIshikawa",
+    "url": "rsync://kmq.jp.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "kmq.jp.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcSouthAfricaJohannesburg",
+    "url": "rsync://jnb.za.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "jnb.za.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcSouthKoreaDaejeon",
+    "url": "rsync://cjj.kr.rsync.macports.org/macports/release/tarballs/ports.tar",
+    "server": "cjj.kr.rsync.macports.org",
+    "directory": "macports/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcUnitedKingdomCanterbury",
+    "url": "rsync://mse.uk.rsync.macports.org/rsync.macports.org/release/tarballs/ports.tar",
+    "server": "mse.uk.rsync.macports.org",
+    "directory": "rsync.macports.org/release/tarballs/base.tar"
+  },
+  {
+    "key": "util.macPortsSrcUnitedStatesGeorgia",
+    "url": "rsync://atl.us.rsync.macports.org/MacPorts/release/tarballs/ports.tar",
+    "server": "atl.us.rsync.macports.org",
+    "directory": "MacPorts/release/tarballs/base.tar"
+  }
+]

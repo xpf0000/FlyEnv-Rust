@@ -5,7 +5,7 @@ import link from "../../../assets/icons/element-plus/Link.svg"
 import installed from "../../../assets/icons/ok.svg"
 import type { BrewFormulaSnapshot } from "../../bridge"
 import { CleanupOldVersions } from "../../components/VersionManager/brew/CleanupOldVersions"
-import { Empty, font, Tip } from "../../components/UI"
+import { Empty, font, Tip, Toggle } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { registerMessages, t } from "../../lang"
 
@@ -15,6 +15,9 @@ import type { ExtensionPackage } from "./Wire"
 export type ExtensionRow = ExtensionPackage & { status: boolean }
 
 registerMessages("phpPackages", {
+  enabled: ["Enabled", "启用状态"],
+  enable: ["Enable in php.ini", "在 php.ini 中启用"],
+  disable: ["Disable in php.ini", "在 php.ini 中停用"],
   copy: ["Copy Link", "复制链接"],
   template: ["Copy config template", "复制配置模板"],
   delete: ["Delete", "删除"],
@@ -22,13 +25,14 @@ registerMessages("phpPackages", {
   cleanup: ["Clean old versions", "清理旧版本"],
 })
 
-export type ExtensionAction = "install" | "delete" | "copy" | "template" | "upgrade" | "cleanup"
+export type ExtensionAction = "toggle" | "install" | "delete" | "copy" | "template" | "upgrade" | "cleanup"
 
 interface Props {
   source: "brew" | "port"
   rows: ExtensionRow[]
   busy: boolean
   blocked: boolean
+  enabled?(row: ExtensionRow): boolean | undefined
   canRemove?: boolean
   action(kind: ExtensionAction, row: ExtensionRow): void
   upgrade(row: ExtensionPackage): BrewFormulaSnapshot | undefined
@@ -42,6 +46,8 @@ const label = (kind: ExtensionAction) => t(kind === "install" ? "install" : "php
 function PackageRow(p: Omit<Props, "rows"> & { row: ExtensionRow }) {
   const id = (part: string) => prefix + part + "-" + encodeURIComponent(p.row.name)
   const snapshot = computed(() => p.source === "brew" ? p.upgrade(p.row) : undefined)
+  const enabled = () => p.enabled?.(p.row)
+  const toggleLabel = () => t(enabled() ? "phpPackages.disable" : "phpPackages.enable")
   const actions = computed(() => {
     const items: ExtensionAction[] = []
     if (snapshot()?.outdated) items.push("upgrade")
@@ -64,10 +70,20 @@ function PackageRow(p: Omit<Props, "rows"> & { row: ExtensionRow }) {
     <View class="flex-1 min-w-0">
       <Text class={font + " ml-9"} style={{ numberOfLines: 1 }}>{p.row.name}</Text>
     </View>
-    <View class="flex-1 items-center">
-      <If when={p.row.status}>
-        <Image testID={id("installed")} src={installed} class="size-[18px] tint-success" accessibilityLabel={t("installed")} />
-      </If>
+    <View class="flex-1 flex-row items-center">
+      <View class="flex-1 items-center">
+        <If when={p.row.status}>
+          <Image testID={id("installed")} src={installed} class="size-[18px] tint-success" accessibilityLabel={t("installed")} />
+        </If>
+      </View>
+      <View class="flex-1 items-center">
+        <If when={p.row.status && enabled() !== undefined}>
+          <View tooltip={<Tip fileTool text={toggleLabel()} />}>
+            <Toggle id={id("toggle")} label={toggleLabel() + " " + p.row.name} checked={!!enabled()}
+              disabled={p.busy || p.blocked} onChange={() => p.action("toggle", p.row)} />
+          </View>
+        </If>
+      </View>
     </View>
     <View class="flex-row flex-wrap px-3 py-2" style={{ width: p.source === "brew" ? 190 : 150 }}>
       <Each of={actions()} key={kind => kind}>
@@ -80,7 +96,7 @@ function PackageRow(p: Omit<Props, "rows"> & { row: ExtensionRow }) {
           </View>
           const image = () => {
             const name = kind()
-            return name === "upgrade" || name === "cleanup" ? undefined : images[name]
+            return name === "toggle" || name === "upgrade" || name === "cleanup" ? undefined : images[name]
           }
           return <Button testID={id(kind())} accessibilityLabel={label(kind()) + " " + p.row.name}
             tooltip={image() ? <Tip fileTool text={label(kind())} /> : undefined}
@@ -116,7 +132,10 @@ export function ExtensionTable(p: Props) {
           <TableSearch compact disabled={p.busy} prefix={prefix} value={search()} change={value => search.set(value)} />
         </View>
       </View>
-      <Text class={heading + " flex-1 text-center"}>{t("status")}</Text>
+      <View class="flex-1 flex-row items-center">
+        <Text class={heading + " flex-1 text-center"}>{t("installed")}</Text>
+        <Text class={heading + " flex-1 text-center"}>{t("phpPackages.enabled")}</Text>
+      </View>
       <Text testID={prefix + "action"} class={heading + " pl-3"} style={{ width: p.source === "brew" ? 190 : 150 }}>{t("action")}</Text>
     </View>
     <If when={!!rows().length} else={
@@ -124,7 +143,7 @@ export function ExtensionTable(p: Props) {
     }>
       <List testID={prefix + "list"} class="flex-1 min-h-0" accessibilityLabel={p.source === "brew" ? "Homebrew" : "Macports"}
         each={rows()} keyExtractor={row => row.libName} estimatedItemSize={53.2}>
-        {row => <PackageRow source={p.source} row={row()} canRemove={p.canRemove} busy={p.busy} blocked={p.blocked}
+        {row => <PackageRow source={p.source} row={row()} enabled={p.enabled} canRemove={p.canRemove} busy={p.busy} blocked={p.blocked}
           action={p.action} upgrade={p.upgrade} />}
       </List>
     </If>

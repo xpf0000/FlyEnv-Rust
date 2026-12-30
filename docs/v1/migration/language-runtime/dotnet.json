@@ -1,0 +1,274 @@
+[
+  {
+    "id": "dotnet.project-file-bindings",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/DotNet/Index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 dotnet.project-file-bindings。"
+      }
+    ],
+    "implementation": [
+      "src/modules/DotNet/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.dotnet",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-1-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "dotnet.project-file-bindings.mac.forward": "PASSED",
+      "dotnet.project-file-bindings.mac.reverse": "PASSED",
+      "dotnet.mac.files.write": "PASSED",
+      "dotnet.mac.files.collision": "PASSED",
+      "dotnet.mac.panels.native": "PASSED",
+      "dotnet.mac.drawer.overlay": "PASSED",
+      "dotnet.mac.config.persist": "PASSED",
+      "dotnet.mac.config.effective": "PASSED",
+      "dotnet.mac.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": ".NET 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。原文件和外部目标各自核验。授权、目录、修订和链接检查仅影响当前文件，不扩大到另一项目。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "dotnet.project-file-bindings.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": ".NET 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。",
+          "result": "PASSED"
+        },
+        "dotnet.project-file-bindings.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": ".NET 取消清空时仍读到 project 0 audit.log。另一项目的配置和日志、当前 stderr、外部文件及登记列表均未变化。外改冲突未被覆盖，轮转后的旧文件保留截断后追加的行。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.static-cached-archive-progress",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Base/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 language.static-cached-archive-progress。"
+      }
+    ],
+    "implementation": [
+      "src/modules/DotNet/Module.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/interpreters/src/dotnet_release.rs",
+      "crates/modules/interpreters/src/toolchain.rs",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/components/VersionManager/Combined.tsx",
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Gradle/Module.tsx"
+    ],
+    "acceptanceTarget": "module.dotnet",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/cache-state-pre.md",
+      "post": "docs/v1/reviews/language-runtime/cache-state-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.static-cached-archive-progress.mac.forward": "PASSED",
+      "language.static-cached-archive-progress.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "本地已有归档时，Static 活动行在调用对应安装处理前先收 100% 进度。处理正常返回不再请求该归档。此时进度本身不等于安装完成。",
+      "open": [],
+      "proof": {
+        "language.static-cached-archive-progress.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缓存包进入处理器时快照已为 Installing 且 100%，字节数 0，未发布。Bun、Deno、Gradle 和 .NET 真实归档离线再装的网络字节均为 0。",
+          "result": "PASSED"
+        },
+        "language.static-cached-archive-progress.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无本体缓存的初态不预报百分比。零字节与下载完成分别检查，解包未验证不发布。非参与的 provider 不改变阶段，Node 默认来源没有新增本地 100%。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.static-archive-terminal-reentry",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/VersionManager/static/setup.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 language.static-archive-terminal-reentry。"
+      }
+    ],
+    "implementation": [
+      "src/modules/DotNet/Module.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/interpreters/src/dotnet_release.rs",
+      "crates/modules/interpreters/src/toolchain.rs",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/components/VersionManager/Combined.tsx",
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Gradle/Module.tsx"
+    ],
+    "acceptanceTarget": "module.dotnet",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/cache-state-pre.md",
+      "post": "docs/v1/reviews/language-runtime/cache-state-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.static-archive-terminal-reentry.mac.forward": "PASSED",
+      "language.static-archive-terminal-reentry.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "控制器核对成功和失败都先发起目录读取再启动安装扫描。活动期间切页、恢复后仍可接收同一个任务，清理后另一次点击才再次下载。保留原有取消入口与重试，只有校验并发布完成才报告已装。",
+      "open": [],
+      "authority": {
+        "path": "docs/v1/UI-BASELINE.md",
+        "quote": "用相同版本目录、已安装/未安装组合和相同安装源对照，再独立测加载、确实为空、失败、下载中、取消重试、卸载、长列表滚动和更新后状态。"
+      },
+      "proof": {
+        "language.static-archive-terminal-reentry.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "控制器核对成功和失败都先发起目录读取再启动安装扫描。活动期间切页、恢复后仍可接收同一个任务，清理后另一次点击才再次下载。",
+          "result": "PASSED"
+        },
+        "language.static-archive-terminal-reentry.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "旧事件和取消均不触发额外扫描。坏包不能虚报已装。发布后迟到取消不撤销文件，发布前取消清理暂存并保留原来的有效本地包。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

@@ -126,7 +126,7 @@ fn versions(registry: &ModuleRegistry, flags: &[&str]) -> Result<BTreeMap<String
         }
         let module = registry.get(&list.module)?;
         let status = module
-            .service()
+            .mcp_service()
             .map(|provider| provider.owned_statuses())
             .transpose()?
             .unwrap_or_default();

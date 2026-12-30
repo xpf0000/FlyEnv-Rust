@@ -53,7 +53,7 @@ def sources(base, owner, env):
 
 
 def verify(base, bins, java, shots):
-    home = base / "Library/Application Support/FlyEnv-Native-PoC"
+    home = base / "Library/Application Support/FlyEnv"
     owner = home / "gradle"
     owner.mkdir(parents=True)
     (owner / "initialized").touch()
@@ -104,7 +104,7 @@ def verify(base, bins, java, shots):
             steps(f'await app.setViewport({900 if zh else 1200},800)\n' + check + label("别名" if zh else "Alias"))
             if not zh:
                 steps(press("service-directories") + wait("add-scan-directory") + shot("directories")
-                      + press("close-scan-directories") + press("select-" + key) + press("note-" + key)
+                      + press("close-scan-directories") + f'expect(app.enabled("id:select-{key}")).toBe(false)\n' + press("note-" + key)
                       + f'await app.type("id:edit-note-{key}", "Local")\nawait app.submit("id:edit-note-{key}")\n'
                       + label("Local") + confirm + press("environment-" + key)
                       + f'await app.waitUntil(()=>app.accessibility("id:environment-{key}")?.label==="Environment variables set by FlyEnv",{{timeout:20000}})\n'

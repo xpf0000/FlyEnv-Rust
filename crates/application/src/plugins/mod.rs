@@ -12,7 +12,7 @@ mod retrieve;
 #[cfg(target_os = "macos")]
 mod runtime;
 #[cfg(target_os = "macos")]
-mod shortcuts;
+pub(crate) mod shortcuts;
 #[cfg(target_os = "macos")]
 pub(crate) mod workers;
 use crate::registry::ModuleRegistry;
@@ -136,6 +136,8 @@ impl Catalog {
 
 #[cfg(target_os = "macos")]
 mod services;
+#[cfg(target_os = "macos")]
+pub(crate) use services::desktop_preference;
 
 impl Catalog {
     pub(crate) fn with_registry<T>(

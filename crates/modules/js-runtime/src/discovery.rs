@@ -85,6 +85,23 @@ impl InstallationProvider for JsRuntimeModule {
         dirs: &[PathBuf],
         batch: &DirectoryBatch,
     ) -> Result<InstallationScan> {
+        self.scans.with_owner(|| self.discover(dirs, batch))
+    }
+}
+
+impl JsRuntimeModule {
+    pub(super) fn discover_binding(&self, bin: &Path) -> Result<()> {
+        self.scans.with_owner(|| {
+            if !lock(&self.verified)?.contains_key(bin) {
+                self.environment.generation();
+                self.discover(&self.get_preferences()?.dirs, &Default::default())?
+                    .verified()?;
+            }
+            Ok(())
+        })
+    }
+
+    fn discover(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
         let name = self.runtime.id();
         let layout = DiscoveryLayout {
@@ -124,7 +141,7 @@ impl InstallationProvider for JsRuntimeModule {
                     || permit.check(),
                     |v: &String| release(self.runtime, v).is_some(),
                     |bin| {
-                        let out = permit.command_output(
+                        let out = permit.isolated_output(
                             &mut probe_command(bin, &home),
                             Duration::from_secs(5),
                         )?;
@@ -164,5 +181,39 @@ impl InstallationProvider for JsRuntimeModule {
         permit.check()?;
         *current = verified;
         Ok(report)
+    }
+}
+
+#[test]
+fn js_runtime_probes_replace_ambient_settings_but_keep_deno_flags() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+    let root = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+    for runtime in [Runtime::Bun, Runtime::Deno] {
+        let bin = dir.path().canonicalize().unwrap().join(runtime.id());
+        fs::write(&bin, r#"#!/bin/sh
+[ -z "$CARGO_MANIFEST_DIR" ] && [ "$DENO_NO_UPDATE_CHECK" = 1 ] && [ "$DO_NOT_TRACK" = 1 ] || exit 47
+echo 'deno 2.1.1'
+"#).unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let app = JsRuntimeModule::new(
+            runtime,
+            root.path(),
+            Arc::new(VersionCache::new(root.path().join("cache"))),
+            Arc::default(),
+            Arc::new(|| Ok(false)),
+        )
+        .unwrap();
+        let scan = app
+            .scan_report_in_batch(&[dir.path().to_owned()], &Default::default())
+            .unwrap();
+        assert!(
+            scan.items
+                .iter()
+                .any(|row| row.bin == bin && row.version == "2.1.1"),
+            "{}",
+            bin.display()
+        );
     }
 }

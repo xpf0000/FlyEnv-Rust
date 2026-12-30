@@ -119,6 +119,79 @@ fn php_sources_recheck_the_selected_row_before_pty() {
             .code,
         "catalogChanged"
     );
+    let restricted = "shivammathur/php/php";
+    fs::write(root.join("restricted-php"), "").unwrap();
+    fs::write(root.join("restricted-php@8.4"), "").unwrap();
+    let brew = catalog("brew");
+    let rows = brew["rows"].as_array().unwrap();
+    assert!(
+        rows.iter()
+            .any(|row| row["name"] == "php" && row["installationKnown"] == true)
+    );
+    for name in [restricted, "shivammathur/php/php@8.4"] {
+        let row = rows.iter().find(|row| row["name"] == name).unwrap();
+        assert_eq!(row["installationKnown"], false);
+        assert_eq!(row["trustRequired"], true);
+        assert_eq!(row["version"], "");
+        assert!(row.get("conflictingFormula").is_none());
+    }
+    assert!(open("brew", "trust", restricted, "", false).is_err());
+    assert!(open("brew", "install", restricted, "", true).is_err());
+    for name in ["php", tap, "other/php/php", "shivammathur/php/php-zts"] {
+        assert_eq!(
+            open("brew", "trust", name, "", true).unwrap_err().code,
+            "argument"
+        );
+    }
+    assert_eq!(
+        fs::read_to_string(root.join("mutations")).unwrap(),
+        "brew tap shivammathur/php\n"
+    );
+    fs::write(root.join("fail"), "").unwrap();
+    let before_trust = fs::read_to_string(root.join("calls")).unwrap();
+    assert_eq!(
+        finish(open("brew", "trust", restricted, "", true).unwrap()),
+        7
+    );
+    let after_trust = fs::read_to_string(root.join("calls")).unwrap();
+    assert_eq!(
+        after_trust.strip_prefix(&before_trust),
+        Some("brew trust --formula shivammathur/php/php\n")
+    );
+    assert!(root.join("restricted-php").exists());
+    fs::remove_file(root.join("fail")).unwrap();
+    assert_eq!(
+        finish(open("brew", "trust", restricted, "", true).unwrap()),
+        0
+    );
+    assert!(root.join("restricted-php@8.4").exists());
+    let after_first_repair = fs::read_to_string(root.join("calls")).unwrap();
+    assert_eq!(
+        finish(open("brew", "trust", restricted, "", true).unwrap()),
+        0
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("calls"))
+            .unwrap()
+            .strip_prefix(&after_first_repair),
+        Some("brew trust --formula shivammathur/php/php\n")
+    );
+    let brew = catalog("brew");
+    let row = brew["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["name"] == restricted)
+        .unwrap();
+    assert_eq!(row["installationKnown"], true);
+    assert_eq!(row["conflictingFormula"], "php");
+    let versioned = "shivammathur/php/php@8.4";
+    assert_eq!(
+        finish(open("brew", "trust", versioned, "", true).unwrap()),
+        0
+    );
+    assert!(!root.join("restricted-php@8.4").exists());
+
     let port = catalog("port");
     let rows = port["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 3);
@@ -170,7 +243,13 @@ fn php_sources_recheck_the_selected_row_before_pty() {
         log.lines()
             .filter(|s| s.starts_with("brew "))
             .collect::<Vec<_>>(),
-        ["brew tap shivammathur/php"]
+        [
+            "brew tap shivammathur/php",
+            "brew trust --formula shivammathur/php/php",
+            "brew trust --formula shivammathur/php/php",
+            "brew trust --formula shivammathur/php/php",
+            "brew trust --formula shivammathur/php/php@8.4",
+        ]
     );
 
     // The secondary tap grants no rights to use its formulae as PHP runtimes.

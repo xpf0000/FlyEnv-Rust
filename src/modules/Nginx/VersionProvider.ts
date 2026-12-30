@@ -7,7 +7,7 @@ import { nginx } from "./Api"
 import { StaticController } from "../../core/Module/ModuleStaticItem"
 import { t } from "../../lang/index"
 import { fail, notify } from "../../core/Notification"
-import { installed, profile, refreshAfterChange, refreshStatus } from "./Store"
+import { getNote, installed, refreshAfterChange, refreshStatus } from "./Store"
 import { managedRemoval } from "../../components/ServiceManager/ManagedRemoval"
 import { confirm } from "../../components/UI/index"
 
@@ -28,7 +28,7 @@ export function createVersionProvider(sessions: TerminalSessions) {
       const packages = await nginx.specific("packageRoot", {})
       const installDir = packages + "/nginx-" + version
       const item = { installDir, bin: installDir + "/sbin/nginx" }
-      return removal.ask(item, profile().notes[item.bin] || "", async () => !!identity)
+      return removal.ask(item, getNote(item.bin, { installDir, version }), async () => !!identity)
     },
     refreshInstalled: refreshAfterChange,
     partial: (version) => notify("refreshIncomplete", undefined, true, { version }),

@@ -11,7 +11,8 @@ import time
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from search_window import show_search_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--meilisearch", nargs=2, type=Path, required=True)
@@ -36,8 +37,8 @@ def save(contents):
     return ('await app.waitFor("id:meilisearch-config-editor")\n'
             'await app.paste("id:meilisearch-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
             'await app.paste("id:meilisearch-config-editor",{text:' + json.dumps(contents) + '})\n'
-            'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(v=>v.startsWith("Saved")))\n'
-            'await app.press("id:notice-close")\n')
+            'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().includes("Success"))\n'
+            'await app.press("id:message-close")\n')
 
 
 def act(i, start):
@@ -88,19 +89,16 @@ with tempfile.TemporaryDirectory(prefix="flyenv-meilisearch-window-") as temp:
     base = Path(temp).resolve()
     home = base/"app"
     home.mkdir()
-    show_node_navigation(home)
-    visibility = home/"module-visibility.json"
-    flags = json.loads(visibility.read_text())
-    flags["showItem"].update({"meilisearch": True, "node": False})
-    visibility.write_text(json.dumps(flags))
+    show_search_navigation(home, "meilisearch")
     env = application_environment(base, base/"fnm", base/"nvm")
     env["PATH"] = os.pathsep.join([*(str(p.parent) for p in bins), env["PATH"]])
+    env.update(HOME=str(base), ZDOTDIR=str(base), CFFIXED_USER_HOME=str(base))
     with socket.socket() as reserved:
         reserved.bind(("127.0.0.1", 0))
         port = reserved.getsockname()[1]
     versions = []
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
-        steps(enter + f'await app.waitFor("id:select-{rows[0]}")\nawait app.press("id:select-{rows[0]}")\n'
+        steps(enter + f'await app.waitFor("id:select-{rows[0]}")\n'
               f'await app.waitUntil(()=>app.accessibility("id:select-{rows[0]}")?.selected===true)\n'
               'await app.press("id:tab-config")\nawait app.waitFor("id:meilisearch-config-editor")')
         config = home/"meilisearch/meilisearch.toml"
@@ -122,8 +120,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-meilisearch-window-") as temp:
         assert versions[0] != versions[1] and api(port, "/indexes")[1]["results"] == []
         index(port, "Glacier")
         steps('await app.press("id:tab-logs")\nawait app.waitFor("id:meilisearch-log")\n'
-              'await app.waitUntil(()=>app.enabled("id:log-find"))\n'
-              'await app.press("id:log-find")\nawait app.waitFor("id:log-search")\n'
+              'await app.waitUntil(()=>app.enabled("id:log-refresh"))\n'
+              'await app.keyboard.press("mod+f")\nawait app.waitFor("id:log-search")\n'
               + f'await app.paste("id:log-search",{{text:"{port}"}})\n'
               'await app.press("id:log-find-next")\nawait app.press("id:log-tools-close")\n'
               + f'await app.waitUntil(()=>app.texts().join("").includes("{port}"))'

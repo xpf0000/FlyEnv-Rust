@@ -30,7 +30,7 @@ export function createPureFtpdModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "pure-ftpd", moduleType: "ftpServer", label: { en: "Pure-FTPd", zh: "Pure-FTPd" },
     icon: "ftp", asideIcon: { size: 20 }, asideIndex: 14,
-    isService: true, isTray: true, platforms: ["macOS"],
+    isService: true, isTray: true, platforms: ["macOS", "Linux"],
     capabilities: ["installations", "service", "config", "packageCatalog"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("pure-ftpd")
@@ -84,7 +84,7 @@ export function createPureFtpdModule(sessions: TerminalSessions) {
       } catch (error) {
         if (current()) {
           await refresh()
-          if (error instanceof BackendError && error.code === "ftpRefresh") {
+          if (error instanceof BackendError && ["ftpRefresh", "helperUnavailable"].includes(error.code)) {
             notify("pureFtpd.refresh", undefined, true)
             return "savedWithWarning"
           }

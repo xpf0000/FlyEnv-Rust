@@ -28,7 +28,7 @@ export function createN8nModule() {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("n8n")
     const { list, provider } = serviceInstallationTable("n8n", "n8n", client, current, {
-      switchVersion: bin => client.control("start", bin),
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive),
     })
     provider.keepColumns = true
     const navigation = versionTabs(true)
@@ -72,6 +72,7 @@ export function createN8nModule() {
     return {
       page: () => <ModulePage id="n8n-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => manager.active() || list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => manager.active() || list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

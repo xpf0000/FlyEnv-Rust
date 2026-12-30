@@ -1,0 +1,12 @@
+{
+  "macos": {
+    "prompt": "Password:",
+    "beforeResult": "\u001b[31m\u001b[0m",
+    "result": "\r\nHelper published. FlyEnv will verify the new version and policy health.\r\n"
+  },
+  "linux": {
+    "prompt": "[sudo] password for flyenv: ",
+    "beforeResult": "\u001b[31m\u001b[39m",
+    "result": "\r\nInstalled: fixed hosts editing, user service low-port binding, root Pure-Ftpd, PID directory repair.\r\n"
+  }
+}

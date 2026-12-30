@@ -4,7 +4,6 @@ import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { nativeTerminalChannel } from "../../components/Terminal/Provider"
 import { TerminalSession } from "../../components/Terminal/Session"
-import type { TerminalSessions } from "../../components/Terminal/Sessions"
 import { Action } from "../../components/UI"
 import { fail } from "../../core/Notification"
 import { t } from "../../lang"
@@ -26,9 +25,7 @@ function commandLine(action: RustupAction): string {
   }
 }
 
-export function createRustupActions(_sessions: TerminalSessions, client: ModuleClient<Installation, Operations>,
-  refreshInstalled: () => Promise<boolean>,
-): RustupActions {
+export function createRustupActions(client: ModuleClient<Installation, Operations>): RustupActions {
   const phase = signal<Phase>("idle")
   const error = signal("")
   const exit = signal<number | null>(null)
@@ -42,11 +39,8 @@ export function createRustupActions(_sessions: TerminalSessions, client: ModuleC
     error.set("")
     exit.set(null)
     logs = ""
+    let completed = false
     const command = "$ " + commandLine(action) + "\r\n"
-    const update = () => {
-      void refresh().catch(fail)
-      if (action.action === "install" || action.action === "uninstall") void refreshInstalled().catch(fail)
-    }
     const terminal = new TerminalSession({
       namespace: "rust",
       key: JSON.stringify(action),
@@ -72,15 +66,17 @@ export function createRustupActions(_sessions: TerminalSessions, client: ModuleC
         view?.write(bytes)
       },
       drained: (_id, code) => {
+        completed = true
         exit.set(code)
         phase.set("finished")
-        update()
+        void refresh().catch(fail)
       },
       ended: () => {
         terminal.detach()
         session = undefined
-        if (exit() !== null) update()
         phase.set("idle")
+        // Rust/rustup.vue taskConfirm rechecks after the process exit snapshot.
+        if (completed && !disposed) void refresh().catch(fail)
       },
       disconnected: (issue, stage) => {
         error.set(issue instanceof Error ? issue.message : String(issue))

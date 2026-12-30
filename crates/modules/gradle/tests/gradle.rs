@@ -106,8 +106,20 @@ fn official_distribution_verifies_reopens_and_removes() {
             fs::write(&cache, "bad cache").unwrap();
             source.install(version).unwrap();
             let deadline = Instant::now() + Duration::from_secs(90);
-            while source.progress().unwrap().bytes == 0 {
-                assert!(Instant::now() < deadline, "{:?}", source.progress());
+            loop {
+                let state = source.progress().unwrap();
+                if state.bytes > 0 {
+                    assert_eq!(state.state, TransferState::Downloading);
+                    break;
+                }
+                assert!(
+                    (state.state == TransferState::Downloading
+                        || (state.state == TransferState::Installing
+                            && state.bytes == 0
+                            && state.percent == Some(100.0)))
+                        && Instant::now() < deadline,
+                    "{state:?}"
+                );
                 std::thread::sleep(Duration::from_millis(10));
             }
             source.cancel().unwrap();
@@ -125,6 +137,9 @@ fn official_distribution_verifies_reopens_and_removes() {
             if state.state == TransferState::Installed {
                 println!("Gradle {version} {} bytes {:?}", state.bytes, state.sha256);
                 assert_eq!(state.bytes, if cached { 0 } else { 137878901 });
+                if cached {
+                    assert_eq!(state.percent, Some(100.0));
+                }
                 assert_eq!(state.sha256, None);
                 break;
             }

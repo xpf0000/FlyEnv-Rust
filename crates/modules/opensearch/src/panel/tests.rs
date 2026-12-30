@@ -142,11 +142,18 @@ fn generation_lock_and_instance_directory_refuse_redirection() -> Result<()> {
 
 #[test]
 fn authentication_redirect_and_version_errors_are_terminal() -> Result<()> {
-    for (status, expected) in [
-        (401, "dashboardsAuthUnsupported"),
-        (403, "dashboardsAuthUnsupported"),
-        (302, "dashboardsBackendUnavailable"),
-        (200, "dashboardsVersionMismatch"),
+    let other = r#"{"version":{"number":"2.0.0"}}"#;
+    for (status, body, expected) in [
+        (401, other, "dashboardsAuthUnsupported"),
+        (403, other, "dashboardsAuthUnsupported"),
+        (302, other, "dashboardsBackendUnavailable"),
+        (200, "{}", "dashboardsBackendUnavailable"),
+        (
+            200,
+            r#"{"version":{"number":3}}"#,
+            "dashboardsBackendUnavailable",
+        ),
+        (200, other, "dashboardsVersionMismatch"),
     ] {
         let listener = TcpListener::bind(("127.0.0.1", 0))?;
         let port = listener.local_addr()?.port();
@@ -157,7 +164,6 @@ fn authentication_redirect_and_version_errors_are_terminal() -> Result<()> {
             let mut buf = [0; 1024];
             let bytes = stream.read(&mut buf)?;
             assert!(buf[..bytes].starts_with(b"GET / "));
-            let body = r#"{"version":{"number":"2.0.0"}}"#;
             write!(
                 stream,
                 "HTTP/1.1 {status} Status\r\nConnection: close\r\nLocation: http://127.0.0.1:{port}/redirect\r\nContent-Length: {}\r\n\r\n{body}",
@@ -172,6 +178,11 @@ fn authentication_redirect_and_version_errors_are_terminal() -> Result<()> {
             .prepare(&root, &instance(&root), || Ok(()))
             .unwrap_err();
         assert_eq!(err.code, expected);
+        if expected == "dashboardsVersionMismatch" {
+            assert!(err.message.contains("3.9.0") && err.message.contains("2.0.0"));
+        } else if expected == "dashboardsBackendUnavailable" {
+            assert!(err.message.contains(&format!("HTTP {status}")));
+        }
         response.join().unwrap()?;
         assert_eq!(panel.progress()?, "");
     }
@@ -235,5 +246,49 @@ fn stop_fences_queued_preparations_and_releases_the_runtime() -> Result<()> {
         panel.prepare(&root, &backend, || Ok(())).unwrap_err().code,
         "dashboardsBackendPortInvalid"
     );
+    Ok(())
+}
+
+#[test]
+fn stop_does_not_claim_processes_named_by_persisted_dashboard_records() -> Result<()> {
+    use std::process::Command;
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let backend = instance(&root);
+    let instances = root.join("opensearch-dashboards/instances");
+    let dir = instances.join(backend.key()?);
+    let forged = instances.join("not-this-instance");
+    fs::create_dir_all(&dir)?;
+    fs::create_dir(&forged)?;
+    let panel = Panel::default();
+    lock(&panel.state)?.root = Some(root.clone());
+    let mut child = Command::new("/bin/sleep").arg("30").spawn()?;
+    let pid = child.id().to_string();
+    let record = serde_json::json!({
+        "typeFlag":"opensearch", "path":backend.install()?, "bin":backend.bin,
+        "version":backend.version, "pid":pid, "dashboard":{
+            "version":backend.version, "backendBin":backend.bin, "backendPath":backend.install()?,
+            "backendPid":backend.pid.to_string(), "entry":dir.join("launch.cjs"), "nodeBin":root.join("node"),
+            "configPath":dir.join("opensearch_dashboards.yml"), "dataPath":dir.join("data"),
+            "logPath":dir.join("logs"), "pidPath":dir.join("dashboards.pid"), "port":5601
+        }
+    }).to_string();
+    let result = (|| -> Result<bool> {
+        fs::write(dir.join("instance.json"), &record)?;
+        fs::write(dir.join("dashboards.pid"), &pid)?;
+        fs::write(
+            forged.join("instance.json"),
+            format!(r#"{{"pid":"{pid}"}}"#),
+        )?;
+        panel.stop()?;
+        thread::sleep(Duration::from_millis(100));
+        Ok(child.try_wait()?.is_none()
+            && fs::read_to_string(dir.join("instance.json"))? == record
+            && fs::read_to_string(dir.join("dashboards.pid"))? == pid
+            && forged.join("instance.json").exists())
+    })();
+    let _ = child.kill();
+    child.wait()?;
+    assert!(result?);
     Ok(())
 }

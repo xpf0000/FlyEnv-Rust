@@ -3,7 +3,9 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import plistlib
 import runpy
+import stat
 import subprocess
 import sys
 import tempfile
@@ -44,13 +46,29 @@ def test_archive(app, worker):
         unpacked = private / "unpacked"
         subprocess.run(["ditto", "-x", "-k", output, unpacked], check=True)
         binary = unpacked / APP / HELPER
-        release["verify"](unpacked / APP)
+        release["verify_input"](unpacked / APP)
         release["verify"](binary)
         site = Path("Contents/Resources/helper/flyenv-helper")
         assert not (source / site).exists()
-        release["verify"](unpacked / APP / site)
+        nested = unpacked / APP / site
+        release["verify_site_helper"](nested)
+        assert stat.S_IMODE(nested.stat().st_mode) == 0o755
+        assert "com.apple.quarantine" not in subprocess.check_output(["xattr", nested], text=True).splitlines()
         assert subprocess.check_output(["plutil", "-extract", "FlyEnvHelperProtocolVersion",
             "raw", unpacked / APP / "Contents/Info.plist"], text=True).strip() == "51"
+        prompt = Path("Contents/Helpers/FlyEnv.app")
+        assert not (source / prompt).exists()
+        inside = unpacked / APP / prompt
+        assert inside.is_dir() and not inside.is_symlink()
+        release["verify"](inside)
+        release["verify_native"](inside / "Contents/MacOS/applet", "Helper prompt")
+        properties = plistlib.loads((inside / "Contents/Info.plist").read_bytes())
+        assert properties["CFBundleName"] == "FlyEnv Password Prompt"
+        assert properties["CFBundleIdentifier"] == "com.flyenv.native.poc.helper-prompt"
+        assert properties["FlyEnvHelperAuthorization"] == "production"
+        assert properties["LSUIElement"] is True
+        icon = inside / "Contents/Resources" / properties["CFBundleIconFile"]
+        assert icon.read_bytes() == (release["ROOT"] / "crates/platform/src/elevation/prompt/Icon.icns").read_bytes()
         runtime_info(binary, private)
         licenses = unpacked / "Licenses"
         graph = (licenses / "Rust-dependencies.txt").read_text().splitlines()

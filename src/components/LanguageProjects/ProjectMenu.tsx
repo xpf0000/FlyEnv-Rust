@@ -1,4 +1,4 @@
-import { cleanup, Clipboard, Image, Overlay, signal, Text, View, type Bounds, type Signal, type ViewRef } from "nsh"
+import { cleanup, platform, Clipboard, Image, Overlay, signal, Text, View, type Bounds, type Signal, type ViewRef } from "nsh"
 import { Button, Popover, Slider } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { locale, t } from "../../lang"
@@ -6,10 +6,12 @@ import { icon } from "../UI/icons"
 import type { LanguageProject, ProjectOpenTarget } from "./Wire"
 
 const label = (key: string) => t("languageProjects." + key)
-const targets: ProjectOpenTarget[] = ["Terminal", "VSCode", "PhpStorm", "WebStorm", "Sublime"]
+const shells: ProjectOpenTarget[] = platform.os === "windows" ? ["PowerShell","PowerShell7"] : ["Terminal"]
+const targets: ProjectOpenTarget[] = [...shells, "VSCode", "PhpStorm", "WebStorm", "Sublime"]
 const commonEditors = targets.map(target => ({ target, key: "open-" + target }))
 const names: Partial<Record<ProjectOpenTarget, string>> = {
   IntelliJ: "IntelliJ IDEA",
+  PowerShell7: "PowerShell7+",
   Sublime: "Sublime Text",
 }
 
@@ -149,7 +151,7 @@ export function ProjectMenu(p: {
                 entry().key,
                 target === "Terminal" ? label("openTerminal") : target === "VSCode" ? label("openCode") :
                   t("languageProjects.openWith", { app: names[target] ?? target }),
-                target === "IntelliJ" ? "idea" : target.toLowerCase(),
+                target === "IntelliJ" ? "idea" : shells.includes(target) ? "terminal" : target.toLowerCase(),
                 () => p.open(target),
               )
             }}

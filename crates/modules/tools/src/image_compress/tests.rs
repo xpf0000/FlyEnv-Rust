@@ -432,3 +432,131 @@ fn settings_reopen_checks_current_entitlement_and_preserves_invalid_data() {
     assert_eq!(reopened.preferences().unwrap().config["width"], 32);
     assert_eq!(reopened.settings().unwrap().trial, "expired");
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn only_the_current_preview_can_claim_a_selected_destination_and_retry_its_bytes() {
+    use std::{os::unix::fs::PermissionsExt, sync::Arc};
+    let root = tempfile::tempdir().unwrap();
+    let private = tempfile::tempdir().unwrap();
+    let managed = private.path().canonicalize().unwrap();
+    let input = root.path().join("sample.png");
+    fixture(&input);
+    let mut images = Images::new(&managed);
+    let preview = || PreviewInput {
+        path: input.clone(),
+        kind: "basic".into(),
+        format: "png".into(),
+        config: json!({"width":24,"format":"png"}).to_string(),
+    };
+    let stale = images.preview(preview()).unwrap().preview_id;
+    let id = images.preview(preview()).unwrap().preview_id;
+    let export = |path: &Path, generation: &str| Export {
+        path: path.to_owned(),
+        preview_id: generation.to_owned(),
+    };
+    let output = root.path().join("output.png");
+    let protected = managed.join("output.png");
+    let trace = Arc::new(Mutex::new(Vec::new()));
+    let events = trace.clone();
+    let approved = output.clone();
+    let selected = id.clone();
+    let retired = Arc::new(Mutex::new(Vec::new()));
+    let retired_ids = retired.clone();
+    images.destination = Some(PreviewDestination {
+        retire: Arc::new(move |id| retired_ids.lock().unwrap().push(id.to_owned())),
+        claim: Arc::new(move |path, generation| {
+            assert_eq!(generation, selected);
+            events
+                .lock()
+                .unwrap()
+                .push(("claim".to_owned(), Vec::new()));
+            if path != approved {
+                return Ok(None);
+            }
+            let events = events.clone();
+            Ok(Some(Box::new(move |bytes, error| {
+                events
+                    .lock()
+                    .unwrap()
+                    .push((error.code.to_string(), bytes.to_vec()));
+                Ok(true)
+            })))
+        }),
+    });
+    assert!(images.export(export(&output, &stale)).is_err());
+    assert!(
+        images
+            .export(export(&output.with_extension("jpg"), &id))
+            .is_err()
+    );
+    assert!(trace.lock().unwrap().is_empty());
+    assert!(images.export(export(&output, &id)).unwrap());
+    let bytes = fs::read(&output).unwrap();
+    assert_eq!(trace.lock().unwrap().len(), 1);
+    assert!(images.export(export(&protected, &id)).is_err());
+    assert!(!protected.exists());
+    fs::write(&output, "original").unwrap();
+    fs::set_permissions(&output, fs::Permissions::from_mode(0o400)).unwrap();
+    assert!(images.export(export(&output, &id)).unwrap());
+    assert_eq!(fs::read(&output).unwrap(), b"original");
+    let events = trace.lock().unwrap();
+    assert_eq!(events.len(), 4);
+    assert_eq!(events[3], ("permission".into(), bytes));
+    drop(events);
+    // A conflict noticed by the picker owner aborts even an ordinary save.
+    fs::set_permissions(&output, fs::Permissions::from_mode(0o600)).unwrap();
+    images.destination.as_mut().unwrap().claim =
+        Arc::new(|_, _| Err(Error::new("importConflict", "changed")));
+    assert_eq!(
+        images.export(export(&output, &id)).unwrap_err().code,
+        "importConflict"
+    );
+    assert_eq!(fs::read(&output).unwrap(), b"original");
+
+    let _next = images.preview(preview()).unwrap();
+    assert_eq!(*retired.lock().unwrap(), [stale, id.clone(), id]);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_retired_picker_binding_never_falls_back_to_an_unchecked_ordinary_write() {
+    use std::sync::{Arc, Weak};
+    let root = tempfile::tempdir().unwrap();
+    let private = tempfile::tempdir().unwrap();
+    let input = root.path().join("source.png");
+    let path = root.path().join("destination.png");
+    fixture(&input);
+    fs::write(&path, "second owner").unwrap();
+    let images = Arc::new_cyclic(|weak: &Weak<Images>| {
+        let mut images = Images::new(&private.path().canonicalize().unwrap());
+        let owner = weak.clone();
+        images.destination = Some(PreviewDestination {
+            retire: Arc::new(|_| {}),
+            claim: Arc::new(move |_, _| {
+                // The preview was retired just as the picker was claimed.
+                owner.upgrade().unwrap().previews.lock().unwrap().clear();
+                Ok(None)
+            }),
+        });
+        images
+    });
+    let preview_id = images
+        .preview(PreviewInput {
+            path: input,
+            kind: "basic".into(),
+            format: "png".into(),
+            config: json!({"width":24,"format":"png"}).to_string(),
+        })
+        .unwrap()
+        .preview_id;
+    assert!(
+        images
+            .export(Export {
+                path: path.clone(),
+                preview_id
+            })
+            .is_err()
+    );
+    assert_eq!(fs::read(path).unwrap(), b"second owner");
+}

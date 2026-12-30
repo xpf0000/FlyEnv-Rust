@@ -9,16 +9,32 @@ function networkMessage(message: string) {
 }
 
 export interface NetworkTransport {
+  // Only macOS has the explicit resolver enrollment step. Other desktops
+  // authorize the hosts operation itself and never install from this switch.
+  hostsOnly?: boolean
   read(): Promise<SiteDnsStatus>
   enroll(revision: string): Promise<SiteDnsStatus>
   apply(request: SiteDnsRequest): Promise<SiteDnsStatus>
+}
+
+// Only confirmed installations reach this callback. Their completion is
+// independent of the following write, which can fail or take a long time.
+export function createHelperSync(publish: () => Promise<boolean>) {
+  const helperRevision = signal(0)
+  const syncAfterHelper = async () => {
+    helperRevision.update(value => value + 1)
+    return publish()
+  }
+  return { helperRevision, syncAfterHelper }
 }
 
 // One owner for both project tabs, the manual hosts editor and the DNS panel.
 // Opening either panel is read-only. Only an explicit action can prompt macOS.
 export function createSiteNetwork(transport: NetworkTransport, current: () => boolean) {
   const state = signal<SiteDnsStatus | undefined>(undefined)
-  const busy = signal(false)
+  const changing = signal(false)
+  const importing = signal(false)
+  const busy = () => changing() || importing()
   let generation = 0
   const track = async (operation: Promise<SiteDnsStatus>) => {
     const id = ++generation
@@ -30,14 +46,14 @@ export function createSiteNetwork(transport: NetworkTransport, current: () => bo
   const status = () => track(transport.read())
   const change = async (request?: SiteDnsRequest, confirmed = false) => {
     if (busy() || !current()) throw new Error(t("busy"))
-    busy.set(true)
+    changing.set(true)
     try {
       // A v50 installation or a helper enrolled to another data root must
       // never be replaced by a background refresh.
       let base = await status()
       if (!current()) return base
       if (request && base.revision !== request.revision) throw new Error(text("networkChanged"))
-      if (!base.available) {
+      if (!base.available && !transport.hostsOnly) {
         if (!confirmed && !await confirm(text("helperInstall"), text("helperConfirm"))) return base
         if (!current()) return base
         base = await track(transport.enroll(base.revision))
@@ -61,11 +77,19 @@ export function createSiteNetwork(transport: NetworkTransport, current: () => bo
       if (message !== detail) throw new Error(detail)
       throw cause
     } finally {
-      busy.set(false)
+      changing.set(false)
     }
   }
   return {
-    state, busy, status,
+    state, busy, changing, status,
+    // HostsSettingsController.sync() shares the settings lock. Registration
+    // already succeeded, so this write can finish after the page is gone.
+    async syncAfterImport(write: () => Promise<boolean>) {
+      if (busy()) return false
+      importing.set(true)
+      try { return await write() }
+      finally { importing.set(false) }
+    },
     configure: (request: SiteDnsRequest) => change(request),
     install: () => change(undefined, true),
     enableWriter: async () => (await change()).available,

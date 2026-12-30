@@ -142,6 +142,9 @@ def manifests(root, packages):
         if not feature_manifest(str(manifest)):
             continue
         text = "\n".join(p.read_text() for p in (manifest.parent / "src").rglob("*.rs"))
+        # Preserve the condition on both sides even on hosts where it is false.
+        text = re.sub(r'#\[cfg\(target_os = "macos"\)\]\s*"([a-zA-Z]+)",', r'"macos/\1",', text)
+        text = re.sub(r'#\[cfg\(unix\)\]\s*"([a-zA-Z]+)",', r'"unix/\1",', text)
         declarations = re.findall(r'pub const MANIFEST\s*:\s*ModuleManifest\s*=\s*ModuleManifest\s*\{\s*type_flag:\s*"([^"]+)",\s*capabilities:\s*&\[([^\]]*)\]', text)
         if not declarations:
             errors.append(f"{package['name']}: missing inspectable capability manifest")
@@ -156,6 +159,8 @@ def manifests(root, packages):
         metadata = module.parent / "Navigation.ts"
         if metadata.is_file():
             text += metadata.read_text()
+        text = re.sub(r'\.\.\.\(platform\.os === "macos" \? \["([a-zA-Z]+)" as const\] : \[\]\)', r'"macos/\1"', text)
+        text = re.sub(r'\.\.\.\(platform\.os !== "windows" \? \["([a-zA-Z]+)" as const\] : \[\]\)', r'"unix/\1"', text)
         keys = list(re.finditer(r'typeFlag:\s*"([^"]+)"', text))
         for index, key in enumerate(keys):
             # One owner may take its name from Navigation.ts. With more than
@@ -176,7 +181,11 @@ def manifests(root, packages):
                 errors.append("duplicate navigation placeholder for " + key)
     if frontend != backend:
         errors.append(f"module capability mismatch: TSX {frontend}, Rust {backend}")
-    return backend, errors
+    def current(capabilities):
+        return sorted(name.removeprefix("macos/").removeprefix("unix/") for name in capabilities
+                      if (sys.platform == "darwin" or not name.startswith("macos/"))
+                      and (sys.platform != "win32" or not name.startswith("unix/")))
+    return {key: current(caps) for key, caps in backend.items()}, errors
 
 def hardcoding(root, ids):
     errors = []
@@ -246,6 +255,15 @@ def third_module_tests():
         definition.write_text('const definition = {typeFlag: "draw-tool", capabilities: []}')
         ids, errors = manifests(root, packages)
         assert ids == {"draw-tool": []} and not errors
+        baseline = rust.read_text(), definition.read_text()
+        rust.write_text(baseline[0].replace('&[]','&[#[cfg(unix)] "versions", "service",]'))
+        definition.write_text(baseline[1].replace('[]','[...(platform.os !== "windows" ? ["versions" as const] : []), "service"]'))
+        entries, drift = manifests(root, packages)
+        assert not drift and entries["draw-tool"] == (["service"] if sys.platform=="win32" else ["service","versions"])
+        definition.write_text(baseline[1].replace('[]','["versions", "service"]'))
+        assert any("capability mismatch" in error for error in manifests(root, packages)[1])
+        rust.write_text(baseline[0])
+        definition.write_text(baseline[1])
         navigation = root / "src/navigation.ts"
         navigation.write_text('export const modules: ModuleEntry[] = [{ id: "draw-tool" }]')
         assert "duplicate navigation placeholder for draw-tool" in manifests(root, packages)[1]
@@ -262,6 +280,13 @@ def third_module_tests():
         definition.write_text(first_ui)
         rust.write_text(original + "\nmod second { " + original + " }")
         assert any("duplicate backend" in e for e in manifests(root, packages)[1])
+        rust.write_text(original.replace('&[]', '&[#[cfg(target_os = "macos")] "versions", "service"]'))
+        definition.write_text(first_ui.replace('[]', '["versions", "service"]'))
+        assert any("capability mismatch" in e for e in manifests(root, packages)[1])
+        definition.write_text(first_ui.replace('[]', '[...(platform.os === "macos" ? ["versions" as const] : []), "service"]'))
+        actual, errors = manifests(root, packages)
+        assert not errors and actual["draw-tool"] == (["service", "versions"] if sys.platform == "darwin" else ["service"])
+        definition.write_text(first_ui)
         rust.write_text(original)
         def frontend(source):
             common.write_text(source)

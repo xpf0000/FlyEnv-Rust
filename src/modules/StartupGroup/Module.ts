@@ -1,3 +1,7 @@
+import { effect, platform, untracked } from "nsh"
+import { request } from "../../bridge"
+import { settings } from "../../store/Preferences"
+import { createAutoStart } from "./AutoStart"
 import Page from "./Page"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation } from "../../bridge"
@@ -9,7 +13,7 @@ import { GroupModel } from "./Model"
 import { createGroupPower } from "./Power"
 import type { Operations } from "./Wire"
 
-export function createStartupGroups(registry: () => AppModules) {
+export function createStartupGroups(registry: () => AppModules, startupReady: () => boolean = () => true) {
   const client = new ModuleClient<Installation, Operations>("startup-group")
   let active = true
   const model = new GroupModel(
@@ -23,6 +27,16 @@ export function createStartupGroups(registry: () => AppModules) {
     () => registry().all(),
     () => active,
   )
+  const power = createGroupPower(model, registry, fail)
+  const automatic = createAutoStart({
+    windows: platform.os === "windows",
+    check: () => request<boolean>("settings.helperCheck"),
+    start: power.startIfStopped,
+    schedule(callback, ms) {
+      const timer = setTimeout(callback, ms)
+      return () => clearTimeout(timer)
+    },
+  })
   const definition: ModuleDefinition = {
     typeFlag: "startup-group",
     moduleType: "console",
@@ -33,6 +47,19 @@ export function createStartupGroups(registry: () => AppModules) {
     isTray: false,
     capabilities: [],
     page: () => Page({ model }),
+    prewarm() {
+      effect(() => {
+        const enabled = settings().autoStartService === true
+        const modules = registry()
+        if (automatic.handled() || !enabled || !startupReady() || (modules.visibility && modules.visibility.state() !== "ready")) return
+        const { ready, prepare } = power.automaticState()
+        const running = ready && power.running()
+        untracked(() => {
+          if (prepare) void prepare()
+          automatic.observe(enabled, ready, running)
+        })
+      })
+    },
     initialize: () => model.load(),
     dirty: model.dirty,
     inUse: model.busy,
@@ -43,8 +70,9 @@ export function createStartupGroups(registry: () => AppModules) {
       return ok
     },
     dispose: () => {
+      automatic.dispose()
       active = false
     },
   }
-  return { definition, power: createGroupPower(model, registry, fail) }
+  return { definition, power }
 }

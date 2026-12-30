@@ -49,6 +49,8 @@ export interface CommandEnvironment {
   revision: string
   isolated: boolean
   managed: string[]
+  desktopPaths?: string[]
+  inherited?: string[]
   aliases: CommandAlias[]
   completed: string[]
   failures: string[]
@@ -101,9 +103,94 @@ export interface OnboardingCompletion {
   committed: boolean
   state: ModuleStartup
 }
-export type AppLocale = "en" | "zh-CN"
+export interface SourceSelection {
+  source: string
+}
+export interface BrewSource {
+  available: boolean
+  current: string
+}
+export interface MacPortsMirror {
+  url: string
+  key: string
+}
+export interface MacPortsSource {
+  available: boolean
+  current: string
+  items: MacPortsMirror[]
+}
+export interface MacPortsConfig {
+  path: string
+  content: string
+}
+export interface MacPortsSelection {
+  source: string
+  previousToken?: string
+}
+export interface MacPortsPreview {
+  token: string
+  files: MacPortsConfig[]
+}
+export interface MacPortsApply {
+  token: string
+  cols: number
+  rows: number
+  resumeOnly: boolean
+}
+export interface MacPortsReceipt {
+  token: string
+  interrupted: boolean
+}
+export type MacPortsResult = "completed" | "failed" | "unknown"
+export interface MacPortsOutcome {
+  path: string
+  status: MacPortsResult
+}
+export interface MacPortsReport {
+  completed: boolean
+  outcomes: MacPortsOutcome[]
+}
+export interface SettingsReadOptions {
+  systemLocale?: string
+}
+export interface LanguageQuery {
+  locale: string
+}
+export interface LanguageChoice {
+  locale: string
+  label: string
+}
+export interface Languages {
+  builtIn: LanguageChoice[]
+  custom: LanguageChoice[]
+}
+export interface LanguagePack {
+  locale: string
+  requestedLocale?: string
+  messages: Record<string,string>
+  phrases: Record<string,string>
+}
+export interface ProxySettings {
+  on: boolean
+  fastProxy: string
+  proxy: string
+}
+export interface ProxyPatch {
+  on?: boolean
+  fastProxy?: string
+  proxy?: string
+}
 export type AppTheme = "system" | "light" | "dark"
 export type TrayStyle = "classic" | "modern"
+export type WindowsElevationMethod = "uac" | "helper"
+export interface WindowsPrivilegeSnapshot {
+  method: WindowsElevationMethod | null
+  choiceVersion: number
+  revision: number
+  elevated: boolean
+  recovery: string | null
+  choiceId: string | null
+}
 export type LicenseStatus = "inactive" | "active" | "invalid" | "identityUnavailable"
 export type EditorTheme = "vs-dark" | "vs-light" | "hc-black" | "hc-light" | "auto"
 export interface EditorConfig {
@@ -115,22 +202,40 @@ export interface FontFamilies {
   families: string[]
 }
 export interface AppPreferences {
-  locale: AppLocale
+  locale: string
   theme: AppTheme
   accent: string
   trayStyle?: TrayStyle
+  autoStartService?: boolean
+  autoLaunch?: boolean
   appFont?: string
   codeFont?: string
   editorConfig?: EditorConfig
+  themeInherited?: boolean
+  forceStart?: boolean
+  showAIRobot?: boolean
+  showTool?: boolean
+  autoCheck?: boolean
+  autoHide?: boolean
+  proxy?: ProxySettings
 }
 export interface AppPreferencePatch {
-  locale?: AppLocale
+  locale?: string
   theme?: AppTheme
   accent?: string
   trayStyle?: TrayStyle
+  autoStartService?: boolean
+  autoLaunch?: boolean
   appFont?: string
   codeFont?: string
   editorConfig?: EditorPreferencePatch
+  systemLocale?: string
+  forceStart?: boolean
+  showAIRobot?: boolean
+  showTool?: boolean
+  autoCheck?: boolean
+  autoHide?: boolean
+  proxy?: ProxyPatch
 }
 export interface EditorPreferencePatch {
   theme?: EditorTheme
@@ -238,6 +343,11 @@ export interface PackageManagers {
   port: boolean
 }
 export type PackageSource = "brew" | "port"
+export type CatalogPart = "tap" | "formulae"
+export interface CatalogQuery {
+  source: PackageSource
+  part?: CatalogPart
+}
 export type CatalogChange = "tap" | "install" | "uninstall" | "trust"
 export interface CatalogProgram {
   path: string
@@ -265,6 +375,7 @@ export interface PackageRow {
   installed: string[]
   active: string | null
   installationKnown: boolean
+  trustRequired?: boolean
   companions?: string[]
   conflictingFormula?: string
   portInstallOption?: string
@@ -439,4 +550,5 @@ export interface ModuleManifest {
 export interface WireError {
   code: string
   message: string
+  causeCode?: string
 }

@@ -1,0 +1,13 @@
+{
+  "module": "typesense",
+  "shared": "version-transfers",
+  "TapState": {
+    "attempted": "boolean"
+  },
+  "operations": {
+    "brewInitiated": {
+      "args": "TapState",
+      "result": "boolean"
+    }
+  }
+}

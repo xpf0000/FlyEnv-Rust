@@ -15,6 +15,33 @@ pub fn reserve_listener(
     peer: SocketAddr,
     owned: impl IntoIterator<Item = (u32, SocketAddr, SocketAddr)>,
 ) -> io::Result<Option<TcpListener>> {
+    reserve(bind, peer, owned, ReusableSockets::TimeWait)
+}
+
+/// An HTTP client may keep its half of the connection open after the server
+/// exits. A FIN_WAIT_2 socket cannot accept connections. As for TIME_WAIT,
+/// Darwin must still show no overlapping listeners before the bind is retried.
+pub fn reserve_http_listener(
+    bind: SocketAddr,
+    peer: SocketAddr,
+    owned: impl IntoIterator<Item = (u32, SocketAddr, SocketAddr)>,
+) -> io::Result<Option<TcpListener>> {
+    reserve(bind, peer, owned, ReusableSockets::TimeWaitOrFinWait2)
+}
+
+enum ReusableSockets {
+    TimeWait,
+    TimeWaitOrFinWait2,
+}
+
+fn reserve(
+    bind: SocketAddr,
+    peer: SocketAddr,
+    owned: impl IntoIterator<Item = (u32, SocketAddr, SocketAddr)>,
+    reusable: ReusableSockets,
+) -> io::Result<Option<TcpListener>> {
+    #[cfg(not(target_os = "macos"))]
+    let _ = reusable;
     let reserve = |reuse| -> io::Result<TcpListener> {
         // TcpListener::bind enables SO_REUSEADDR on Unix. An exclusive socket
         // must fail here when a different process owns part of a wildcard bind.
@@ -33,7 +60,7 @@ pub fn reserve_listener(
         Err(error) => return Err(error),
     };
     #[cfg(target_os = "macos")]
-    let usage = tcp_port_usage(bind);
+    let usage = tcp_port_usage(bind, reusable);
     for (pid, previous, connected) in owned {
         if previous.port() != bind.port() {
             continue;
@@ -78,7 +105,7 @@ struct PortUsage {
 
 /// An active LISTEN in either family can overlap an IPv6 wildcard.
 #[cfg(target_os = "macos")]
-fn tcp_port_usage(candidate: SocketAddr) -> Option<PortUsage> {
+fn tcp_port_usage(candidate: SocketAddr, reusable: ReusableSockets) -> Option<PortUsage> {
     use std::net::{IpAddr, Ipv6Addr};
 
     let mut command = Command::new("/usr/sbin/netstat");
@@ -104,7 +131,10 @@ fn tcp_port_usage(candidate: SocketAddr) -> Option<PortUsage> {
             continue;
         }
         let state = fields.nth(1);
-        if !matches!(state, Some("LISTEN" | "TIME_WAIT")) {
+        if !(matches!(state, Some("LISTEN" | "TIME_WAIT"))
+            || matches!(reusable, ReusableSockets::TimeWaitOrFinWait2)
+                && state == Some("FIN_WAIT_2"))
+        {
             continue;
         }
         let addr = if host == "*" {
@@ -221,5 +251,27 @@ pub fn retire_markers(
         crate::files::checked_private_file(&file, root)?;
         fs::remove_file(file)?;
     }
+    Ok(())
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn http_client_holding_eof_is_not_a_listener() -> io::Result<()> {
+    use std::io::Read;
+    let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let address = server.local_addr()?;
+    let mut client = TcpStream::connect(address)?;
+    let (connection, _) = server.accept()?;
+    drop(server);
+    drop(connection);
+    client.set_read_timeout(Some(Duration::from_secs(2)))?;
+    assert_eq!(client.read(&mut [0; 1])?, 0);
+    // A single FIN_WAIT_2 is sufficient. No auxiliary HTTP request can leave
+    // a TIME_WAIT socket that would mask a failed immediate restart.
+    assert!(reserve_listener(address, address, []).is_err());
+    let reserved = reserve_http_listener(address, address, [])?.unwrap();
+    assert_eq!(reserved.local_addr()?, address);
+    assert!(reserve_http_listener(address, address, []).is_err());
+    drop(client);
     Ok(())
 }

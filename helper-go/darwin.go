@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 )
 
+const platformHelperVersion = 51
+
 func dispatchDarwin(info TaskItem, p darwinPolicy) (interface{}, error) {
 	if p.Version != Helper_Version || p.UID <= 0 {
 		return nil, fmt.Errorf("macOS policy unavailable")

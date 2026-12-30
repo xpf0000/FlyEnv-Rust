@@ -1,0 +1,14 @@
+version: "3"
+
+fileserver:
+  address: 127.0.0.1:8080
+  calculate_etag: true
+  weak: false
+  stream_request_body: true
+  serve:
+    - prefix: "/"
+      root: "."
+      compress: false
+      cache_duration: 10
+      max_age: 10
+      bytes_range: true

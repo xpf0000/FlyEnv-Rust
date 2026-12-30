@@ -155,7 +155,7 @@ pub(super) fn partial(responses: impl Iterator<Item = Result<Option<Pin>>>) -> R
 }
 
 async fn load() -> Result<Vec<Pin>> {
-    let client = Client::builder()
+    let client = flyenv_core::download::client_builder()
         .https_only(true)
         .redirect(Policy::none())
         .user_agent("flyenv-frp-plugin")

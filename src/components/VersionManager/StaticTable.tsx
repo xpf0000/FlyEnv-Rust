@@ -1,14 +1,18 @@
-import { Clipboard, computed, Image, List, signal, Text, View } from "nsh"
+import { CardAppearance } from "../UI/ModuleCard"
+import { computed, Image, List, reduceMotion, signal, Text, View } from "nsh"
 import { Button, Progress, Tooltip } from "nsh/base"
 import { t, registerMessages } from "../../lang/index"
-import { fail, notify } from "../../core/Notification"
+import { copyCommand } from "./Copy"
 import { Action, button, Empty, faint, font, footer, Segments } from "../UI/index"
-import type { StaticSource, StaticVersion, Transfer } from "./Provider"
+import { icon } from "../UI/icons"
+import type { StaticSource, StaticVersion, Transfer, VersionManagerProvider } from "./Provider"
 import link from "./link.svg"
 import installed from "../../../assets/icons/ok.svg"
 
 registerMessages("versionTable", {
   library: ["Library", "库"],
+  gettingVersion: ["Getting available versions...", "可用版本获取中..."],
+  copySuccess: ["Copied to clipboard!", "已复制到剪贴板"],
 })
 
 function RowTip(p: { text: string }) {
@@ -25,15 +29,6 @@ function RowTip(p: { text: string }) {
 const rowKey = (item: StaticVersion) => JSON.stringify([item.version, item.url, item.occurrence ?? 0])
 const title = (item: StaticVersion) => item.name ?? item.version
 const command = (item: StaticVersion) => item.fetchCommand ?? item.url
-
-async function copy(item: StaticVersion) {
-  try {
-    const response = await Clipboard.writeText(command(item))
-    notify(response === "failed" ? "clipboardError" : "copied", undefined, response === "failed")
-  } catch (error) {
-    fail(error)
-  }
-}
 
 function bytes(n: number) {
   const units = ["B", "KiB", "MiB", "GiB"]
@@ -81,8 +76,29 @@ function TransferStatus(p: { data: Transfer }) {
   )
 }
 
-export function StaticTable(p: { source: StaticSource }) {
-  const heading = "text-sm font-semibold text-muted-foreground"
+// Vue's static table keeps the version action in place while its row is busy.
+// Unknown totals have an empty track, including after the first bytes arrive.
+function InlineProgress(p: { data: Transfer }) {
+  const value = () => Math.max(0, Math.min(100, Math.round(p.data.percent ?? 0)))
+  const text = () => value() + "%"
+  return <View class="flex-row min-w-0 px-3 items-center gap-[5px]">
+    <View testID={"transfer-track-" + p.data.version} class="flex-1 min-w-0">
+      <Progress value={value()} accessibilityLabel={t(p.data.state) + " " + text()}
+        trackClass="h-1.5 rounded-full bg-muted" indicatorClass="h-full rounded-full bg-primary" />
+    </View>
+    <Text class="text-sm text-muted-foreground w-[50px]" style={{ numberOfLines: 1 }}>{text()}</Text>
+  </View>
+}
+
+export function StaticTable(p: {
+  source: StaticSource
+  insetLibrary?: boolean
+  copyMessage?: string
+  inlineProgress?: boolean
+  queryMessages?: VersionManagerProvider["queryMessages"]
+}) {
+  const appearance = CardAppearance()
+  const heading = appearance.staticHeading
   const versionColumn = "w-[200px] shrink-0 pl-3"
   const centeredColumn = "w-[120px] shrink-0 items-center"
   const versions = computed(() => {
@@ -120,9 +136,9 @@ export function StaticTable(p: { source: StaticSource }) {
       : !!target() && rowKey(item()) === rowKey(target()!)
     const remove = () => item().installed || item().managed
     const action = () => {
-      if (hasTask() && owner().active()) return "cancel"
+      if (!p.inlineProgress && hasTask() && owner().active()) return "cancel"
       if (remove()) return "uninstall"
-      return hasTask() ? "retry" : "install"
+      return !p.inlineProgress && hasTask() ? "retry" : "install"
     }
     const submit = () => {
       if (action() === "cancel") void owner().cancel()
@@ -136,20 +152,21 @@ export function StaticTable(p: { source: StaticSource }) {
       (item().occurrence ? "-" + item().occurrence : "")
     return (
       <View
-        class="flex-row items-center border-b border-border pr-[6px] hover:bg-accent"
+        class={"flex-row items-center border-b pr-[6px] " + appearance.rowLine + " " + appearance.rowHover}
         style={{ height: 59 }}
       >
         <View class="flex-1 min-w-0">
-          <View class="min-w-0 pl-9 pr-2">
+          {/* Element Plus includes the 12px cell padding outside the link's own 12px trailing inset. */}
+          <View class={p.insetLibrary ? "min-w-0 pl-9 pr-6" : "min-w-0 pl-9 pr-2"}>
             <Button
               testID={"copy-" + id()}
-              onPress={() => void copy(item())}
+              onPress={() => void copyCommand(command(item()), p.copyMessage)}
               accessibilityLabel={t("copy") + " " + title(item())}
               tooltip={<RowTip text={command(item())} />}
               class="flex-row items-center gap-2 min-w-0 h-8 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Image src={link} class="size-[18px] shrink-0 tint-foreground" />
-              <Text class={font + " flex-1"} style={{ numberOfLines: 1 }}>
+              <Text class={appearance.title + " flex-1"} style={{ numberOfLines: 1 }}>
                 {title(item())}
               </Text>
             </Button>
@@ -157,11 +174,13 @@ export function StaticTable(p: { source: StaticSource }) {
         </View>
         <View class="flex-1 min-w-0">
           <If when={hasTask()}>
-            <View class="min-w-0 pr-3"><TransferStatus data={task()!} /></View>
+            <If when={!!p.inlineProgress} else={<View class="min-w-0 pr-3"><TransferStatus data={task()!} /></View>}>
+              <If when={owner().active()}><InlineProgress data={task()!} /></If>
+            </If>
           </If>
         </View>
         <View class={versionColumn} tooltip={<RowTip text={item().displayVersion ?? item().version} />}>
-          <Text class={font} style={{ numberOfLines: 1 }}>
+          <Text class={appearance.title} style={{ numberOfLines: 1 }}>
             {item().displayVersion ?? item().version}
           </Text>
         </View>
@@ -175,16 +194,19 @@ export function StaticTable(p: { source: StaticSource }) {
           <If when={!!item().version}>
             <Button
               testID={id()}
-              class={button + " h-8 px-2"}
+              class={button + " h-8 px-2" + (p.inlineProgress ? " flex-row items-center gap-1" : "")}
               accessibilityLabel={t(action()) + " " + title(item())}
               disabled={
                 (item().managed === false && action() === "uninstall") ||
                 (item().disabled && action() !== "cancel") ||
                 owner().busy() ||
-                (owner().active() && !hasTask())
+                (owner().active() && (!!p.inlineProgress || !hasTask()))
               }
               onPress={submit}
             >
+              <If when={!!p.inlineProgress && owner().active()}>
+                <Image src={icon("Loading")} class={"size-3.5 tint-primary" + (reduceMotion() ? "" : " animate-spin")} />
+              </If>
               <Text class="text-sm text-primary">{t(action())}</Text>
             </Button>
           </If>
@@ -200,7 +222,7 @@ export function StaticTable(p: { source: StaticSource }) {
             value={p.source.channels!.selected()} onChange={p.source.channels!.select} />
         </View>
       </If>
-      <View class="flex-row items-center border-b border-border pr-[6px]" style={{ height: 59 }}>
+      <View class={"flex-row items-center border-b pr-[6px] " + appearance.rowLine} style={{ height: 59 }}>
         <View testID="static-library-column" class="flex-1 min-w-0">
           <Text class={heading + " ml-9"} style={{ numberOfLines: 1 }}>{t("versionTable.library")}</Text>
         </View>
@@ -237,9 +259,9 @@ export function StaticTable(p: { source: StaticSource }) {
         </View>
       </If>
       <If when={!p.source.catalog().length && !p.source.error()}>
-        <Empty label={t(p.source.loading() ? "loading" : "empty")} />
+        <Empty label={t(p.source.loading() ? p.queryMessages?.loading ?? "loading" : p.queryMessages?.empty ?? "empty")} />
       </If>
-      <If when={detached()}>
+      <If when={!p.inlineProgress && detached()}>
         <View class={footer}>
           <Text class={font}>{transfer()?.version}</Text>
           <TransferStatus data={transfer()!} />

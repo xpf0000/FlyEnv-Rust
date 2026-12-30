@@ -7,6 +7,19 @@ use std::fs;
 use std::os::unix::fs::{MetadataExt, symlink};
 
 #[test]
+fn a_cold_startup_receipt_does_not_initialize_a_dormant_site_store() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap().join("app");
+    let app = AppContext::open(root.clone()).unwrap();
+    let route = "hosts.ext.syncSiteHosts";
+    assert!(!root.join("hosts").exists());
+    assert_eq!(app.request(route, "{}").unwrap(), "true");
+    assert!(app.request(route, r#"{"path":"other"}"#).is_err());
+    assert!(!root.join("hosts").exists());
+    assert!(!root.join("app.hosts.txt").exists());
+}
+
+#[test]
 #[ignore = "reads the real macOS hosts file through the application boundary"]
 fn actual_route_has_fixed_read_identity_and_keeps_private_registration_failures_separate() {
     let tmp = tempfile::tempdir().unwrap();

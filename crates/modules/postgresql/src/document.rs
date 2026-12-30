@@ -1,5 +1,6 @@
 use super::*;
 use flyenv_core::files;
+use flyenv_core::user_config::DirectoryUse;
 use flyenv_module_api::{
     files::{ConfigFile, LogChunk, LogCursor},
     service::Phase,
@@ -15,6 +16,10 @@ use std::os::unix::fs::MetadataExt;
 #[serde(untagged)]
 enum Selection {
     Private(PathBuf),
+    NativeDefault {
+        #[serde(rename = "useDefault")]
+        use_default: bool,
+    },
     External {
         path: PathBuf,
         device: u64,
@@ -86,6 +91,24 @@ impl PostgresModule {
         }
     }
     pub(super) fn documents(&self, bin: &Path) -> Result<Documents> {
+        self.resolve_documents(bin, DirectoryUse::Access)
+    }
+
+    pub(super) fn display_profile(&self, bin: Option<&Path>) -> Result<Profile> {
+        let selected;
+        let bin = match bin {
+            Some(bin) => bin,
+            None => {
+                selected = self.get_preferences()?.selected;
+                Path::new(&selected)
+            }
+        };
+        Ok(self.resolve_documents(bin, DirectoryUse::Display)?.profile)
+    }
+
+    // The display and picker need the old path even for an offline drive.
+    // Configuration, logs, initialization and service control all use false.
+    fn resolve_documents(&self, bin: &Path, purpose: DirectoryUse) -> Result<Documents> {
         let map = self.profile_map()?;
         let verified = lock(&self.verified)?;
         let install = verified
@@ -103,13 +126,30 @@ impl PostgresModule {
         let root = &self.owner.path;
         let default_directory = root.join(format!("postgresql{major}"));
         let custom_root = root.join("profiles");
+        let pending = if !map.contains_key(bin) {
+            flyenv_core::user_config::desktop_directory(
+                root,
+                "flyenv-postgresql-storage-dir",
+                bin,
+                format!("postgresql/postgresql{first}"),
+                default_directory.join("PG_VERSION").exists(),
+            )?
+        } else {
+            None
+        };
+        if pending.is_some() && purpose == DirectoryUse::Access {
+            return Err(Error::new(
+                "ownership",
+                "Choose the desktop PostgreSQL directory before using this installation",
+            ));
+        }
         let directory = match map.get(bin) {
             Some(Selection::External {
                 path,
                 device,
                 inode,
             }) => {
-                let meta = self.external_directory(path)?;
+                let meta = self.external_directory(path, &major)?;
                 if (meta.dev(), meta.ino()) != (*device, *inode) {
                     return Err(Error::new(
                         "ownership",
@@ -122,10 +162,18 @@ impl PostgresModule {
                 self.custom_path(p)?;
                 p.clone()
             }
-            None => default_directory.clone(),
+            Some(Selection::NativeDefault { use_default: true }) => default_directory.clone(),
+            Some(Selection::NativeDefault { use_default: false }) => {
+                return Err(Error::new(
+                    "preferences",
+                    "Invalid PostgreSQL directory selection",
+                ));
+            }
+            None => pending.clone().unwrap_or_else(|| default_directory.clone()),
         };
-        if directory.is_symlink()
-            || (directory.try_exists()? && directory.canonicalize()? != directory)
+        if pending.is_none()
+            && (directory.is_symlink()
+                || (directory.try_exists()? && directory.canonicalize()? != directory))
         {
             return Err(Error::new(
                 "ownership",
@@ -160,11 +208,13 @@ impl PostgresModule {
             },
         })
     }
-    fn external_directory(&self, path: &Path) -> Result<fs::Metadata> {
+    fn external_directory(&self, path: &Path, major: &str) -> Result<fs::Metadata> {
+        let old = format!("postgresql{}", major.split('.').next().unwrap_or_default());
         let meta = path.symlink_metadata()?;
         if !meta.is_dir()
             || path.canonicalize()? != path
-            || path.starts_with(self.owner.path.parent().unwrap_or(&self.owner.path))
+            || (path.starts_with(self.owner.path.parent().unwrap_or(&self.owner.path))
+                && !flyenv_core::user_config::desktop_default(&self.owner.path, path, &old)?)
             || self.owner.path.starts_with(path)
             || meta.uid() != self.owner.path.metadata()?.uid()
             || meta.mode() & 0o022 != 0
@@ -217,7 +267,10 @@ impl PostgresModule {
         let doc = if reset {
             None
         } else {
-            let doc = self.selected(Some(bin))?;
+            if Path::new(&self.get_preferences()?.selected) != bin {
+                return Err(Error::new("superseded", "PostgreSQL selection changed"));
+            }
+            let doc = self.resolve_documents(bin, DirectoryUse::Display)?;
             doc.ensure_target(expected)?;
             Some(doc)
         };
@@ -240,7 +293,7 @@ impl PostgresModule {
                 self.custom_path(dir)?;
                 Selection::Private(dir.into())
             } else {
-                let meta = self.external_directory(dir)?;
+                let meta = self.external_directory(dir, &doc.target.major)?;
                 Selection::External {
                     path: dir.into(),
                     device: meta.dev(),
@@ -253,13 +306,22 @@ impl PostgresModule {
             map.insert(bin.into(), selection);
         } else {
             map.remove(bin);
+            if self
+                .owner
+                .path
+                .parent()
+                .is_some_and(flyenv_platform::paths::is_desktop_profile)
+            {
+                // Explicit reset must also supersede an old desktop mapping.
+                map.insert(bin.into(), Selection::NativeDefault { use_default: true });
+            }
         }
         preferences::write(&self.owner.path, MAP, map).map_err(|e| Error::new("preferences", e))?;
         Ok(self.documents(bin)?.profile)
     }
     fn validate_marker(&self, dir: &Path, major: &str) -> Result<()> {
         if !dir.starts_with(&self.owner.path) {
-            let meta = self.external_directory(dir)?;
+            let meta = self.external_directory(dir, major)?;
             if meta.mode() & 0o077 != 0 {
                 return Err(Error::new(
                     "ownership",

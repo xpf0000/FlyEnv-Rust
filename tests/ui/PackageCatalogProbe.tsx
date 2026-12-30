@@ -177,12 +177,14 @@ function Probe() {
     packageCatalog: async (source: Manager) => {
       calls.update((value) => ({ ...value, [source]: value[source] + 1 }))
       if (source === "port") return {
-        rows: [row("redis")], warnings: ["Fixture summary"],
+        rows: [row("redis"), { ...row("redis7"), installed: [], installationKnown: false }],
+        warnings: ["Fixture summary"],
         ...(calls().port > 1 ? {program: {path: "/private/Test Prefix/bin/port", elevated: false}} : {}),
       }
       if (calls().brew === 1)
         throw Object.assign(Error("No fixture manager"), { code: "managerMissing" })
-      return { rows: [row("core/redis"), row("team/tap/redis")], warnings: [] }
+      return { rows: [row("core/redis"), row("team/tap/redis")],
+        warnings: ["catalogFormat: Unrequested Homebrew formula", "catalogFormat: Missing Homebrew metadata for team/tap/redis"] }
     },
   })
   const legacy = signal(false),

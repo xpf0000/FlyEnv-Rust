@@ -1,7 +1,7 @@
 use super::{BIN, HOUR, Release, network, parse_sha256, release};
 use flyenv_core::download::read_bounded;
 use flyenv_shared::{Error, Result, lock};
-use reqwest::{Client, redirect::Policy};
+use reqwest::redirect::Policy;
 use serde_json::Value;
 use std::{
     sync::{Arc, LazyLock, Mutex},
@@ -39,7 +39,7 @@ fn select(item: &Value) -> Option<Pin> {
 }
 
 async fn load() -> Result<Vec<Pin>> {
-    let client = Client::builder()
+    let client = flyenv_core::download::client_builder()
         .https_only(true)
         .user_agent("FlyEnv")
         .redirect(Policy::none())

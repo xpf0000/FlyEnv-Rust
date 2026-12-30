@@ -2,6 +2,14 @@
 export interface Selected {
   bin: string
 }
+export interface ObservedDocument {
+  kind: string
+}
+export interface DocumentState {
+  exists: boolean
+  empty?: boolean
+  stamp: string
+}
 export interface Documents {
   directory: string
   server: string
@@ -74,14 +82,30 @@ export interface Catalog {
   revision: string
   items: Site[]
   otherNames: string[]
+  hasSites: boolean
   warning: string | null
+  certificateError?: string
+  certificateNeedsHelper?: boolean
+  certificateRequest?: string
 }
 export interface Change {
   revision: string
   action: Action
   site: Site
+  trustCertificate?: boolean
+  trustRepairs?: boolean
+}
+export interface Deployment {
+  generation: number
+}
+export interface Confirmation {
+  certificateRequest?: string
+  certificateError?: string
+  certificateNeedsHelper?: boolean
 }
 export interface Operations {
+  trustDeployment: { args: Deployment; result: Confirmation }
+  documentState: { args: ObservedDocument; result: DocumentState }
   documentTarget: { args: Selected; result: Documents }
   appBaseContexts: { args: AppBase; result: Context[] }
   siteQr: { args: Qr; result: string }

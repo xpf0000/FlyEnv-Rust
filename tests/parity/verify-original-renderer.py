@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PIN = "c39c72dfa6bbfcd61c65fae29231b99460e8bc7c"
 RESOURCES = Path(__file__).with_name("original-renderer")
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--views", choices=("bun-deno", "qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "nginx-window", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "caddy", "apache", "apache-hosts", "frankenphp", "tomcat", "tools", "about", "settings-ui"), default="nginx")
+parser.add_argument("--views", choices=("bun-deno", "qdrant", "rnacos", "consul", "consul-sources", "etcd", "etcd-sources", "nginx", "nginx-window", "settings", "redis", "node-projects", "startup-group", "app-log", "postgresql", "memcached", "elasticsearch", "mailpit", "minio", "mysql-family", "caddy", "apache", "apache-hosts", "frankenphp", "tomcat", "tools", "about", "settings-ui", "settings-base", "helper", "manual-hosts", "port-kill", "windows-env"), default="nginx")
 parser.add_argument("--redis-fixtures", type=Path, help="Fixture output of verify-redis-major.py --original-fixtures")
 parser.add_argument("--startup-fixture", type=Path, help="Saved native group snapshot to open in the original editor")
 parser.add_argument("--node-fixtures", type=Path, help="Directory with wide.json and narrow.json project rows")
@@ -241,7 +241,27 @@ def run(original, output, views, redis_fixtures, node_fixtures, startup_fixture=
             (tmp / "mysql-family-profiles.json").write_text(json.dumps(profiles))
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", "/mysql-family-renderer.mjs"))
-        elif views in ("tools", "about", "settings-ui"):
+        elif views in ("port-kill","windows-env"):
+            index = tmp / "index.html"
+            index.write_text(index.read_text().replace("/renderer.mjs", "/tools-renderer.mjs"))
+            renderer = tmp / "tools-renderer.mjs"
+            renderer.write_text(renderer.read_text().replace("isMacOS:true,isWindows:false",
+                "isMacOS:query.get('os')==='macos',isWindows:query.get('os')==='windows',isLinux:query.get('os')==='linux'"))
+        elif views in ("tools", "about", "settings-ui", "settings-base", "helper", "manual-hosts"):
+            if views == "settings-base":
+                # Keep the production template including the Settings entry. No service probes or startup jobs.
+                aside = tmp / "src/render/components/Aside/Index.vue"
+                aside.write_text(aside.read_text().split("<script")[0] + """
+<script lang="ts" setup>
+import {AppStore, I18nT} from "@/store/app"
+import {computed} from "vue"
+const appStore = AppStore(), allModule = [], expandEnable = innerWidth >= 960
+const topToolStyle = null, groupTooltip = "", groupClass = ""
+const currentPage = computed(() => appStore.currentPage)
+const nav = path => {appStore.currentPage = path}
+const sidebarTooltipVisible = false, sidebarTooltipText = "", sidebarTooltipRef = null
+const onMenuMouseOver = () => {}, onMenuMouseLeave = () => {}
+</script>""")
             index = tmp / "index.html"
             index.write_text(index.read_text().replace("/renderer.mjs", f"/{views}-renderer.mjs"))
         elif views in ("frankenphp", "tomcat"):

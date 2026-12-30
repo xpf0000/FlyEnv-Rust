@@ -323,9 +323,13 @@
     "id": "BU7",
     "owner": "Homebrew interactive update owner",
     "source": [
+      "src/render/components/VersionManager/brew/PackageTerminal.vue",
+      "src/render/components/VersionManager/port/index.vue",
       "src/main/core/ForkManager.ts"
     ],
     "implementation": [
+      "src/components/VersionManager/ManagerContent.tsx",
+      "src/core/Notification.ts",
       "crates/terminal/src/session.rs",
       "src/components/VersionManager/brew/Updates.ts"
     ],

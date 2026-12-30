@@ -162,9 +162,10 @@ impl Groups {
             .map_or(root, |paths| paths.server.as_path());
         let include = server.join("nginx/common/conf/flyenv-sites.conf");
         add(&mut files.config, "nginx-vhost", &include);
-        let source = root.join("hosts/host.json");
-        for name in ["apache-vhost", "caddy-vhost", "frankenphp-vhost"] {
-            add(&mut files.config, name, &source);
+        if let Ok(source) = flyenv_hosts::registry_path(root) {
+            for name in ["apache-vhost", "caddy-vhost", "frankenphp-vhost"] {
+                add(&mut files.config, name, &source);
+            }
         }
         add(&mut files.config, "nginx-rewrite", &include);
         if let Some(path) = tomcat {

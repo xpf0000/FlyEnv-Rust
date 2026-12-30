@@ -28,7 +28,18 @@ const TRIAL_SECONDS: u64 = 3 * 24 * 3600;
 
 type Entitlement = dyn Fn() -> Result<bool> + Send + Sync;
 
+// Only a native save dialog may claim an export. The module still resolves
+// the preview generation and format and owns the ordinary write.
+pub type RefusedPreview = Box<dyn FnOnce(&[u8], Error) -> Result<bool> + Send>;
+type ClaimPreview = dyn Fn(&Path, &str) -> Result<Option<RefusedPreview>> + Send + Sync;
+#[derive(Clone)]
+pub struct PreviewDestination {
+    pub claim: std::sync::Arc<ClaimPreview>,
+    pub retire: std::sync::Arc<dyn Fn(&str) + Send + Sync>,
+}
+
 pub(super) struct Images {
+    pub(super) destination: Option<PreviewDestination>,
     root: PathBuf,
     settings: Mutex<()>,
     batch: Mutex<()>,
@@ -141,6 +152,7 @@ impl Images {
             previews: Mutex::new(HashMap::new()),
             next_preview: AtomicU64::new(0),
             entitlement: Box::new(|| Ok(false)),
+            destination: None,
         }
     }
 
@@ -248,7 +260,7 @@ impl Images {
             return Err(problem("Preview was superseded"));
         }
         result.preview_id = generation.to_string();
-        previews.insert(
+        let retired = previews.insert(
             key,
             SavedPreview {
                 generation,
@@ -256,10 +268,14 @@ impl Images {
                 file,
             },
         );
+        drop(previews);
+        if let (Some(old), Some(owner)) = (retired, &self.destination) {
+            (owner.retire)(&old.generation.to_string());
+        }
         Ok(result)
     }
 
-    pub(super) fn export(&self, input: Export) -> Result<bool> {
+    fn preview_bytes(&self, input: &Export) -> Result<Vec<u8>> {
         let generation = input.preview_id.parse::<u64>().map_err(problem)?;
         let (format, file) = {
             let previews = lock(&self.previews)?;
@@ -282,8 +298,41 @@ impl Images {
         }
         let mut bytes = Vec::new();
         file.take(INPUT_LIMIT + 1).read_to_end(&mut bytes)?;
-        flyenv_core::files::export_bytes(&input.path, &self.root, &bytes)?;
-        Ok(true)
+        Ok(bytes)
+    }
+
+    pub(super) fn export(&self, input: Export) -> Result<bool> {
+        let bytes = self.preview_bytes(&input).inspect_err(|_| {
+            if let Some(owner) = &self.destination {
+                (owner.retire)(&input.preview_id);
+            }
+        })?;
+        let selected = match self.destination.as_ref() {
+            Some(owner) => {
+                let selected = (owner.claim)(&input.path, &input.preview_id)?;
+                // A concurrent render may retire the picker binding between
+                // opening the preview and claiming the destination. An old
+                // preview must never silently become an unbound export.
+                let generation = input.preview_id.parse::<u64>().map_err(problem)?;
+                if !lock(&self.previews)?
+                    .values()
+                    .any(|file| file.generation == generation)
+                {
+                    return Err(problem("Refresh the preview before saving"));
+                }
+                selected
+            }
+            None => None,
+        };
+        match flyenv_core::files::export_bytes(&input.path, &self.root, &bytes) {
+            Ok(()) => Ok(true),
+            // The original binary writer enters the scoped second ordinary
+            // attempt on any initial failure. Only that retry can elevate.
+            Err(error) => match selected {
+                Some(retry) => retry(&bytes, error),
+                None => Err(error),
+            },
+        }
     }
 
     pub(super) fn progress(&self) -> Result<Vec<Item>> {

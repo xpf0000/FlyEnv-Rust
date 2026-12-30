@@ -24,11 +24,7 @@ export class CommandStore {
         this.finish = undefined
         this.flight = undefined
         clearTimeout(timeout)
-        if (value) {
-          this.until = Date.now() + 60_000
-          this.unavailable.set(false)
-          this.state.set(value)
-        }
+        if (value) this.publish(value)
         if (error) {
           this.unavailable.set(true)
           reject(error)
@@ -41,6 +37,16 @@ export class CommandStore {
     })
     this.flight = pending
     return pending
+  }
+
+  // An HKLM read can fail both on initial load and after a successful
+  // write. Keep the confirmed aliases, selection and revision, retain the
+  // previous PATH, and retry only the read on the next refresh.
+  private publish(value: CommandEnvironment) {
+    const partial = value.inherited !== undefined && !!value.refreshError
+    this.until = partial ? 0 : Date.now() + 60_000
+    this.unavailable.set(partial)
+    this.state.set(partial ? { ...value, inherited:this.state()?.inherited ?? value.inherited } : value)
   }
 
   invalidate() {
@@ -64,9 +70,7 @@ export class CommandStore {
       const result = await write(before)
       if (result) {
         this.invalidate()
-        this.until = Date.now() + 60_000
-        this.state.set(result)
-        this.unavailable.set(false)
+        this.publish(result)
         this.repairNeeded.set(false)
       }
       return result

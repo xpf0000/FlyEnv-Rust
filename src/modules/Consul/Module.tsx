@@ -30,6 +30,38 @@ registerMessages("consul", {
 
 type Client = ModuleClient<Installation, Operations>
 
+// The usual directory controls belong to the running member. An imported
+// directory without a receipt must be selectable before the first start.
+function PendingDirectory(p: { client: Client; bin: string }) {
+  const bin = p.bin
+  const path = signal("")
+  const choosing = signal(false)
+  let mounted = true
+  cleanup(() => { mounted = false })
+  void p.client.specific("pendingStorage", { bin }).then(value => {
+    if (mounted && value) path.set(value)
+  }).catch(error => { if (mounted) fail(error) })
+  const choose = async () => {
+    if (choosing()) return
+    choosing.set(true)
+    try {
+      const selected = await FlyEnv.chooseServiceDataDirectory("consul", bin)
+      if (mounted && selected) path.set("")
+    } catch (error) {
+      if (mounted) fail(error)
+    } finally {
+      if (mounted) choosing.set(false)
+    }
+  }
+  return <If when={!!path()}>
+    <View class="flex-row min-w-0 shrink items-center gap-1">
+      <Text class={font + " pl-3 shrink"} style={{ numberOfLines: 1 }}>{t("consul.choose")} · {path()}</Text>
+      <IconButton name="edit" id="consul-choose" label={t("consul.choose")}
+        disabled={choosing()} onPress={() => void choose()} />
+    </View>
+  </If>
+}
+
 function RunningTools(p: { client: Client; bin: string }) {
   const bin = p.bin
   let active = true
@@ -78,7 +110,8 @@ export function createConsulModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("consul")
     const table = serviceInstallationTable("consul", "Consul", client, current, {
-      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
+      catalogSelection: true,
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
     const navigation = versionTabs(true)
@@ -120,9 +153,14 @@ export function createConsulModule(sessions: TerminalSessions) {
     const tabs = [
       { id: "service", title: () => t("service"), page: () =>
         <ServiceManager provider={provider} onNavigate={navigation.choose} tools={() =>
-          <Each of={runningMember()} key={bin => bin}>
-            {bin => <RunningTools client={client} bin={bin()} />}
-          </Each>} /> },
+          <If when={!!runningMember().length} else={
+            <Each of={list.current() ? [list.current()!.bin] : []} key={bin => bin}>
+              {bin => <PendingDirectory client={client} bin={bin()} />}
+            </Each>}>
+            <Each of={runningMember()} key={bin => bin}>
+              {bin => <RunningTools client={client} bin={bin()} />}
+            </Each>
+          </If>} /> },
       { id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></> },
       { id: "config", title: () => t("config"), page: documents.config },
@@ -136,6 +174,7 @@ export function createConsulModule(sessions: TerminalSessions) {
     return {
       page: () => <ModulePage id="consul-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

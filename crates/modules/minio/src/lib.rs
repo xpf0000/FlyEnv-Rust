@@ -78,8 +78,17 @@ impl MinioModule {
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "minio")?;
         fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
-        for name in ["runtime", "home", "data", "volumes"] {
+        for name in ["runtime", "home", "volumes"] {
             owner.create_subdirectory(Path::new(name))?;
+        }
+        // On the desktop, resolve any per-bin storage choice before creating
+        // the default. Keep the original checks on pre-existing directories.
+        let data = owner.path.join("data");
+        if !flyenv_platform::paths::is_desktop_profile(root)
+            || data.is_symlink()
+            || data.try_exists()?
+        {
+            owner.create_subdirectory(Path::new("data"))?;
         }
         document::initialize(&owner.path)?;
         owner.mark_initialized()?;
@@ -137,14 +146,24 @@ impl MinioModule {
         Ok(install.version.clone())
     }
 }
+impl MinioModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+}
+
 impl VersionPreferencesProvider for MinioModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_version(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_version(path)?,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -157,7 +176,10 @@ impl SoftwareModule for MinioModule {
     ) -> Result<Vec<(String, PathBuf)>> {
         let root = &self.owner.path;
         if !logs {
-            return Ok(vec![("minio.conf".into(), root.join("minio.conf"))]);
+            return Ok(vec![(
+                "minio.conf".into(),
+                flyenv_core::user_config::server_config_path(root, "minio.conf")?,
+            )]);
         }
         let Some(version) =
             version.filter(|v| !v.trim().is_empty() && !v.contains(['/', '\\', '\0']))
@@ -266,6 +288,9 @@ impl Drop for MinioModule {
 
 impl VersionProvider for MinioModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
+        if !cfg!(target_os = "macos") {
+            return Err(Error::new("unsupported_capability", "macOS releases"));
+        }
         self.packages.catalog(&self.owner)
     }
     fn install(&self, version: &str) -> Result<Progress> {

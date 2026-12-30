@@ -172,7 +172,7 @@ fn download(ctx: &InstallContext, version: &str, cache: &Path, archive: &Path) -
                 .map(|_| expected);
         }
         ctx.metadata_source("GitHub release asset SHA-256")?;
-        let response = reqwest::Client::builder()
+        let response = flyenv_core::download::client_builder()
             .https_only(true)
             .user_agent("FlyEnv-Native-PoC")
             .build()

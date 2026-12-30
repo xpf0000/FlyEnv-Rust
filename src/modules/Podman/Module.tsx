@@ -14,6 +14,12 @@ import { Machines } from "./Machines"
 import { createState, type State } from "./State"
 import type { Operations } from "./Wire"
 
+function Loading() {
+  return <View testID="podman-loading" class="flex-1 items-center justify-center" accessibilityState={{ busy: true }}>
+    <Image src={icon("Loading")} class={"size-10 tint-primary" + (reduceMotion() ? "" : " animate-spin")} />
+  </View>
+}
+
 function Missing(p: { state: State }) {
   const state = p.state
   const lines = () => label("podman.noPodmanFound").split("\n")
@@ -23,9 +29,9 @@ function Missing(p: { state: State }) {
       <Text class={font + " shrink"} style={{ numberOfLines: 1 }}>
         {label(state.task.active() ? "podman.installPodmanByHomebrew" : "podman.podmanInstall")}
       </Text>
-      <Refresh id="podman-refresh" busy={state.task.active()} refresh={() => void state.refresh()} />
+      <Refresh id="podman-refresh" busy={state.loading()} disabled={state.task.active()} refresh={() => void state.refresh()} />
     </View>
-    <If when={state.task.active()} else={
+    <If when={state.loading()} else={<If when={state.task.active()} else={
       <View class="p-10 gap-7 items-start">
         <View>
           <View class="flex-row items-center">
@@ -49,13 +55,15 @@ function Missing(p: { state: State }) {
       </View>
     }>
       <View class="flex-1 min-h-0 px-5 pt-5"><Task id="podman-install" task={state.task} label={label} /></View>
+    </If>}>
+      <Loading />
     </If>
   </View>
 }
 
 function Index(p: { state: State }) {
   const state = p.state
-  return <If when={state.loading()} else={
+  return <If when={state.loading() && (!state.data() || !!state.data()?.version)} else={
     <If when={!!state.data()} else={
       <View class="flex-1 items-center justify-center">
         <Action label={t("retry")} onPress={() => void state.refresh()} />
@@ -66,9 +74,7 @@ function Index(p: { state: State }) {
       </If>
     </If>
   }>
-    <View testID="podman-loading" class="flex-1 items-center justify-center" accessibilityState={{ busy: true }}>
-      <Image src={icon("Loading")} class={"size-10 tint-primary" + (reduceMotion() ? "" : " animate-spin")} />
-    </View>
+    <Loading />
   </If>
 }
 

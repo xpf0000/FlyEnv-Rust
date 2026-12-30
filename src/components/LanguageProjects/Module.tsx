@@ -1,6 +1,8 @@
+import type { NoteIdentity } from "../../core/Module/VersionPreferences"
 import type { StaticController } from "../../core/Module/ModuleStaticItem"
 import type { StartupTarget } from "../../core/Module/StartupTargets"
 import { platform, signal } from "nsh"
+import { saveEnvironment, shellWarnings } from "./Environment"
 import { ProjectDocuments } from "./ProjectDocuments"
 import { confirm } from "../UI/index"
 import { Projects, type HeaderAction, type RowAction } from "./Projects"
@@ -13,8 +15,7 @@ import { ModuleClient } from "../../bridge/ModuleClient"
 import type { ModuleDefinition } from "../../core/AppModules"
 import { lazyModule } from "../../core/Module/LazyService"
 import ModulePage, { type ModuleTab } from "../ModulePage/Index"
-import ServiceManager from "../ServiceManager/Index"
-import { installationTable } from "../ServiceManager/Installations"
+import { runtimeServiceTable } from "./RuntimeService"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import type { TerminalSessions } from "../Terminal/Sessions"
@@ -22,9 +23,11 @@ import { CatalogOperations } from "../VersionManager/CatalogOperations"
 import { managedArchiveSource } from "../VersionManager/ManagedArchiveSource"
 import { type Manager, PackageSources } from "../VersionManager/PackageSources"
 import VersionManager from "../VersionManager/Index"
-import type { StaticSource } from "../VersionManager/Provider"
+import type { ExtraSource, StaticSource } from "../VersionManager/Provider"
 
 type Options = {
+  /** Opt in to the installed Windows launcher and its project and alias actions. */
+  windowsInstalled?: boolean
   openLicense: () => void
   title: () => string
   runtimeLabel: () => string
@@ -40,6 +43,10 @@ type Options = {
   archiveHomepage?: string | null
   archiveExecutable?: string
   archivePrefix?: string
+  archiveLayout?: Parameters<typeof managedArchiveSource>[4]
+  serviceTitle?: string
+  originalNoteVersion?: (version: string) => string | undefined
+  sdkman?: (current: () => boolean, refreshInstalled: () => Promise<boolean>) => ExtraSource
   issueVersion?: (issue: InstallationIssue) => string | undefined
   catalogHomepage?: string
   portPresenceOnly?: boolean
@@ -47,7 +54,7 @@ type Options = {
   additional?: (
     refreshInstalled: () => Promise<boolean>,
     current: () => boolean,
-    forgetRemoved: (bin: string) => Promise<void>,
+    forgetRemoved: (bin: string, row?: NoteIdentity) => Promise<void>,
     releases?: StaticSource,
   ) => {
     tabs: ModuleTab[]
@@ -59,18 +66,28 @@ type Options = {
   }
 }
 
-export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0], options: Options): ModuleDefinition {
+export function languageProjectModule(base: Parameters<typeof lazyModule>[0], source: Options): ModuleDefinition {
+  const installedOnly = platform.os === "windows" && source.windowsInstalled
+  const metadata: typeof base = installedOnly
+    ? { ...base, capabilities: ["installations", "projectServices", "config", "logs"] }
+    : base
+  const options: Options = installedOnly ? {
+    openLicense: source.openLicense, title: source.title, runtimeLabel: source.runtimeLabel,
+    editor: source.editor, presets: source.presets, issueVersion: source.issueVersion, originalNoteVersion: source.originalNoteVersion,
+  } : source
   const definition = lazyModule(metadata, (current) => {
     const client = new ModuleClient<Installation, Operations>(metadata.typeFlag)
-    const table = installationTable(metadata.typeFlag, metadata.label.en, client, current)
+    const table = runtimeServiceTable(metadata.typeFlag, options.serviceTitle ?? metadata.label.en, client, current, options.originalNoteVersion)
     const { list, provider } = table
-    // ServiceManager/base.vue always renders the six runtime columns.
-    provider.keepColumns = true
     provider.issueVersion = options.issueVersion
     const archive = options.archiveHomepage !== undefined
-      ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table, options.archiveExecutable
-        ? { prefix: options.archivePrefix ?? metadata.typeFlag, executable: options.archiveExecutable }
-        : undefined)
+      ? managedArchiveSource(metadata.typeFlag, metadata.label.en, client, table, {
+          ...(options.archiveLayout ?? (options.archiveExecutable
+            ? { prefix: options.archivePrefix ?? metadata.typeFlag, executable: options.archiveExecutable }
+            : {})),
+          localRemoval: platform.os === "macos" ? client.removalIdentity : undefined,
+          refreshOnTransferEnd: platform.os === "macos",
+        })
       : undefined
     const RemovalPrompt = archive?.removal.view
     const staticSource = archive?.source ?? options.staticSource?.(list.refreshAfterChange)
@@ -80,12 +97,17 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
           module: metadata.typeFlag,
           label: metadata.label.en,
           installed: list.refreshAfterChange,
+          brewInstalled: platform.os === "macos" ? table.refreshPreservingPreferences : undefined,
           portPresenceOnly: options.portPresenceOnly,
+          inlineBrew: platform.os === "macos",
         })
       : undefined
     const homepage = options.archiveHomepage ?? options.catalogHomepage
+    const sdkman = options.sdkman?.(current, list.refreshAfterChange)
+    const sdkmanSelected = signal(false)
     const versions = staticSource || (catalogs && operations) ? {
-      catalogs, operations, static: staticSource,
+      catalogs, operations, static: staticSource, insetLibrary: platform.os === "macos",
+      extra: sdkman && { ...sdkman, id: "sdkman", title: "SDKMAN", selected: sdkmanSelected, select: sdkmanSelected.set },
       homepage: homepage ? { label: metadata.label.en, url: homepage } : undefined,
     } : undefined
     const additional = options.additional?.(list.refreshAfterChange, current, table.forgetRemoved, staticSource)
@@ -95,13 +117,12 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       if (!installedLoaded || list.scanError()) installedLoaded = await list.scan(false)
       return installedLoaded
     }
-    const workspace = projectWorkspace(metadata.typeFlag, current, options, {
+    const workspace = projectWorkspace(metadata.typeFlag, current, { ...options, runtimeProjects: true, interactiveSudo: platform.os === "macos" }, {
       installations: list.installations, scanError: list.scanError, scan: loadInstalled,
     }, client)
     const tabs = [
       { id: "projects", title: options.title, page: workspace.page },
-      { id: "service", title: () => t("service"), page: () => <ServiceManager provider={provider}
-        onNavigate={versions || additional?.tabs.some(item => item.id === "versions") ? tab.set : undefined} /> },
+      { id: "service", title: () => t("service"), page: table.page },
       ...(versions ? [{ id: "versions", title: () => t("versions"),
         page: RemovalPrompt
           ? () => <><VersionManager provider={versions} /><RemovalPrompt /></>
@@ -127,7 +148,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
       monitor: workspace.monitor,
       tick: workspace.tick,
       dirty: () => workspace.dirty() || !!additional?.dirty?.(),
-      inUse: () => workspace.inUse() || !!operations?.pending() ||
+      inUse: () => workspace.inUse() || !!operations?.pending() || !!sdkman?.pending() ||
         !!options.catalogSessions?.owns(metadata.typeFlag) || !!options.inUse?.() || !!additional?.pending?.() ||
         !!staticSource?.active() || !!staticSource?.busy(),
       refreshInstalled: () => {
@@ -135,6 +156,7 @@ export function languageProjectModule(metadata: Parameters<typeof lazyModule>[0]
         additional?.refreshInstalled?.()
       },
       dispose: () => {
+        sdkman?.dispose()
         operations?.dispose()
         archive?.removal.close()
         staticSource?.dispose()
@@ -160,6 +182,7 @@ export function projectWorkspace(
   idModule: string,
   current: () => boolean,
   options: Pick<Options, "openLicense" | "title" | "runtimeLabel" | "headerAction" | "rowAction" | "editor" | "presets"> & {
+    runtimeProjects?: boolean
     noServices?: string
     interactiveSudo?: boolean
   },
@@ -173,33 +196,52 @@ export function projectWorkspace(
     missingMessage: error => error instanceof BackendError && ["missing", "permission"].includes(error.code)
       ? t("languageProjects.missingEnvironment") : undefined,
     discard: () => confirm(t("modified"), t("languageProjects.discardDocument")),
-    saved: file => notify("saved", file.path),
+    saved: file => {
+      if (options.runtimeProjects && platform.os === "macos")
+        notify("success", undefined, false, undefined, files.closeCurrentFile())
+      else notify("saved", file.path)
+    },
   }, current)
   const projects = new ProjectStore(
     {
       read: async () => {
         const result = await client.specific("projects", {})
+        shellWarnings(result, true)
         if (current() && result.environmentError)
-          notify("languageProjects.shellSyncFailed", result.environmentError, true)
+          notify(platform.os === "windows" ? "languageProjects.windowsSyncFailed" : "languageProjects.shellSyncFailed", result.environmentError, true)
         return result
       },
       save: async (revision, project, fullEdit) => {
-        const args = { revision, project: options.presets?.forSave?.(project, fullEdit) ?? options.presets?.generate(project) ?? project, fullEdit }
-        const result = await client.specific("saveProject", args).catch(async error => {
-          if (!current() || !(error instanceof BackendError) || error.code !== "shellPermission") throw error
-          const path = error.message
-          if (!path.startsWith("/")) throw error
-          const approved = await confirm(t("languageProjects.trustTitle"), t("languageProjects.trustDirectory", { path }))
-          if (!approved || !current()) return undefined
-          return client.specific("saveProject", { ...args, shellDirectory: path })
-        })
+        const interactive = options.runtimeProjects && options.interactiveSudo &&
+          !!project.id && project.isService && project.isSudo
+        const args = {
+          revision, fullEdit,
+          project: options.presets?.forSave?.(project, fullEdit) ?? options.presets?.generate(project) ?? project,
+          ...(interactive ? { interactiveRestart: true } : {}),
+        }
+        const result = await saveEnvironment(args, request => client.specific("saveProject", request), current)
+        if (interactive && current() && result?.terminalRestart) {
+          // The document is already saved. A failed terminal dispatch must not
+          // reject the save, retain the old revision or trigger another write.
+          try {
+            const state = await runs.terminalAfterSave(project, result)
+            if (current() && state === "dispatched") notify("languageProjects.dispatched")
+          } catch (error) {
+            if (current()) fail(error)
+          }
+          delete result.terminalRestart
+        }
         if (current() && result?.environmentError) {
           notify("languageProjects.environmentWriteFailed", result.environmentError, true)
         }
         return result
       },
       move: (revision, id, index) => client.specific("moveProject", { revision, id, index }),
-      remove: (revision, id) => client.specific("removeProject", { revision, id }),
+      remove: async (revision, id) => {
+        const result = await client.specific("removeProject", { revision, id })
+        shellWarnings(result)
+        return result
+      },
     },
     current,
   )
@@ -212,6 +254,7 @@ export function projectWorkspace(
     current,
     fail,
     (id, revision) => client.specific("projectTerminal", {id, revision}),
+    options.runtimeProjects,
   )
   const services = () => projects.snapshot()?.items.filter((item) => item.isService) ?? []
   const dispatchGroupProject = async (id: string, revision: string) => {
@@ -242,6 +285,7 @@ export function projectWorkspace(
       headerAction={options.headerAction}
       rowAction={options.rowAction}
       presets={options.presets}
+      runtimeProjects={options.runtimeProjects}
       interactiveSudo={options.interactiveSudo}
       editor={options.editor}
       open={(revision, id, target) => client.specific("openProject", { revision, id, target })}
@@ -278,6 +322,7 @@ export function projectWorkspace(
       return loaded && status
     },
     service: {
+      fetching: () => runs.groupBusy() || runs.anyDispatch(),
       running: hasRunning,
       disabled: () =>
         projects.busy() ||

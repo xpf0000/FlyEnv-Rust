@@ -69,7 +69,7 @@ fn existing(path: &Path, root: &Path) -> Result<Option<PathBuf>> {
     files::checked_private_file(path, root).map(Some)
 }
 
-fn ambiguous(doc: &Document, owner: Option<&str>, name: &str) -> bool {
+pub(super) fn ambiguous(doc: &Document, owner: Option<&str>, name: &str) -> bool {
     doc.rows.iter().any(|row| {
         let key = id(row);
         key.as_deref() != owner
@@ -117,7 +117,7 @@ impl Sites {
             return Ok(reply);
         };
         let _guard = lock(&self.edit)?;
-        let registry_path = self.directory.path.join("host.json");
+        let registry_path = crate::registry_path(self.application_root())?;
         let registry = registry_path
             .symlink_metadata()
             .map(|meta| stamp(&meta))

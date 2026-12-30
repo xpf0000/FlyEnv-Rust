@@ -1,3 +1,4 @@
+import { tomcatFiles, type FileAccess } from "./Files"
 import { cleanup, platform, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
@@ -20,6 +21,7 @@ import { serviceTargets } from "../../core/Module/StartupTargets"
 import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import type { Documents, Operations } from "./Wire"
+import { bindDeployment, type CompleteTrust } from "./Deployment"
 
 registerMessages("tomcat", {
   empty: ["No Data", "暂无数据"],
@@ -64,16 +66,22 @@ function BasePath(p: { bin: string; load(bin: string): Promise<Documents> }) {
   </View>
 }
 
-export function createTomcatModule(sessions: TerminalSessions) {
+export function createTomcatModule(sessions: TerminalSessions,
+  trust?: (current: () => boolean) => CompleteTrust, enableWriter?: () => Promise<boolean>, access?: FileAccess) {
   return lazyService({
     typeFlag: "tomcat", moduleType: "webServer", label: { en: "Tomcat", zh: "Tomcat" },
-    icon: "tomcat", asideIcon: { size: 20, contain: true }, asideIndex: 4, isService: true, isTray: true, platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "versions", "packageCatalog", "service", "check", "config", "logs"],
+    icon: "tomcat", asideIcon: { size: 20, contain: true }, asideIndex: 4, isService: true, isTray: true, platforms: ["macOS", "Windows", "Linux"],
+    capabilities: ["installations",
+      ...(platform.os !== "windows" ? ["versions" as const] : []),
+      ...(platform.os !== "windows" ? ["packageCatalog" as const] : []),
+      "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("tomcat")
+    bindDeployment(client, current, trust?.(current), enableWriter, fail)
     const table = serviceInstallationTable("tomcat", "Tomcat", client, current, {
+      catalogSelection: true,
       selectFirst: true, bindRowStop: true, retryRestart: true,
-      switchVersion: bin => client.control("start", bin),
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive),
     })
     const { list, provider } = table
     provider.keepColumns = true
@@ -102,26 +110,19 @@ export function createTomcatModule(sessions: TerminalSessions) {
     })
     const versions = { catalogs, operations, static: mac ? source : undefined, homepage: { label: "Apache Tomcat", url: "https://tomcat.apache.org/" } }
     const load = (bin: string) => client.specific("documentTarget", {bin})
+    const files = tomcatFiles(client, access)
     const makeDocuments = (kind: "server" | "web") => new VersionDocuments({
       current: list.current,
       target: async bin => {
         const target = await load(bin)
         return {kind: target[kind], logs: {console: target.consoleLog}}
       },
-      read: client.readConfig,
-      save: list.saveWithRestart(client.saveConfig),
-      tools: key => ({
-        ...client.configToolsFor(key),
-        // Conf/setup.ts suggests apache-custom.conf for both XML tabs.
-        exportFile: (_name, text) => client.configTools.exportFile("apache.conf", text),
-      }),
-      log: client.readLog,
-      clear: client.clearLog,
+      ...files,
+      save: list.saveWithRestart(files.save),
       clearConfirmed: (key, cursor) => {
         if (!cursor) throw new Error(t("tomcat.logChanged"))
-        return client.clearLog(key, cursor.id)
+        return files.clear(key, cursor.id)
       },
-      reveal: client.revealLog,
       discard: () => confirm(t("reload"), t("discard")),
       refreshOnOpen: true,
     }, {configId: `tomcat-${kind}-xml`, fileCard: true, monacoLogLayout: true,
@@ -164,7 +165,7 @@ export function createTomcatModule(sessions: TerminalSessions) {
         async run(action: "start" | "stop", interactive: boolean) {
           // Module.onItemStart selects the group member even on a cold start.
           if (action === "start" && target.bin && !list.running()) {
-            if (!await list.serviceAction(action, target.bin) || target.state() !== "running")
+            if (!await list.serviceAction(action, target.bin, false, interactive) || target.state() !== "running")
               throw new Error(list.service()?.error || t("operationFailed"))
             return
           }

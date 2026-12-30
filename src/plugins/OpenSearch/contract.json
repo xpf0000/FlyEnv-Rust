@@ -2,7 +2,7 @@
   "module": "opensearch",
   "Empty": {},
   "Selected": { "bin": "string" },
-  "Target": { "id": "string", "log": "string", "caCert": "string", "caKey": "string" },
+  "Target": { "id": "string", "log": "string", "caCert": "string", "caKey": "string", "cachedDevMode": "boolean" },
   "Switch": { "bin": "string", "enable": "boolean" },
   "Directory": { "bin": "string", "directory": "string" },
   "Certificate": { "bin": "string", "caCert": "string", "caKey": "string" },

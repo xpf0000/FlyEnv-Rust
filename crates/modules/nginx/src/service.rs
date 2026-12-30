@@ -10,7 +10,10 @@ use std::{
 pub(crate) use flyenv_core::service::OwnedService as Service;
 use flyenv_core::service::{Phase, ServiceStatus};
 use flyenv_module_api::service::ServiceAction;
+#[cfg(not(target_os = "linux"))]
 use flyenv_platform::process::{OwnedProcess, StopSignal};
+#[cfg(target_os = "linux")]
+mod listen_ports;
 #[cfg(all(unix, not(target_os = "macos")))]
 use std::process::Stdio;
 
@@ -72,6 +75,13 @@ impl NginxModule {
             String::from_utf8_lossy(&out.stderr),
             String::from_utf8_lossy(&out.stdout)
         );
+        // Some Linux builds bind listeners even during -t. A confirmed
+        // successful parse followed solely by low-port EACCES must reach
+        // the original startup path. A Check still returns the real -t result.
+        #[cfg(target_os = "linux")]
+        if action == SiteAction::Start && listen_ports::test_needs_binding(&text) {
+            return Ok((text.trim().to_owned(), sites.ports));
+        }
         if out.status.success() {
             Ok((text.trim().to_owned(), sites.ports))
         } else {
@@ -192,10 +202,27 @@ impl NginxModule {
         let err = opts.open(&error_log)?;
         let offset = err.metadata()?.len();
         let receipt = tempfile::NamedTempFile::new_in(self.prefix().join("run"))?;
+        #[cfg(target_os = "linux")]
+        let ports = listen_ports::expanded(bin, &self.arguments());
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(action)?;
             owner.starting(bin);
+            #[cfg(target_os = "linux")]
+            let child = {
+                use flyenv_platform::helper::low_port::{self, Engine};
+                let mut command = Command::new(bin);
+                command.args(self.arguments()).current_dir(self.prefix());
+                low_port::start(
+                    Engine::Nginx,
+                    ports,
+                    &command,
+                    &File::options().write(true).open("/dev/null")?,
+                    &err,
+                    receipt.path(),
+                )?
+            };
+            #[cfg(not(target_os = "linux"))]
             let child = OwnedProcess::start_with_config(
                 bin,
                 &self.arguments(),

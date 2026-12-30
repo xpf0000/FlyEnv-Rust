@@ -3,7 +3,9 @@
 use super::*;
 use flyenv_shared::{Error, preferences};
 use serde::{Deserialize, Serialize};
-use std::{fs, os::unix::fs::MetadataExt};
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 
 const REGISTRY: &str = "bases.json";
 const DIRS: [&str; 5] = ["conf", "webapps", "logs", "work", "temp"];
@@ -30,7 +32,10 @@ pub(super) fn directory(path: &Path) -> Result<(u64, u64)> {
     if !info.is_dir() {
         return Err(changed());
     }
-    Ok((info.dev(), info.ino()))
+    #[cfg(unix)]
+    return Ok((info.dev(), info.ino()));
+    #[cfg(windows)]
+    Ok(flyenv_platform::windows_private::directory_index(path)?)
 }
 
 impl Identity {
@@ -74,6 +79,7 @@ impl TomcatModule {
     }
 
     // The package operation lock excludes concurrent folder grants.
+    #[cfg(any(unix, test))]
     pub(super) fn protect_bases(&self, package: &Path) -> Result<()> {
         let overlaps = |path: &Path| path.starts_with(package) || package.starts_with(path);
         if self
@@ -110,6 +116,14 @@ impl TomcatModule {
         if root == default {
             self.private_base(&install)?;
             choices.remove(bin);
+            if self
+                .owner
+                .path
+                .parent()
+                .is_some_and(flyenv_platform::paths::is_desktop_profile)
+            {
+                choices.insert(bin.into(), Identity::capture(&root)?);
+            }
         } else {
             if root.starts_with(&self.owner.path)
                 || self.owner.path.starts_with(&root)

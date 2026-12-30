@@ -41,5 +41,5 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         )
         .is_err()
     );
-    json!({"consoleUrl":read("consoleUrl",selected),"storage":storage})
+    json!({"pendingStorage":read("pendingStorage",selected.clone()),"consoleUrl":read("consoleUrl",selected),"storage":storage})
 }

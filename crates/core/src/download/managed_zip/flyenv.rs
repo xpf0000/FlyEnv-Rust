@@ -1,7 +1,69 @@
 //! The original installer had no receipt. Only publishers that specify an
 //! AppDir layout can supply a confirmation for that exact directory.
 use super::*;
-use flyenv_platform::paths::ServerPaths;
+use flyenv_platform::paths::{ServerPaths, check_profile};
+
+pub(super) struct Desktop {
+    pub directory: PathBuf,
+    pub cache: PathBuf,
+    pub archive: String,
+}
+
+pub(super) fn layout<P: Publisher>(
+    owner: &ManagedDirectory,
+    version: &str,
+) -> Result<Option<Desktop>> {
+    let Some((path, archive)) = P::desktop_layout(version) else {
+        return Ok(None);
+    };
+    let Some(profile) = owner.path.parent() else {
+        return Ok(None);
+    };
+    let Some(paths) = ServerPaths::for_profile(profile)? else {
+        return Ok(None);
+    };
+    if !P::valid(version)
+        || path.as_os_str().is_empty()
+        || !path
+            .components()
+            .all(|p| matches!(p, std::path::Component::Normal(_)))
+        || Path::new(&archive).file_name() != Some(archive.as_ref())
+    {
+        return Err(Error::new("ownership", "Invalid desktop release layout"));
+    }
+    Ok(Some(Desktop {
+        directory: paths.app.join(path),
+        cache: paths.server.join("cache"),
+        archive,
+    }))
+}
+
+impl Desktop {
+    pub fn prepare(&self, owner: &ManagedDirectory) -> Result<()> {
+        let root = self
+            .directory
+            .parent()
+            .ok_or_else(|| Error::new("path", self.directory.display()))?;
+        for dir in [root, &self.cache] {
+            check_profile(dir)?;
+            fs::create_dir_all(dir)?;
+            directory_id(dir)?;
+            let meta = dir.metadata()?;
+            if meta.uid() != owner.path.metadata()?.uid() || meta.mode() & 0o022 != 0 {
+                return Err(Error::new("ownership", dir.display()));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn snapshot<P: Publisher>(&self, version: &str) -> Result<Snapshot> {
+        let dir = &self.directory;
+        let root = dir
+            .parent()
+            .ok_or_else(|| Error::new("path", dir.display()))?;
+        snapshot_at::<P>(root, dir, dir, version)
+    }
+}
 
 pub(super) fn snapshot_at<P: Publisher>(
     root: &Path,
@@ -12,6 +74,11 @@ pub(super) fn snapshot_at<P: Publisher>(
     let invalid = || Error::new("ownership", dir.display());
     match dir.join(RECEIPT).symlink_metadata() {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Ok(_) if P::desktop_layout(version).is_some() => {
+            let mut managed = snapshot::<P>(root, dir, version)?;
+            managed.original = Some(original.to_owned());
+            return Ok(managed);
+        }
         _ => return Err(invalid()),
     }
     let directory = directory_id(dir)?;
@@ -67,7 +134,7 @@ impl<P: Publisher> Packages<P> {
                 .ok_or_else(|| Error::new("ownership", dir.display()))?;
             let state = snapshot_at::<P>(root, &dir, &dir, version)?;
             let id = state.identity()?;
-            catalog.insert(version.into(), Some(state));
+            record_state::<P>(&mut catalog, version, Some(state));
             return Ok(Some(id));
         }
         Ok(None)

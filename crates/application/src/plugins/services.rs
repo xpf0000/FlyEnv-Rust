@@ -33,6 +33,23 @@ static NTP_PACKAGE: LazyLock<serde_json::Result<Value>> =
     LazyLock::new(|| serde_json::from_str(include_str!("ntp-server.json")));
 static KAFKA_PACKAGE: LazyLock<serde_json::Result<Value>> =
     LazyLock::new(|| serde_json::from_str(include_str!("kafka.json")));
+/// Static schema lookup only. No plugin services, install slots, approvals
+/// or registries are opened by the browser-data converter.
+pub(crate) fn desktop_preference(flag: &str, capability: &str) -> bool {
+    if !matches!(capability, "config" | "installations") {
+        return false;
+    }
+    [
+        flyenv_kafka::MANIFEST,
+        flyenv_ntp_server::MANIFEST,
+        flyenv_opensearch::MANIFEST,
+        flyenv_frp::frpc::MANIFEST,
+        flyenv_frp::frps::MANIFEST,
+        flyenv_llama_cpp::MANIFEST,
+    ]
+    .iter()
+    .any(|m| m.type_flag == flag && m.capabilities.contains(&capability))
+}
 fn unavailable() -> Error {
     Error::new(
         "plugin_unavailable",

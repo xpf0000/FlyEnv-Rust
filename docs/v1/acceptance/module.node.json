@@ -1,0 +1,437 @@
+{
+  "target": "module.node",
+  "excluded": {
+    "tool": "NodeJS 登记为语言组模块，未提供独立工具箱卡片、搜索结果和收藏操作。",
+    "dynamic": "NodeJS 没有根据输入文件尺寸生成自适应预览画布的工作流。表格与编辑器的滚动、展开和清空另由交互及视窗测试覆盖。",
+    "batch": "NodeJS 没有批量输入文件与逐件生成目标文件的操作。启动组按项目身份逐项验证，表格多选和查询失败按相应业务用例核对。",
+    "database": "NodeJS 不初始化或接管数据库集群，不存在已有数据目录的数据库接管动作。",
+    "packages": "NodeJS FlyEnv、fnm、nvm 使用 Node 专属控制器，管理器引导命令没有通用软件包目录。",
+    "upgrade": "NodeJS Node 依赖更新针对 package.json，未提供 Homebrew 升级预览。",
+    "sql": "NodeJS 未提供 SQL 连接档案、数据库备份或恢复操作。",
+    "dependency": "NodeJS 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "node.runtime-entry",
+      "assertion": "node.mac.core.entry",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　正式侧栏中打开模块，首项为 Node Projects。侧栏 NodeJS 进入项目、服务、版本、.npmrc 与新建。隐藏主窗口后经典托盘以 NodeJS 名称启停对应项目，实测目录、环境及 PID。"
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "language.runtime-issue-rows",
+      "assertion": "node.mac.core.failure",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　扫描候选被移走后执行环境操作，未产生受管路径。恢复程序并重扫后，同一行可以设置环境。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "node.runtime-entry",
+      "assertion": "node.mac.core.scope",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　核查固定提交的 src/render/components/Nodejs/Module.ts、实际渲染页和模块定义。隔离窗口使用受控版本输出，专属用例另核对Node 24.14.0 与 22.14.0。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "node.runtime-entry",
+      "assertion": "node.mac.ui.frame",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　800×600 中文深色、1200×800 英文浅色、1480×800 中文浅色均保留整窗。三组对应同一页签与空项目状态，折叠和展开后复测。",
+      "observed": {
+        "widths": [
+          800,
+          1200,
+          1480
+        ],
+        "fullWindow": true,
+        "sameState": true
+      },
+      "effects": {
+        "icon": {
+          "reference": {
+            "path": "docs/v1/evidence/macos/language-runtime/node/original-node-1200-en-light-projects.png",
+            "sha256": "332cf8df7c98da2b1e52fe8356500cc3263af8f3fe60cd80c498fa859283b4dd",
+            "box": [
+              54,
+              226,
+              76,
+              90
+            ],
+            "density": 2
+          },
+          "actual": {
+            "path": "docs/v1/evidence/macos/language-runtime/node/native-node-1200-en-light-projects.png",
+            "sha256": "564f9294bf73ece96c15e41ed744333e31abc3832b7ef967325022f875d8fc5d",
+            "box": [
+              54,
+              236,
+              76,
+              88
+            ],
+            "density": 2
+          }
+        }
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "NPD3",
+      "assertion": "node.mac.ui.controls",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　依赖表无选择和单选 express 两态，包名、开发标志及当前和最新版本列均可见。勾选一项时表头为部分选中，更新按钮可用。",
+      "effects": {
+        "labels": {
+          "expected": {
+            "package.json 未选更新": [
+              "Check for updates",
+              "Update package.json file",
+              "Package Name",
+              "Is Dev",
+              "Current Version",
+              "Latest Version",
+              "express",
+              "typescript"
+            ],
+            "package.json 仅选 express": [
+              "Check for updates",
+              "Update package.json file",
+              "Package Name",
+              "Is Dev",
+              "Current Version",
+              "Latest Version",
+              "express",
+              "typescript"
+            ],
+            "常用配置": [
+              "registry",
+              "disturl",
+              "sass_binary_site",
+              "phantomjs_cdnurl",
+              "chromedriver_cdnurl",
+              "operadriver_cdnurl",
+              "electron_mirror",
+              "electron_builder_binaries_mirror"
+            ]
+          },
+          "actual": {
+            "package.json 未选更新": [
+              "Check for updates",
+              "Update package.json file",
+              "Package Name",
+              "Is Dev",
+              "Current Version",
+              "Latest Version",
+              "express",
+              "typescript"
+            ],
+            "package.json 仅选 express": [
+              "Check for updates",
+              "Update package.json file",
+              "Package Name",
+              "Is Dev",
+              "Current Version",
+              "Latest Version",
+              "express",
+              "typescript"
+            ],
+            "常用配置": [
+              "registry",
+              "disturl",
+              "sass_binary_site",
+              "phantomjs_cdnurl",
+              "chromedriver_cdnurl",
+              "operadriver_cdnurl",
+              "electron_mirror",
+              "electron_builder_binaries_mirror"
+            ]
+          }
+        }
+      }
+    },
+    "ui.extras": {
+      "result": "PASSED",
+      "behavior": "node.runtime-entry",
+      "assertion": "node.mac.ui.extras",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　按原版 1200pt 英文窗口核对模块及版本来源的可见次序为 Node Projects、Service、Version、.npmrc、New Project、FlyEnv、fnm、nvm。未显示不适用的通用来源。",
+      "observed": {
+        "expected": [
+          "Node Projects",
+          "Service",
+          "Version",
+          ".npmrc",
+          "New Project",
+          "FlyEnv",
+          "fnm",
+          "nvm"
+        ],
+        "actual": [
+          "Node Projects",
+          "Service",
+          "Version",
+          ".npmrc",
+          "New Project",
+          "FlyEnv",
+          "fnm",
+          "nvm"
+        ],
+        "extraEntrances": []
+      }
+    },
+    "interaction.nested": {
+      "result": "PASSED",
+      "behavior": "node.runtime-installations",
+      "assertion": "node.mac.interaction.nested",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　服务表打开备注编辑，输入 do not persist 后 Esc 取消，偏好逐字节不变。再开目录选择层关闭及返回，折叠侧栏后仍可操作同一行。"
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "node.project-config-files",
+      "assertion": "node.mac.files.write",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　经 AppKit 导出配置及环境至原目录和另一私有目录，回读 apache-custom.ini、apache-custom.ps1。原目标与导入文件分别检查字节。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "PASSED",
+      "behavior": "node.project-config-files",
+      "assertion": "node.mac.files.collision",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　先拒绝同名替换再确认，分别读回旧文件和导出值，重复取消及并发更新均未覆盖原件。外部替换后保留草稿并显示冲突，确认切走后重新读到 external update。"
+    },
+    "panels.native": {
+      "result": "PASSED",
+      "behavior": "node.project-config-files",
+      "assertion": "node.mac.panels.native",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　限定隔离进程的打开和保存面板连续取消，显示隐藏项并导入 Runtime-Input.ini，另存后重开核对目录。Finder 实际定位由 Node 共享面板单独实测。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "node.project-foreground",
+      "assertion": "node.mac.service.direct",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　通过正式项目行或主开关启动，先读工作目录、标志和进程，再停并复开。在真实窗口启动 Node 24.14.0 和 22.14.0，HTTP 返回各自版本，先后核实独立 PID 和侧栏重启后的新 PID，退出回收两组。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "node.project-foreground",
+      "assertion": "node.mac.service.transition",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　同一操作进行中不可重复派发，其他项目独立。共用服务控制器核对停失败与迟到结果。启动组失效项跳过后，实际监听者和结束状态分别核对。"
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "node.project-foreground",
+      "assertion": "node.mac.service.consumers",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　窗口隐藏后从托盘选择对应项目，监听响应与进程目录一致。具名组使用同一 ID 和各自路径，分批验证停止及三种失效成员，退出后 PID 和端口回收。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "language.runtime-issue-rows",
+      "assertion": "node.mac.messages.error",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　执行文件失联时只出现一条 notice-error，旧 message-error 为零。顶部距窗 16pt，横向中心误差小于 1.5pt，中英文内容分别核对。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "language.runtime-issue-rows",
+      "assertion": "node.mac.messages.lifetime",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　英文操作失败手动关闭，中文操作失败等待自动消失。再等 450ms 没有重复提示，恢复后再次操作生效。"
+    },
+    "installations.first": {
+      "result": "PASSED",
+      "behavior": "node.runtime-installations",
+      "assertion": "node.mac.installations.first",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　1200pt 窗口使用没有预选项的目录，首次检查前没有点击版本行。另验 800pt 的有效首选和 1480pt 的已失联首选，显示回退不改原偏好。",
+      "observed": {
+        "preselected": false,
+        "clickedBeforeCheck": false
+      }
+    },
+    "installations.coexist": {
+      "result": "PASSED",
+      "behavior": "node.installed-runtimes",
+      "assertion": "node.mac.installations.coexist",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　两份可用程序按 2.10.0 和 2.9.1 枚举，结合实机程序区分可发现、可执行及正在运行。node_installations 在独立进程区分 fnm、nvm、自定义目录和链接目标。路径带 v999 标签的两个安装以实际输出 72.4.1 与 72.3.9 为准。"
+    },
+    "installations.path": {
+      "result": "PASSED",
+      "behavior": "node.runtime-installations",
+      "assertion": "node.mac.installations.path",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　实际链接在隔离数据根 command-env/env/node 存在。移走程序时点击不写，恢复并刷新后才成功。登录 Shell 和别名参数另见共用环境测试。"
+    },
+    "installations.rows": {
+      "result": "PASSED",
+      "behavior": "node.runtime-installations",
+      "assertion": "node.mac.installations.rows",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　同状态服务页依次核对版本、路径、备注、环境、别名和行操作，首行与末行和表头对齐。专属反例为破损偏好时不以空值覆盖，恢复后可重读。窄窗中菜单仍可达，坏行有诊断和备注但没有可用的 PATH 凭据。"
+    },
+    "versions.catalog": {
+      "result": "PASSED",
+      "behavior": "NV1",
+      "assertion": "node.mac.versions.catalog",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　版本页首次进入核对默认来源，切换后只更新目标控制器。Node 版本页 FlyEnv、fnm、nvm 切换后重开选中 nvm。真实 node.catalog 本轮得到 528 项，控制数据覆盖主版本边界和倒序。"
+    },
+    "versions.change": {
+      "result": "PASSED",
+      "behavior": "NV3",
+      "assertion": "node.mac.versions.change",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　安装、停止或确认移除后核对实际行和剩余文件。官方 tar.xz 校验后发布到 nodejs/v24.14.0，分别运行 node、npm、npx、corepack。重装产生新的身份，按新凭据可以移除。22.14.0 取消时 24 仍独立完成。占用发布目录保留 foreign，重复请求返回忙，旧回执或仍绑定环境时拒绝卸载。"
+    },
+    "static.initial": {
+      "result": "PASSED",
+      "behavior": "NV3",
+      "assertion": "node.mac.static.initial",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/transfer.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "从内置版本页挂载 24.14.0 的进度行。未知总量时操作区忙碌，百分比控件未出现。初次传入 0% 时填充为 0，另一行 25.0.0 的操作按钮仍在。",
+      "observed": {
+        "received": 0,
+        "fill": 0
+      }
+    },
+    "static.partial": {
+      "result": "PASSED",
+      "behavior": "NV3",
+      "assertion": "node.mac.static.partial",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/transfer.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS 专属版本行收到 25% 后显示 25%，实测填充 37/147.5pt。传入 100% 时才填满 147.5pt。独立传输测试另验 1/4 字节进度。",
+      "observed": {
+        "percent": 25,
+        "fill": 37,
+        "width": 147.5
+      }
+    },
+    "static.cancel": {
+      "result": "PASSED",
+      "behavior": "NV3",
+      "assertion": "node.mac.static.cancel",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　取消与恢复时，两份官方安装并发，取消 22.14.0 不影响 24.14.0 完成，重装后目标身份改变，旧凭据无权移除。"
+    },
+    "project.runtime": {
+      "result": "PASSED",
+      "behavior": "node.project-foreground",
+      "assertion": "node.mac.project.runtime",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　从项目行与运行时行分别取得程序和工作目录。Node 24.14.0 与 22.14.0 另在实际进程或专属探测核对，带空格的目录和项目环境使用隔离端口回读。"
+    },
+    "drawer.overlay": {
+      "result": "PASSED",
+      "behavior": "node.project-config-files",
+      "assertion": "node.mac.drawer.overlay",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　两个登记依次进入配置、环境和日志抽屉，关闭后可再次进入，外改冲突保留在当前文档，关闭不触发下方行。"
+    },
+    "config.persist": {
+      "result": "PASSED",
+      "behavior": "node.project-config-files",
+      "assertion": "node.mac.config.persist",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　打开的文本未编辑时保存不写原目标。改变后只更新指定配置，保留 First 和第二个登记，另存或取消不挪用项目文件。"
+    },
+    "config.effective": {
+      "result": "PASSED",
+      "behavior": "node.project-config-files",
+      "assertion": "node.mac.config.effective",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　项目环境读取同一路径 .flyenv，未改保存无副作用。受控进程在实际启动目录回报独立的环境标记。通用配置由用户命令消费，不强制重启所有项目。"
+    },
+    "logs.rotate": {
+      "result": "PASSED",
+      "behavior": "node.project-documents",
+      "assertion": "node.mac.logs.rotate",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　按 stdout、stderr、Audit 切换。追加、截断和同名轮转后读取新内容，100 KiB 多字节数据不破坏后续定位，清空只作用于确认目标。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "node.project-foreground",
+      "assertion": "node.mac.tasks.owner",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　离页仍由原模块持有任务，重挂不重复执行。共用控制器检查同资源互斥和独立操作，退出后回收。替换无效的运行文件后，另一个服务和原有 PID 未受影响。控制器测试检查重复请求仅派发一次，停止失败不进入重启，销毁后迟到结果无提示。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "NV3",
+      "assertion": "node.mac.tasks.partial",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　分步操作分别检查写入、刷新及重试。刷新失败不重播已经完成的操作。22.14.0 取消时 24 仍独立完成。占用发布目录保留 foreign，重复请求返回忙，旧回执或仍绑定环境时拒绝卸载。"
+    },
+    "terminal.session": {
+      "result": "PASSED",
+      "behavior": "node.project-foreground",
+      "assertion": "node.mac.terminal.session",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　TerminalProviders 共享探针及实际 PTY 测试使用相同 key、不同所有者，隐藏重连能读到原会话，停止一条不影响另一条。"
+    },
+    "cache.restart": {
+      "result": "PASSED",
+      "behavior": "node.installed-runtimes",
+      "assertion": "node.mac.cache.restart",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　同一私有根由独立进程重新枚举。冷、暖、替换一个候选后，累计探测次数分别为 [1,1]、[1,1]、[2,1]。第二份未修改的程序未重跑。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "node.runtime-entry",
+      "assertion": "node.mac.wire.contract",
+      "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "NodeJS　核对 src/modules/Nodejs/Module.tsx 对应的注册和实际桥样本，标准请求、旧客户端和可信专属路由分开测试，错误请求与旧代结果不能替换有效状态。"
+    }
+  },
+  "probes": "docs/v1/evidence/macos/module.node-probes.json"
+}

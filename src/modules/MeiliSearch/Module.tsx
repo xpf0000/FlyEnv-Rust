@@ -1,84 +1,109 @@
-import { cleanup, openUrl, signal, Text, View } from "nsh"
+import { cleanup, Image, openUrl, signal, Text, View } from "nsh"
+import { Button } from "nsh/base"
+import { FlyEnv } from "flyenv-native"
+import type { Installation } from "../../bridge"
+import { configDialogTools, logOpenHint, missingConfigMessage } from "../../components/Conf/FileTools"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { Configuration } from "../../components/Conf"
 import { LogView } from "../../components/Log"
-import ModulePage from "../../components/ModulePage/Index"
-import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import ServiceManager from "../../components/ServiceManager/Index"
-import { Action, confirm, Empty, IconButton } from "../../components/UI"
-import { lazyService } from "../../core/Module/LazyService"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { Action, button, confirm, Empty, Glyph, Tip } from "../../components/UI"
+import { icon } from "../../components/UI/icons"
+import { managedServicePages } from "../../components/VersionManager/ManagedService"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail, notify } from "../../core/Notification"
+import { lazyService } from "../../core/Module/LazyService"
+import { messageError as fail, messageSuccess } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
-import type { Installation } from "../../bridge"
+import { Common, commonDraft } from "./Common"
 import type { DocumentTarget, Operations } from "./Wire"
 
-registerMessages("meilisearch", { openWeb: ["Open Meilisearch", "打开 Meilisearch"],
-  directory: ["Working directory", "工作目录"], log: ["Log", "日志"],
-  logChanged: ["Reload the Meilisearch log before clearing it.", "请重新加载 Meilisearch 日志后再清空。"],
-  stopped: ["Start Meilisearch to open its web interface.", "请先启动 Meilisearch 再打开网页。"] })
+registerMessages("meilisearch", {
+  openWeb: ["Open Meilisearch", "打开 Meilisearch"],
+  directory: ["Working Directory", "工作目录"],
+  choose: ["Choose working directory", "选择工作目录"],
+  select: ["Please select a version first", "请先选择版本"],
+  cleanup: ["Meilisearch was removed. Some files remain.", "已移除 Meilisearch，仍有部分文件需要清理。"],
+})
 
-export function createMeilisearchModule() {
+type Client = ModuleClient<Installation, Operations>
+
+export function createMeilisearchModule(sessions: TerminalSessions) {
   return lazyService({
-    typeFlag: "meilisearch", moduleType: "searchEngine", label: {en: "Meilisearch", zh: "Meilisearch"},
-    icon: "meilisearch", asideIndex: 13, isService: true, isTray: true, platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "service", "check", "config", "logs"],
+    loadingReason: "sidebarSwitch.loading",
+    sidebarColors: true,
+    typeFlag: "meilisearch", moduleType: "searchEngine", label: { en: "Meilisearch", zh: "Meilisearch" },
+    icon: "meilisearch", asideIcon: { size: 18, contain: true, expandedEndPadding: 10 }, asideIndex: 13,
+    isService: true, isTray: true, platforms: ["macOS", "Linux"],
+    capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog", "terminal"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("meilisearch")
-    const {list, provider} = serviceInstallationTable("meilisearch", "Meilisearch", client, current, {
-      switchVersion: bin => client.control("start", bin),
+    const pages = managedServicePages(client, current, {
+      module: "meilisearch", unrecognizedCandidate: true, label: "Meilisearch", releaseLabel: "MeiliSearch",
+      homepage: "https://github.com/meilisearch/meilisearch/releases", brew: { sessions },
     })
-    const tab = signal("service")
-    const document = new DocumentController({
-      read: client.readConfig, save: list.saveWithRestart(client.saveConfig), fail,
-      discard: () => confirm(t("reload"), t("discard")), saved: file => notify("saved", file.path),
-    })
+    const { list, lifecycle } = pages
+    const running = () => !list.changingService() && list.running() &&
+      list.installations().some(item => item.bin === list.service()?.bin)
     const openWeb = async () => {
+      const before = list.service()
+      if (!before?.pid || !running() || list.serviceBusy()) return
       try {
         const url = await client.specific("webUrl", {})
-        if (!current()) return
-        if (!url) throw new Error(t("meilisearch.stopped"))
-        await openUrl(url)
+        if (!url || !current() || !(await list.refreshStatus())) return
+        const after = list.service()
+        if (current() && running() && before.pid === after?.pid && before.generation === after.generation)
+          await openUrl(url)
       } catch (error) { if (current()) fail(error) }
     }
+    const selected = () => list.current()?.bin ?? ""
+    const Tools = () => <>
+      <If when={running()}>
+        <Button testID="meilisearch-open-web" class={button + " ml-1 h-[26px] w-9"}
+          accessibilityLabel={t("meilisearch.openWeb")} onPress={() => void openWeb()}>
+          <Image src={icon("http")} class="ml-[10px] size-5 tint-[#01cc74]" />
+        </Button>
+      </If>
+      <Each of={[selected()]} key={bin => bin}>
+        {bin => <SelectedDocument client={client} bin={bin()} directory />}
+      </Each>
+    </>
+    let draft: DocumentController | undefined
+    const tools = configDialogTools(client, "conf")
+    function Config() {
+      list.beginConfigEditor()
+      if (!draft || (!draft.dirty() && !draft.saving() && !draft.loading())) {
+        draft = new DocumentController({
+          read: client.readConfig, missingMessage: missingConfigMessage,
+          save: list.saveWithRestart(client.saveConfig), fail,
+          discard: () => confirm(t("reload"), t("discard")), saved: () => messageSuccess("success"),
+        })
+      }
+      const document = draft
+      const fields = commonDraft(document)
+      return <Configuration onError={fail} searchRefresh={false} monacoLayout onExported={() => messageSuccess("success")}
+        editorId="meilisearch-config-editor" language="ini" fileCard
+        document={document} tools={tools} flushCommon={fields.flush}
+        common={setValid => <Common document={fields} setValid={setValid} />}
+        documentation="https://meilisearch.axllent.org/docs/configuration/runtime-options/" />
+    }
     const tabs = [
-      {id: "service", title: () => t("service"), page: () =>
-        <View class="flex-1">
-          <If when={!!list.current()}><Each of={list.current() ? [list.current()!] : []} key={v => v.bin}>
-            {row => <SelectedDocument client={client} bin={row().bin} directory />}
-          </Each></If>
-          <ServiceManager provider={provider} tools={() =>
-          <If when={list.running()}><IconButton name="http" id="meilisearch-open-web" label={t("meilisearch.openWeb")}
-            onPress={() => void openWeb()} /></If>} />
-        </View>},
-      {id: "config", title: () => t("config"), page: () =>
-        <Configuration editorId="meilisearch-config-editor" language="toml" document={document} tools={client.configTools}
-          check={{disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check")}} />},
-      {id: "logs", title: () => t("meilisearch.log"), page: () =>
-        <If when={!!list.current()} else={<Empty label={t("notSelected")} />}>
-          <Each of={list.current() ? [list.current()!] : []} key={v => v.bin}>
-            {row => <SelectedDocument client={client} bin={row().bin} />}
-          </Each>
-        </If>},
+      pages.serviceTab(Tools), pages.versionTab,
+      { id: "config", title: () => t("config"), page: Config },
+      { id: "logs", title: () => t("managedService.log"), page: () =>
+        <Each of={[selected()]} key={bin => bin}>
+          {bin => <SelectedDocument client={client} bin={bin()} />}
+        </Each> },
     ]
-    const scan = () => list.scan(false)
     return {
-      page: () => <ModulePage id="meilisearch-tabs" tabs={tabs} selected={tab()} onChange={tab.set} />,
-      service: {running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
-        disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
-        toggle: list.toggleService},
-      groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),
-      initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      monitor: list.serviceInUse, tick: () => { void list.refreshStatus() },
-      inUse: () => list.serviceInUse() || document.saving(), dirty: document.dirty,
-      refreshInstalled: () => { void list.refreshAfterChange() }, dispose: list.invalidate,
+      ...lifecycle,
+      page: pages.page(tabs),
+      inUse: () => lifecycle.inUse() || !!draft?.saving(),
+      dirty: () => !!draft?.dirty(),
     }
   })
 }
 
-
-function SelectedDocument(p: {client: ModuleClient<Installation, Operations>; bin: string; directory?: boolean}) {
+function SelectedDocument(p: { client: Client; bin: string; directory?: boolean }) {
   const target = signal<DocumentTarget | null>(null)
   const error = signal("")
   let open = true
@@ -86,28 +111,55 @@ function SelectedDocument(p: {client: ModuleClient<Installation, Operations>; bi
   const load = async () => {
     error.set("")
     try {
-      const value = await p.client.specific("documentTarget", {bin: p.bin})
+      const value = await p.client.specific("documentTarget", { bin: p.bin })
       if (open) target.set(value)
     } catch (cause) {
       if (open) error.set(String(cause))
     }
   }
-  void load()
+  if (p.bin) void load()
   if (p.directory) {
-    return <View class="px-4 py-2">
-      <Text testID="meilisearch-directory" class="select-text text-xs text-muted-foreground"
-        style={{numberOfLines: 1, textOverflow: "ellipsis-middle"}}>
-        {error() || (target() ? t("meilisearch.directory") + " · " + target()!.directory : t("loading"))}
-      </Text>
+    const choosing = signal(false)
+    const choose = async () => {
+      if (choosing()) return
+      choosing.set(true)
+      try {
+        if (!p.bin) {
+          // Index.vue still opens the picker here. There is no installation
+          // to bind the chosen directory to until a version is selected.
+          await FlyEnv.chooseConfigDirectory("", true)
+          return
+        }
+        const dir = await FlyEnv.chooseServiceDataDirectory("meilisearch", p.bin, true)
+        if (open && dir) await load()
+      } catch (cause) {
+        if (open) fail(cause)
+      } finally {
+        if (open) choosing.set(false)
+      }
+    }
+    const path = () => !p.bin ? t("meilisearch.select") : error() || target()?.directory || t("loading")
+    // Header already supplies 8 of the 16 pt before the directory label.
+    return <View class="flex-row min-w-0 shrink items-center gap-1 pl-2 pr-2">
+      <Text class="shrink-0 text-sm text-helper-heading">{t("meilisearch.directory") + ":"}</Text>
+      <Button testID="meilisearch-directory" class="group min-w-0 shrink h-[30px] justify-center items-start focus-visible:ring-2 focus-visible:ring-ring"
+        accessibilityLabel={path()} tooltip={<Tip text={path()} />} disabled={!target()}
+        onPress={() => void FlyEnv.openServiceDataDirectory("meilisearch", p.bin).catch(fail)}>
+        <Text class="min-w-0 shrink text-sm text-helper-heading group-hover:text-yellow-500"
+          style={{ numberOfLines: 1, textOverflow: "ellipsis" }}>{path()}</Text>
+      </Button>
+      <Button testID="meilisearch-choose" class={button + " size-5 shrink-0"}
+        accessibilityLabel={t("meilisearch.choose")} disabled={choosing()} onPress={() => void choose()}>
+        <Glyph size={14} name="Edit" />
+      </Button>
       <If when={!!error()}><Action label={t("retry")} onPress={() => void load()} /></If>
     </View>
   }
-  return <If when={!!target()} else={<Empty label={error() || t("loading")} action={
+  return <If when={!p.bin || !!target()} else={<Empty label={error() || t("loading")} action={
     <If when={!!error()}><Action label={t("retry")} onPress={() => void load()} /></If>} />}>
-    <LogView editorId="meilisearch-log" label="Meilisearch" read={cursor => p.client.readLog(target()!.stderrKind, cursor)}
-      reveal={() => p.client.revealLog(target()!.stderrKind)} clear={cursor => {
-        if (!cursor) throw new Error(t("meilisearch.logChanged"))
-        return p.client.clearLog(target()!.stderrKind, cursor.id)
-      }} fail={fail} />
+    <LogView presentation="file" monacoLayout revealHint={logOpenHint} editorId="meilisearch-log" label={t("managedService.log")} fileCard missingFile={!p.bin}
+      read={cursor => p.client.readLog(target()!.stderrKind, cursor)}
+      reveal={() => p.client.revealLog(target()!.stderrKind)}
+      clear={cursor => p.client.clearConfirmedLog(target()!.stderrKind, cursor)} fail={fail} />
   </If>
 }

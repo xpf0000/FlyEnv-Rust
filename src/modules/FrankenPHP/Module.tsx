@@ -25,12 +25,13 @@ export function createFrankenPhpModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "frankenphp", moduleType: "webServer", label: { en: "FrankenPHP", zh: "FrankenPHP" },
     icon: "frankenphp", asideIndex: 4, isService: true, isTray: true, platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "packageCatalog", "versions", "service", "check", "config", "logs"],
+    capabilities: ["installations", "packageCatalog", ...(platform.os === "macos" ? ["versions" as const] : []),
+      "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient("frankenphp")
     const table = serviceInstallationTable("frankenphp", "FrankenPHP", client, current, {
       selectFirst: true, bindRowStop: true, retryRestart: true, onError: messageError,
-      switchVersion: bin => client.control("start", bin),
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive),
     })
     const { list, provider } = table
     provider.componentColumns = ["PHP", "Caddy"].map(label => ({
@@ -126,6 +127,7 @@ export function createFrankenPhpModule(sessions: TerminalSessions) {
         navigation.choose(id)
       }} />,
       service: {
+        fetching: list.serviceBusy,
         installed: () => !!list.installations().length,
         running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

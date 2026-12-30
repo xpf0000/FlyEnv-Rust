@@ -1,5 +1,47 @@
 # IN_PROGRESS
 
+2026-12-30 [搜索引擎分类](evidence/macos/search-engines/README.md)按原版 c39c72df 核对四个内置模块和启用的 OpenSearch 插件。macOS arm64 的服务、版本源、配置、日志、托盘和启动组可从正式窗口复验。原版三种宽度下的内置模块共 102 帧，其中 90 帧用于布局核对，另有菜单和错误行 12 帧，OpenSearch 四组窗口另列。Elasticsearch 关闭 JVM 的实测时间可超过 30 秒，保留 60 秒等待。失效程序路径可保留在启动组，避免停错有效服务。界面保留 NSH 原生外框、文件选择器及编辑器，数据和进程保护差异逐项记录在各模块 parity.md。五个目标的双向记录和独立后审已更新。
+
+五个搜索目标的 `--target <库存 ID> --self-test` 分别通过 56 项自检。受公共控件和服务逻辑影响的 16 个语言目标复核后也通过逐目标检查。全库 `python3 -B scripts/check-migration.py` 仍先在 Apache 的 `apache.foreground-service` 停下。逐条对照任务起点和本轮结果，后审已失效的 130 个行为 ID 集合相同。`cargo test --workspace --locked --offline --no-run` 编译通过 223 个测试目标。实际运行范围见[代码检查](evidence/macos/search-engines/README.md#代码检查)。`cargo clippy --workspace --all-targets --locked --offline -- -D warnings` 在 `crates/modules/tools/src/json_converter.rs` 停下，四处报错均在起点单独复现。用 `cargo clippy --all-targets --workspace --locked --offline --no-deps --keep-going --message-format=json` 检查所有目标，告警主位置均在本轮未改动的文件中。
+
+下一步在 Intel Mac 上使用 x86_64 官方包复验。Windows、Linux、外部集群和系统包管理器实际写入未执行。准备隔离数据目录后，按[复现步骤](evidence/macos/search-engines/README.md)运行五个目标的窗口脚本和对应的 `python3 -B scripts/check-migration.py --target <库存 ID> --self-test`。跨版本共用真实用户索引的破坏性操作不在本次验证中。
+
+2026-12-30 [旧版目录和首次启动](modules/desktop-storage.md) 已接入正式 AppContext。以 c39c72df 的窗口、路径、配置、Storage.ts 和各业务调用点为准。保留旧用户目录、安装和 server，首次启动按来源和业务键转换 file: 窗口的 IndexedDB 和 localStorage。原版占用时保留未完成项，关闭旧版后下次启动重试。未实现消费端的值仅作私有保留，原生目录确认和执行授权继续生效。[macOS 测试](evidence/macos/desktop-storage/checks.md)使用合成 Electron 数据，已验证原库不变、重启不覆盖、分项失败和旧站点。复测先运行 `python3 -B tests/parity/desktop-storage/run.py` 和 `python3 -B tests/ui/verify-runtime-appdir.py --desktop-storage`。[Windows x64](evidence/windows/desktop-storage/checks.md) 和 [Linux arm64](evidence/linux/desktop-storage/checks.md) 仅交叉编译通过，仍待实机升级、权限、锁和便携目录测试。本机临时签名的 macOS arm64 包解压后在三套临时 HOME 共启动九次，覆盖两个库分开解锁和用户后续编辑。未做公证，未在用户真实数据库上做替换安装。
+
+[语言运行时补查](evidence/macos/language-runtime/app-dir/checks.md) 覆盖原安装目录的多版本、Node 真实失败提示和用户级 .npmrc，排除 PHP 与 PHP-FPM。旧版 Homebrew node@22 缺失 libsimdjson.34.dylib 的本机安装保持不变。本次对照后的 16 个语言目标分别通过 `python3 -B scripts/check-migration.py --target module.<名称> --self-test`。全库验收在这次修改前已因 Apache 的独立后审记录过期失败，未据此关闭全库 V1。[应用回归和静态检查](evidence/macos/desktop-storage/checks.md#应用层回归)列出四个可在起点复现的包管理测试失败、全库格式与 Clippy 的存量问题，以及 OpenSearch 缓存新增的一个布尔参数告警。复测可先运行其中四个应用层测试目标，核对模拟包管理操作的实际派发时机。
+
+2026-12-29 [语言和运行时](modules/language-runtime.md)按固定原版 c39c72df 对齐。除 PHP 和 PHP-FPM 外，16 个库存目标已在 macOS arm64 分别通过 `check-migration.py --target module.<名称> --self-test`，Maven 在 Java 下验收。199 条行为、555 个检查和 148 份公共探针结果见[逐目标索引](evidence/macos/language-runtime/README.md)。实测覆盖 48 个主窗口组合、15 组项目配置与日志、17 个已装入口两次启动的备注与命令解析。另核对实际发行、官方管理器、临时包管理器和回环服务。原版冲突、获准差异和隔离数据范围见[复现步骤](evidence/macos/language-runtime/measurements.md)。
+
+本轮不扩大到 Windows、Linux、真实 Android 设备或日用系统包写入。下次在临时数据根按 [运行步骤](evidence/macos/language-runtime/measurements.md)重放目标，特别是上游发行变化后的安装、取消、重开和删除。全库迁移检查仍停在起点即存在的 `module.apache/apache.foreground-service` 后审过期。ohmyrust audit 的文件与规则计数无新增，扩大到 application 全部测试的 Clippy 另有两处起点告警。该组的复核结果只适用于上述目标，未关闭全库 V1。
+
+2026-12-29 [设置 → 通用](modules/settings-base.md) 已接入正式窗口。对照 c39c72df 和 Rust a8715b64 加既有工作区。macOS 46 组中英文深浅色窗口对照、语言别名、Finder 打开语言目录和私有 Redis 组启停验证通过，见[证据及命令](evidence/macos/settings-base.md)。[本地 ad hoc 包](evidence/macos/settings-base/packaged.md)实测常规启动、隐藏、两种托盘恢复、菜单 15 项边界、退出取消与 7 种回环更新情形。开发宿主同进程切换样式和语言通过，另测面板失焦关闭。现代托盘次键和双击仍有平台差异。未配置原生发布源，未打开发行链接。[Windows](evidence/windows/settings-base.md) 与 [Linux](evidence/linux/settings-base.md) 的平台控件夹具及 Windows x64、Linux arm64 两个 Rust 库交叉检查通过。两端真实桌面、登录项、镜像提权安装、发行包前台交互及完整 AI 任务未签结。通用页已去掉额外的导入按钮，版本导入只保留实现与隔离用例。下次先按证据页运行 `verify-settings-base.py` 与 `verify-general-layout.py`，在受控机器补齐系统操作，再运行 `python3 -B scripts/check-migration.py --target settings.base --self-test`。目前单目标缺少最终验收文件，全局检查在起点与本次工作区均因 Apache 的后审记录过期失败。
+
+2026-12-29 [站点启动、系统 Hosts 与 FlyEnv DNS](modules/hosts-startup-editor-dns.md) 本轮在 macOS 15.0.1 arm64 验证。有效站点启动会尝试同步，确定 Helper 不可用时进入安装确认。取消、手工读写边界、刷新图标、安装状态和访达选中文件见[实窗与受控验证](evidence/macos/hosts-startup-editor-dns/README.md)。再次复核先在帮助程序不可用的隔离环境运行 `python3 -B tests/ui/verify-site-startup-helper.py --screenshots-dir "$D/window" --finder`。测试前提见[开发手册](../DEVELOPMENT.md#站点与常驻-helper)。真实安装后的同根补写、不同根拒绝及系统清理须在已授权的可恢复环境复核。Windows 和 Linux 本次未做真机验收。
+
+[启动后审](reviews/hosts-startup-helper-post.md)及[抽屉后审](reviews/hosts-editor-dns-post.md)已签收，本轮三项单独通过 `migration_parity.verify`。重新运行 ConfigActionsReview、ConfigScrollbar 和 LogReader 已通过并更新[探针回执](evidence/macos/module.hosts-probes.json)。`python3 scripts/check-migration.py --target module.hosts --self-test` 仍在旧的 hosts.apache-sites 停止。按本轮前的文件快照对照 130 个文件，站点既有十项签收摘要当时已与工作区不符。全局检查仍在 module.apache 的 apache.foreground-service 停止。下次完整验收应先按各自前审独立复核历史变更和测试，保留本次单项结论的范围。全库 Clippy 和 ohmyrust 的既有问题见上方实测记录。
+
+2026-12-28 发布验证沿用 0.1.0 和原团队 Developer ID。新包单独存放在本地 dist，名称带 Hosts-DNS-Compact-Notarized。应用附票后 47,755,032 字节，较上一份缩减 55.71%。两种归档的内容和执行权限一致，均已检查签名、公证、Gatekeeper、首窗、启动确认和插件进程。使用 `sh scripts/package-macos-compact.sh` 可构建精简的本地包，正式签名、公证与分发仍分别办理。
+
+2026-12-28 [帮助程序工作包](modules/helper.md) 进行中。原版 c39c72df，新版起点 a8715b64 加当时工作区。已跑 [macOS 实窗和平台夹具](evidence/macos/helper.md) 及 [ARM64 Linux 隔离系统](evidence/linux/helper.md)。[Windows](evidence/windows/helper.md) 已交叉检查，系统身份、UAC、计划任务、权限、实际注册表及桌面包仍待隔离真机。macOS 未替换日用系统里的 Helper。下次先在独立数据目录运行 `python3 -B tests/ui/verify-helper.py --screenshots-dir "$D/helper"`，按各平台清单复测。[三端复核表](evidence/helper-checks.md)列出 13 个 Linux 桌面场景、101 张实窗图、独立后审及未通过的检查。三个库存目标仍缺正式验收，保留 IN_PROGRESS。全量迁移检查另被既有 Apache 记录阻断。
+
+本轮同时核对端口、启动组、登录项、Windows 系统环境与版本命令、项目 Shell、站点和 Tomcat 证书、PHP 配置与日志。按 [六项行为记录](modules/helper.md#所有者与终态) 查原版来源、实现和平台验证。Windows 授权与文件 API 的模拟结果只覆盖分支和传输。Linux 隔离验证分别重建系统信任，覆盖保存、连带补签和启动修复的真实 Tomcat HTTPS。macOS 已实测双安装、手工证书和重启归属。Windows 已注册已装 Tomcat，下一步按[跨账号和文件轮换](evidence/windows/helper.md#已装-tomcat-和文件恢复)复查。正式应用未覆盖的入口及保护差异见[工作包末尾](modules/helper.md#平台差异与复测入口)。全库旧签收摘要与当前工作区不一致，仍需按各自范围复核。
+
+2026-12-26 [Homebrew 来源冲突图标](modules/php-package-catalog.md#2026-12-26-homebrew-来源冲突图标) macOS arm64 浅色实窗通过，深色可用 verify-php-versions.py --brew-repair-fixture --theme dark --screenshots-dir /tmp/brew-warn-dark 复测。check-migration 仍报 ConfigActionsReview。
+
+2026-12-26 [Homebrew 全部扩展使用绝对路径](modules/php-extension.md#2026-12-26-homebrew-全部扩展使用绝对路径) 已在 macOS arm64 验证普通扩展加载和 Xdebug 配置往返。真实 Xdebug 待在相应 PHP 版本启用后查看已加载列表。check-migration 仍报 ConfigActionsReview。
+
+2026-12-26 [PHP 8.6 Redis](modules/php-extension.md#2026-12-26-homebrew-php-86-redis-加载路径) 和 [Homebrew 目录提示](modules/php-package-catalog.md#2026-12-26-homebrew-目录格式提示) 已在 macOS arm64 复测。自定义前缀待复测开关后搜索 redis。check-migration 仍报 ConfigActionsReview。
+
+2026-12-26 [PHP 扩展分列与 Redis](modules/php-extension.md#2026-12-26-安装与启用分列及-redis-依赖) macOS arm64 Homebrew PHP 8.7 实窗通过。其他系列待按启用、搜索 redis、停用复测。check-migration 仍报 ConfigActionsReview。
+
+2026-12-26 [共享包终端结果展示](modules/homebrew-upgrade.md#bu7-共享包终端结果展示)已在 macOS arm64 实窗复测。复测用 `python3 -B tests/ui/verify-php-versions.py --package-state-fixture --screenshots-dir "$OUT"`。Windows 和 Linux 未验。
+
+2026-12-26 [PHP 开发版扫描](modules/php-fpm.md#homebrew-php-开发版扫描)在 macOS arm64 的 php.scan 回归通过。复测用 `cargo test --locked -p flyenv-application --test php_fpm scan_extracts_numeric`。Windows 和 Linux 未验。
+
+2026-12-26 [MacPorts 交互终端](modules/php-package-catalog.md#phb6-系统-macports-密码提示和退出)已在 macOS arm64 验证真实 sudo 提示、取消重试和退出。复测用 `cargo test --locked -p flyenv-core --lib port_password_prompt -- --ignored`。未执行提权安装，Windows 和 Linux 不适用此 macOS 分支。
+
+2026-12-25 [刷新图标](evidence/macos/php-versions.md#刷新图标)已在 macOS arm64 验证浅色、深色、手动刷新和切换来源。Windows、Linux 和系统减少动态效果设置待验。复测用 `python3 -B tests/ui/verify-php-versions.py --brew-repair-fixture --screenshots-dir "$OUT"`。全局迁移检查仍提示其他目标的 ConfigActionsReview 回执过期，PHP 目标另需复核 php.fpm-owner 的历史后审签章。
+
 2026-12-24 [旧版静态安装](evidence/macos/module.nginx/original-installations.md)沿用 FlyEnv 标准路径和卸载入口，无需补写新版收据。
 
 2026-12-23 macOS arm64 [全局 Toast 图标居中](evidence/macos/module.nginx/toast-icons.md)已验证单行、多行和任务消息。
@@ -37,8 +79,8 @@
 | WiFi二维码生成 | [tool.wifi-qr-code-generator](modules/tools-wifi-qr.md) macOS arm64 VERIFIED，4 项行为、14 条断言通过。 |
 | 二维码生成 | [tool.qr-code-generator](modules/tools-qr.md) macOS arm64 VERIFIED，4 项行为、16 条断言通过。 |
 | 屏幕截图 | [tool.Capturer](modules/tools-capturer.md) macOS arm64 VERIFIED，7 项行为、24 项断言通过。 |
-| 旧版应用偏好 | [LPREF01–03](modules/legacy-data.md) 首次引导及设置页经系统选择器通过预览、取消、导入和重开。两个窗口、权限拒写、目录同步 EIO、恢复及 DNS 提交前读取已复测。签名包与其他旧数据所有者继续验收。 [证据](evidence/macos/legacy-preferences/README.md) · [后审](reviews/legacy-application-preferences-post.md) |
-| 旧版软件版本偏好 | [LVER01–03](migration/legacy-data/version-preferences.json) 原版 Electron 备份经生产桥接完成预览、取消、确认和重开。开发宿主通过四次 AppKit 选文件及实际窗口确认，两份同版本安装按路径正确区分，重开后选择和备注一致。目录失败、迟到的自动选择及 Apple／Homebrew Apache 包装器已独立复验。[实测](evidence/macos/legacy-versions/README.md) · [后审](reviews/legacy-version-preferences-post.md) |
+| 旧版应用偏好 | [LPREF01–03](modules/legacy-data.md) 现保留首次引导入口。此前首次引导及设置页经系统选择器通过预览、取消、导入和重开。两个窗口、权限拒写、目录同步 EIO、恢复及 DNS 提交前读取已复测。签名包与其他旧数据所有者继续验收。 [证据](evidence/macos/legacy-preferences/README.md) · [后审](reviews/legacy-application-preferences-post.md) |
+| 旧版软件版本偏好 | [LVER01–03](migration/legacy-data/version-preferences.json) 当前正式窗口没有该入口。对齐前原版 Electron 备份经生产桥接完成预览、取消、确认和重开。开发宿主通过四次 AppKit 选文件及实际窗口确认，两份同版本安装按路径正确区分，重开后选择和备注一致。目录失败、迟到的自动选择及 Apple／Homebrew Apache 包装器已独立复验。[实测](evidence/macos/legacy-versions/README.md) · [后审](reviews/legacy-version-preferences-post.md) |
 | 软件版本偏好预检包 | macOS arm64 `c32cd62b` 从干净检出完成归档。解包签名、arm64、实际 LaunchServices 启动及包内备注导出器已独立验证。签名包的系统文件选择和导入界面待解锁后验证。[归档与证据](evidence/macos/release-preflight-c32cd62b.md) |
 | 旧版站点登记 | [LHOST01–03](migration/legacy-data/site-registry.json) 明文和编码副本经生产路由预览、取消、确认及重复检查。当前不支持的自定义 rewrite 现会保留并待审核。原版配置旁车、AppKit 与签名包待验。[实测](evidence/macos/legacy-sites.md) · [后审](reviews/legacy-site-registry-post.md) |
 | 应用偏好预检包 | macOS arm64 `0e9e0c92` 从干净检出构建。解包、校验和及应用与 worker 的本地签名已复验。锁屏使正常引导及导入窗口的系统操作待实测。 [包与独立尝试](evidence/macos/release-preflight-0e9e0c92.md) |
@@ -54,7 +96,7 @@
 | ClickHouse | VERIFIED · macOS arm64 · [CH1–CH6](modules/clickhouse.md) · [33/33 断言](acceptance/module.clickhouse.json) · [实测与限制](evidence/macos/clickhouse/delta/README.md) · [后审](reviews/clickhouse-post.md) |
 | Temporal 和 Temporal CLI | [TM1–7](modules/temporal.md) 两套原版四页已转写并接入。官方 CLI 冷网、Server 与 UI 缓存、两个服务并行、Web 打开、真实工作流重开和运行时卸载均已在 macOS arm64 实测。原版语言加载器实证中文空表并复拍三个受影响模块。旧数据、跨版本、MCP、托盘和 Intel Mac 待验。[双语正常窗口](evidence/macos/temporal.md) · [独立后审](reviews/temporal-post.md) |
 | Neo4j | [COMPLETE · macOS arm64 V1](modules/neo4j.md) · NEO1–6 全部 VERIFIED，34 条断言通过。生产 2111be14。[验收报告](evidence/macos/neo4j/delta/README.md) · [独立后审](reviews/neo4j-post.md) |
-| ZincSearch | [ZNS1–6](modules/zincsearch.md) 五个原版页面接入。正常 AppKit 实测 0.4.10 冷下载、beta3 官方缓存、两版认证写读、同版本重开、双日志及活卸载保留索引。同号 IPv4／IPv6 冲突、合法双栈换址、TIME_WAIT 立即重开及两种切版失败已通过官方包复测。旧资料、跨版本共库迁移、托盘、MCP 和 Intel Mac 待验。[实机](evidence/macos/zincsearch.md) · [独立后审](reviews/zincsearch-post.md) |
+| ZincSearch | [模块说明](modules/zincsearch.md) · [本轮验证](evidence/macos/search-engines/zincsearch/checks.md)。0.4.10 与 beta3 验证认证搜索、重开、共享环境文件、双日志、浏览器和回收。浏览器保留旧连接时可以重新启动，冲突监听仍失败。[此前双版验证](evidence/macos/zincsearch.md) |
 | RustFS | VERIFIED · macOS arm64 · [RFS1–6](modules/rustfs.md) 32 项通过。[实机](evidence/macos/rustfs-delta.md) · [后审](reviews/rustfs-post.md) |
 | Http Serve | macOS arm64 VERIFIED。HTP1–5 五项行为、20/20 目标断言通过。冻结宿主实测 Finder 拖放、Chrome、原生保存面板、二维码覆盖与失败恢复，六个真实监听从 loopback 和两条物理 IPv4 地址返回正确内容。未验另一台设备的入站访问。起点 `ff5dfd4f`，冻结 `39c7e6fb`。[行为验收](modules/http-serve.md) · [增量实测](evidence/macos/http-serve/delta.md) · [目标验收](acceptance/module.httpserver.json) · [后审](reviews/http-serve-post.md) |
 | 公共日志卡 | Nginx 正常 Error Log 和 Log 通过真实文件缺失、空、增量、定位、刷新、取消与清空。三个默认动作及 Cmd+F 已按原版工具顺序复测。软折行缩略图拖动与单行内点击通过，长行字宽、标尺及项目抽屉继续验收。[独立后审](reviews/log-overview-post.md)[实机](evidence/macos/log-toolbar/README.md) · [前审](reviews/log-toolbar-pre.md) |
@@ -77,8 +119,7 @@
 | NTP Server 插件 | [NTP01–18](modules/ntp-plugin.md) 和 PH18 已接入。[官方包、三模式 UDP、停用重装和 40 张双语窗口](evidence/macos/ntp-plugin.md)实测通过。[后审](reviews/ntp-plugin-post.md)已复验目录替换和热撤销。[视觉复核](reviews/ntp-plugin-visual.md)已复拍中文七列。整体状态损坏后停止已实测。待复跑未固定摘要窗口。 |
 | Kafka 插件 | [KAF01–21](modules/kafka-plugin.md) 接入。Apache 4.4.0 安装与缓存重装、Java 25 真实生命周期、Java 21 两语言 48 张实窗、主题重读与配置隔离见[实测](evidence/macos/kafka-plugin.md)、[后审](reviews/kafka-plugin-post.md)和[视觉核差](reviews/kafka-plugin-visual.md)。同页手动刷新失败保留旧行、受管卸载完整窗口和全局交接仍待验证。 |
 | FRP 插件 | [FRP01–17](modules/frp-plugin.md)已接入。官方 0.72.1 两端同包下载、缓存重装、真实回环、三次收发与过期代次、日志换链及 72 张双语实窗见[实测](evidence/macos/frp-plugin.md)、[后审](reviews/frp-plugin-post.md)与[视觉复核](reviews/frp-plugin-visual.md)。旧根迁移、环境模板范围、证书选择器、托盘及分组仍需跟进。 |
-| OpenSearch 插件 | [OSP01–27](modules/opensearch-plugin.md)已接入。真实 3.9.0 Java 与 Dashboards 复用、单停及联停，临时 CA 签发和双语 32 个窗口状态[实测](evidence/macos/opensearch-plugin.md)。公共 Homebrew 缺失页面、实际安装中断、托盘和旧数据仍待验。|
-| OpenSearch 插件 | [OSP01–27 前审](reviews/opensearch-plugin-pre.md)通过。[主清单](modules/opensearch-plugin.md)限定 Homebrew 和本地扫描，待原版窗口、迁移和实测。 |
+| OpenSearch 插件 | [模块说明](modules/opensearch-plugin.md) · [本轮验证](evidence/macos/search-engines/opensearch/checks.md)。官方 0.1.1 插件，3.9.0 JVM 与 Dashboards 真实复用、单停及联停。验证 Homebrew、旧目录、配置、临时 CA、本地 TLS、双语四组窗口 64 个状态。[此前实测](evidence/macos/opensearch-plugin.md) |
 | Pure-FTPd | [PFT1–2](modules/ftp.md) [双语窗口、真实私有账户与模拟通信](evidence/macos/pure-ftpd.md) 已验版本和模板、账户文件、退出重试。待授权环境验证签名 Helper 和受管 job。 |
 | MkCert | [MKC1–6](modules/mkcert.md) 已接入，官方单文件冷网、缓存及[双语原生窗口](evidence/macos/mkcert.md)实测通过，覆盖部分失败、重试、确认前换密钥和重开。系统信任安装、Finder 和 MCP 待验。 |
 | RoadRunner | [RR1–6](modules/roadrunner.md) 已验证官方 arm64 冷下载和缓存、[双语窗口和真实 HTTP](evidence/macos/roadrunner.md)、运行换端口、重开、配置冲突与无变更重建、取消及确认卸载。[后审](reviews/roadrunner-post.md)记录跨文件失败、外部授权、PHP 框架与独立 MCP 服务待验。 |
@@ -93,7 +134,7 @@
 | Node 版本 | [NV1–6](modules/node-versions.md) 与[前审](reviews/node-versions-pre.md)、[原版 34 图](evidence/macos/original/node-versions/measurements.md)。已接入版本页、下载、命令环境和管理器终端。[真实归档与隔离工具验证](evidence/macos/node-versions.md)通过，中英文四个正式窗口及[后审](reviews/node-versions-post.md)验证真实下载安装、目录冲突保留、HTTP 失败、切换及终端重挂。管理器在线装卸、应用代理、历史设置导入待验。 |
 | Node 依赖更新 | [NPD1–6](modules/node-package-updates.md) 已按原版模板迁移，通过[英中正式窗口和回环验证](evidence/macos/node-package-updates.md)，覆盖选择写入、阻止降级、冲突、迟到、失败保留及三类实际脚本。[后审](reviews/node-package-updates-post.md)记录修复。GitHub 标签、线上私有认证、代理和特殊范围待验。 |
 | Node 用户配置 | [NCM1–4](modules/node-npmrc.md) 已接入，[8 个正式窗口](evidence/macos/node-npmrc.md)验证 56 个选项的代表性联动、立即保存、外改重载、重开、缺失和空文件。[后审](reviews/node-npmrc-post.md)确认冲突恢复与解析修复。待系统文件面板、旧偏好和运行中项目。 |
-| PHP 扩展 | [实测](evidence/macos/php-extension.md)两版各 62 项、两来源只读目录、隔离 tap 重试和剪贴板通过。Homebrew 扩展在真实 PTY 和受控管理器上通过安装、升级、清理、缺库重挂及显式重试。[后审](reviews/php-extension-post.md)复验修订号、迟到预览和结果未知互斥。[PHE6](modules/php-extension.md) 私有 MacPorts 取消、失败和成功写入、两来源删除与 AppKit 重挂通过。未验 Finder、系统目录权限与系统包变更。 |
+| PHP 扩展 | [实测](evidence/macos/php-extension.md)两版各 62 项、两来源只读目录、隔离 tap 重试和剪贴板通过。[PHE5](modules/php-extension.md) 的整仓信任与安装合并为一条命令，隔离测试通过，未在系统 tap 授信。PHP 8.7 实机确认 phpredis 按 redis.so 显示已安装。隔离 PHP 8.4 运行 verify-php-extensions.py 验证安装后自动刷新、复制 extension=redis.so 和删除恢复安装按钮。扩展抽屉的提示和 php.ini 开关已在隔离 Homebrew 验证，MacPorts 开关未实写。Homebrew 扩展在真实 PTY 和受控管理器上通过安装、升级、清理、缺库重挂及显式重试。[后审](reviews/php-extension-post.md)复验修订号、迟到预览和结果未知互斥。[PHE6](modules/php-extension.md) 私有 MacPorts 取消、失败和成功写入、两来源删除与 AppKit 重挂通过。未验 Finder、系统目录权限与系统包变更。 |
 | PHP 双入口 | [实测](evidence/macos/php-entry.md)覆盖两池、指定行 php.ini 保存重启、17 项常用设置、禁用函数、三种日志和隐藏两个入口时的不同效果。[独立后审](reviews/php-entry-post.md)记录无效行、项目、新建和扩展的缺口。 |
 | PHP 版本 | [实测](evidence/macos/php-versions.md)覆盖原版 API 与 8.4.23 双包下载、离线重装、跨页安装卸载及受控双来源。缺 tap、Core 查询失败与同 rack 来源缺行已回归。系统包写入、Intel Mac、全量旧数据及发行验收仍未完成。 |
 | Homebrew 更新与清理 | [实测](evidence/macos/homebrew-upgrade.md)覆盖真实 Nginx 更新预览、两个 PHP-FPM 池精确停服、Composer 正常窗口和私有包命令。系统包未变更。[共享实现及已拍状态后审通过](reviews/homebrew-upgrade-post.md)，PHP 来源冲突、父页签与扩展消费另验。 |
@@ -121,9 +162,9 @@
 | FrankenPHP | [PARTIAL · macOS arm64](modules/frankenphp-service.md) · 静态下载、两版实窗、配置换代、托盘和组控已测。1.12.2 偶发 139，实包安装卸载已测，卸载后刷新遇信任错误，启动保护和 Host 兼容未闭合。[证据](evidence/macos/frankenphp-native.md) |
 | RabbitMQ | 4.3.5 正常窗口、四个私有监听、持久队列和重开已通过。独立复跑验证子进程退出原因、cookie 权限预检保留原 PID、日志同名轮转冲突和先停 BEAM 再回收 EPMD。冷扫需一对私有进程，热扫及应用重开均无新增进程。第二发行版和安装流程待验。[实测](evidence/macos/rabbitmq-service.md) · [独立后审](reviews/rabbitmq-service-post.md) |
 | Mailpit | VERIFIED · macOS arm64，5 项行为、35 条断言通过。静态安装、Brew 隔离 PTY、服务与消费入口、配置交接和日志已验收。新配置沿用原版全接口绑定。[报告与边界](modules/mailpit-service.md) |
-| Meilisearch | 两个正常窗口运行真实 1.51.0 与 1.24.0，切换独立索引、按版本读日志并跨进程搜索。真实 AppContext 验证认证、占用新端口保留旧服务与错误版本目录拒绝。后审复现的同值目录遮罩和无效日志级别已修正，独立两版本复验确认索引、原文配置与在线 PID 保持。软件源、外部目录和完整常用配置待验。[窗口与后端](evidence/macos/meilisearch-service.md) |
-| Typesense | 两个正常窗口及两次独立后端回放通过 29.1、30.2 的 API 与 peering、认证索引、日志、端口抢占和启动失败恢复。新目录首次失败遗留的版本标记已修正并独立复验。已存在的发行记录与已写入数据继续保留。软件源和外部集群待验。[实际窗口](evidence/macos/typesense-service.md) · [独立后审](reviews/typesense-service-post.md) |
-| Elasticsearch | 真实 8.19.19、9.4.4 和附带 JDK 在普通窗口验证索引持久、安装切换、文档和回收。独立正式后端复跑同时验证候选失败恢复和两个真实 JVM 监听。固定原版同数据截图已入库。原版受保护配置已复跑 8.19.19 与 9.4.4 的认证、TLS 和索引重开。新版受保护模式、版本库和外部集群待验。[实测与对照](evidence/macos/elasticsearch-service.md) |
+| Meilisearch | [模块说明](modules/meilisearch.md) · [本轮验证](evidence/macos/search-engines/meilisearch/checks.md)。1.24.0 与 1.51.0 验证双版索引、工作目录下次启动生效、共享 TOML、六组 28 项常用配置、Static、Homebrew 与 MCP 默认目录。[此前双版验证](evidence/macos/meilisearch-service.md) |
+| Typesense | [模块说明](modules/typesense.md) · [本轮验证](evidence/macos/search-engines/typesense/checks.md)。29.1 和 30.2 验证认证搜索、API 与 peering 归属、失败恢复、共享 INI、Static 与 Homebrew 的 tap、授权和局部查询失败。[此前双版验证](evidence/macos/typesense-service.md) |
+| Elasticsearch | [模块说明](modules/elasticsearch.md) · [本轮验证](evidence/macos/search-engines/elasticsearch/checks.md)。8.19.27 与 9.6.0 使用发行自带 JDK。验证 Static 安装移除、三份配置、认证与双 TLS、索引重开及 JVM 回收。[此前双版验证](evidence/macos/elasticsearch-service.md) |
 | MinIO | VERIFIED · macOS arm64。本地单盘、版本源、配置、Console、日志和直接消费者，34 项目标断言通过。[报告](modules/minio.md) |
 | 语言项目 | [公共表单后审](reviews/project-edit-post.md)已复核命令键入、滚动和分段。六个模块共用[项目许可检查](evidence/macos/project-license-authority.md)，已验证前三个项目、激活和失效。真实窗口验证[搜索和跳转](evidence/macos/project-license-window.md)。[许可后审](reviews/project-license-post.md)关闭及重载后关闭均通过。[项目环境](evidence/macos/project-environment.md)验证新增文件、手写行、共用目录、逐次启动及终端变量。已复跑四窗，核实完整表单恢复文件时进程未重启，见[运行环境后审](reviews/project-runtime-env-post.md)。[跨模块授权后审](reviews/project-shell-post.md)修复了换路径失败时的旧授权。临时 HOME 在正常窗口通过取消、确认和删除。可用 python3 tests/ui/verify-project-shell.py 重验。下一项先查原版 Ruby、Perl 的版本源和同态窗口。 |
 | PATH 与别名 | [正常窗口](evidence/macos/path-alias.md)两种 shell 调用真实 Ruby，保留空参及特殊字符。重开、取消、改名、删除与部分 profile 失败后的修复通过。[独立后审](reviews/path-alias-post.md)确认修订。Composer 绑定实测见下行，旧版数据仅用副本。 |

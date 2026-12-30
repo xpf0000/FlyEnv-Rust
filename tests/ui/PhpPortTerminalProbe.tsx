@@ -35,17 +35,16 @@ function Probe() {
   })
   // Only the manager receipt and PTY stream are supplied here. port_tests.rs
   // exercises the actual PTY, provider and private ini with the same commands.
-  const task = operations.updates
+  const task = operations.task("port")
   let output = ""
   let write: ((text: string) => void) | undefined
-  task.port = () => true
   task.bind = display => {
     write = text => display.write(text)
     write(output)
     return () => { write = undefined }
   }
   task.installRelated = (owner, manager, name) => {
-    if (owner.relatedBin !== bin || manager !== port || owner.source !== "port") throw Error("wrong source")
+    if (owner.relatedBin !== bin || manager !== port || !task.port()) throw Error("wrong source")
     calls.set(calls() + " " + name)
     output = "--->  Installing " + name + "\r\n"
     task.relatedBin.set(bin)

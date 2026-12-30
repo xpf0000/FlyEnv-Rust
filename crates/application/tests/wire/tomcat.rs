@@ -1,9 +1,12 @@
 use flyenv_application::AppContext;
 use serde_json::{Value, json};
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(super) fn samples(app: &AppContext) -> Value {
+    #[cfg(unix)]
     let bin = "/fixture/bin/catalina.sh";
+    #[cfg(windows)]
+    let bin = r"C:\fixture\bin\startup.bat";
     let args = json!({"bin":bin});
     let error = app
         .request("tomcat.ext.documentTarget", &args.to_string())
@@ -20,6 +23,21 @@ pub(super) fn samples(app: &AppContext) -> Value {
         access_log: "fixture:access".into(),
         console_log: "fixture:console".into(),
     };
+    let observed = json!({"kind":documents.server});
+    assert_eq!(
+        app.request("tomcat.ext.documentState", &observed.to_string())
+            .unwrap_err()
+            .code,
+        "selection"
+    );
+    assert!(
+        app.request(
+            "tomcat.ext.documentState",
+            r#"{"kind":"fixture","path":"arbitrary"}"#
+        )
+        .is_err()
+    );
+    let state = flyenv_tomcat::DocumentState::default();
     let catalog: Value =
         serde_json::from_str(&app.request("tomcat.ext.sites", "{}").unwrap()).unwrap();
     let mut site = flyenv_tomcat::site::Site {
@@ -36,6 +54,8 @@ pub(super) fn samples(app: &AppContext) -> Value {
     let change = flyenv_tomcat::site::Change {
         revision: catalog["revision"].as_str().unwrap().into(),
         action: flyenv_tomcat::site::Action::Add,
+        trust_certificate: false,
+        trust_repairs: false,
         site,
     };
     assert!(
@@ -70,10 +90,21 @@ pub(super) fn samples(app: &AppContext) -> Value {
     );
     let qr = json!({"id":1,"revision":"missing","export":false});
     assert!(app.request("tomcat.ext.siteQr", &qr.to_string()).is_err());
-    json!({"siteQr":{"args":qr,"result":"data:image/png;base64,fixture"},"revealSite":{"args":target,"result":true},"positionSite":{"args":position,"result":catalog},"appBaseContexts":{"args":request,"result":contexts},"documentTarget":{"args":args,"result":documents},"sites":{"args":{},"result":catalog},"saveSite":{"args":change,"result":catalog}})
+    let request_trust = json!({"generation":0});
+    let empty: Value = serde_json::from_str(
+        &app.request("tomcat.ext.trustDeployment", &request_trust.to_string())
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(empty, json!({}));
+    assert!(
+        app.request("tomcat.ext.trustDeployment", r#"{"generation":0,"id":3}"#)
+            .is_err()
+    );
+    json!({"documentState":{"args":observed,"result":state},"trustDeployment":{"args":request_trust,"result":empty},"siteQr":{"args":qr,"result":"data:image/png;base64,fixture"},"revealSite":{"args":target,"result":true},"positionSite":{"args":position,"result":catalog},"appBaseContexts":{"args":request,"result":contexts},"documentTarget":{"args":args,"result":documents},"sites":{"args":{},"result":catalog},"saveSite":{"args":change,"result":catalog}})
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub(super) fn samples(_: &AppContext) -> Value {
     json!({"documentTarget":{"args":{"bin":"fixture"},"result":{
         "directory":"fixture", "server":"server.xml", "web":"web.xml", "accessLog":"access", "consoleLog":"console"

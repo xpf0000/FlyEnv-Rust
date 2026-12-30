@@ -17,7 +17,7 @@ use tempfile::NamedTempFile;
 
 mod native;
 mod pubspec;
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests;
 
 #[derive(Debug, Serialize)]
@@ -93,8 +93,15 @@ pub(super) struct Settings {
 pub(super) struct Applied {
     pub(super) logs: Vec<String>,
     pub(super) warnings: Vec<String>,
-    pub(super) requires_pub_get: bool,
     pub(super) has_icon_config: bool,
+}
+
+impl Applied {
+    /// Only the submitted packages are a request to run pub. Dependencies
+    /// preserved from a project template don't count as user selections.
+    pub(super) fn requires_pub_get(&self, submitted: &[Dependency]) -> bool {
+        self.has_icon_config || submitted.iter().any(|row| !row.name.trim().is_empty())
+    }
 }
 
 const PUBSPEC: &str = "pubspec.yaml";

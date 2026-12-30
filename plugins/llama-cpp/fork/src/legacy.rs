@@ -1,5 +1,7 @@
 //! Import an explicitly selected snapshot of the original FlyEnv data.
 mod copy;
+mod desktop;
+pub(super) use desktop::adopt;
 mod publish;
 mod rebind;
 

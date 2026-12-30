@@ -34,6 +34,9 @@ export function createNodeModule(sessions: TerminalSessions, openLicense: () => 
         ...config, tabs: [tab, ...config.tabs], pending: () => state.pending() || config.pending(),
         refreshInstalled: state.refreshInstalled, dispose: state.dispose,
       }
+    } : platform.os === "windows" ? (refresh, _, forget) => {
+      const { tab, state } = versionsTab(refresh, forget)
+      return { tabs: [tab], pending: state.pending, refreshInstalled: state.refreshInstalled, dispose: state.dispose }
     } : undefined,
     title: () => t("nodeProjects.title"),
     runtimeLabel: () => t("nodeProjects.bind"),

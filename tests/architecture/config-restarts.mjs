@@ -113,3 +113,28 @@ test("opted-in restart retries a failed bind once without following a replacemen
   assert.equal(pending.length, count)
   assert.deepEqual(errors, [listen])
 })
+
+for (const retryRestart of [false, true]) {
+  test("a write during a debounced restart shares the next retry, retryRestart=" + retryRestart, async t => {
+    const { owner, scheduler, pending, errors } = fixture(t)
+    owner.retryRestart = retryRestart
+    const failure = { code: retryRestart ? "listen" : "busy" }
+    // These are the pre-migration defaults used outside per-save modules.
+    for (const editAt of [1, 2]) {
+      scheduler.cancel()
+      pending.length = errors.length = 0
+      scheduler.capture()()
+      for (let i = 0; i <= editAt; i++) {
+        t.mock.timers.tick(800)
+        assert.equal(pending.length, i + 1)
+        if (i + 1 === editAt) scheduler.capture()()
+        assert.deepEqual(errors, [])
+        pending[i].reject(failure)
+        await settle()
+      }
+      t.mock.timers.tick(1600)
+      assert.deepEqual(errors, [failure])
+      assert.equal(pending.length, editAt + 1)
+    }
+  })
+}

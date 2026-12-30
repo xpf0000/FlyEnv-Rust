@@ -1,7 +1,7 @@
 //! Ordinary Homebrew mutations can change any dependent in this Cellar.
 use super::{PackageSource, Reader, locate};
 use flyenv_shared::{Error, Result};
-use flyenv_terminal::{CommandSpec, Program};
+use flyenv_terminal::{CommandSpec, Program, display_command_argument};
 use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -91,8 +91,9 @@ pub(crate) fn identify(path: &Path) -> Result<Installation> {
         Ok(dir.canonicalize()?)
     };
     let cancel = flyenv_platform::command::Cancellation::current().unwrap_or_default();
+    let network = crate::download::NetworkProfile::current();
     std::thread::scope(|scope| -> Result<Installation> {
-        let prefix = scope.spawn(|| cancel.run(|| directory("--prefix")));
+        let prefix = scope.spawn(|| network.run(|| cancel.run(|| directory("--prefix"))));
         let cellar = directory("--cellar");
         let prefix = prefix
             .join()
@@ -126,8 +127,8 @@ pub(crate) fn formula_command(
         format!("homebrew/core/{name}")
     };
     let args = vec![verb.into(), "--formula".into(), "--verbose".into(), formula];
-    let spec = CommandSpec {
-        program: Program::Executable { path, args },
+    let mut spec = CommandSpec {
+        program: Program::EchoExecutable { path, args },
         cwd,
         env: [
             "HOMEBREW_NO_AUTO_UPDATE",
@@ -137,7 +138,48 @@ pub(crate) fn formula_command(
         .map(|name| (name.into(), "1".into()))
         .into(),
     };
+    spec.env
+        .extend(crate::download::package_environment(PackageSource::Brew));
     Ok((spec, Some(installation)))
+}
+
+pub(crate) fn trust_before_install(spec: &mut CommandSpec, tap: &str) -> Result<()> {
+    let Program::EchoExecutable { path, args } = &spec.program else {
+        return Err(Error::new("command", "Expected a Homebrew executable"));
+    };
+    let bin = path
+        .to_str()
+        .ok_or_else(|| Error::new("command", "Invalid Homebrew path"))?;
+    let display = display_command_argument(bin);
+    let install = args
+        .iter()
+        .map(|arg| display_command_argument(arg))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let line = format!(
+        "{display} trust {} && {display} {install}",
+        display_command_argument(tap)
+    );
+    // Keep the display string and all executable arguments out of the shell source.
+    let mut argv = vec![
+        "-c".into(),
+        r#"printf '%s\n' "$1"
+brew=$2
+tap=$3
+shift 3
+"$brew" trust "$tap" && exec "$brew" "$@""#
+            .into(),
+        "brew-install".into(),
+        line,
+        bin.into(),
+        tap.into(),
+    ];
+    argv.extend_from_slice(args);
+    spec.program = Program::Executable {
+        path: "/bin/sh".into(),
+        args: argv,
+    };
+    Ok(())
 }
 
 #[cfg(test)]

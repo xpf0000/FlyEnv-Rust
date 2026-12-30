@@ -1,0 +1,247 @@
+[
+  {
+    "id": "java.maven-package-sources",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Maven/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 java.maven-package-sources。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Java/Module.tsx",
+      "src/modules/Maven/Module.tsx",
+      "src/components/VersionManager/Combined.tsx",
+      "crates/modules/maven/src/lib.rs",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/core/src/package_manager/catalog/port.rs"
+    ],
+    "acceptanceTarget": "module.java",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/java-pre.md",
+      "post": "docs/v1/reviews/language-runtime/java-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "java.maven-package-sources.mac.forward": "PASSED",
+      "java.maven-package-sources.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Brew 只匹配 maven，Port 匹配 maven数字，动作属于 Maven 组合页。",
+      "open": [],
+      "proof": {
+        "java.maven-package-sources.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Maven 本地表和包管理来源同属 Java 的 Maven 组合页。私有目录与真实包表读取检查 mvn、maven、带数字的 Port 包各自身份。",
+          "result": "PASSED"
+        },
+        "java.maven-package-sources.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "切换来源不覆盖本地已装位置和选择。空目录和失败目录不是空白成功行，Maven 的请求不会改 Java 的偏好。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "java.maven-note-identity",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/VersionManager/local/index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 java.maven-note-identity。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Java/Module.tsx",
+      "src/modules/Maven/Module.tsx",
+      "src/components/VersionManager/Combined.tsx",
+      "crates/modules/maven/src/lib.rs",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts"
+    ],
+    "acceptanceTarget": "module.java",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "java.maven-note-identity.mac.forward": "PASSED",
+      "java.maven-note-identity.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Maven 本地表使用 maven 身份。版本 200 和操作 150，按 PATH 命中上色，已有路径可打开，按完整键编辑备注。",
+      "open": [],
+      "proof": {
+        "java.maven-note-identity.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Maven 在 Java 下以独立身份读取 3.9.13、4.0.0-rc-5，重开恢复先前选项。失败示例写入 maven 空版本的四元组备注。",
+          "result": "PASSED"
+        },
+        "java.maven-note-identity.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "坏行不提供别名写入。Maven 切换静态来源后换目录仍停在 Static，回 Local 只见新路径。操作前后 Java 偏好原始字节一致。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "java.maven-scan-directory-preferences",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/VersionManager/setupAll.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 java.maven-scan-directory-preferences。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Java/Module.tsx",
+      "src/modules/Maven/Module.tsx",
+      "src/components/VersionManager/Combined.tsx",
+      "crates/modules/maven/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.java",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "java.maven-scan-directory-preferences.mac.forward": "PASSED",
+      "java.maven-scan-directory-preferences.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Java 下 Maven 的标题目录按钮不受来源切换限制。只改 setup.maven.dirs，变更后关闭弹窗刷新 Maven 本地安装，不把当前来源改回本地。",
+      "open": [],
+      "proof": {
+        "java.maven-scan-directory-preferences.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "由 Java 的 Maven 页在 Local 新增扫描目录，再切 Static 替换。关闭时 Static 仍选中，回 Local 只见新行。",
+          "result": "PASSED"
+        },
+        "java.maven-scan-directory-preferences.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两次取消都保留原偏好。添加、更换、移除只更新 Maven，整个流程前后 Java 的偏好文件逐字节相同。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

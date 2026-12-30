@@ -3,7 +3,7 @@ import { signal } from "nsh"
 import type { Installation, Service } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import type { DocumentController } from "../../core/Module/DocumentController"
-import { fail, notify } from "../../core/Notification"
+import { messageError, messageSuccess, messageWarning, showHelperNotice } from "../../core/Notification"
 import { operationError, tr } from "./lang"
 import type { LocalTlsResult, Operations, Target } from "./Wire"
 
@@ -12,6 +12,8 @@ export type Runtime = {
   current(): Installation | undefined
   service(): Service | null
   serviceBusy(): boolean
+  restartSaved: Client["restartSaved"]
+  beginConfigEditor(): void
   refreshStatus(): Promise<boolean>
 }
 
@@ -19,8 +21,8 @@ export function normalizeOpenSearchPath(path?: string) {
   return (path ?? "").trim().replaceAll("\\", "/").replace(/\/+/g, "/").replace(/\/$/, "")
 }
 
-function message(text: string, bad = false) {
-  try { notify(undefined, text, bad) } catch { /* A completed write is still committed. */ }
+function report(error: unknown) {
+  showHelperNotice(() => messageError(error, ""))
 }
 
 export function createSettings(client: Client, list: Runtime, confirmRestart: () => Promise<boolean>) {
@@ -28,6 +30,13 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
   const tlsApplying = signal(false)
   const result = signal<(LocalTlsResult & { path: string }) | null>(null)
   let initialized = false, disposed = false
+  // Only the inputs belong to the current Config page. The running operation
+  // and the result for each installation survive a top-level tab change.
+  function enterConfig() {
+    initialized = false
+    caCert.set("")
+    caKey.set("")
+  }
   let operation: Promise<boolean> | undefined
   let cancel: (() => void) | undefined
   const defaults = (target: Target) => {
@@ -37,22 +46,22 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
     caKey.set(target.caKey)
   }
   const paths = new Map<string, ReturnType<typeof createPath>>()
-  function createPath(path: string) {
-    const dev = signal(false), applying = signal(false)
+  function createPath(path: string, cached: boolean) {
+    const dev = signal(cached), applying = signal(false)
     let revision = 0
     async function refresh(bin: string) {
       if (disposed || !path || applying() || tlsApplying()) return
       const token = ++revision
-      const enabled = await client.specific("fetchDevModeState", { bin }).catch(() => false)
-      if (!disposed && token === revision) dev.set(enabled)
+      const enabled = await client.specific("fetchDevModeState", { bin }).catch(() => undefined)
+      if (!disposed && token === revision && enabled !== undefined) dev.set(enabled)
     }
     return { path, dev, applying, refresh, invalidate() { revision++ } }
   }
-  function settings(row: Installation) {
+  function settings(row: Installation, cached: boolean) {
     const path = normalizeOpenSearchPath(row.installDir)
     let state = paths.get(path)
     if (!state) {
-      state = createPath(path)
+      state = createPath(path, cached)
       paths.set(path, state)
     }
     return state
@@ -67,15 +76,15 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
     return list.serviceBusy() || (state?.bin === row.bin &&
       (state.state === "running" || state.state === "starting" || state.state === "stopping"))
   }
-  function bind(row: Installation, document: DocumentController) {
+  function bind(row: Installation, document: DocumentController, cached = false) {
     const { bin } = row
-    const state = settings(row)
+    const state = settings(row, cached)
     const blocked = () => !selected(row) || state.applying() || tlsApplying() || document.saving() || document.loading()
-    const tlsDisabled = () => blocked() || running(row) || !caCert().trim() || !caKey().trim()
+    const tlsDisabled = () => blocked() || running(row) || !caCert() || !caKey()
     const tlsResult = () => result()?.path === state.path ? result() : null
     const refresh = () => state.refresh(bin)
     async function apply(enable: boolean) {
-      if (!selected(row)) return message(tr("devModeNoVersion"), true)
+      if (!selected(row)) return report(tr("devModeNoVersion"))
       if (blocked()) return
       state.applying.set(true)
       state.invalidate()
@@ -86,20 +95,20 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
         state.dev.set(enabled)
         if (!document.dirty()) await document.load()
         if (disposed) return
-        if (!enable) message(tr("devModeDisableAdminTip"), true)
-        message(tr("devModeRestartTip"))
+        if (!enable) showHelperNotice(() => messageWarning("opensearch.devModeDisableAdminTip", ""))
+        showHelperNotice(() => messageSuccess("opensearch.devModeRestartTip"))
         if (!selected(row) || !running(row) || !(await confirmRestart())) return
         const target = list.service()
         if (!selected(row) || list.serviceBusy() || before?.bin !== bin || target?.bin !== bin ||
           target.state !== "running" || target.generation !== before.generation) return
         try {
-          const restarted = await client.restartSaved(bin, target.generation)
+          const restarted = await list.restartSaved(bin, target.generation)
           if (restarted.state !== "running" || restarted.bin !== bin) throw Error(restarted.error || tr("devModeRestartTip"))
         } finally {
           if (!disposed) await list.refreshStatus()
         }
       } catch (error) {
-        if (!disposed) fail(error)
+        if (!disposed) report(error)
       } finally {
         state.applying.set(false)
       }
@@ -108,7 +117,7 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
     function configure() {
       if (operation) return operation
       if (tlsDisabled()) {
-        message(tr("tlsStopFirst"), true)
+        report(tr("tlsStopFirst"))
         return Promise.resolve(false)
       }
       const input = { bin, caCert: caCert(), caKey: caKey() }
@@ -125,10 +134,10 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
           const value = await Promise.race([client.specific("configureLocalTLS", input), timeout])
           if (disposed) return false
           result.set({ ...value, path: state.path })
-          message(tr("tlsConfigured"))
+          showHelperNotice(() => messageSuccess("opensearch.tlsConfigured"))
           return true
         } catch (error) {
-          if (!disposed) message(operationError(error, "tlsFailed"), true)
+          if (!disposed) report(operationError(error, "tlsFailed"))
           return false
         } finally {
           clearTimeout(timer)
@@ -151,12 +160,12 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
       if (!value || !selected(row)) return
       try {
         if (!await client.specific("openTlsDirectory", { bin, directory: value.directory })) throw Error(value.directory)
-      } catch (error) { if (!disposed) fail(error) }
+      } catch (error) { if (!disposed) report(error) }
     }
     return { dev: state.dev, refresh, apply, blocked, tlsDisabled, tlsResult, configure, openDirectory }
   }
   return {
-    caCert, caKey, defaults, bind, tlsApplying,
+    caCert, caKey, enterConfig, defaults, bind, tlsApplying,
     busy: () => tlsApplying() || [...paths.values()].some(state => state.applying()),
     dispose() { disposed = true; cancel?.(); paths.clear() },
   }

@@ -177,7 +177,7 @@ pub(super) fn invoke(
                         ));
                     }
                     std::thread::sleep(Duration::from_millis(150));
-                    progress = provider.progress()?;
+                    progress = provider.progress_for(version)?;
                 }
                 TransferState::Cancelled => {
                     return Err(Error::new("cancelled", "Installation cancelled"));

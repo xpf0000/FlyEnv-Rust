@@ -56,7 +56,7 @@ export function Skills(p: { model: SkillState }) {
           </View>
         </Scroll>
       </View>
-      <Refresh id="hermes-skills-refresh" busy={m.action() || (installed() ? m.loading() : m.online().loading())} refresh={refresh} />
+      <Refresh id="hermes-skills-refresh" busy={installed() ? m.loading() : m.online().loading()} disabled={m.action()} refresh={refresh} />
     </View>
     <If when={installed()} else={<If when={m.state.task.active()} else={<OnlineRows model={m} />}><Task state={m.state} /></If>}>
       <InstalledRows model={m} />

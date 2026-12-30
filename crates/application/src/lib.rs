@@ -1,12 +1,15 @@
 //! Resource ownership and composition for a single application data root.
 mod admission;
 mod app_log;
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 pub mod command_env;
 mod composition;
+mod desktop_storage;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod helper;
 pub mod installed;
 mod legacy_rsa;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod legacy_site_backup;
 mod licensing;
 mod plugins;
@@ -17,6 +20,8 @@ mod terminal;
 #[cfg(target_os = "macos")]
 mod version_migration;
 mod visibility;
+mod windows_privilege;
+pub use windows_privilege::{WindowsElevationMethod, WindowsPrivilegeSnapshot};
 
 pub use composition::legacy_transfer_route;
 use flyenv_shared::{Error, Result};
@@ -33,7 +38,12 @@ pub fn local_time_offset(epoch: f64) -> Option<i32> {
         return None;
     }
     let date = chrono::DateTime::from_timestamp_millis(epoch as i64)?;
-    Some(chrono::Local.offset_from_utc_datetime(&date.naive_utc()).local_minus_utc() * 1000)
+    Some(
+        chrono::Local
+            .offset_from_utc_datetime(&date.naive_utc())
+            .local_minus_utc()
+            * 1000,
+    )
 }
 
 pub struct AppContext {
@@ -42,14 +52,21 @@ pub struct AppContext {
     probe_cache: Option<Arc<flyenv_platform::version_cache::VersionCache>>,
     root: PathBuf,
     modules: Arc<ModuleRegistry>,
+    desktop_storage: desktop_storage::Readiness,
     terminal: Arc<TerminalRuntime>,
     admission: Arc<admission::Admission>,
     license: Arc<licensing::Authority>,
     preference_operations: std::sync::Mutex<()>,
+    #[cfg(windows)]
+    windows_privilege: Arc<windows_privilege::Access>,
+    #[cfg(windows)]
+    site_backup_selection: Arc<flyenv_hosts::SiteBackupSelection>,
     #[cfg(target_os = "macos")]
     legacy_preferences: settings::legacy::Import,
     #[cfg(target_os = "macos")]
     legacy_versions: version_migration::Import,
+    #[cfg(target_os = "macos")]
+    sources: Arc<settings::sources::Sources>,
 }
 
 impl AppContext {
@@ -64,23 +81,44 @@ impl AppContext {
         ));
         let terminals = Arc::default();
         let plugins = Arc::new(plugins::Catalog::new(&root));
+        #[cfg(windows)]
+        let windows_privilege: Arc<windows_privilege::Access> = Arc::default();
+        #[cfg(windows)]
+        let site_backup_selection: Arc<flyenv_hosts::SiteBackupSelection> = Arc::default();
+        #[cfg(target_os = "macos")]
+        let start_sites = desktop_storage::site_startup_required(&root);
         let (modules, terminal) = composition::register(
+            #[cfg(target_os = "macos")]
+            start_sites,
+            #[cfg(windows)]
+            windows_privilege.clone(),
+            #[cfg(windows)]
+            site_backup_selection.clone(),
             &root,
             cache.clone(),
             terminals,
             Arc::clone(&license),
             plugins.clone(),
         )?;
+        // Register only factories. Convert the browser stores before any
+        // factory, initial page or automatic service can read a default.
+        let readiness = desktop_storage::first_open(&root, &modules.manifests());
         let mut app = Self::from_shared_registry(root, modules, terminal, license, plugins);
+        app.desktop_storage = readiness;
+        #[cfg(windows)]
+        {
+            app.windows_privilege = windows_privilege;
+            app.site_backup_selection = site_backup_selection;
+        }
         app.probe_cache = Some(cache);
         if let Some(env) = &app.modules.environment {
             env.prewarm();
         }
         #[cfg(target_os = "macos")]
-        if flyenv_hosts::site_startup_required(&app.root) {
+        if start_sites {
             let _ = app.modules.get("hosts");
         }
-        #[cfg(target_os="macos")]
+        #[cfg(target_os = "macos")]
         if flyenv_mcp::Mcp::auto_start(&app.root).unwrap_or(false)
             && let Ok(module) = app.modules.get("mcp")
             && let Some(service) = module.service()
@@ -108,6 +146,7 @@ impl AppContext {
         plugins: Arc<plugins::Catalog>,
     ) -> Self {
         Self {
+            desktop_storage: Default::default(),
             app_log: app_log::AppLog::new(&root),
             plugins,
             probe_cache: None,
@@ -117,10 +156,16 @@ impl AppContext {
             modules,
             license,
             preference_operations: Default::default(),
+            #[cfg(windows)]
+            windows_privilege: Default::default(),
+            #[cfg(windows)]
+            site_backup_selection: Default::default(),
             #[cfg(target_os = "macos")]
             legacy_preferences: Default::default(),
             #[cfg(target_os = "macos")]
             legacy_versions: Default::default(),
+            #[cfg(target_os = "macos")]
+            sources: Default::default(),
         }
     }
 
@@ -196,6 +241,25 @@ impl AppContext {
             None
         };
         match (name, operation) {
+            #[cfg(windows)]
+            ("settings", "windowsSetLoginItem") => self.windows_login_item(body),
+            #[cfg(windows)]
+            (
+                "settings",
+                "windowsPrivilege"
+                | "selectWindowsPrivilege"
+                | "cancelWindowsPrivilege"
+                | "disableWindowsHelper"
+                | "windowsRecoverDataDirectory"
+                | "helperCheck"
+                | "helperRepair",
+            ) => self.windows_privilege(operation, body),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            ("settings", "helperCheck" | "helperRepair") => {
+                self.helper_check(body, operation == "helperRepair")
+            }
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            ("settings", "helperTerminal") => self.helper_terminal(body),
             ("settings", "licenseStatus") => {
                 routes::parse::<licensing::Empty>(body)?;
                 routes::encode(self.license.status()?)
@@ -325,6 +389,11 @@ impl AppContext {
                 routes::parse::<installed::InstalledQuery>(body)?
                     .run_with_plugins(registry, Some(&self.plugins))?,
             ),
+            #[cfg(windows)]
+            (
+                "application",
+                "commandEnvironment" | "setCommandPath" | "changeAlias" | "resumeWindowsCommand",
+            ) => self.windows_commands(operation, body),
             #[cfg(target_os = "macos")]
             (
                 "application",
@@ -389,14 +458,14 @@ impl AppContext {
                     flyenv_platform::fonts::families().map_err(|e| Error::new("fonts", e))?;
                 routes::encode(settings::FontFamilies { families })
             }
-            ("settings", "get") => {
-                routes::encode(settings::get(&self.root).map_err(|e| Error::new("settings", e))?)
-            }
-            ("settings", "save") => {
-                routes::encode(settings::save(&self.root, routes::parse(body)?)?)
-            }
-            ("settings", "patch") => {
-                routes::encode(settings::patch(&self.root, routes::parse(body)?)?)
+            #[cfg(target_os = "macos")]
+            (
+                "settings",
+                "brewSource" | "switchBrewSource" | "macPortsSource" | "macPortsPreview"
+                | "macPortsApply" | "macPortsReport",
+            ) => self.source_operation(operation, body),
+            ("settings", "languages" | "language" | "get" | "save" | "patch") => {
+                self.settings_operation(operation, body)
             }
             ("terminal", "catalogOpen") => {
                 use flyenv_module_api::package_catalog::{
@@ -583,11 +652,7 @@ impl AppContext {
                     let logs = module
                         .logs()
                         .ok_or_else(|| Error::new("unsupported_capability", "logs"))?;
-                    let chunk = logs.read_log(kind, None)?;
-                    if !chunk.exists {
-                        return Err(Error::new("missing", "Log file does not exist"));
-                    }
-                    Ok(chunk.path)
+                    logs.log_path_for_reveal(kind)
                 })
         })
     }
@@ -612,8 +677,12 @@ impl AppContext {
     }
 
     pub fn import_config_snapshot(&self, path: &std::path::Path) -> Result<String> {
-        self.admission
-            .request(false, || flyenv_core::files::import_config(path))
+        self.admission.request(false, || {
+            #[cfg(windows)]
+            return self.import_selected_document(path);
+            #[cfg(not(windows))]
+            flyenv_core::files::import_config(path)
+        })
     }
 
     pub fn config_file_for_reveal(&self, module_id: &str) -> Result<PathBuf> {
@@ -632,7 +701,7 @@ impl AppContext {
                     let config = module
                         .config()
                         .ok_or_else(|| Error::new("unsupported_capability", "config"))?;
-                    Ok(config.read_target(target.unwrap_or(""))?.path)
+                    config.config_path_for_reveal(target.unwrap_or(""))
                 })
         })
     }
@@ -666,6 +735,8 @@ impl AppContext {
         let terminal = self.terminal.clone();
         let active_terminals = terminal.clone();
         #[cfg(target_os = "macos")]
+        let sources = Arc::clone(&self.sources);
+        #[cfg(target_os = "macos")]
         let ingress = modules.clone();
         #[cfg(target_os = "macos")]
         let service_plugins = self.plugins.clone();
@@ -693,6 +764,10 @@ impl AppContext {
                 composition::stop_ingress(&modules);
                 let module_result = modules.shutdown();
                 let terminal_result = terminal.shutdown();
+                #[cfg(target_os = "macos")]
+                if terminal_result.is_ok() {
+                    sources.release_previews();
+                }
                 if let Some(env) = &modules.environment {
                     env.close();
                 }

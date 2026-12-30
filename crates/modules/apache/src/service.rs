@@ -1,7 +1,9 @@
 use super::{runtime::Runtime, *};
 use flyenv_core::{files, service::OwnedService};
 use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
-use flyenv_platform::{command::check_active, process::OwnedProcess};
+use flyenv_platform::command::check_active;
+#[cfg(not(target_os = "linux"))]
+use flyenv_platform::process::OwnedProcess;
 use flyenv_shared::Error;
 use std::{
     fs,
@@ -61,6 +63,19 @@ impl ApacheModule {
             let mut owner = lock(&self.service)?;
             owner.require_intent(action)?;
             check_active()?;
+            #[cfg(target_os = "linux")]
+            let process = {
+                use flyenv_platform::helper::low_port::{self, Engine};
+                low_port::start(
+                    Engine::Apache,
+                    runtime.listeners.iter().copied(),
+                    &cmd,
+                    &log,
+                    &log,
+                    &receipt,
+                )?
+            };
+            #[cfg(not(target_os = "linux"))]
             let process =
                 OwnedProcess::start_group(cmd, log.try_clone()?, log.try_clone()?, &receipt)?;
             owner.starting(&runtime.bin);
@@ -219,11 +234,17 @@ impl ApacheModule {
             .unwrap_or_default();
         let mut reservation = Vec::new();
         for port in runtime.listeners.difference(&owned) {
-            reservation.push(
-                TcpListener::bind((Ipv4Addr::LOCALHOST, *port)).map_err(|error| {
-                    Error::new("listen", format!("Cannot bind 127.0.0.1:{port}: {error}"))
-                })?,
-            );
+            match TcpListener::bind((Ipv4Addr::LOCALHOST, *port)) {
+                Ok(listener) => reservation.push(listener),
+                #[cfg(target_os = "linux")]
+                Err(e) if flyenv_platform::helper::low_port::denied(*port, &e) => continue,
+                Err(error) => {
+                    return Err(Error::new(
+                        "listen",
+                        format!("Cannot bind 127.0.0.1:{port}: {error}"),
+                    ));
+                }
+            }
         }
         let previous = if switching || running_site_owner {
             lock(&self.runtime)?.take()

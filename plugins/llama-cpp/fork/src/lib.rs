@@ -65,6 +65,7 @@ impl LlamaModule {
         fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
         let profiles = profiles::Profiles::new(&owner.path)?;
         legacy::recover_at_startup(&owner.path, &profiles)?;
+        legacy::adopt(&owner.path)?;
         let catalog = Arc::new(models::Catalogue::open(&owner.path)?);
         owner.mark_initialized()?;
         Ok(Self {

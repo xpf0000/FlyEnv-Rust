@@ -2,14 +2,26 @@
 //! project's child. The shared registry owns the children when pages are unmounted.
 #[cfg(unix)]
 mod pid_file;
+#[cfg(unix)]
 mod terminal;
+#[cfg(not(unix))]
+impl LanguageProjects {
+    pub(super) fn project_terminal(
+        &self,
+        _: &dyn ProjectRuntime,
+        _: super::RegisteredProject,
+        _: &dyn Fn(std::process::Command) -> Result<()>,
+    ) -> Result<()> {
+        Err(Error::new("platform", "Project terminal requires macOS"))
+    }
+}
 #[cfg(target_os = "macos")]
 mod terminal_pid;
 mod variables;
 #[cfg(unix)]
 use super::CommandType;
 use super::LanguageProject;
-use super::{LanguageProjects, ProjectRuntime};
+use super::{Edit, LanguageProjects, ProjectRuntime};
 use crate::service::{OwnedService, Phase, ServiceStatus};
 use flyenv_shared::{Error, Result, lock};
 use serde::Serialize;
@@ -288,10 +300,11 @@ impl LanguageProjects {
         id: &str,
         revision: &str,
         next: Option<&LanguageProject>,
+        edit: Edit,
         persist: impl FnOnce() -> Result<String>,
-    ) -> Result<String> {
+    ) -> Result<(String, bool)> {
         if id.is_empty() {
-            return persist();
+            return Ok((persist()?, false));
         }
         let owner = self.runs.find(id)?;
         let _op = lock(&owner.operation)?;
@@ -312,21 +325,42 @@ impl LanguageProjects {
             .into_iter()
             .find(|item| item.id == id)
             .ok_or_else(|| Error::new("missing", "Project registration no longer exists"))?;
-        if let Some(next) = next {
-            // Keep the process (and its logs) when only the displayed note changed.
+        if let Some(next) = next
+            && !(edit.full() && runtime.restart_on_full_edit())
+        {
+            // A quick note must leave the running command and its logs intact.
             let old_comment = std::mem::replace(&mut before.comment, next.comment.clone());
             if before == *next {
-                return persist();
+                return Ok((persist()?, false));
             }
             before.comment = old_comment;
         }
         let was_running = owner.status(id)?.state == Phase::Running;
+        #[cfg(target_os = "macos")]
+        let terminal_restart = was_running
+            && matches!(
+                edit,
+                Edit::Save {
+                    interactive_restart: true,
+                    ..
+                }
+            )
+            && runtime.interactive_sudo_on_edit()
+            && runtime.interactive_sudo()
+            && next.is_some_and(|row| row.is_service && row.is_sudo);
+        #[cfg(not(target_os = "macos"))]
+        let terminal_restart = false;
         #[cfg(unix)]
         if was_running && let Some(candidate) = next.filter(|row| row.is_service) {
             // Check the proposed inputs before disturbing the owned process.
             // Do not create launchers, logs or project children. Actual launch validates
             // again because binaries and env files may change during the stop.
-            candidate.launch_plan(runtime)?;
+            if terminal_restart {
+                candidate.check_launch(true, runtime.project_pid_file())?;
+                terminal::terminal_script(candidate, runtime, None)?;
+            } else {
+                candidate.launch_plan(runtime)?;
+            }
             if !candidate.pid_path.is_empty() {
                 let service = lock(&owner.service)?;
                 #[cfg(target_os = "macos")]
@@ -361,14 +395,14 @@ impl LanguageProjects {
             }
         };
         if let Some(next) = next {
-            if was_running && next.is_service {
+            if was_running && next.is_service && !terminal_restart {
                 // The record has committed. A failed restart is a service error visible in statuses.
                 let _ = self.start_registered(runtime, next, &owner);
             }
         } else {
             lock(&self.runs.0)?.remove(id);
         }
-        Ok(saved)
+        Ok((saved, terminal_restart))
     }
 }
 

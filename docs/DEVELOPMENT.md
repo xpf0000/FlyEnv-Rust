@@ -6,6 +6,7 @@
 
 | 要改的行为 | 从这里进入 | 实际执行或保存的位置 |
 |---|---|---|
+| 旧数据首启 | [路径选择](../crates/platform/src/paths.rs)、[应用初始化](../crates/application/src/lib.rs) | [浏览器数据读取与分发](../crates/application/src/desktop_storage/mod.rs)、[user.json](../crates/core/src/user_config.rs)、[键与消费端](v1/modules/desktop-storage.md) |
 | 窗口、导航、退出 | [应用组装](../src/app/Composition.ts)、[AppShell](../src/app/AppShell.tsx) | [注册表](../src/core/AppModules.ts)、[退出流程](../src/app/Lifecycle.ts)、[应用资源关闭](../crates/application/src/lib.rs) |
 | 服务列表、所选版本、侧栏开关 | [模块状态](../src/modules/Nginx/Store.ts)、[服务项](../src/core/Module/ModuleInstalledItem.ts) | [Nginx 扫描](../crates/modules/nginx/src/scan.rs)、[软件参数](../crates/modules/nginx/src/service.rs)、[公共进程状态](../crates/core/src/service.rs) |
 | 目录、下载、取消、卸载 | [版本 provider](../src/modules/Nginx/VersionProvider.ts)、[静态包任务](../src/core/Module/ModuleStaticItem.ts) | [Nginx 包策略](../crates/modules/nginx/src/download.rs)、[下载任务](../crates/core/src/download/task.rs)、[安全解包](../crates/shared/src/archive.rs) |
@@ -28,11 +29,29 @@
 | `nginx.catalog/download/downloadStatus/cancel/uninstall` | catalog 建立可下载版本；download 接收版本号。进度总量未知时 percent 可为空。静态包 Controller 通过模块订阅接收快照，并在其生命周期结束时释放订阅。取消任务与关闭页面是两种操作。卸载传 `confirmed: true`。 |
 | `nginx.configRead/configSave/logs/logClear` | configSave 使用上次读取的 revision。日志按 access 或 error 区分；下一次读取传回后端给出的 cursor，遇到 reset 时替换显示内容。保留单次有界读取和目录归属校验。 |
 | `terminal.open/read/write/resize/close/closeAll` | key 用于恢复会话，后续读写用返回的 id，read 用 after 继续读取。面板隐藏可恢复同一 Shell；用户结束会话时 close，退出应用时回收会话。Homebrew 安装和卸载需要明确确认。 |
-| `settings.get/save`、`nginxPreferences.get/save` | 前者存语言、主题、强调色，后者存扫描目录、备注、所选二进制。TSX 按顺序提交偏好变更，Rust 在独立数据根原子写入。 |
+| `settings.get/patch/save`、`nginxPreferences.get/save` | 通用页只提交本次编辑的字段，旧客户端仍可整份保存。Nginx 单独保存扫描目录、备注和所选二进制。TSX 顺序提交，Rust 在独立数据根原子写入。 |
 
 已有能力通过 `ModuleClient` 到达 `AppContext::request`；新增 capability 时同步 ModuleDefinition、Rust trait、组合根以及协议测试。对外错误包含 code 和 message，模块 provider 本地化提示并保留程序诊断。宿主支持按模块观察下载、返回停止订阅的句柄。[宿主适配](../ext/flyenv-native/src/lib.rs) · [Rust 模块接口](../crates/module-api/src/module.rs)
 
 ## 按改动选择验证
+
+[语言和运行时的 macOS 验证](v1/evidence/macos/language-runtime/README.md)覆盖 16 个正式入口。整窗用 verify-language-runtime.py 的 --full，原版对照用 tests/parity/original-renderer/language-runtime-probe.py。verify-runtime-services.py 执行独立 Python 虚拟环境或克隆 Flutter SDK 中的真实项目，需私有回环端口。verify-runtime-file-panels.py 使用前台开发窗口和辅助功能权限，只在临时目录导入与另存，--npmrc 还要求独立临时 HOME。不要并行操作两个前台文件面板。下载和发布测试按模块准备独立发行包及缓存。
+
+`python3 -B tests/ui/verify-runtime-bindings.py` 从 16 个正式模块和 Java 下的 Maven 依次新开两次临时 HOME 会话，核对备注、PATH 和命令别名。可用 `--module python` 选择单个入口。进度条用 `verify-runtime-progress.py`，Node 的独立版本行追加 `--node`。托盘与启动组用 `verify-runtime-dispatch.py` 的默认参数与 `--groups` 分别验证。复现归档输入、系统条件和逐目标门禁见[运行步骤](v1/evidence/macos/language-runtime/measurements.md)。
+
+设置 → 通用从 [General/Index.tsx](../src/modules/Setup/General/Index.tsx) 开始。语言、主题、代理和开关由 Preferences 串行提交。语言目录和 macOS 换源由 [Rust 设置模块](../crates/application/src/settings.rs) 处理。内置词典与镜像表可用 `python3 -B scripts/bundle-locales.py ../FlyEnv` 从固定提交重建，附加 `--check` 只读比对语言和镜像表。通用页不再提供旧版导入与强调色按钮。旧版通用偏好仍可经首次引导导入，版本导入现在仅保留实现及隔离夹具。
+
+复测布局用[原版与原生双端命令](v1/evidence/macos/settings-base.md#对照步骤)。其中第一条脚本读取已归档的两端日志和截图，`--self-test` 同时检查 18 个反例。只测交互可运行 `python3 -B tests/ui/verify-settings-base.py --workflow-only`。另跑 `node --experimental-transform-types tests/architecture/settings-base.mjs` 和 `cargo test --locked -p flyenv-application --lib settings::`。窗口用例只在临时配置写入偏好。NSH 开发宿主的登录项查询固定返回关闭。主机 Homebrew 与 MacPorts 仅检测、选择或预览。完整对照的菜单项按已安装两者的主机复现，缺少其一时相关菜单不会打开，对照脚本会报告缺项。真实登录项和系统源切换需单独的授权环境。自动检查只调用 NSH 包自身声明的更新源，当前未配置。旧版选择器用例的 `LegacyImportCapture.tsx` 只用于隔离验证。
+
+在已有辅助功能权限的 macOS 终端设置 `export CARGO_TARGET_DIR="$PWD/target"`，运行 `python3 -B tests/ui/verify-settings-tray.py`。脚本在同一个开发宿主切换托盘、隐藏和恢复主窗、切换菜单语言，另用 TrayProbe 核对面板失焦。只操作本次启动的进程。
+
+在另有定向键盘权限的 macOS 终端，按[通用设置的打包步骤](v1/evidence/macos/settings-base/packaged.md)构建未配置更新源的本地测试包，运行 `python3 -B tests/ui/verify-packaged-general.py --app "$APP"`。脚本只向临时副本写入回环测试渠道，验证隐藏启动、两种托盘操作、更新请求及取消。没有实际登录项变更和更新安装。
+
+在已有 Finder 自动化权限的 macOS 终端运行 `python3 -B tests/ui/verify-settings-language-folder.py`。它用临时设置从通用页打开语言目录，核对 Finder 目标、模板补缺、保留编辑及拒绝链接写入。没有权限时直接报告，脚本不请求新的系统授权。只有本次新建、带测试标记且路径匹配的 Finder 窗口才会被关闭。
+
+在 macOS 运行 `python3 -B tests/ui/verify-settings-brew.py` 可从正式页面切换临时 Homebrew 源。使用系统 sandbox-exec、隔离 HOME、模拟的 brew 路径查询和三个本地 Git 仓库。选择框的禁用状态从 `role:combobox` 读取，外层 testID 仅用于定位。长菜单按页收集 `role:option` 的选中状态。若需要比较纯色区域，可按证据页给布局命令增加 `--srgb-profile`，此项另用 ImageMagick 读取截图内的 ICC。
+
+`nsh test tests/ui/GeneralPlatforms.test.tsx` 在隔离剪贴板中验证复制、两种平台末行和托盘默认值。macOS 已有可用的 Helper 且已安装 Redis 时，可先运行只读检查 `cargo test --locked --offline -p flyenv-application --test helper live_helper_check_only -- --ignored`，再运行 `python3 -B tests/ui/verify-tray-lifecycle.py --redis "$(command -v redis-server)" --with-auto-start`。后者在私有目录建立仅含测试 Redis 的默认组，使用临时回环端口，核实开关、冷启动、关闭后重开和进程回收。省略 `--with-auto-start` 仍可独立验证托盘和隐藏窗口。
 
 Nginx 的 `nginxPreferences.get/saveChecked` 仍使用 dirs、notes 和 selected 三字段。受管的 `nginx-preferences.json` 在选版时由 Rust 根据已扫描项保存可选 identity，`nginx.ext.versionProfile` 只读返回同一份偏好和身份。普通刷新按安装目录和版本核对，失效时选首个可用项。已有三字段文件没有历史版本，按 bin 兼容，不因打开文件补写，直到下一次明确选版或自动回退。身份只用于显示与选版，不授权执行程序。
 
@@ -80,6 +99,21 @@ V1 只执行 macOS 的实现和验收。Linux 早期工作区和发行包的命�
 
 Rust 改动运行 `ohmyrust doctor --json`、`ohmyrust audit --cwd "$PWD" --json`、`ohmyrust deps --cwd "$PWD" --json`，按上表运行受影响包的 Clippy 和测试。当前 `ohmyrust gate --cwd "$PWD" --strict --json` 会启动未过滤的 `cargo test`，仅在工作区集成或发行验收时运行。若严格质量门报错，先定位文件。已知 NSH 0.8.1 生成的 runner 含无 reason 的 allow 属性；历史工作树检查与干净检出结果分别保存在 Gate 6。此次修改的结果以实际命令输出为准。需要重建时可复用同一绝对路径的 CARGO_TARGET_DIR，统一设置后再调用 cargo 和 nsh，减少重复编译。[质量门对照](GATE-6.md) · [打包命令](../README.md)
 
+### 验证旧数据与首启
+
+正式入口先选 userData 与 RunPath，然后读取旧配置并按首启状态自动转存。测试默认使用临时 `FLYENV_POC_HOME`，并为安装扫描另设临时 `FLYENV_DATA_ROOT`。这两个环境变量不会隔离所有读取用户 HOME 的工具。验证旧版正式路径时用下列驱动建立独立 HOME，保留真实系统 hosts、用户配置和在用服务。运行真实 Electron 夹具需要相邻 FlyEnv 检出及其已安装的开发依赖。
+
+```sh
+cargo test --offline --locked -p flyenv-application --test desktop_data
+python3 -B tests/parity/desktop-storage/run.py
+python3 -B tests/ui/verify-runtime-appdir.py --desktop-storage --locked-storage --screenshots-dir "$(mktemp -d)"
+nsh test tests/core/DesktopNotes.test.tsx --target macos
+```
+
+单独核对旧版存储键时运行 `python3 -B tests/parity/desktop-storage/run.py inventory`。该场景逐行检查[旧版调用点](v1/evidence/macos/desktop-storage/keys.tsv)对应的固定提交，生成两套 Electron 存储，检查正式启动后的分项结果及部分私有文件的值和权限。Tomcat 的旧脚本例外可用 `python3 -B tests/parity/desktop-storage/run.py log directories defaults` 复测。
+
+首启的只读来源、分项结果、目录授权、插件边界及故障复测见[兼容说明](v1/modules/desktop-storage.md)和[实测记录](v1/evidence/macos/desktop-storage/checks.md)。不要用个人浏览器数据库或 npm 配置生成夹具。
+
 ## 下一项任务从哪里开始
 
 以下是选型仍需补齐的证据，可按用户当次目标独立开展。
@@ -122,7 +156,37 @@ Consul 在 macOS 的普通入口使用 `python3 tests/ui/verify-consul.py --bin 
 
 Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。它注入私有 crontab 命令并实际执行任务 wrapper；正式按钮和取消恢复使用 `nsh test tests/ui/CronSystem.test.tsx --target macos`。[系统任务边界与许可范围](v1/modules/cron-unix-scheduler.md)
 
+### 设置、首次授权和常驻帮助程序
+
+站点工具栏的导入与系统同步见 [Windows 站点备份](v1/modules/helper-host-backup.md)。验证用 `node --experimental-transform-types tests/architecture/site-state.mjs`、`nsh test tests/ui/WindowsSiteBackup.test.tsx`、`nsh test tests/ui/SiteToolbar.test.tsx` 和 `cargo test --locked --offline -p flyenv-application --test helper_site_backup`。Windows 从原生选择器直接发起预览，桥只接收 Rust 为该次选择颁发并立即收回的凭据。导入不是系统文件写入授权。登记后单独同步 Hosts，晚到或失败不能导致重复登记。Linux 在授权未返回时复测再次读取使用 `--scenario policy-pending`。
+
+复核提示及错误顺序时运行 `node --experimental-transform-types tests/architecture/helper-messages.mjs`，再按[同状态界面和操作](v1/evidence/macos/helper.md#同状态界面和操作)先生成原版日志，再分别跑 `verify-helper-dialogs.py`、`verify-helper-windows-context.py` 和 `verify-helper-messages.py`。`verify-helper-windows-context.py`、`verify-helper-selection.py` 和 `tests/parity/verify-helper-terminal.py` 还需 ImageMagick 的 `magick` 命令测量字形。这些窗口脚本用 `tests/ui/HelperCapture.tsx` 复用正式设置页签与滚动区，覆盖常用宽度、侧栏断点、Windows 管理员状态和消息。Linux 的[图形授权和安装后补写](v1/evidence/linux/helper.md#桌面授权与安装后补写)从正式 GTK 应用进入，每个场景使用新的无磁盘系统，包含从未安装到安装和已安装后再次修复。
+
+macOS 安装脚本使用 `python3 -B tests/parity/verify-helper-macos-installer.py -v` 做隔离回归。以普通用户运行，需本机 Go、已缓存依赖、macOS SDK、sandbox-exec 和代码签名工具。测试在临时目录内替换服务控制与发布路径，使用本地签名验证拒绝条件。不会调用 sudo、弹出系统授权或注册服务。真实安装、升级和切换登记只在专用环境验证。
+
+从 [工作包](v1/modules/helper.md) 和 [同状态界面](v1/evidence/macos/helper.md) 进入。原设置行及对话框在 `src/components/FlyEnvHelper`，两种入口分别由设置页和 `src/bridge/index.ts` 的业务错误处理触发。Unix 的安装、就绪、权限和交互终端归 `crates/application/src/helper`、`crates/platform/src/helper` 和 `crates/terminal`。Windows 设置、授权代次及一次性操作由 `windows_privilege` 持有，系统适配见 `crates/platform/src/windows_helper`。原版与 v51/v52 的协议关系见 [Go 契约](../helper-go/contract/README.md)。
+
+普通回归使用临时 FLYENV_POC_HOME。在已安装且健康的 macOS 环境运行 `cargo test --locked --offline -p flyenv-application --test helper -- --include-ignored` 之前，确认只选择当前目标的只读测试。组件回归使用 `nsh test tests/ui/Helper.test.tsx --target macos` 和 `nsh test tests/ui/WindowsHelper.test.tsx --target macos`。终端选文用 `nsh test tests/ui/HelperSelection.test.tsx` 的独立测试剪贴板复测。AppKit 拖选截图用 `python3 -B tests/ui/verify-helper-selection.py --renderer-log "$D/renderer/helper-renderer.log" --screenshots-dir "$D/selection"`，需要先完成原版取样。`python3 -B tests/ui/verify-helper-appkit-copy.py` 在离线临时宿主内逐字核对命名粘贴板，前提见 [AppKit 实测](v1/evidence/macos/helper.md#手动安装的终端内容区)。同状态原版和原生截图、交互终端及实际端口释放的复测命令见上方工作包。真实 Linux 安装、服务、DNS、FTP、证书和 sudo 只能在可还原的 [隔离来宾](v1/evidence/linux/helper.md) 等获准环境运行。Windows 替身和真实系统步骤见 [分项清单](v1/evidence/windows/helper.md)。`python3 -B scripts/test-package-helper.py` 检查发行输入和 Helper 资源。
+
+`ShellNavigation.test.tsx` 的返回页签断言依赖没有已选的 Nginx。仅切换数据根不能屏蔽系统已安装的版本。无安装环境应回到版本列表，发现可用版本后则保留原错误日志页签。复测这两条路径时分别记录版本扫描结果。
+
+[安装终端](v1/modules/helper-terminal.md)的原版截图使用真实 XTerm 和受控通信。原版命令生成的 `helper-renderer.log` 需要包含 6 组 `terminal` 网格记录。Linux 桌面验收的 `settings` 场景额外需要离线 `xclip` 包，只在来宾的私有 X 服务器核对提示文字复制。
+
+Windows 分支的菜单、选择与文件操作在本机可用 `nsh test tests/ui/WindowsHelper.test.tsx` 和 `nsh test tests/ui/WindowsCommand.test.tsx` 运行。后者必须让无窗口测试器使用用例指定的 Windows 分支。不要传 `--target macos`。文件与日志的 Rust 反例在 macOS 运行 `cargo test --locked --offline -p flyenv-php --lib -- windows:: disabled::`。PHP-FPM 和 Tomcat 的同状态复测依赖独立测试发行版，见 [macOS 复现记录](v1/evidence/macos/helper.md#站点tomcat-与语言模块复测)。
+
+授权后的文件操作用 [Windows 复核表](v1/evidence/windows/helper.md#原生文件选择与首次确认) 区分原生选择、普通权限、UAC 与 Helper。PHP 读写须覆盖多个 CGI 共用同一个安装根，检查弹窗期间权限变化后仍只按选择的方式继续。图片需同时测新建、已有目标、目录轮换、并发刷新和失去回执。Windows 条件分支的 Mac 测试结果不能替代 Windows NTFS、ACL 与 UAC 实测。
+
+已装 Tomcat 走 [站点及文件链](v1/modules/helper.md#保存重启和信任的次序)。用测试 JDK、独立发行版与临时目录执行 [双安装和同名端口测试](v1/evidence/macos/helper.md#站点修复和同名端口)。只有默认受管目录中的指定 XML 和日志可以请求 Windows 文件授权。检查 [跨账户与轮换](v1/evidence/windows/helper.md#已装-tomcat-和文件恢复) 时分开记录初次读取、配置保存、停启服务和系统信任。
+
+帮助程序的用户操作从 [HLP01 至 HLP06](v1/modules/helper.md#所有者与终态) 定位。脚本和受管模板也计入实现摘要。改动 Windows 协调代码时同步核对 PHP、Hosts、PATH、登录和项目 Shell 各自的普通权限入口。保持原始操作的路径、身份、修订和确认顺序。将未执行的系统步骤单列，遇到既有迁移记录过期时由对应工作包独立复审。
+
 ### 站点与常驻 Helper
+
+macOS 打开桌面时，已有实际站点映射且允许写入的配置会尝试同步系统 hosts。缺少偏好时按原版默认开启处理。若帮助程序不可用，会出现安装确认，取消后继续启动。未使用站点的新目录应保持未初始化。[启动和编辑器记录](v1/modules/hosts-startup-editor-dns.md)说明了安装后的补写、手工刷新与 Finder 的定位边界。
+
+在帮助程序不可用的隔离测试环境执行 `python3 -B tests/ui/verify-site-startup-helper.py --screenshots-dir "$D/startup"`。脚本只取消确认，核对七种启动输入、偏好和系统文件身份。若已存在普通文件 `/private/etc/resolver/test` 且允许查询访达选中项，加 `--finder`。保留 `missing.flyenv-check.invalid` 不存在的前提。无需创建解析文件或停止本机服务。可另用 `python3 -B tests/ui/verify-hosts-helper-states.py --screenshots-dir "$D/editor"` 在中英文、浅深色下检查真实抽屉和受控安装回调。串行执行两个窗口测试以及 `nsh test tests/ui/SystemHosts.test.tsx --target macos` 和 `nsh test tests/ui/SiteDns.test.tsx --target macos`。
+
+macOS 的[图形授权提示](v1/modules/helper-macos-prompt.md)只在安装场景使用。本地构建和归档通过系统的 `osacompile` 生成 FlyEnv.app 并验签。改动提示、图标、安装脚本或策略后，运行 `python3 -B tests/parity/verify-helper-macos-prompt.py -v` 和 `python3 -B tests/parity/verify-helper-macos-installer.py -v`。两者均不请求管理员权限。打包时还要验证解包后的 `Contents/Helpers/FlyEnv.app`、宿主和常驻程序。
 
 [站点工作包](v1/modules/module.hosts.md) 使用[仓库内的 Go Helper](../helper-go/README.md)。macOS 沿用 com.flyenv.helper。应用启动后只为已注册数据根恢复自动解析，设置位于该根的 site-network.json。未注册的临时根可运行 `python3 tests/ui/verify-site-dns.py` 和下方只读测试。请勿与真实系统写入并行运行文件身份断言。会替换服务或写入系统文件的验证须单独授权，见[当前站点网络验证](v1/evidence/macos/hosts-main/network.md)和[早期恢复记录](v1/evidence/macos/hosts-v51/README.md)。
 
@@ -132,7 +196,7 @@ macOS 站点表单保存自动 SSL 时会尝试使已登记的受管根获得系
 
 主界面用 `python3 tests/ui/verify-site-main.py --screenshots-dir "$D/light"`，另加 `--zh-dark` 并换输出目录验证中文深色。按 [主界面工作包](v1/modules/module.hosts-main.md) 复现同状态对照。站点行内菜单的任务范围运行 `python3 tests/ui/verify-site-cron.py`。导出备份从站点的更多菜单进入，选择空目录。已有的同名文件不会被覆盖。
 
-站点行菜单可读写 Nginx、Apache、Caddy 和 FrankenPHP 的完整配置。模板位于数据目录下的 `hosts/VhostTemplate`，单站文件为 `hosts/vhost/<engine>/<id>.conf`。手工保存允许监听、路径、证书及脚本等指令，只应使用可信内容。文件保存后由已运行的引擎校验和应用，失败可重开原文修正。外来备份的整份配置只归档。普通站点编辑按协议分别维护 Caddy 和 FrankenPHP 反代，删除最后一条规则时发送空数组。用[四引擎实测与复现](v1/evidence/macos/hosts-vhost/README.md)的 V01、V02、V05 和 V06 检查模板、实际请求、原版窗口对照及保存结果。
+站点行菜单可读写 Nginx、Apache、Caddy 和 FrankenPHP 的完整配置。模板位于数据目录下的 `hosts/VhostTemplate`，普通单站文件为 `hosts/vhost/<engine>/<id>.conf`。macOS 沿用旧站点表时，已由所选 RunPath 下 Nginx 主配置加载的单一站点文件在原处编辑，先校验登记、站点名、端口、文件身份和版本。手工保存允许监听、路径、证书及脚本等指令，只应使用可信内容。文件保存后由已运行的引擎校验和应用，失败可重开原文修正。外来备份的整份配置只归档。普通站点编辑按协议分别维护 Caddy 和 FrankenPHP 反代，删除最后一条规则时发送空数组。用[四引擎实测与复现](v1/evidence/macos/hosts-vhost/README.md)的 V01、V02、V05 和 V06 检查模板、实际请求、原版窗口对照及保存结果。
 
 行菜单的独立验证使用 `python3 tests/ui/verify-site-operations.py park --screenshots-dir "$D/park"`。将 park 换成 logs 可检查站点日志轮转。使用 `cold --caddy /path/to/caddy` 验证仅从站点进入且不自动选版。旧格式与混合登记沿用六项菜单。old-format 验证编辑保存才应用，retry 检查失败后重试。quick 用受测窗口专属的双击驱动。finder、paths、qr-panel 分别验证定位、目录和证书选择、保存二维码。后四项需桌面解锁并允许辅助功能，依次执行。侧栏图标截图用主界面脚本的 `--aside`，对照原版时将导出的 rows.json 副本增加 `"aside": true` 并交给 `verify-original-renderer.py --views apache-hosts --apache-host-fixture`。
 
@@ -142,7 +206,9 @@ macOS 本机调试构建会用本仓库 Helper 源离线构建并固定摘要。
 
 已有站点登记时，应用启动和站点变更会在数据根自动维护 `app.hosts.txt`，包括系统写入关闭的情况。运行 `python3 -B tests/ui/verify-site-dns.py` 可在未绑定的新根核对新增、编辑别名和删除。主界面脚本加 `--copy-mappings` 或 `--copy-links` 会改写 macOS 剪贴板，宜在测试账户运行。复制文本仅含 IPv4，每站一行；定位打开的是独立的分行文件，受 IPv6 设置控制。
 
-### 验证系统 hosts 只读预览
+### 验证系统 hosts 手工编辑和只读预览
+
+站点顶栏调用 `hosts.ext.systemHostsPreview` 时使用 `manual:true`。旧接口的空参数保留原有行为。手工编辑、定位、重新读取、未保存稿和确认按[手工系统 Hosts](v1/modules/helper-manual-hosts.md)与[同状态命令](v1/evidence/macos/helper.md#手工编辑系统-hosts)核对。Windows 分支单独运行 `nsh test tests/ui/WindowsSystemHosts.test.tsx`。Linux 运行 `nsh test tests/ui/LinuxSystemHosts.test.tsx`，再用[独立 RAM 客机](v1/evidence/linux/helper.md)的 `policy-allow` 和 `policy-lost` 验证 GTK 的确认框层次、实际写入及断联。只有窗口截图能发现抽屉挡住了仍在接收按键的提示。
 
 在 macOS 运行 `python3 tests/ui/verify-system-hosts.py`。流程使用新数据根登记测试域名、重新打开站点抽屉、恢复无效清单，并检查系统文件的 inode、修改时间和摘要。授权状态、确认写入及私有 Unix Helper 的覆盖见[系统 hosts 写入](v1/modules/unix-hosts-writer.md)。文件合并、临时发布和冲突运行 `cargo test -p flyenv-hosts`；读取失败和迟到结果运行 `nsh test tests/ui/SystemHosts.test.tsx --target macos`。
 
@@ -218,6 +284,12 @@ macOS 的 `corrupt_static` 单测和 `tests/ui/verify-caddy-static.py` 需要联
 
 准备两版可执行文件，使用独立的 FLYENV_POC_HOME。运行 `cargo test --locked -p flyenv-application --test franken_catalog` 及 `python3 -B tests/ui/verify-franken-native.py --frankenphp /path/to/first/frankenphp /path/to/second/frankenphp --mode service --screenshots-dir OUTPUT`。按需单独使用 narrow、group、tray、restart、default、static 或 download。download 会访问真实目录和发布文件，安装与删除只在临时根。原生面板需要已解锁且具备辅助功能权限的会话。两套 Caddy、FrankenPHP、FPM 和证书的环境变量、其他定向命令及限制见[验收记录](v1/evidence/macos/frankenphp-native.md)。
 
+### 验证搜索引擎
+
+[搜索引擎验收](v1/evidence/macos/search-engines/README.md)列出四个内置模块、可选 OpenSearch 插件的原版复拍、真实包、进程、配置、MCP、系统面板及托盘测试。先用隔离数据根运行 `cargo test --locked -p flyenv-application --test search_engines`。真实安装测试还需要官方发行文件，在线目录用例访问原版版本接口。运行生产窗口时按手册使用临时 HOME，前台托盘与文件面板分开运行。
+
+`managedServicePages` 只组合单一运行实例的公共表格和任务。具体发行地址、解包策略、配置模板和服务参数分别由各模块提供。四个 Static 提供方按版本追踪独立任务，离开页面后保持，单行取消不终止其他行。旧单任务接口保留。服务重扫调用 localReleases 复核已载入的版本和已装状态，只读取本地文件，不拉取远端目录。独立下载提供方的目录请求与本地快照分开加锁，MCP 查版本时不会用网络等待阻塞本地行状态更新。macOS 正式桌面优先识别原有 app、server/cache 及对应的 server 子目录，已有 Rust 私有配置和索引继续保留。不要用用户正在运行的安装做卸载、索引恢复或 TLS 签发测试。
+
 ### 验证 Typesense 本地索引
 
 将两套已有程序的绝对路径写入 FLYENV_TEST_TYPESENSE_BINS（Unix 用冒号分隔），运行 `cargo test --locked -p flyenv-application --test typesense_service -- --include-ignored --nocapture`。原生流程使用 `python3 tests/ui/verify-typesense.py --server /path/to/first/typesense-server /path/to/second/typesense-server`。两版都使用临时数据根、独立索引和随机回环端口。[范围与实测](v1/evidence/macos/typesense-service.md)
@@ -247,6 +319,8 @@ Node 项目菜单的 package.json 打开后自动查依赖更新。项目、运�
 NodeJS 第三个标签的 FlyEnv、fnm、nvm 入口见 [Node 版本验证](v1/evidence/macos/node-versions.md)。当前应用只管理自己数据根下 node/nodejs/vX 的安装，读旧版 app/nodejs 时不接管目录。Node 预编译包在线测试要求 nodejs.org 可访问。管理器回归用隔离命令，避免改动个人工具、Homebrew 和 MacPorts。
 
 Node 用户 .npmrc 只在默认应用根按需读取，另设 FLYENV_POC_HOME 时禁用。复现使用 [Node 配置验证](v1/evidence/macos/node-npmrc.md) 的 verify-node-npmrc.py，在一次性 HOME 下走真实默认根，不要用个人配置测试。
+
+排查已安装版本漏项时，先确认原版所选 RunPath、应用配置根和 PATH。macOS 下运行 `cargo test --locked --offline -p flyenv-application --test runtime_cache`，再运行 `python3 -B tests/ui/verify-runtime-appdir.py --screenshots-dir "$(mktemp -d)"`。两者均在临时 HOME 下复现默认来源。前者对照 16 个模块及 Maven 的多版本、覆盖根、软链接和缓存，后者从服务页核对 Bun 三版、Node 失败行、全局配置与刷新恢复。见[扫描与配置复测](v1/evidence/macos/language-runtime/app-dir/checks.md)。
 
 PHP 默认进入项目，使用配套的 bin/php 或指定 phpBin。PHP 的侧栏开关控制项目，PHP-FPM 控制池。见[私有 HTTP 项目、快编与重开测试](v1/evidence/macos/php-projects.md)。
 

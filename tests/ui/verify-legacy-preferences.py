@@ -38,8 +38,9 @@ def viewport(width, height):
 def choose(step, helper, source, *, control=IMPORT + "-choose", action="import-private-legacy-preferences"):
     command = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
     rows = [line.split(None, 2) for line in command.splitlines() if len(line.split(None, 2)) == 3]
+    entries = (["run", "App.tsx"], ["run", "tests/ui/LegacyImportCapture.tsx"])
     runners = {pid for pid, parent, args in rows if parent == str(os.getpid())
-               and Path(args.split()[0]).name == "nsh" and args.split()[1:3] == ["run", "App.tsx"]}
+               and Path(args.split()[0]).name == "nsh" and args.split()[1:3] in entries}
     [pid] = [pid for pid, parent, args in rows if parent in runners
              and f"/{HOST} --dev-server " in args and "--app-id com.flyenv.native.poc" in args]
     with subprocess.Popen([helper, pid, HOST, action, source]) as panel:
@@ -97,7 +98,7 @@ def verify(base, output, original):
         visibility.write_text(json.dumps({"onboardingVersion": int(not onboarding),
                                           "showItem": {} if onboarding else {"hosts": False}}))
         initial = appearance.read_bytes(), visibility.read_bytes()
-        with live_window("App.tsx", home, env=env, startup_timeout=900, background=False) as step:
+        with live_window("App.tsx" if onboarding else "tests/ui/LegacyImportCapture.tsx", home, env=env, startup_timeout=900, background=False) as step:
             if not onboarding:
                 step(press("nav-settings") + press("tab-base"))
             step(wait(entry) + viewport(1200, 800) + screenshot(output, f"{owner}-en-1200-light-entry"))
@@ -114,7 +115,7 @@ def verify(base, output, original):
             else:
                 step(wait(IMPORT + "-complete") + until_text("偏好已导入")
                      + screenshot(output, "settings-zh-1200-dark-complete") + press(IMPORT + "-cancel"))
-            step(wait("settings-language") + until_text("简体中文") + until_text("暗色")
+            step(wait("settings-language") + until_text("zh - 中文-简体") + until_text("暗色")
                  + 'expect(app.count("id:nav-nginx")).toBe(0)\n'
                  + f'expect(app.count("id:nav-hosts")).toBe({int(onboarding)})\n'
                  + screenshot(output, f"{owner}-zh-1200-dark-applied"))
@@ -123,7 +124,7 @@ def verify(base, output, original):
             assert applied[1]["onboardingVersion"] == 1
             assert applied[1]["showItem"] == {"nginx": False, "hosts": onboarding}
         with live_window("App.tsx", home, env=env, startup_timeout=900) as step:
-            step(press("nav-settings") + wait("settings-language") + until_text("简体中文") + until_text("暗色")
+            step(press("nav-settings") + wait("settings-language") + until_text("zh - 中文-简体") + until_text("暗色")
                  + 'expect(app.count("id:onboarding")).toBe(0)\nexpect(app.count("id:nav-nginx")).toBe(0)\n'
                  + f'expect(app.count("id:nav-hosts")).toBe({int(onboarding)})\n')
             if not onboarding:

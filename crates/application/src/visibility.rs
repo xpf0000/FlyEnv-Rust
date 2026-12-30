@@ -1,5 +1,6 @@
 //! Display preferences belong to the application. Updating a category commits
 //! one patch and preserves keys for other platforms and temporarily absent modules.
+use flyenv_core::user_config;
 use flyenv_shared::{Error, Result, preferences};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, path::Path};
@@ -13,7 +14,6 @@ pub(crate) struct Preferences {
     show_item: BTreeMap<String, bool>,
     #[serde(default)]
     onboarding_version: Option<u32>,
-    #[cfg(target_os = "macos")]
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     legacy_imports: std::collections::BTreeSet<String>,
 }
@@ -57,6 +57,43 @@ pub(crate) fn valid_id(id: &str) -> bool {
 }
 
 impl Preferences {
+    fn from_user(data: &serde_json::Value) -> Self {
+        let mut prefs = Self::initial(true);
+        if let Some(version) = data["moduleOnboardingVersion"].as_u64() {
+            prefs.onboarding_version = Some(u32::from(version > 0));
+        }
+        if let Some(entries) = data["setup"]["common"]["showItem"].as_object() {
+            for (key, value) in entries {
+                if valid_id(key)
+                    && let Some(show) = value.as_bool()
+                {
+                    prefs.show_item.insert(key.clone(), show);
+                }
+            }
+        }
+        prefs.legacy_imports =
+            serde_json::from_value(data["flyenvNativeImports"].clone()).unwrap_or_default();
+        prefs
+    }
+
+    pub(crate) fn apply_to_user(&self, data: &mut serde_json::Value) -> Result<()> {
+        for (key, show) in &self.show_item {
+            user_config::set(data, &["setup", "common", "showItem", key], (*show).into())?;
+        }
+        if !self.legacy_imports.is_empty() {
+            user_config::set(
+                data,
+                &["flyenvNativeImports"],
+                serde_json::json!(self.legacy_imports),
+            )?;
+        }
+        let version = self.onboarding_version.unwrap_or(CURRENT_VERSION);
+        if data["moduleOnboardingVersion"].as_u64().unwrap_or(0) < u64::from(version) {
+            data["moduleOnboardingVersion"] = version.into();
+        }
+        Ok(())
+    }
+
     fn initial(existing_user: bool) -> Self {
         Self {
             onboarding_version: Some(if existing_user { CURRENT_VERSION } else { 0 }),
@@ -96,6 +133,9 @@ impl Preferences {
     }
 
     pub(crate) fn read(root: &Path) -> Result<Self> {
+        if let Some(data) = user_config::read(root)? {
+            return Ok(Self::from_user(&data));
+        }
         if root.join(FILE).is_symlink() {
             return Err(Error::new(
                 "ownership",
@@ -184,6 +224,10 @@ fn exclusive(root: &Path) -> Result<VisibilityLock> {
 }
 
 fn persist(root: &Path, prefs: Preferences) -> Result<Preferences> {
+    if user_config::supports(root) {
+        user_config::edit(root, |data| prefs.apply_to_user(data))?;
+        return Ok(prefs);
+    }
     preferences::write(root, FILE, prefs).map_err(|e| Error::new("settings", e))
 }
 
@@ -195,6 +239,9 @@ pub(crate) fn locked<T>(root: &Path, action: impl FnOnce() -> Result<T>) -> Resu
 }
 
 pub(crate) fn startup(root: &Path) -> Result<ModuleStartup> {
+    if let Some(data) = user_config::read(root)? {
+        return Ok(Preferences::from_user(&data).startup());
+    }
     if root.join(FILE).try_exists()? {
         return Ok(Preferences::read_current(root)?.startup());
     }
@@ -211,6 +258,9 @@ fn read_or_initialize(root: &Path) -> Result<Preferences> {
 }
 
 pub(crate) fn before_appearance_save(root: &Path) -> Result<()> {
+    if user_config::supports(root) {
+        return Ok(());
+    }
     if !root.join(FILE).try_exists()? && !root.join("settings.json").try_exists()? {
         read_or_initialize(root)?;
     }

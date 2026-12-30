@@ -194,6 +194,7 @@ export default function Page(p: { model: GroupModel }) {
           name="Refresh"
           label={t("refresh")}
           id="group-reload"
+          loading={m.loading()}
           disabled={m.loading() || m.busy()}
           onPress={() => void refresh()}
         />

@@ -27,6 +27,9 @@ def dependencies(manifest, target, features=None):
 def collect_notices(notices, runner, target, *, include_worker=False):
     manifest = ROOT / ".nsh/rust" / runner / "Cargo.toml"
     features = FEATURES + ",net" if runner == "linux-app" else FEATURES
+    if runner == "macos-app":
+        # Include the math renderer and crypto used by the packaged NSH app.
+        features = "js,editor,highlight,math,term,crypto,svg"
     packages = dependencies(manifest, target, features)
     worker = dependencies(WORKER_MANIFEST, target) if include_worker else {}
     for key, package in worker.items():

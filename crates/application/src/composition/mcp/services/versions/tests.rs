@@ -198,6 +198,10 @@ fn macos_catalog_flags_match_registered_capabilities() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let root = temp.path();
     let (registry, _terminal) = crate::composition::register(
+        #[cfg(target_os = "macos")]
+        false,
+        #[cfg(windows)]
+        None,
         root,
         Arc::new(flyenv_platform::version_cache::VersionCache::new(
             root.to_owned(),
@@ -238,11 +242,9 @@ fn macos_catalog_flags_match_registered_capabilities() -> Result<()> {
                     | "n8n"
                     | "apache"
                     | "caddy"
-                    | "elasticsearch"
                     | "java"
                     | "mailpit"
                     | "mariadb"
-                    | "meilisearch"
                     | "memcached"
                     | "minio"
                     | "mongodb"
@@ -254,7 +256,6 @@ fn macos_catalog_flags_match_registered_capabilities() -> Result<()> {
                     | "redis"
                     | "ruby"
                     | "tomcat"
-                    | "typesense"
             ),
             "lost the version provider for {flag}"
         );

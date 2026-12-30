@@ -1,4 +1,5 @@
 //! FlyEnv's SDK and runtime-only hosts have different version banners.
+#[cfg(target_os = "macos")]
 use super::Runtime;
 use flyenv_platform::scan::ScanPermit;
 use flyenv_shared::{Error, Result};
@@ -47,16 +48,27 @@ pub(super) fn version_key(value: &str) -> Option<Vec<u32>> {
 pub(super) fn detect(permit: &ScanPermit<'_>, command: impl Fn() -> Command) -> Result<String> {
     let limit = Duration::from_secs(5);
     let first = match permit
-        .command_output(command().arg("--version"), limit)
+        .isolated_output(command().arg("--version"), limit)
         .map_err(Error::from)
-        .and_then(|output| Runtime::DotNet.parse(output))
-    {
+        .and_then(|output| {
+            #[cfg(target_os = "macos")]
+            return Runtime::DotNet.parse(output);
+            #[cfg(windows)]
+            {
+                let output = flyenv_platform::discovery::windows::version_output(output);
+                if !output.status.success() {
+                    return Err(Error::new("probe", "dotnet --version failed"));
+                }
+                sdk_version(&String::from_utf8_lossy(&output.stdout))
+                    .ok_or_else(|| Error::new("version", "Missing .NET SDK version"))
+            }
+        }) {
         Ok(version) => return Ok(version),
         Err(error) => error,
     };
     permit.check()?;
     let info = permit
-        .command_output(
+        .isolated_output(
             command().arg("--info").env("DOTNET_CLI_UI_LANGUAGE", "en"),
             limit,
         )

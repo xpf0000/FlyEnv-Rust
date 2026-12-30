@@ -17,24 +17,24 @@
       "LPL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/erlang-pre.md",
-      "post": "docs/v1/reviews/erlang-post.md"
+      "pre": "docs/v1/reviews/language-runtime/erlang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/erlang-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -45,16 +45,52 @@
       {
         "stage": "post",
         "resolution": "ERL1 的通过范围与待验见 erlang-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/erlang/parity.md 的 ERL1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/erlang.md"
+      "docs/v1/evidence/macos/erlang.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/erlang.md",
-        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/erlang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module erlang --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.erlang",
+    "assertions": {
+      "ERL1-F": "PASSED",
+      "ERL1-R": "PASSED",
+      "erlang.mac.core.entry": "PASSED",
+      "erlang.mac.core.scope": "PASSED",
+      "erlang.mac.ui.frame": "PASSED",
+      "erlang.mac.ui.extras": "PASSED",
+      "erlang.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "语言侧栏控制服务型项目，首屏项目，依次服务和版本管理。标题按名称加项目，通用项目菜单。图标有效尺寸 19。",
+      "open": [],
+      "proof": {
+        "ERL1-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗从 Erlang 项目页到服务和版本往返，图标在 2 倍窗口原版与 Native 都量得 19×17。",
+          "result": "PASSED"
+        },
+        "ERL1-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有 Static 或 SDKMAN 页签。侧栏操作作用于项目，服务行不能单独启动 BEAM。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -62,35 +98,42 @@
     "id": "ERL2",
     "owner": "erl ERTS 识别与缓存",
     "source": [
-      "src/fork/module/Erlang/index.ts"
+      "src/fork/module/Erlang/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/Erlang/Module.tsx",
       "crates/modules/interpreters/src/lib.rs",
-      "crates/modules/interpreters/src/discovery.rs"
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/erlang.md",
     "depends": [
       "ERL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/erlang-pre.md",
-      "post": "docs/v1/reviews/erlang-post.md"
+      "pre": "docs/v1/reviews/language-runtime/erlang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/erlang-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -101,16 +144,54 @@
       {
         "stage": "post",
         "resolution": "ERL2 的通过范围与待验见 erlang-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/erlang/parity.md 的 ERL2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/erlang.md"
+      "docs/v1/evidence/macos/erlang.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/erlang.md",
-        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module erlang --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.erlang",
+    "assertions": {
+      "ERL2-F": "PASSED",
+      "ERL2-R": "PASSED",
+      "erlang.mac.installations.coexist": "PASSED",
+      "erlang.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Unix 加 /opt/local/lib，erl -version 读 version 后 ERTS 版本。成功探测按真实路径、时间和大小复用，失败可重试。",
+      "open": [],
+      "proof": {
+        "ERL2-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两个实际 erl 启动的 BEAM 分别报告 ERTS 16.4.0.6 和 15.2.5，第二个根为 /opt/local/lib/erlang。",
+          "result": "PASSED"
+        },
+        "ERL2-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "探测不以 OTP 的发行编号代替 ERTS。冷启和并发刷新后两行在各自目录产生不同标记。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -125,31 +206,38 @@
       "src/components/LanguageProjects/Module.tsx",
       "crates/modules/interpreters/src/lib.rs",
       "crates/modules/interpreters/src/discovery.rs",
-      "crates/core/src/language_projects/run.rs"
+      "crates/core/src/language_projects/run.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs",
+      "crates/application/src/composition/mcp/context.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/registry.rs"
     ],
     "acceptance": "docs/v1/modules/erlang.md",
     "depends": [
       "ERL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/erlang-pre.md",
-      "post": "docs/v1/reviews/erlang-post.md"
+      "pre": "docs/v1/reviews/language-runtime/erlang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/erlang-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -160,16 +248,57 @@
       {
         "stage": "post",
         "resolution": "ERL3 的通过范围与待验见 erlang-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/erlang/parity.md 的 ERL3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/erlang.md"
+      "docs/v1/evidence/macos/erlang.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/erlang.md",
-        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/erlang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module erlang --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.erlang",
+    "assertions": {
+      "ERL3-F": "PASSED",
+      "ERL3-R": "PASSED",
+      "erlang.mac.service.direct": "PASSED",
+      "erlang.mac.service.transition": "PASSED",
+      "erlang.mac.service.consumers": "PASSED",
+      "erlang.mac.project.runtime": "PASSED",
+      "erlang.mac.tasks.owner": "PASSED",
+      "erlang.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "REMOVE",
+      "actual": "保留原项目、列表、启动组和适用的 MCP 权限边界。V1 已移除独立 CodePlay 入口，历史脚本命令仅盘点。verify-erlang-projects 在两个私有端口回读版本、根和工作目录，独立重启后重开，旧进程和临时启动器均回收。",
+      "open": [],
+      "authority": {
+        "path": "docs/v1/GOAL.md",
+        "quote": "三项从产品及迁移验收范围移除，原版入口仍作为固定盘点事实登记。"
+      },
+      "proof": {
+        "ERL3-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "verify-erlang-projects 在两个私有端口回读版本、根和工作目录，独立重启后重开，旧进程和临时启动器均回收。",
+          "result": "PASSED"
+        },
+        "ERL3-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未启动分布式节点。没有把 erlang 注册为可查询的 MCP 服务，随 CodePlay 移除的编译执行链不进入桌面项目。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -182,31 +311,37 @@
     "implementation": [
       "src/modules/Erlang/Module.tsx",
       "src/components/LanguageProjects/Module.tsx",
-      "src/components/ServiceManager/Index.tsx"
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs"
     ],
     "acceptance": "docs/v1/modules/erlang.md",
     "depends": [
       "ERL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/erlang-pre.md",
-      "post": "docs/v1/reviews/erlang-post.md"
+      "pre": "docs/v1/reviews/language-runtime/erlang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/erlang-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -217,16 +352,55 @@
       {
         "stage": "post",
         "resolution": "ERL4 的通过范围与待验见 erlang-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/erlang/parity.md 的 ERL4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/erlang.md"
+      "docs/v1/evidence/macos/erlang.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/erlang.md",
-        "command": "python3 -B tests/ui/verify-erlang-projects.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/erlang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module erlang --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.erlang",
+    "assertions": {
+      "ERL4-F": "PASSED",
+      "ERL4-R": "PASSED",
+      "erlang.mac.core.failure": "PASSED",
+      "erlang.mac.ui.controls": "PASSED",
+      "erlang.mac.interaction.nested": "PASSED",
+      "erlang.mac.messages.error": "PASSED",
+      "erlang.mac.messages.lifetime": "PASSED",
+      "erlang.mac.installations.first": "PASSED",
+      "erlang.mac.installations.path": "PASSED",
+      "erlang.mac.installations.rows": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "初始化扫描，六列显示版本、路径、备注、PATH、别名、操作，保留错误行。版本仅显示。",
+      "open": [],
+      "proof": {
+        "ERL4-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "服务表按版本、路径、备注、环境、别名和操作排列。两行版本为不可点击的文本，三点菜单绑定对应 erl。",
+          "result": "PASSED"
+        },
+        "ERL4-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "首选失联时显示回退但不覆盖存储。移动探针后的环境操作失败只出现一条通知，恢复刷新后可设定。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -241,31 +415,35 @@
       "src/components/LanguageProjects/Module.tsx",
       "src/components/VersionManager/ManagerTable.tsx",
       "crates/modules/interpreters/src/lib.rs",
-      "crates/modules/interpreters/src/discovery.rs"
+      "crates/modules/interpreters/src/discovery.rs",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/core/src/package_manager/catalog/port.rs"
     ],
     "acceptance": "docs/v1/modules/erlang.md",
     "depends": [
       "ERL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/erlang-pre.md",
-      "post": "docs/v1/reviews/erlang-post.md"
+      "pre": "docs/v1/reviews/language-runtime/erlang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/erlang-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -276,16 +454,53 @@
       {
         "stage": "post",
         "resolution": "ERL5 的通过范围与待验见 erlang-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/erlang/parity.md 的 ERL5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/erlang.md"
+      "docs/v1/evidence/macos/erlang.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/erlang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/erlang.md",
-        "command": "python3 -B tests/ui/verify-erlang-catalog.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/erlang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module erlang --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.erlang",
+    "assertions": {
+      "ERL5-F": "PASSED",
+      "ERL5-R": "PASSED",
+      "erlang.mac.versions.catalog": "PASSED",
+      "erlang.mac.versions.change": "PASSED",
+      "erlang.mac.packages.partial": "PASSED",
+      "erlang.mac.packages.trust": "PASSED",
+      "erlang.mac.upgrade.preview": "PASSED",
+      "erlang.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "仅 Homebrew 和 MacPorts。发布页 erlang/otp。Brew 仅 erlang 或 erlang@数字点。Port 名 erlang 可带数字，描述 The Erlang Programming Language，检测 /opt/local/lib/erlang/bin/erl。",
+      "open": [],
+      "proof": {
+        "ERL5-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "受控的私有 PTY 记录 erlang@26 的公式安装、卸载和重新查询。原版 erlang/otp 发布链接及独立 MacPorts 表均有入口。",
+          "result": "PASSED"
+        },
+        "ERL5-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/erlang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消不执行，异常退出可重试，名称和描述不符不列出。检测路径与已装 OTP 程序的 ERTS 版本分开。",
+          "result": "PASSED"
+        }
       }
     }
   }

@@ -8,32 +8,32 @@
     ],
     "implementation": [
       "src/modules/Bun/Module.tsx",
-      "src/modules/Deno/Module.tsx",
       "src/app/Composition.ts",
-      "crates/application/src/composition.rs"
+      "crates/application/src/composition.rs",
+      "src/components/LanguageProjects/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/bun-deno.md",
     "depends": [
       "BD4"
     ],
     "strategy": "REUSE",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/bun-deno-pre.md",
-      "post": "docs/v1/reviews/bun-deno-post.md"
+      "pre": "docs/v1/reviews/language-runtime/bun-pre.md",
+      "post": "docs/v1/reviews/language-runtime/bun-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rnacos_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -41,17 +41,53 @@
       {
         "stage": "pre",
         "resolution": "侧栏控制项目，项目页在首位。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/bun/parity.md 的 BD1。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/bun-deno-window.md",
-      "docs/v1/evidence/macos/bun-deno-backend.md"
+      "docs/v1/evidence/macos/bun-deno-backend.md",
+      "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+      "docs/v1/evidence/macos/language-runtime/bun/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-bun-deno.py --bun <1.3.14> <1.2.23> --deno <2.9.9> <2.4.5> --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/bun-deno-window.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/bun/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module bun --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.bun",
+    "assertions": {
+      "BD1-F": "PASSED",
+      "BD1-R": "PASSED",
+      "bun.mac.core.entry": "PASSED",
+      "bun.mac.core.scope": "PASSED",
+      "bun.mac.ui.frame": "PASSED",
+      "bun.mac.ui.extras": "PASSED",
+      "bun.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "语言侧栏控制服务型项目，首屏项目，依次服务和版本管理。Bun Projects，通用项目菜单。图标有效尺寸 25。",
+      "open": [],
+      "proof": {
+        "BD1-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "侧栏 Bun 打开 Bun Projects，切到 Service 再到 Version，三种宽度均能返回项目。",
+          "result": "PASSED"
+        },
+        "BD1-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "行内三点菜单由项目 ID 定位。服务表无项目启停列，软件包来源仅有 Static。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -61,11 +97,25 @@
     "source": [
       "src/fork/module/Bun/index.ts",
       "src/fork/module/Deno/index.ts",
-      "src/render/components/ServiceManager/base.vue"
+      "src/render/components/ServiceManager/base.vue",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/Bun/Module.tsx",
       "crates/modules/js-runtime/src/discovery.rs",
-      "src/components/ServiceManager/Installations.ts"
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "crates/modules/js-runtime/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/bun-deno.md",
     "depends": [
@@ -73,23 +123,23 @@
       "VersionCache"
     ],
     "strategy": "REUSE",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/bun-deno-pre.md",
-      "post": "docs/v1/reviews/bun-deno-post.md"
+      "pre": "docs/v1/reviews/language-runtime/bun-pre.md",
+      "post": "docs/v1/reviews/language-runtime/bun-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rnacos_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -97,17 +147,63 @@
       {
         "stage": "pre",
         "resolution": "保留错误行，Deno 不取 V8 版本。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/bun/parity.md 的 BD2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/bun-deno-window.md",
-      "docs/v1/evidence/macos/bun-deno-backend.md"
+      "docs/v1/evidence/macos/bun-deno-backend.md",
+      "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+      "docs/v1/evidence/macos/language-runtime/bun/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-bun-deno.py --bun <1.3.14> <1.2.23> --deno <2.9.9> <2.4.5> --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/bun-deno-window.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module bun --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.bun",
+    "assertions": {
+      "BD2-F": "PASSED",
+      "BD2-R": "PASSED",
+      "bun.mac.core.failure": "PASSED",
+      "bun.mac.ui.controls": "PASSED",
+      "bun.mac.interaction.nested": "PASSED",
+      "bun.mac.messages.error": "PASSED",
+      "bun.mac.messages.lifetime": "PASSED",
+      "bun.mac.installations.first": "PASSED",
+      "bun.mac.installations.coexist": "PASSED",
+      "bun.mac.installations.path": "PASSED",
+      "bun.mac.installations.rows": "PASSED",
+      "bun.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "bun --version 读数字和点。成功探测按真实路径、时间和大小复用，失败可重试。服务表保留错误行，版本仅显示。",
+      "open": [],
+      "proof": {
+        "BD2-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "verify-bun-deno 的两个实际进程分别报告 1.3.14、1.2.23。安装表以实际路径生成不同的行。",
+          "result": "PASSED"
+        },
+        "BD2-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "移走用于测试的 bun 后旧环境按钮不能写 PATH，恢复并刷新才可设定。无效行无选择按钮，缓存命中仍受文件指纹约束。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -120,10 +216,16 @@
       "src/render/components/VersionManager/index.vue"
     ],
     "implementation": [
+      "src/modules/Bun/Module.tsx",
       "crates/modules/js-runtime/src/releases.rs",
       "crates/modules/js-runtime/src/static_packages.rs",
       "src/components/VersionManager/ManagedArchiveSource.ts",
-      "crates/core/src/package_manager/catalog/brew.rs"
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs"
     ],
     "acceptance": "docs/v1/modules/bun-deno.md",
     "depends": [
@@ -131,23 +233,23 @@
       "shared.homebrew-mutation"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/bun-deno-pre.md",
-      "post": "docs/v1/reviews/bun-deno-post.md"
+      "pre": "docs/v1/reviews/language-runtime/bun-pre.md",
+      "post": "docs/v1/reviews/language-runtime/bun-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rnacos_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -155,17 +257,58 @@
       {
         "stage": "pre",
         "resolution": "仅 Deno 有 Homebrew，核对权限修复和 Bun 补全失败终态。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/bun/parity.md 的 BD3。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/bun-deno-window.md",
-      "docs/v1/evidence/macos/bun-deno-static.md"
+      "docs/v1/evidence/macos/bun-deno-static.md",
+      "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+      "docs/v1/evidence/macos/language-runtime/bun/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-bun-deno.py --bun <1.3.14> <1.2.23> --deno <2.9.9> <2.4.5> --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/bun-deno-window.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/bun/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module bun --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.bun",
+    "assertions": {
+      "BD3-F": "PASSED",
+      "BD3-R": "PASSED",
+      "bun.mac.versions.catalog": "PASSED",
+      "bun.mac.versions.change": "PASSED",
+      "bun.mac.static.initial": "PASSED",
+      "bun.mac.static.partial": "PASSED",
+      "bun.mac.static.cancel": "PASSED",
+      "bun.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Bun 的 zip 从私有缓存发布，再由正式版本页移除。only_bun_prepares_completions 在 bin 目录验证命令、环境及非致命退出。bunx 仅接受解包后生成并可核对的相对链接，Bun 补全在隔离 HOME 中运行，不写用户启动脚本。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "BD3-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Bun 的 zip 从私有缓存发布，再由正式版本页移除。only_bun_prepares_completions 在 bin 目录验证命令、环境及非致命退出。",
+          "result": "PASSED"
+        },
+        "BD3-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "only_the_receipted_relative_link_can_leave_with_bun 拒绝替换过的 bunx。补全程序的 HOME 隔离，不允许安装脚本跨到用户的真实配置。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -181,11 +324,16 @@
       "src/fork/module/LanguageProject/index.ts"
     ],
     "implementation": [
+      "src/modules/Bun/Module.tsx",
       "crates/modules/js-runtime/src/lib.rs",
       "src/components/LanguageProjects/Projects.tsx",
       "crates/core/src/language_projects/run.rs",
       "crates/core/src/language_projects/mod.rs",
-      "src/components/LanguageProjects/RuntimeSelection.ts"
+      "src/components/LanguageProjects/RuntimeSelection.ts",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/bun-deno.md",
     "depends": [
@@ -193,23 +341,23 @@
       "BD2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/bun-deno-pre.md",
-      "post": "docs/v1/reviews/bun-deno-post.md"
+      "pre": "docs/v1/reviews/language-runtime/bun-pre.md",
+      "post": "docs/v1/reviews/language-runtime/bun-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rnacos_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -221,17 +369,54 @@
       {
         "stage": "post",
         "resolution": "仅修改备注不重启。程序在原路径换版后保留存档绑定，显式重选按真实程序重验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/bun/parity.md 的 BD4。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/bun-deno-window.md",
-      "docs/v1/evidence/macos/bun-deno-backend.md"
+      "docs/v1/evidence/macos/bun-deno-backend.md",
+      "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+      "docs/v1/evidence/macos/language-runtime/bun/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-bun-deno.py --bun <1.3.14> <1.2.23> --deno <2.9.9> <2.4.5> --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/bun-deno-window.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/bun/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module bun --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.bun",
+    "assertions": {
+      "BD4-F": "PASSED",
+      "BD4-R": "PASSED",
+      "bun.mac.service.direct": "PASSED",
+      "bun.mac.service.transition": "PASSED",
+      "bun.mac.service.consumers": "PASSED",
+      "bun.mac.project.runtime": "PASSED",
+      "bun.mac.tasks.owner": "PASSED",
+      "bun.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按项目标识和所选运行时绑定，普通抽屉提供 sudo 和 PID。仅改备注免重启，显式交互操作可授权。Bun 绑定写入本目录，启动和终端取匹配的 bun。",
+      "open": [],
+      "proof": {
+        "BD4-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两个项目同时监听，各自回复 Bun 版本。重开后切换版本保留手改的 .flyenv 头，再启动回读 1.3.14。",
+          "result": "PASSED"
+        },
+        "BD4-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "停掉一个项目仍能从另一个端口得到原响应。快编备注不重启，完整编辑与授权另按共享保存链验收。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -244,7 +429,12 @@
       "src/render/components/StartupGroup/class/StartupGroupRuntime.ts"
     ],
     "implementation": [
-      "src/components/LanguageProjects/Module.tsx"
+      "src/modules/Bun/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "crates/application/src/composition/mcp/context.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/registry.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts"
     ],
     "acceptance": "docs/v1/modules/bun-deno.md",
     "depends": [
@@ -253,18 +443,23 @@
       "BD4"
     ],
     "strategy": "REUSE",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/bun-deno-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/bun-pre.md",
+      "post": "docs/v1/reviews/language-runtime/bun-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -272,374 +467,50 @@
       {
         "stage": "pre",
         "resolution": "按真实项目身份启动，JS 和 TS 回退顺序相同。"
-      }
-    ],
-    "evidence": []
-  },
-  {
-    "id": "language.project-rows",
-    "owner": "Shared language project list",
-    "source": [
-      "src/render/components/LanguageProjects/index.vue",
-      "src/render/components/LanguageProjects/Project.ts",
-      "src/render/components/LanguageProjects/ProjectItem.ts",
-      "src/render/components/LanguageProjects/ports.ts",
-      "src/render/components/LanguageProjects/sort.vue"
-    ],
-    "implementation": [
-      "src/components/LanguageProjects/Projects.tsx",
-      "src/components/LanguageProjects/ProjectRow.tsx",
-      "src/components/LanguageProjects/QuickProject.tsx",
-      "src/components/LanguageProjects/ProjectMenu.tsx",
-      "crates/core/src/language_projects/actions.rs",
-      "crates/core/src/language_projects/documents.rs",
-      "crates/core/src/language_projects/run/terminal.rs"
-    ],
-    "acceptance": "docs/v1/modules/bun-deno.md",
-    "depends": [
-      "BD4"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/project-and-service-rows-pre.md",
-      "post": "docs/v1/reviews/project-actions-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "bun_deno_pre",
-        "result": "APPROVED"
       },
-      "post": {
-        "reviewer": "consul_post",
-        "result": "APPROVED"
-      }
-    },
-    "findings": [
       {
         "stage": "pre",
-        "resolution": "复核七列、工具槽、排序和行内快编。筛选后按稳定身份操作。"
-      },
-      {
-        "stage": "post",
-        "resolution": "目录改名后按登记身份停止并回收，存档整数值以 JSON 数字语义投影。"
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/bun/parity.md 的 BD5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/project-rows.md",
-      "docs/v1/evidence/macos/project-actions.md"
+      "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+      "docs/v1/evidence/macos/language-runtime/bun/checks.md"
     ],
+    "acceptanceTarget": "module.bun",
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-bun-deno.py --bun <1.3.14> <1.2.23> --deno <2.9.9> <2.4.5> --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/project-rows.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/bun/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module bun --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
-    }
-  },
-  {
-    "id": "language.project-editor",
-    "owner": "Shared macOS language project form",
-    "source": [
-      "src/render/components/LanguageProjects/ProjectEdit.vue",
-      "src/render/components/LanguageProjects/ports.ts",
-      "src/render/components/LanguageProjects/Project.ts"
-    ],
-    "implementation": [
-      "src/components/LanguageProjects/ProjectEditor.tsx",
-      "src/components/LanguageProjects/ProjectFields.tsx",
-      "src/components/LanguageProjects/ProjectDraft.ts",
-      "src/components/LanguageProjects/ProjectFileEntries.tsx",
-      "crates/core/src/language_projects/mod.rs"
-    ],
-    "acceptance": "docs/v1/modules/bun-deno.md",
-    "depends": [
-      "language.project-rows"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
     },
-    "reviews": {
-      "pre": "docs/v1/reviews/project-edit-pre.md",
-      "post": "docs/v1/reviews/project-edit-post.md"
+    "assertions": {
+      "BD5-F": "PASSED",
+      "BD5-R": "PASSED"
     },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "etcd_visual",
-        "result": "APPROVED"
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "REMOVE",
+      "actual": "保留原项目、列表、启动组和适用的 MCP 权限边界。V1 已移除独立 CodePlay 入口，历史脚本命令仅盘点。AppContext 冷启动可在项目页访问前按两行不同的 bin 启动。MCP 目录中 Bun 可查，安装进入审批。",
+      "open": [],
+      "authority": {
+        "path": "docs/v1/GOAL.md",
+        "quote": "三项从产品及迁移验收范围移除，原版入口仍作为固定盘点事实登记。"
       },
-      "post": {
-        "reviewer": "etcd_visual",
-        "result": "APPROVED"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "原版抽屉、分段、输入和取消行为按原版实测实现。环境路径按运行时使用文件选择。"
-      },
-      {
-        "stage": "post",
-        "resolution": "关闭命令输入的自动更正，Deno 和 Java 参数逐字回归。仅公共表单通过，系统选择器、提权及外部 PID 待验。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/project-editor.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 tests/ui/verify-node-projects.py --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/project-editor.md"
-      }
-    }
-  },
-  {
-    "id": "language.project-license",
-    "owner": "Shared project creation and application license authority",
-    "source": [
-      "src/render/components/LanguageProjects/index.vue",
-      "src/render/components/LanguageProjects/Project.ts",
-      "src/render/components/Setup/store.ts",
-      "src/fork/module/App/index.ts"
-    ],
-    "implementation": [
-      "src/components/LanguageProjects/Projects.tsx",
-      "src/store/License.ts",
-      "crates/core/src/language_projects/mod.rs",
-      "crates/application/src/composition.rs"
-    ],
-    "acceptance": "docs/v1/modules/bun-deno.md",
-    "depends": [
-      "language.project-rows"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/project-license-pre.md",
-      "post": "docs/v1/reviews/project-license-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "bun_deno_pre",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "etcd_visual",
-        "result": "APPROVED"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "按语言统计登记总数，锁跳至许可证。第四项起保存前复验现有许可，失活不隐藏、不删除已有项目。"
-      },
-      {
-        "stage": "post",
-        "resolution": "失活后关闭新增表单时重新校验。直接关闭和重读后关闭均回归。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/project-license-authority.md",
-      "docs/v1/evidence/macos/project-license-window.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 tests/ui/verify-node-projects.py --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/project-license-window.md"
-      }
-    }
-  },
-  {
-    "id": "language.project-environment",
-    "owner": "LanguageProjects directory document",
-    "source": [
-      "src/render/components/LanguageProjects/Project.ts",
-      "src/render/components/LanguageProjects/index.vue"
-    ],
-    "implementation": [
-      "crates/core/src/language_projects/environment.rs",
-      "crates/core/src/language_projects/mod.rs",
-      "src/components/LanguageProjects/ProjectEditor.tsx"
-    ],
-    "acceptance": "docs/v1/modules/bun-deno.md",
-    "depends": [
-      "language.project-editor"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/project-environment-pre.md",
-      "post": "docs/v1/reviews/project-file-generation-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "etcd_visual",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "consul_post",
-        "result": "APPROVED"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "只替换完整项目 ID 的导出，保留手写行和其他项目，写失败显式告知。"
-      },
-      {
-        "stage": "post",
-        "resolution": "完整表单补写，快编按绑定变化处理。提前验证可写和目录身份。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/project-environment.md",
-      "docs/v1/evidence/macos/original/project-directory-env.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "cargo test --offline --locked -p flyenv-core --lib language_projects",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/project-environment.md"
-      }
-    }
-  },
-  {
-    "id": "language.project-runtime-env",
-    "owner": "LanguageProjects launch and terminal",
-    "source": [
-      "src/fork/module/LanguageProject/index.ts",
-      "src/fork/util/ServiceStart.ts",
-      "src/fork/util/MacTerminal.ts"
-    ],
-    "implementation": [
-      "crates/core/src/language_projects/run/variables.rs",
-      "crates/core/src/language_projects/run/terminal.rs",
-      "crates/core/src/language_projects/run.rs"
-    ],
-    "acceptance": "docs/v1/modules/bun-deno.md",
-    "depends": [
-      "language.project-editor"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/project-runtime-env-pre.md",
-      "post": "docs/v1/reviews/project-runtime-env-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "bun_deno_pre",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "etcd_visual",
-        "result": "APPROVED"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "按原版逐行读取环境变量，保留原生的文件限制、监管和运行时别名。"
-      },
-      {
-        "stage": "post",
-        "resolution": "四项目按实际 HTTP 核实 file 模式。普通进程参数与终端名称检查分列，未把派发视为真实终端。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/project-environment.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "cargo test --locked --offline -p flyenv-application --test node_running --test project_terminal -p flyenv-js-runtime --test projects -- --include-ignored --nocapture",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/project-environment.md"
-      }
-    }
-  },
-  {
-    "id": "language.project-shell",
-    "owner": "Shared macOS project directory grants",
-    "source": [
-      "src/render/components/LanguageProjects/Project.ts",
-      "src/fork/module/Tool/init.ts",
-      "src/fork/module/Tool/shellProfiles.ts",
-      "static/sh/macOS/fly-env.sh"
-    ],
-    "implementation": [
-      "crates/core/src/language_projects/shell/mod.rs",
-      "crates/core/src/language_projects/shell/profile.rs",
-      "src/components/LanguageProjects/Module.tsx"
-    ],
-    "acceptance": "docs/v1/modules/bun-deno.md",
-    "depends": [
-      "language.project-environment"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/project-shell-pre.md",
-      "post": "docs/v1/reviews/project-shell-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "consul_post",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "consul_post",
-        "result": "APPROVED"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "私有数据根串行重读，授权按项目引用撤销。"
-      },
-      {
-        "stage": "post",
-        "resolution": "换路径撤销原有引用，重验已确认规范路径，拒绝多链接和混合行尾。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/project-environment.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 tests/ui/verify-project-shell.py",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/project-environment.md"
+      "proof": {
+        "BD5-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "AppContext 冷启动可在项目页访问前按两行不同的 bin 启动。MCP 目录中 Bun 可查，安装进入审批。",
+          "result": "PASSED"
+        },
+        "BD5-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/bun/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "拒绝安装无发布，普通项目能力不自动注册 MCP 独立服务。CodePlay 的 JS 与 TS 回退分支已随工具入口移除。",
+          "result": "PASSED"
+        }
       }
     }
   }

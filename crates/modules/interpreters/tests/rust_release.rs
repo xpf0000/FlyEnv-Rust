@@ -5,7 +5,7 @@ use flyenv_module_api::{
     download::TransferState,
     module::{InstallationProvider, SoftwareModule},
 };
-use flyenv_platform::{discovery::version_components, version_cache::VersionCache};
+use flyenv_platform::version_cache::VersionCache;
 use std::{
     fs,
     path::Path,
@@ -35,13 +35,28 @@ fn official_distribution_is_verified_and_removed() {
     let source = app.versions().unwrap();
     let catalog = source.catalog().unwrap();
     let row = catalog.iter().find(|r| r.version == version).unwrap();
-    let native = cfg!(target_arch = "aarch64")
-        && version_components(version).is_some_and(|v| v.as_slice() >= [1, 49, 0].as_slice());
-    assert!(row.url.ends_with(if native {
-        "aarch64-apple-darwin.tar.xz"
-    } else {
-        "x86_64-apple-darwin.tar.xz"
-    }));
+    // The mac/arm feed can explicitly select the Intel distribution. Check
+    // the admitted source, the displayed URL and the installed host together.
+    let catalog_path = root
+        .join("rust/cache")
+        .join(flyenv_core::download::github_release::CACHE);
+    let entries: Vec<serde_json::Value> =
+        serde_json::from_slice(&fs::read(catalog_path).unwrap()).unwrap();
+    let original = entries
+        .iter()
+        .find(|item| item["version"] == version)
+        .unwrap();
+    assert_eq!(row.url, original["url"].as_str().unwrap());
+    let triple =
+        if cfg!(target_arch = "aarch64") && row.url.ends_with("-aarch64-apple-darwin.tar.xz") {
+            "aarch64-apple-darwin"
+        } else {
+            "x86_64-apple-darwin"
+        };
+    assert_eq!(
+        row.url,
+        format!("https://static.rust-lang.org/dist/rust-{version}-{triple}.tar.xz")
+    );
     let cache = root.join(format!("rust/cache/rust-{version}.tar.xz"));
     let cached = std::env::var_os("FLYENV_TEST_RUST_ARCHIVE");
     if let Some(value) = &cached {
@@ -73,6 +88,14 @@ fn official_distribution_is_verified_and_removed() {
     let executable = dest.join("bin/rustc");
     assert!(dest.join("bin/cargo").is_file());
     assert!(!dest.join("install.sh").exists());
+    let verbose = std::process::Command::new(&executable)
+        .arg("-vV")
+        .output()
+        .unwrap();
+    assert!(verbose.status.success());
+    let output = String::from_utf8(verbose.stdout).unwrap();
+    assert!(output.lines().any(|line| line == format!("host: {triple}")));
+    println!("Installed rustc {version} for {triple}");
     let report = app.scan_report_in_batch(&[], &Default::default()).unwrap();
     assert!(
         report

@@ -94,6 +94,13 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-ext-") as tmp:
         steps(f'await app.type("id:{search}","XDEBUG-wide")\n' + gone("php-packages-row-yaml")
               + press("php-packages-copy-xdebug"))
         copied("zend_extension=xdebug.so")
+        ini, = (home / "php").glob("php-*/php.ini")
+        original = ini.read_bytes()
+        toggle = "php-packages-toggle-xdebug"
+        steps(press(toggle) + 'await app.wait(900)\n')
+        assert f'zend_extension="{extensions.resolve()}/xdebug.so"' in ini.read_text().splitlines()
+        steps(press(toggle) + 'await app.wait(900)\n')
+        assert ini.read_bytes() == original
         steps(press("php-packages-template-xdebug") + shot("xdebug") + press("php-extensions-close"))
         copied("FlyEnv-xdebug-ini-begin", "xdebug.client_port = 9003",
                str(home / "php/xdebug"), "FlyEnv-xdebug-ini-end")
@@ -111,8 +118,10 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-ext-") as tmp:
         assert (managers / "mutations").read_text().splitlines() == ["brew tap shivammathur/extensions"] * 2
         print("Private extension tap, per-bin reuse, directory refresh and Xdebug clipboard passed.", flush=True)
 
-        def finished(message):
-            return wait("brew-task-terminal") + f'await app.waitFor("text:{message}",{{timeout:40000}})\n'
+        def finished():
+            return (wait("brew-task-terminal")
+                    + 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:40000})\n'
+                    + 'expect(app.count("id:brew-task-status")).toBe(0)\n')
 
         changes = managers / "mutations"
         library = extensions / "xdebug.so"
@@ -129,36 +138,60 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-php-ext-") as tmp:
               + press("brew-cleanup-cancel") + gone("brew-cleanup-confirm"))
         assert len(changes.read_text().splitlines()) == 2 and library.read_text() == "sample"
         steps(press(upgrade) + wait(confirm) + press(confirm)
-              + finished("Update succeeded. Complete related configuration and start services manually.")
+              + finished()
               + shot("upgraded") + end + gone(upgrade) + wait(cleanup))
         assert library.read_text() == "xdebug@8.4 2.0"
         library.write_text("preserve")
-        steps(press(cleanup) + press("brew-cleanup-confirm") + finished("Homebrew operation succeeded.")
+        steps(press(cleanup) + press("brew-cleanup-confirm") + finished()
               + end + gone(cleanup) + wait(install))
         assert library.read_text() == "preserve"
         assert not (managers / "Cellar/xdebug@8.4/1.1").exists()
         (managers / "extensions-no-library").touch()
+        partial = finished() + 'await app.waitFor("text:Homebrew finished, but no extension library was found")\n'
         steps('app.onDialog(()=>"Confirm")\n' + press(install)
-              + finished("Homebrew completed, but a follow-up step failed. Check the logs.") + shot("partial")
+              + 'await app.waitUntil(()=>app.dialogs().some(d=>JSON.stringify(d).includes("brew trust shivammathur/extensions && ")))\n'
+              + partial + shot("partial")
               + press("php-extensions-loaded") + wait("php-extension-core") + source
-              + finished("Homebrew completed, but a follow-up step failed. Check the logs.") + end + wait(install))
+              + partial + end + wait(install))
         assert not (extensions / "yaml.so").exists()
-        assert len(changes.read_text().splitlines()) == 5
+        assert len(changes.read_text().splitlines()) == 6
         (managers / "extensions-no-library").unlink()
         steps('app.onDialog(()=>"Confirm")\n' + press(install)
-              + finished("Homebrew operation succeeded.") + end + wait("php-packages-copy-yaml")
+              + finished() + end + wait("php-packages-copy-yaml")
               + shot("installed"))
         remove = "php-packages-delete-yaml"
         steps('app.onDialog(()=>"Cancel")\n' + press(remove) + wait(remove))
         assert (extensions / "yaml.so").read_text() == "yaml@8.4 2.0"
         steps('app.onDialog(()=>"Confirm")\n' + press(remove) + gone(remove) + wait(install)
-              + shot("removed") + press("php-extensions-close"))
+              + shot("removed"))
+        redis = "php-packages-install-phpredis"
+        steps('app.onDialog(()=>"Confirm")\n' + press(redis) + finished() + end
+              + wait("php-packages-installed-phpredis") + gone(redis)
+              + shot("phpredis") + press("php-packages-copy-phpredis"))
+        copied("extension=redis.so")
+        steps(wait("notice-success") + shot("copy-toast") + press("notice-close")
+              + gone("notice-success") + wait("php-extensions-close"))
+        ini, = (home / "php").glob("php-*/php.ini")
+        original = ini.read_bytes()
+        toggle = "php-packages-toggle-phpredis"
+        steps(wait(toggle) + press(toggle) + wait("notice-success") + shot("enabled")
+              + press("notice-close") + gone("notice-success"))
+        assert f'extension="{extensions.resolve()}/redis.so"' in ini.read_text().splitlines()
+        steps(press(toggle) + wait("notice-success") + shot("disabled"))
+        assert ini.read_bytes() == original
+        assert (extensions / "redis.so").read_text() == "phpredis@8.4 2.0"
+        steps('app.onDialog(()=>"Confirm")\n' + press("php-packages-delete-phpredis")
+              + wait(redis) + press("php-extensions-close"))
+        assert not (extensions / "redis.so").exists()
         assert not (extensions / "yaml.so").exists()
         assert library.read_text() == "preserve"
         assert (managers / "opt/yaml@8.4/lib/php/modules/yaml.so").read_text() == "yaml@8.4 2.0"
         assert changes.read_text().splitlines()[2:] == [
             "brew upgrade --formula --verbose shivammathur/extensions/xdebug@8.4",
             "brew cleanup --verbose shivammathur/extensions/xdebug@8.4",
-            *["brew install --formula --verbose shivammathur/extensions/yaml@8.4"] * 2,
+            *["brew trust shivammathur/extensions",
+              "brew install --formula --verbose shivammathur/extensions/yaml@8.4"] * 2,
+            "brew trust shivammathur/extensions",
+            "brew install --formula --verbose shivammathur/extensions/phpredis@8.4",
         ]
         print("Extension upgrade, cleanup, partial success, reattachment and explicit retry passed.", flush=True)

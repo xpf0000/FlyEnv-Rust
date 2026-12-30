@@ -10,7 +10,7 @@ import tempfile
 import time
 from urllib.parse import quote
 
-from native_window import live_window
+from native_window import foreground_host, live_window
 from node_window import application_environment, show_node_navigation
 
 ui = runpy.run_path(str(Path(__file__).with_name("verify-bun-deno.py")))
@@ -65,8 +65,15 @@ def check_android(step, base, home, android, capture):
     assert profile.read_text() == content
     assert not profile.with_name(".bashrc").exists()
     assert not (base / ".zshrc").exists()
-    step('for(let i=0;i<40 && !app.enabled("id:flutter-android-doctor-refresh");i++) await app.wait(500)\n')
+    for _ in range(5):
+        step('for(let i=0;i<40 && !app.enabled("id:flutter-android-doctor-copy");i++) await app.wait(500)\n')
     step('await app.waitUntil(()=>app.enabled("id:flutter-android-doctor-copy"),{timeout:24000})\n')
+    step(press("flutter-android-doctor-copy") + 'await app.wait(400)\n')
+    report = subprocess.check_output(["/usr/bin/pbpaste"], text=True)
+    assert "Flutter" in report and len(report.splitlines()) > 1
+    step(wait("flutter-android-doctor-raw")
+         + 'expect(app.value("id:flutter-android-doctor-raw")===' + json.dumps(report) + ').toBe(true)\n')
+    print("Clipboard matches the full doctor report", len(report), flush=True)
     # Keep the scroll viewport's center above Doctor's nested read-only editor.
     # Otherwise the next wheel event scrolls its log instead of the toolchain.
     step(wait("flutter-android-devices") + label("ADB: -") + """
@@ -99,14 +106,7 @@ await app.waitUntil(() => {
 
 
 def choose_directory(step, helper, folder):
-    # Accept only this Python process's own nsh run child and its macOS host.
-    host = "nsh-app-flyenv-native-macos-host"
-    processes = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
-    rows = [line.split(None, 2) for line in processes.splitlines() if len(line.split(None, 2)) == 3]
-    runners = {pid for pid, parent, cmd in rows
-               if parent == str(os.getpid()) and cmd.startswith("nsh run App.tsx --window-size ")}
-    [pid] = [pid for pid, parent, cmd in rows if parent in runners
-             and "/" + host + " --dev-server " in cmd and "--app-id com.flyenv.native.poc" in cmd]
+    pid, host = foreground_host()
     folder.mkdir()
     with subprocess.Popen([helper, pid, host, "choose-private-folder", folder]) as panel:
         step(press("flutter-project-directory-choose"))
@@ -131,7 +131,11 @@ def check_projects(step, helper, owner, sdk, version, locale, capture):
     choose_directory(step, helper, folder)
     step(f'await app.waitUntil(()=>app.value("id:flutter-project-directory")==={json.dumps(str(folder))})\n'
          + capture("create") + 'await app.scroll("id:flutter-project-scroll",420)\n'
-         + press("flutter-project-sdk") + label(option) + f'await app.press({json.dumps("text:" + option)})\n'
+         + press("flutter-project-sdk"))
+    # The cold SDK can hold its startup lock while the General tab runs
+    # doctor. Keep the popup open and assert that the pending scan populates it.
+    step(f'await app.waitFor({json.dumps("text:" + option)},{{timeout:27600}})\n')
+    step(f'await app.press({json.dumps("text:" + option)})\n'
          + capture("create-sdk") + press("flutter-project-submit"))
     # Real Flutter create and pub commands can exceed the 30s attached-test deadline.
     deadline = time.monotonic() + 180
@@ -147,21 +151,64 @@ def check_projects(step, helper, owner, sdk, version, locale, capture):
     pubspec = project / "pubspec.yaml"
     original = pubspec.read_text()
     assert "name: native_demo" in original and (project / "lib/main.dart").is_file()
-    step(press("project-more-" + row["id"]) + press("project-flutter-edit-" + row["id"])
-         + wait("flutter-project-edit") + label("Flutter Project Settings" if locale == "en" else "Flutter 项目设置"))
-    step('await app.waitUntil(()=>app.enabled("id:flutter-project-preview"),{timeout:24000})\n'
-         + 'expect(app.value("id:flutter-project-name")).toBe("native_demo")\n'
-         + capture("edit") + field("flutter-project-name", "native_updated")
+    auto_label = ("System / PATH flutter (default)" if locale == "en"
+                  else "未在版本管理中发现 Flutter，将使用 PATH 中的 flutter。")
+
+    def open_editor():
+        step(press("project-more-" + row["id"]) + press("project-flutter-edit-" + row["id"])
+             + wait("flutter-project-edit")
+             + label("Flutter Project Settings" if locale == "en" else "Flutter 项目设置"))
+        step('await app.waitUntil(()=>app.enabled("id:flutter-project-preview"),{timeout:24000})\n'
+             + label(auto_label))
+
+    closed = 'await app.waitUntil(()=>!app.count("id:flutter-project-edit"),{timeout:26000})\n'
+    open_editor()
+    step('expect(app.value("id:flutter-project-name")).toBe("native_demo")\n'
+         + capture("edit") + field("flutter-project-name", "discard_changes")
+         + press("flutter-project-close") + closed)
+    assert pubspec.read_text() == original and json.loads(storage.read_text()) == [row]
+    open_editor()
+    step(field("flutter-project-name", "native_updated") + press("flutter-project-sdk")
+         + label(option) + f'await app.press({json.dumps("text:" + option)})\n'
          + press("flutter-project-preview") + wait("flutter-project-preview-close")
          + label("/native_updated/") + capture("preview"))
     assert pubspec.read_text() == original
     step(press("flutter-project-preview-close") + press("flutter-project-submit"))
-    step('await app.waitUntil(()=>!app.count("id:flutter-project-edit"),{timeout:26000})\n'
-         + capture("saved"))
+    step(closed + capture("saved"))
     assert "name: native_updated" in pubspec.read_text()
     [saved] = json.loads(storage.read_text())
     assert saved["id"] == row["id"] and saved["path"] == str(project)
     assert saved["binBin"] == str(binary) and saved["isService"] is False
+    open_editor()
+    step(press("flutter-project-submit"))
+    step(closed + capture("automatic"))
+    [automatic] = json.loads(storage.read_text())
+    assert automatic["id"] == row["id"] and automatic["path"] == str(project)
+    assert all(automatic[k] == "" for k in ["binBin", "binVersion", "binPath"]), automatic
+    assert "name: native_updated" in pubspec.read_text()
+
+    # Exercise an existing package in the edit drawer. A freshly generated
+    # project with no selected dependencies only contains the SDK entry.
+    manifest = pubspec.read_text()
+    assert "\ndependencies:\n" in manifest
+    declared = manifest.replace("\ndependencies:\n", "\ndependencies:\n  path: any\n", 1)
+    pubspec.write_text(declared)
+    open_editor()
+    step(wait("flutter-dev-1") + """
+const scroller = "id:flutter-project-scroll"
+const toggle = "id:flutter-dev-1"
+await app.scroll(scroller, app.layout(toggle).y - 350)
+await app.waitUntil(() => {
+  const area = app.layout(scroller), control = app.layout(toggle)
+  return control.y > area.y && control.y + control.height <= area.y + area.height
+})
+expect(app.accessibility(toggle).label).toBe("path dev")
+expect(String(app.accessibility(toggle).checked)).toBe("false")
+""" + label("prod") + label("dev") + capture("dependency-prod") + press("flutter-dev-1") + """
+await app.waitUntil(() => String(app.accessibility(toggle).checked) === "true")
+""" + label("prod") + label("dev") + capture("dependency-dev")
+         + press("flutter-project-close") + closed)
+    assert pubspec.read_text() == declared and json.loads(storage.read_text()) == [automatic]
 
 
 def verify(base, sdk, shots, locale, width, theme, helper):
@@ -214,6 +261,11 @@ expect(detected.x + detected.width).toBeLessThan(960)
         if helper:
             check_projects(step, helper, owner, sdk, version["frameworkVersion"], locale, capture)
             return
+        # A cold SDK may hold the startup lock while doctor is fetching its
+        # dependencies. Keep each NSH attachment below its 30-second timeout.
+        wanted = json.dumps(version["frameworkVersion"])
+        for _ in range(3):
+            step(f'for(let i=0;i<40 && !app.texts().includes({wanted});i++) await app.wait(500)\n')
         step(label(version["frameworkVersion"]) + label(version["channel"]) + label("/flutter.*bin.*flutter$/"))
         # Doctor may fetch Flutter's own pub dependencies while holding the SDK lock.
         # The native runner gives each attached test 30 seconds, doctor gets 120.

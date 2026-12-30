@@ -12,5 +12,5 @@ flyenv-terminal = { path = "../../terminal" }
 serde = { version = "1", features = ["derive"] }
 tempfile = "3"
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(unix)'.dependencies]
 flyenv-core = { path = "../../core" }

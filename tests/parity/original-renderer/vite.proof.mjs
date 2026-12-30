@@ -12,7 +12,9 @@ const installedAdapters = resolve(process.env.FLYENV_CAPTURE_VIEWS + "-adapters.
 const mysqlFamily = process.env.FLYENV_CAPTURE_VIEWS === "mysql-family"
 const apacheHosts = process.env.FLYENV_CAPTURE_VIEWS === "apache-hosts"
 const vhosts = apacheHosts && JSON.parse(readFileSync("host-rows.json", "utf8")).vhosts
-const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools"
+const portKill = process.env.FLYENV_CAPTURE_VIEWS === "port-kill"
+const windowsEnv = process.env.FLYENV_CAPTURE_VIEWS === "windows-env"
+const tools = process.env.FLYENV_CAPTURE_VIEWS === "tools" || portKill || windowsEnv
 const tomcat = process.env.FLYENV_CAPTURE_VIEWS === "tomcat"
 const franken = process.env.FLYENV_CAPTURE_VIEWS === "frankenphp"
 const nginxWindow = process.env.FLYENV_CAPTURE_VIEWS === "nginx-window"
@@ -30,6 +32,8 @@ const versionPage = nginxWindow ? "Nginx" : caddy ? "Caddy" : apache ? "Apache" 
 const postgresql = process.env.FLYENV_CAPTURE_VIEWS === "postgresql"
 const startup = process.env.FLYENV_CAPTURE_VIEWS === "startup-group"
 const about = process.env.FLYENV_CAPTURE_VIEWS === "about"
+const helper = process.env.FLYENV_CAPTURE_VIEWS === "helper"
+const general = process.env.FLYENV_CAPTURE_VIEWS === "settings-base"
 const settingsUI = process.env.FLYENV_CAPTURE_VIEWS === "settings-ui"
 const settings = process.env.FLYENV_CAPTURE_VIEWS === "settings"
 const projects = process.env.FLYENV_CAPTURE_VIEWS === "node-projects"
@@ -54,6 +58,23 @@ const unusedSetupViews = {
   enforce: "pre",
   resolveId(id, importer) {
     const otherTab = importer?.split("?")[0].endsWith("/Setup/Index.vue") && /^\.\/(?:Common\.vue|(?:UIConfig|Licenses|About|Plugins)\/index\.vue)$/.test(id)
+    if (general) {
+      const owner = importer?.split("?")[0] || ""
+      if (owner.endsWith("/Setup/Index.vue") && id.startsWith("./") && id !== "./Common.vue") return "\0unused-settings-page"
+      if (owner.endsWith("/AI/index.vue") && id === "./Chat/index.vue") return "\0unused-settings-page"
+      if (owner.includes("/Setup/WindowsElevationMethod/") && id === "./Controller") return resolve("settings-base-adapters.mjs")
+      return
+    }
+    if (helper) {
+      const owner = importer?.split("?")[0] || ""
+      if (owner.endsWith("/util/XTerm.ts") && id === "./IPC") return resolve("helper-adapters.mjs")
+      if (owner.endsWith("/Setup/Common/Windows.vue") && id.includes("/AutoLanch/")) return
+      if (owner.includes("/Setup/WindowsElevationMethod/") && id === "./Controller") return resolve("helper-adapters.mjs")
+      if ((owner.endsWith("/Setup/Index.vue") && id.startsWith("./") && id !== "./Common.vue") ||
+          (owner.endsWith("/Setup/Common.vue") && id.startsWith("./") && !id.startsWith("./Common/")) ||
+          (owner.includes("/Setup/Common/") && id.startsWith("../") && !/FlyEnvHelper|WindowsElevationMethod|AutoStartService/.test(id))) return "\0unused-settings-page"
+      return
+    }
     if (settingsUI) {
       if (importer?.split("?")[0].endsWith("/Setup/Index.vue") && id !== "./UIConfig/index.vue" && id.startsWith("./"))
         return "\0unused-settings-page"
@@ -99,7 +120,10 @@ await build({
     load(id) { if (id === "\0etcd-closed-tab") return "export default {}" },
   }, tools && {
     name: "tools-closed-custom-form", enforce: "pre",
-    resolveId(id,from="") {if (id === "./add.vue" && from.includes("/Tools/Index.vue")) return "\0closed-custom-tool"},
+    resolveId(id,from="") {
+      if (windowsEnv && from.includes("/Tools/SystenEnv/") && (id === "./Index.vue" || id.startsWith("monaco-editor/"))) return "\0closed-custom-tool"
+      if (portKill && from.includes("/Tools/PortKill/Index.vue") && id === "./Controller") return resolve("port-kill-adapters.mjs")
+      if (id === "./add.vue" && from.includes("/Tools/Index.vue")) return "\0closed-custom-tool"},
     load(id) {if (id === "\0closed-custom-tool") return "export default {}"},
   }, installedFixture && {
     name:"installed-service-readonly-state",enforce:"pre",
@@ -134,6 +158,8 @@ await build({
     name: "host-site-readonly-boundaries", enforce: "pre",
     resolveId(id, importer = "") {
       if (!importer.includes("/components/Host/")) return
+      if (importer.includes("/Host/Tomcat/") && ["./TomcatSiteController", "./RewriteEditor.vue"].includes(id))
+        return "\0closed-host-site-component"
       if (importer.includes("/Host/VhostTmpl/") && id === "./edit.vue") return "\0closed-host-site-component"
       if (["./store", "./HostsSettingsController"].includes(id)) return resolve("apache-hosts-adapters.mjs")
       if (["./Logs.vue", "./Vhost.vue", "./Link.vue", "./Hosts.vue", "./Tomcat/Edit.vue", "./Tomcat/ListTable.vue",
@@ -177,7 +203,7 @@ await build({
     resolveId(id, importer) {
       if (importer?.includes("/StartupGroup/GroupEditor.vue") && id === "./class/StartupGroupManager") return resolve("startup-adapters.mjs")
     },
-  }, (projects || languagePair) && projectViews, (settings || about || settingsUI) && unusedSetupViews, vue(), jsx()],
+  }, (projects || languagePair) && projectViews, (settings || about || settingsUI || general || helper) && unusedSetupViews, vue(), jsx()],
   resolve: {
     alias: [
       ...(languagePair ? [
@@ -196,7 +222,13 @@ await build({
       ] : []),
       ...(tools ? [{
         find: /^@\/(?:core\/(?:AppTool|Base)|util\/(?:Index|AsyncComponent|Element))$/,
-        replacement: resolve("tools-adapters.mjs"),
+        replacement: resolve(portKill ? "port-kill-adapters.mjs" : windowsEnv ? "windows-env-adapters.mjs" : "tools-adapters.mjs"),
+      }] : []),
+      ...(windowsEnv ? [{
+        find: /^@\/util\/(?:NodeFn|IPC|File)$/, replacement: resolve("windows-env-adapters.mjs"),
+      }] : []),
+      ...(portKill ? [{
+        find: "@/store/searchHistory", replacement: resolve("port-kill-adapters.mjs"),
       }] : []),
       ...(minio ? [
         {find: "@proof/service-page", replacement: resolve("src/render/components/Minio/Index.vue")},
@@ -252,6 +284,18 @@ await build({
       ...(about ? [{
         find: /^(?:@lang\/index|@\/(?:components\/Setup\/store|store\/app|util\/(?:AsyncComponent|IPC|NodeFn)))$/,
         replacement: resolve("about-adapters.mjs"),
+      }] : []),
+      ...(process.env.FLYENV_CAPTURE_VIEWS === "manual-hosts" ? [{
+        find: /^(?:@lang\/index|@\/(?:store\/app|util\/(?:IPC|Index|NodeFn(?:\.js)?)|core\/VueExtend))$/,
+        replacement: resolve("manual-hosts-adapters.mjs"),
+      }] : []),
+      ...(general ? [
+        {find: /^(?:@lang\/index|@\/(?:components\/(?:Setup\/store|AI\/(?:setup|store)|Tools\/store|FlyEnvHelper\/setup)|store\/(?:app|brew|helper)|util\/(?:IPC|Index|Element|NodeFn|XTerm)|core\/LanguageService))$/, replacement: resolve("settings-base-adapters.mjs")},
+        {find: "@lang", replacement: resolve("src/lang")},
+      ] : []),
+      ...(helper ? [{
+        find: /^(?:@lang\/index|@\/(?:components\/Setup\/store|store\/(?:app|helper)|util\/(?:IPC|Index|Element|NodeFn|Host)|core\/VueExtend))$/,
+        replacement: resolve("helper-adapters.mjs"),
       }] : []),
       ...(settingsUI ? [{
         find: /^(?:@lang\/index|@\/(?:components\/Setup\/store|store\/app|util\/NodeFn))$/,

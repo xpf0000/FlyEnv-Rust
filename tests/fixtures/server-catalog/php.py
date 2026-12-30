@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import time
 
 manager = Path(sys.argv[0])
 base = manager.parent
@@ -20,6 +21,14 @@ def change():
         print(manager.name, *args, file=log)
     if (base / "fail").is_file():
         sys.exit(7)
+    hold = base / ("hold-" + manager.name)
+    if hold.is_file():
+        (base / (manager.name + "-waiting")).touch()
+        print(f"{manager.name} waiting for input", flush=True)
+        try:
+            assert input() == "continue"
+        except KeyboardInterrupt:
+            sys.exit(130)
 
 
 if manager.name == "port":
@@ -48,6 +57,9 @@ for source, rack, stable, installed in [
     (tap, "php@8.4", "8.4.23", ["8.4.22"]),
 ]:
     name = source + "/" + rack
+    # Extension fixtures have a single core PHP keg, not two sources for one rack.
+    if (base / "extensions-updates").exists() and source == tap:
+        installed = []
     if formula_test and rack == "php@8.4":
         installed = []
         for keg in (base / "Cellar" / rack).glob("*/INSTALL_RECEIPT.json"):
@@ -60,7 +72,8 @@ for source, rack, stable, installed in [
 
 extension_rows = {}
 if (base / "extensions-updates").is_file() and extensions.exists():
-    for rack, library in [("yaml@8.4", "yaml.so"), ("xdebug@8.4", "xdebug.so"), ("pecl_http@8.4", "http.so")]:
+    for rack, library in [("yaml@8.4", "yaml.so"), ("xdebug@8.4", "xdebug.so"),
+                          ("pecl_http@8.4", "http.so"), ("phpredis@8.4", "redis.so")]:
         name = extension_tap + "/" + rack
         directory = base / "Cellar" / rack
         installed = [v for v in ("1.0", "1.1", "2.0") if (directory / v / "INSTALL_RECEIPT.json").is_file()]
@@ -76,6 +89,8 @@ def change_extension(name):
     assert args == expected
     assert os.getenv("HOMEBREW_NO_AUTO_UPDATE") == os.getenv("HOMEBREW_NO_ANALYTICS") == "1"
     change()
+    if action == "install" and (base / "fail-extension-install").exists():
+        sys.exit(7)
     rack = rows[name]["name"]
     directory = base / "Cellar" / rack
     if action == "cleanup":
@@ -106,6 +121,11 @@ elif args == ["--cellar"]:
 elif args == ["shellenv"]:
     print(f'export HOMEBREW_CELLAR="{base}/Cellar";')
 elif args == ["tap"]:
+    deadline = time.monotonic() + 15
+    while (base / "hold-catalog").exists():
+        if time.monotonic() >= deadline:
+            sys.exit(8)
+        time.sleep(0.05)
     if active.exists():
         print(tap)
     if extensions.exists():
@@ -118,6 +138,8 @@ elif args == ["search", "--formula", r"/shivammathur\/extensions\/[\s\S]+8.4$/"]
     print(extension_tap + "/yaml@8.4")
     print(extension_tap + "/pecl_http@8.4")
     print(extension_tap + "/xdebug@8.4")
+    if extension_rows:
+        print(extension_tap + "/phpredis@8.4")
     print(extension_tap + "/redis@8.3")
     print("bad/repo/xdebug@8.4")
 elif args == ["tap", tap]:
@@ -128,8 +150,29 @@ elif args[:3] == ["search", "-q", "--formula"]:
     if active.exists():
         print(tap + "/php@8.4")
 elif args[0] == "info" and args[-2:] == ["--json", "--formula"]:
-    assert active.exists() or all(arg.startswith(core + "/") for arg in args[1:-2])
-    print(json.dumps([rows[name] for name in args[1:-2]]))
+    names = args[1:-2]
+    assert active.exists() or all(name.startswith(core + "/") for name in names)
+    for name in names:
+        if name.startswith(tap + "/") and (base / ("restricted-" + rows[name]["name"])).exists():
+            if len(names) == 1 and name.endswith("@8.4"):
+                print("Warning: Fixture PHP catalog warning mentions an untrusted tap other/example.", file=sys.stderr)
+            sys.exit(f"Error: Refusing to load formula {name} from untrusted tap {tap}.\n"
+                     f"Run `brew trust --formula {name}` or `brew trust {tap}` to trust it.")
+    print(json.dumps([rows[name] for name in names]))
+elif args == ["trust", extension_tap]:
+    change()
+    if (base / "fail-extension-trust").exists():
+        sys.exit(9)
+elif args[0] == "trust":
+    assert args[:2] == ["trust", "--formula"] and len(args) == 3
+    assert args[2] in (tap + "/php", tap + "/php@8.4")
+    change()
+    deadline = time.monotonic() + 30
+    while (base / "hold-trust").exists():
+        if time.monotonic() >= deadline:
+            sys.exit(8)
+        time.sleep(0.05)
+    (base / ("restricted-" + rows[args[2]]["name"])).unlink(missing_ok=True)
 elif args == ["info", "--json=v2", "--installed", "--formula"]:
     installed = [rows[core + "/php"]]
     installed.extend(rows[name] for name in (core + "/php@8.4", tap + "/php@8.4")

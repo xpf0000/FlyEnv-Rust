@@ -105,6 +105,16 @@ export class ProjectDocuments {
     if (this.current() && turn === this.generation) this.bind(file)
   }
 
+  // A transient success notice may outlive the file or even the drawer.
+  // Never forward its Escape to another project, tab or replacement editor.
+  closeCurrentFile = () => {
+    const target = this.active()
+    const file = this.selected()
+    return () => {
+      if (target && this.current() && this.active() === target && this.selected() === file) void this.close()
+    }
+  }
+
   async close() {
     if (this.saving()) return
     const turn = ++this.generation

@@ -7,7 +7,21 @@
       "src/fork/module/Base/index.ts",
       "src/render/components/Java/Index.vue"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/Java/Module.tsx",
+      "src/modules/Maven/Module.tsx",
+      "src/components/VersionManager/Combined.tsx",
+      "crates/modules/maven/src/lib.rs",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/maven/src/distributions.rs",
+      "crates/shared/src/archive/file_copies.rs",
+      "crates/shared/src/archive.rs"
+    ],
     "acceptance": "docs/v1/modules/maven.md",
     "depends": [
       "publisher checksum",
@@ -15,16 +29,72 @@
       "safe archive publication and removal"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/runtime-archives-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/java-pre.md",
+      "post": "docs/v1/reviews/language-runtime/java-post.md"
     },
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
+    ],
+    "acceptanceTarget": "module.java",
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 maven.static-release-archives。"
+      }
+    ],
+    "assertions": {
+      "maven.static-release-archives.mac.forward": "PASSED",
+      "maven.static-release-archives.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "在隔离安装根解包 Maven 3.9.16，重新扫描识别 bin/mvn，重开再移除。预发布 4.0.0-rc-5 的完整标识也能保留。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "maven.static-release-archives.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在隔离安装根解包 Maven 3.9.16，重新扫描识别 bin/mvn，重开再移除。预发布 4.0.0-rc-5 的完整标识也能保留。",
+          "result": "PASSED"
+        },
+        "maven.static-release-archives.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "发行地址的版本和主机必须相符。Maven 不使用 Contents/Home 层级，替换收据或伪造目标均不能删除旁边的 Java 包。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "java.maven-installed-and-catalogs",
@@ -32,12 +102,28 @@
     "source": [
       "src/fork/module/Maven/index.ts",
       "src/render/components/Java/Index.vue",
-      "src/render/components/VersionManager/all.vue"
+      "src/render/components/VersionManager/all.vue",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/Java/Module.tsx",
       "crates/modules/maven/src/lib.rs",
       "src/modules/Maven/Module.tsx",
-      "src/app/Composition.ts"
+      "src/app/Composition.ts",
+      "src/components/VersionManager/Combined.tsx",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/java.rs"
     ],
     "acceptance": "docs/v1/modules/maven.md",
     "depends": [
@@ -46,23 +132,72 @@
       "system catalogs"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/maven-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/java-pre.md",
+      "post": "docs/v1/reviews/language-runtime/java-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/maven-installed.md"
+      "docs/v1/evidence/macos/maven-installed.md",
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-maven-installed.py --maven MAVEN3 MAVEN4 --java-home JDK21 --brew --brew-cache CACHE --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/maven-installed.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.java",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 java.maven-installed-and-catalogs。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
+      }
+    ],
+    "assertions": {
+      "java.maven-installed-and-catalogs.mac.forward": "PASSED",
+      "java.maven-installed-and-catalogs.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Maven 组合页默认本地，另有 Static、Brew、Port、SDKMAN 和自定义目录、官网。扫描 SDKMAN 与 /opt/local/share/java。",
+      "open": [],
+      "proof": {
+        "java.maven-installed-and-catalogs.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Maven 首开 Local，真实 mvn 检出 3.9.13 与 4.0.0-rc-5，重开恢复同一选择。另有 Static、Homebrew、MacPorts 和 SDKMAN。",
+          "result": "PASSED"
+        },
+        "java.maven-installed-and-catalogs.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Maven 管理路径与 Java 各自保存，探测失败保留诊断而不产生可选版本。替换目录后仍可在当前 Static 来源操作。",
+          "result": "PASSED"
+        }
       }
     }
   }

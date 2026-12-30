@@ -8,6 +8,7 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     capabilities: &[
         "installations",
         "packageCatalog",
+        #[cfg(target_os = "macos")]
         "versions",
         "service",
         "check",

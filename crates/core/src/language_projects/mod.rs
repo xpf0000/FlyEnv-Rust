@@ -7,6 +7,13 @@ pub use actions::ProjectEditor;
 pub use scaffold::{Scaffolder, VerifySelection};
 mod documents;
 mod environment;
+mod stored_runtime;
+#[cfg(any(windows, test))]
+mod windows;
+#[cfg(windows)]
+pub use shell::bash::install_git_bash;
+#[cfg(windows)]
+pub use windows::{ShellStep, StartShell};
 pub(crate) mod shell;
 use documents::PickedBinding;
 mod run;
@@ -135,10 +142,17 @@ impl ProjectPortInputs {
 #[serde(rename_all = "camelCase")]
 struct ProjectList {
     revision: String,
+    /// Only this save response can ask the interactive UI to dispatch the stopped ID.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    terminal_restart: Option<String>,
     items: Vec<LanguageProject>,
     port_inputs: Vec<ProjectPortInputs>,
     #[serde(skip_serializing_if = "Option::is_none")]
     environment_error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    directory_warning: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    shell_warning: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -175,9 +189,13 @@ struct GroupProjectsQuery {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct Save {
     #[serde(default)]
+    interactive_restart: bool,
+    #[serde(default)]
     full_edit: bool,
     #[serde(default)]
     shell_directory: Option<PathBuf>,
+    #[cfg(any(windows, test))]
+    shell_resolution: Option<windows::Resolution>,
     revision: String,
     project: LanguageProject,
 }
@@ -186,6 +204,28 @@ struct Save {
 struct RegisteredProject {
     revision: String,
     id: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Edit {
+    Save {
+        full: bool,
+        interactive_restart: bool,
+    },
+    Remove,
+    #[cfg(any(windows, test))]
+    Created,
+}
+
+impl Edit {
+    fn full(self) -> bool {
+        match self {
+            Self::Save { full, .. } => full,
+            Self::Remove => false,
+            #[cfg(any(windows, test))]
+            Self::Created => true,
+        }
+    }
 }
 
 fn valid_project_id(id: &str) -> bool {
@@ -268,7 +308,25 @@ impl LanguageProject {
     }
 }
 
+/// Original ProjectItem records can predate IDs and form defaults.
+/// Normalize only the imported copy. Validate against the same typed view
+/// used by project listing before publishing anything to projects.json.
+pub fn prepare_desktop_projects(module: &str, rows: &mut [Value]) -> Result<()> {
+    stored_runtime::identify(rows, module)?;
+    for row in rows.iter_mut() {
+        stored_runtime::defaults(row, module);
+    }
+    Snapshot {
+        runtime: None,
+        revision: String::new(),
+        rows: rows.to_vec(),
+    }
+    .result()
+    .map(|_| ())
+}
+
 struct Snapshot {
+    runtime: Option<String>,
     revision: String,
     // Keep future and imported fields in untouched records when editing this list.
     rows: Vec<serde_json::Value>,
@@ -279,7 +337,7 @@ impl Snapshot {
         let mut items = Vec::with_capacity(self.rows.len());
         let mut port_inputs = Vec::new();
         for row in self.rows {
-            let (project, inputs) = LanguageProject::from_stored(row)?;
+            let (project, inputs) = stored_runtime::view(row, self.runtime.as_deref())?;
             items.push(project);
             port_inputs.extend(inputs);
         }
@@ -292,9 +350,12 @@ impl Snapshot {
         }
         Ok(ProjectList {
             revision: self.revision,
+            terminal_restart: None,
             items,
             port_inputs,
             environment_error: None,
+            directory_warning: None,
+            shell_warning: None,
         })
     }
 
@@ -317,6 +378,10 @@ pub trait ProjectRuntime {
         Ok(None)
     }
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)>;
+    /// The caller has already resolved the exact verified installation.
+    fn same_version(&self, stored: &str, current: &str) -> bool {
+        stored == current
+    }
     fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path>;
     #[cfg(unix)]
     fn aliases(&self, _project: &LanguageProject) -> &[&str] {
@@ -332,6 +397,19 @@ pub trait ProjectRuntime {
     }
     #[cfg(target_os = "macos")]
     fn interactive_sudo_in_groups(&self) -> bool {
+        false
+    }
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo_on_edit(&self) -> bool {
+        false
+    }
+    /// Preserve opaque legacy port data when a preset editor only edits the primary port.
+    fn primary_port_only(&self) -> bool {
+        false
+    }
+    /// A full edit in the language project dialog restarts an active service.
+    /// Other consumers may retain their process for a note-only change.
+    fn restart_on_full_edit(&self) -> bool {
         false
     }
     fn save_project_config(
@@ -373,12 +451,16 @@ pub trait ProjectRuntime {
 pub type ProjectEntitlement = std::sync::Arc<dyn Fn() -> Result<bool> + Send + Sync>;
 
 pub struct LanguageProjects {
+    runtime_defaults: bool,
     prepare_row: Option<fn(&mut Value)>,
+    sync_quick_edits: bool,
     active_license: ProjectEntitlement,
     owner: flyenv_shared::managed::ManagedDirectory,
     project_lock: std::sync::Mutex<()>,
     picked_files: std::sync::Mutex<std::collections::VecDeque<PickedBinding>>,
     runs: run::ProjectRuns,
+    #[cfg(any(windows, test))]
+    windows: windows::Windows,
 }
 impl LanguageProjects {
     pub fn new(owner: flyenv_shared::managed::ManagedDirectory) -> Self {
@@ -391,17 +473,35 @@ impl LanguageProjects {
         Self {
             owner,
             active_license,
+            runtime_defaults: false,
             prepare_row: None,
+            sync_quick_edits: false,
             project_lock: Default::default(),
             picked_files: Default::default(),
             runs: Default::default(),
+            #[cfg(any(windows, test))]
+            windows: Default::default(),
         }
+    }
+    pub fn with_runtime_defaults(mut self) -> Self {
+        self.runtime_defaults = cfg!(target_os = "macos");
+        self
     }
     /// Normalize a module's legacy rows in memory. The on-disk revision stays
     /// authoritative until a user edit is validated and committed.
     pub fn with_row_preparation(mut self, prepare: fn(&mut Value)) -> Self {
         self.prepare_row = Some(prepare);
         self
+    }
+    /// Some preset owners regenerate launch files even when only a port
+    /// or a comment changes. Keep their quick edits distinct from full edits.
+    pub fn with_quick_environment(mut self) -> Self {
+        self.sync_quick_edits = true;
+        self
+    }
+    /// A language's downloads and projects share the same exclusive directory lease.
+    pub fn owner(&self) -> &flyenv_shared::managed::ManagedDirectory {
+        &self.owner
     }
     pub fn root(&self) -> &Path {
         &self.owner.path
@@ -426,6 +526,7 @@ impl LanguageProjects {
         }
         let path = root.join("projects.json");
         if !path.is_symlink() && !path.try_exists()? {
+            files::DeferredDefaults::check(&path)?;
             let mut file = tempfile::NamedTempFile::new_in(root)?;
             file.write_all(b"[]")?;
             file.as_file().sync_all()?;
@@ -437,20 +538,36 @@ impl LanguageProjects {
         let doc = files::read_config(path, &self.owner.path)?;
         let mut rows: Vec<Value> =
             serde_json::from_str(&doc.text).map_err(|e| Error::new("projects", e))?;
+        let runtime = self
+            .runtime_defaults
+            .then(|| self.owner.path.file_name())
+            .flatten()
+            .and_then(|name| name.to_str())
+            .map(str::to_owned);
+        if let Some(module) = &runtime {
+            stored_runtime::identify(&mut rows, module)?;
+        }
         if let Some(prepare) = self.prepare_row {
             rows.iter_mut().for_each(prepare);
         }
         Ok(Snapshot {
+            runtime,
             revision: doc.revision,
             rows,
         })
+    }
+    fn uses_windows_shell(&self) -> bool {
+        #[cfg(any(windows, test))]
+        return cfg!(windows) || self.windows.start.is_some();
+        #[cfg(not(any(windows, test)))]
+        false
     }
     fn update_projects(
         &self,
         runtime: &dyn ProjectRuntime,
         revision: String,
         id: &str,
-        full_edit: bool,
+        edit: Edit,
         shell_directory: Option<&Path>,
         change: impl FnOnce(&mut Snapshot) -> Result<Option<String>>,
     ) -> Result<ProjectList> {
@@ -465,6 +582,7 @@ impl LanguageProjects {
         }
         // Validate the existing list before changing even a different row.
         let before = Snapshot {
+            runtime: snapshot.runtime.clone(),
             revision: String::new(),
             rows: snapshot.rows.clone(),
         }
@@ -474,12 +592,14 @@ impl LanguageProjects {
             serde_json::to_string_pretty(&snapshot.rows).map_err(|e| Error::new("projects", e))?;
         let mut next = snapshot.result()?;
         drop(guard);
+        let full_edit = edit.full();
         let updated = next.items.iter().find(|item| item.id == id);
         let binding = if id.is_empty() {
             next.items.first()
         } else {
             updated.filter(|item| {
                 full_edit
+                    || self.sync_quick_edits
                     || before
                         .items
                         .iter()
@@ -508,7 +628,37 @@ impl LanguageProjects {
             }
             self.shell_approval(&item.path, shell_confirmed)?;
         }
+        #[cfg(any(windows, test))]
+        if self.uses_windows_shell() && id.is_empty() {
+            let item = binding.ok_or_else(|| Error::new("projects", "Missing project"))?;
+            let identity = item.id.clone();
+            if edit == Edit::Created {
+                // The SDK already created a project. Preserve this separate,
+                // validated registration if the later Shell step is declined.
+                next.revision = {
+                    let _guard = lock(&self.project_lock)?;
+                    files::save_private_config_after(
+                        &path,
+                        &self.owner.path,
+                        &text,
+                        &revision,
+                        || runtime.save_project_config(item, full_edit, config_revision.as_deref()),
+                    )?
+                    .revision
+                };
+                return self.prepare_windows(runtime, next, identity, None, None, full_edit);
+            }
+            return self.prepare_windows(
+                runtime,
+                next,
+                identity,
+                Some(text),
+                config_revision.as_deref(),
+                full_edit,
+            );
+        }
         let mut warning = None;
+        let mut directory_warning = None;
         let persist = || {
             let _guard = lock(&self.project_lock)?;
             let configure = |item: &LanguageProject| {
@@ -545,11 +695,14 @@ impl LanguageProjects {
                 // Retire this row's previous trust with the path change. A failure
                 // preparing the new environment cannot re-authorize a stale path.
                 let doc = if changing_path && let Some(edit) = self.update_shell(id, None, false)? {
+                    directory_warning = edit.warning.clone();
                     edit.finish(save())?
                 } else {
                     save()?
                 };
-                if let Some(item) = binding {
+                if let Some(item) = binding
+                    && !self.uses_windows_shell()
+                {
                     let sync = self
                         .write_environment(runtime, item)
                         .and_then(|()| self.update_shell(id, Some(&item.path), shell_confirmed));
@@ -560,24 +713,62 @@ impl LanguageProjects {
                 Ok(doc)
             };
             let saved = match pending {
-                Some(edit) => edit.finish(saved),
+                Some(edit) => {
+                    directory_warning = edit.warning.clone();
+                    edit.finish(saved)
+                }
                 None => saved,
             }?;
             Ok(saved.revision)
         };
-        next.revision = self.commit_registration(runtime, id, &revision, updated, persist)?;
+        #[cfg(any(windows, test))]
+        let update_environment = binding.is_some();
+        let (revision, terminal_restart) =
+            self.commit_registration(runtime, id, &revision, updated, edit, persist)?;
+        next.revision = revision;
+        next.terminal_restart = terminal_restart.then(|| id.to_owned());
+        next.directory_warning = directory_warning;
+        #[cfg(any(windows, test))]
+        if self.uses_windows_shell() && update_environment {
+            return self.prepare_windows(runtime, next, id.into(), None, None, full_edit);
+        }
         next.environment_error = warning;
         Ok(next)
     }
     fn save_project(&self, runtime: &dyn ProjectRuntime, request: Save) -> Result<ProjectList> {
+        let edit = Edit::Save {
+            full: request.full_edit,
+            interactive_restart: request.interactive_restart,
+        };
+        self.save_entry(runtime, request, edit)
+    }
+
+    fn save_entry(
+        &self,
+        runtime: &dyn ProjectRuntime,
+        request: Save,
+        edit: Edit,
+    ) -> Result<ProjectList> {
+        #[cfg(any(windows, test))]
+        if let Some(resolution) = request.shell_resolution {
+            // No caller-supplied path, command or project field can replace a
+            // previously validated registration during a choice.
+            return self.resolve_windows(runtime, resolution);
+        }
+        let primary_only = matches!(edit, Edit::Save { full: true, .. })
+            && runtime.primary_port_only()
+            && !request.project.id.is_empty();
         self.update_projects(
             runtime,
             request.revision,
             &request.project.id.clone(),
-            request.full_edit,
+            edit,
             request.shell_directory.as_deref(),
             |s| {
                 let mut project = request.project;
+                if primary_only {
+                    project.additional_project_ports.clear();
+                }
                 let requested_path = project.path.clone();
                 project.validate()?;
                 let new = project.id.is_empty();
@@ -646,8 +837,9 @@ impl LanguageProjects {
                         if !project.is_service {
                             fields.remove("projectPort");
                             fields.remove("additionalProjectPorts");
-                        } else if project.additional_project_ports.is_empty()
-                            && !current.contains_key("additionalProjectPorts")
+                        } else if primary_only
+                            || (project.additional_project_ports.is_empty()
+                                && !current.contains_key("additionalProjectPorts"))
                         {
                             // Old projects did not have this field. An existing array
                             // explicitly cleared by the user must still be written as [].
@@ -747,19 +939,28 @@ impl LanguageProjects {
             ModuleOperation::new("projects", |_: NoArgs| {
                 let _guard = lock(&self.project_lock)?;
                 let mut snapshot = self.project_snapshot(&self.project_file()?)?.result()?;
-                snapshot.environment_error =
-                    self.sync_shell_list().err().map(|error| error.to_string());
+                match self.sync_shell_list() {
+                    Ok(warning) => snapshot.directory_warning = warning,
+                    Err(error) => snapshot.environment_error = Some(error.to_string()),
+                }
                 Ok(snapshot)
             }),
             ModuleOperation::new("saveProject", move |request: Save| {
                 self.save_project(runtime, request)
             }),
             ModuleOperation::new("removeProject", move |request: RegisteredProject| {
-                self.update_projects(runtime, request.revision, &request.id, false, None, |s| {
-                    let i = s.position(&request.id)?;
-                    s.rows.remove(i);
-                    Ok(None)
-                })
+                self.update_projects(
+                    runtime,
+                    request.revision,
+                    &request.id,
+                    Edit::Remove,
+                    None,
+                    |s| {
+                        let i = s.position(&request.id)?;
+                        s.rows.remove(i);
+                        Ok(None)
+                    },
+                )
             }),
         ]
     }

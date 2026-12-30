@@ -17,13 +17,14 @@ export function createPerlModule(sessions: TerminalSessions, openLicense: () => 
     asideIndex: 19,
     isService: true,
     isTray: true,
-    platforms: ["macOS"],
+    platforms: ["macOS", "Windows"],
     capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, windowsInstalled: true,
     title: () => t("perl.title"),
     runtimeLabel: () => t("perl.bind"),
     catalogSessions: sessions,
+    portPresenceOnly: true,
     catalogHomepage: "https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases",
   })
 }

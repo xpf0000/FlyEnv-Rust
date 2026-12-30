@@ -167,3 +167,28 @@ fn local_port_search_php84() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn redis_loaders_follow_installed_formula_and_php_series() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let opt = temp.path().join("opt");
+    for name in ["igbinary", "msgpack", "phpredis"] {
+        let dir = opt.join(format!("{name}@8.7"));
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join(format!("{name}.so")), "")?;
+    }
+    assert!(redis_dependencies(temp.path(), "8.7").is_empty());
+    fs::write(
+        opt.join("phpredis@8.7/INSTALL_RECEIPT.json"),
+        r#"{"runtime_dependencies":[
+        {"full_name":"shivammathur/extensions/igbinary@8.7"},
+        {"full_name":"shivammathur/extensions/msgpack@8.6"},
+        {"full_name":"another/tap/msgpack@8.7"}
+    ]}"#,
+    )?;
+    assert_eq!(
+        redis_dependencies(temp.path(), "8.7"),
+        [opt.join("igbinary@8.7/igbinary.so").to_str().unwrap()]
+    );
+    Ok(())
+}

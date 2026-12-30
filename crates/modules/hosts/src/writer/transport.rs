@@ -1,4 +1,4 @@
-//! macOS pins the authenticated Go Helper process and socket across preview and commit.
+//! The system writer pins the authenticated Go Helper process and socket across preview and commit.
 use super::{Action, unavailable};
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -27,7 +27,13 @@ impl Endpoint {
         #[cfg(target_os = "macos")]
         let endpoint = "/private/var/run/flyenv-helper/helper.sock";
         #[cfg(target_os = "linux")]
-        let endpoint = "/run/flyenv-helper/hosts-v1.sock";
+        let endpoint = if Path::new("/run/flyenv-helper/hosts-v1.sock").exists()
+            && !Path::new("/run/flyenv-helper/helper.sock").exists()
+        {
+            "/run/flyenv-helper/hosts-v1.sock"
+        } else {
+            "/run/flyenv-helper/helper.sock"
+        };
         Self {
             target: crate::system_hosts::system_path().into(),
             socket: endpoint.into(),
@@ -47,16 +53,41 @@ impl Endpoint {
         }
     }
 
+    fn system_helper(&self) -> bool {
+        self.boundary == Path::new("/") && self.socket.ends_with("helper.sock")
+    }
+
+    fn pinned(&self, root: &Path, pid: u32) -> Result<Session> {
+        let meta = self.socket.symlink_metadata()?;
+        Ok(Session {
+            stream: None,
+            peer: (pid, meta.dev(), meta.ino()),
+            root: root.into(),
+        })
+    }
+
+    pub(super) fn editor_peer(&self, root: &Path) -> Result<Option<u32>> {
+        if !self.system_helper() {
+            return Ok(None);
+        }
+        crate::split_dns::editor_peer(root)
+    }
+
+    pub(super) fn open_for(&self, root: &Path, action: Action) -> Result<Session> {
+        if action == Action::Replace && self.system_helper() {
+            let pid = self.editor_peer(root)?.ok_or_else(unavailable)?;
+            return self.pinned(root, pid);
+        }
+        self.open(root)
+    }
+
     pub(super) fn open(&self, root: &Path) -> Result<Session> {
-        #[cfg(target_os = "macos")]
-        if self.boundary == Path::new("/") {
+        if self.system_helper() {
+            #[cfg(target_os = "macos")]
             let pid = crate::split_dns::authorized(root)?;
-            let meta = self.socket.symlink_metadata()?;
-            return Ok(Session {
-                stream: None,
-                peer: (pid, meta.dev(), meta.ino()),
-                root: root.into(),
-            });
+            #[cfg(target_os = "linux")]
+            let pid = crate::split_dns::linux::authorized(root)?;
+            return self.pinned(root, pid);
         }
         let metadata = self.socket.symlink_metadata().map_err(|_| unavailable())?;
         if !metadata.file_type().is_socket()
@@ -101,7 +132,6 @@ impl Endpoint {
         let pid = flyenv_platform::process::local_peer_pid(&stream)?;
         Ok(Session {
             stream: Some(stream),
-            #[cfg(target_os = "macos")]
             root: root.into(),
             peer: (pid, metadata.dev(), metadata.ino()),
         })
@@ -145,7 +175,6 @@ fn peer_uid(stream: &UnixStream) -> Result<u32> {
 pub(super) const TIMEOUT: Duration = Duration::from_secs(3);
 pub(super) struct Session {
     stream: Option<UnixStream>,
-    #[cfg(target_os = "macos")]
     root: PathBuf,
     peer: (u32, u64, u64), // Kernel peer PID and the enrolled socket directory entry.
 }
@@ -197,6 +226,22 @@ enum Outcome {
 }
 
 impl Session {
+    pub(super) fn snapshot(
+        &self,
+        path: &Path,
+        action: Action,
+    ) -> Result<crate::system_hosts::Snapshot> {
+        match crate::system_hosts::snapshot(path) {
+            Err(err)
+                if err.code == "permission"
+                    && self.stream.is_none()
+                    && action == Action::Replace =>
+            {
+                crate::system_hosts::signed_snapshot(self.peer.0)
+            }
+            result => result,
+        }
+    }
     pub(super) fn same_peer(&self, other: &Self) -> bool {
         self.peer == other.peer
     }
@@ -253,9 +298,8 @@ impl Session {
                 "Helper did not confirm the write. Refresh the file before preparing another change.",
             )
         };
-        #[cfg(target_os = "macos")]
         if self.stream.is_none() {
-            let active = Endpoint::system().open(&self.root)?;
+            let active = Endpoint::system().open_for(&self.root, request.operation)?;
             if !self.same_peer(&active) {
                 return Err(unavailable());
             }

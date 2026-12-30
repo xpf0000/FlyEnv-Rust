@@ -110,6 +110,13 @@ impl ModuleRegistry {
         self.entries.get(id)?.instance.lock().ok()?.clone()
     }
 
+    #[cfg(target_os = "macos")]
+    pub(crate) fn dormant(&self, id: &str) -> bool {
+        self.entries
+            .get(id)
+            .is_some_and(|entry| entry.instance.lock().is_ok_and(|slot| slot.is_none()))
+    }
+
     pub fn get(&self, id: &str) -> Result<Module> {
         let entry = self
             .entries
@@ -183,7 +190,7 @@ impl ModuleRegistry {
         action()
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     pub(crate) fn command_item(
         &self,
         id: &str,
@@ -370,7 +377,7 @@ impl ModuleRegistry {
                 });
                 Ok(())
             };
-            if let Some(owner) = module.service() {
+            if let Some(owner) = module.mcp_service() {
                 for status in owner.owned_statuses()? {
                     append(status, owner.supports_upgrade_stop())?;
                 }

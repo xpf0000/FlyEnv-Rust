@@ -82,16 +82,14 @@ export function SiteSslTips(p: { actions: CertificateActions; disabled: boolean 
       <View class={"pointer-events-none absolute self-center size-2.5 rotate-45 bg-site-help border-form-border " +
         (below() ? "-top-[17px] border-l border-t" : "-bottom-[17px] border-b border-r")} />
       <Text role="header" class="text-base leading-4 text-dialog-foreground">{text("sslAttention")}</Text>
-      <Text class="mt-3 select-text text-base leading-[22.4px] text-dialog-foreground">{text(mac ? "formSslTips" : "sslLocalTips")}</Text>
-      <If when={mac}>
-        <View class="mt-4 flex-row flex-wrap items-center gap-3">
+      <Text class="mt-3 select-text text-base leading-[22.4px] text-dialog-foreground">{text("formSslTips")}</Text>
+      <View class="mt-4 flex-row flex-wrap items-center gap-3">
           <Command initial id="site-copy-trust-command" label="copyTrustCommand" action={() => p.actions.copy("command")} />
           <Command id="site-reveal-authority" label="showAuthority" action={p.actions.reveal} />
-        </View>
-      </If>
-      <If when={pinned() || !mac}>
+      </View>
+      <If when={pinned()}>
         <View class="mt-3 flex-row flex-wrap items-center gap-3">
-          <Command initial={!mac} id="site-copy-local-authority" label="copyAuthority" action={() => p.actions.copy("path")} />
+          <Command id="site-copy-local-authority" label="copyAuthority" action={() => p.actions.copy("path")} />
           <If when={mac}>
             <Command id="site-check-trust" label="checkTrust" action={p.actions.status} />
           </If>

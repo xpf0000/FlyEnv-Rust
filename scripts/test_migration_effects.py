@@ -128,6 +128,18 @@ class EffectChecks:
     def test_unregistered_service_effects(self):
         self.inject_failures(self.prepare_service())
 
+    def test_shared_control_keeps_the_label_check_at_its_use_site(self):
+        # Moving the actual Switch to a shared file must not turn a visible
+        # per-module setting into an unobserved detail of the shared control.
+        path = "src/modules/Example/Module.tsx"
+        header = '''import { Setting as Option } from "../../components/SiteForm"
+            const metadata = {typeFlag: "example"}
+            const view = () => '''
+        self.write(path, header + '<Option label="SSL" checked={tls()} change={update} />')
+        self.assertIn("labels", acceptance.plan(self.root, self.target)["effects"])
+        self.write(path, header + '<Option label="Text" checkedValue={sample} />')
+        self.assertNotIn("labels", acceptance.plan(self.root, self.target)["effects"])
+
     def test_source_consumer_effects(self):
         repo = Path(__file__).resolve().parents[1]
         catalog = json.loads((repo/"docs/v1/INVENTORY.json").read_text())

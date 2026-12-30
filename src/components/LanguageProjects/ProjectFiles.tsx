@@ -1,17 +1,19 @@
-import { Text, View, windowSize } from "nsh"
+import { platform, Text, View, windowSize } from "nsh"
 import { Sheet } from "nsh/base"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { Configuration } from "../Conf"
 import { LogView } from "../Log"
 import { Action, Empty, font, IconButton, Segments } from "../UI/index"
 import { t } from "../../lang/index"
+import { notify } from "../../core/Notification"
 import type { ProjectDocuments } from "./ProjectDocuments"
 import type { ProjectDocument } from "./Wire"
 
 export type ProjectFileClient = Pick<ModuleClient, "configToolsFor" | "readLog" | "clearLog" | "revealLog">
 
-export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectFileClient }) {
+export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectFileClient; runtimeProjects?: boolean }) {
   const state = p.files
+  const runtime = p.runtimeProjects && platform.os === "macos"
   const environment = () => state.active()?.group === "environment"
   const title = () => t(environment() ? "languageProjects.projectEnvironment" :
     state.active()?.group === "configs" ? "config" : "accessLog")
@@ -21,6 +23,20 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
       if (index === 1 && file.name === "stderr") return t("errorLog")
     }
     return file.name || file.path
+  }
+  const configTools = (file: ProjectDocument) => {
+    const tools = p.client.configToolsFor(file.key, runtime)
+    if (!runtime && !(environment() && platform.os === "windows")) return tools
+    // ConfSetup uses the imported text as the comparison baseline while the
+    // revision and destination still refer to the originally opened file.
+    const filter = environment() ? "ps1" : file.path.split(".").pop() || "ini"
+    return {
+      ...tools,
+      compareWithImported: true,
+      // ConfigViewer has no module-level default. File-only views omit it.
+      defaultAvailable: async () => false,
+      exportFile: (_name: string, text: string) => tools.exportFile("apache.conf", text, filter),
+    }
   }
   const retry = () => {
     const target = state.active()
@@ -36,22 +52,24 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
       accessibilityLabel={title()}
       popupStyle={{ width: Math.round(windowSize().width * 0.75) }}
       popupClass="bg-card"
-      backdropClass={environment() ? "bg-black/50" : "bg-overlay"}
+      backdropClass={runtime || environment() ? "bg-black/50" : "bg-overlay"}
     >
       <View class="min-h-0 flex-1">
-        <View class={environment() ? "h-[55px] flex-row items-center gap-2 bg-form-nav pl-2 pr-5" :
-          "flex-row items-center gap-3 border-b border-border p-3"}>
-          <IconButton
-            id="project-file-close"
-            name={environment() ? "delete" : "close"}
-            label={t("close")}
-            disabled={state.saving()}
-            onPress={() => void state.close()}
-          />
-          <Text class={"min-w-0 flex-1 select-text " + (environment() ? "text-base text-foreground" : font)} style={{ numberOfLines: 1 }}>
-            {state.selected()?.path || title()}
-          </Text>
-        </View>
+        <If when={!runtime || environment()}>
+          <View class={environment() ? "h-[55px] flex-row items-center gap-2 bg-form-nav pl-2 pr-5" :
+            "flex-row items-center gap-3 border-b border-border p-3"}>
+            <IconButton
+              id="project-file-close"
+              name={environment() ? "delete" : "close"}
+              label={t("close")}
+              disabled={state.saving()}
+              onPress={() => void state.close()}
+            />
+            <Text class={"min-w-0 flex-1 select-text " + (environment() ? "text-base text-foreground" : font)} style={{ numberOfLines: 1 }}>
+              {state.selected()?.path || title()}
+            </Text>
+          </View>
+        </If>
         <If
           when={state.files().length > 0}
           else={
@@ -66,9 +84,12 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
           }
         >
           <If when={!environment()}>
-            <View class="p-3">
+            <View class={runtime ? "my-4 px-3 shrink-0" : "p-3"}>
               <Segments
                 id="project-file-tabs"
+                joined={runtime}
+                onCard={runtime}
+                itemHeight={runtime ? 28 : undefined}
                 value={state.selected()?.key || ""}
                 items={state.files().map((f, i) => ({ value: f.key, title: fileName(f, i) }))}
                 onChange={(key) => void state.select(key)}
@@ -88,20 +109,31 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
             {(file) => {
               const selected = file()
               const doc = state.document()
+              const close = state.closeCurrentFile()
+              const success = runtime ? () => {
+                if (state.selected() === selected) notify("success", undefined, false, undefined, close)
+              } : undefined
               if (doc)
                 return (
                   <Configuration
                     editorId={environment() ? "project-environment-editor" : "project-config-editor"}
                     fileOnly={environment()}
+                    drawer={!!runtime && !environment()}
+                    monacoLayout={runtime}
+                    searchRefresh={!runtime}
                     document={doc}
-                    language={environment() ? "ini" : selected.path.split(/[\\/]/).pop()?.split(".").pop() || "ini"}
-                    tools={p.client.configToolsFor(selected.key)}
+                    onExported={success}
+                    language={environment() ? "ini" :
+                      selected.path.split(/[\\/]/).pop()?.split(".").pop() || "ini"}
+                    tools={configTools(selected)}
                   />
                 )
               return (
                 <LogView
                   editorId="project-log-editor"
+                  presentation={runtime ? "project" : undefined}
                   label={selected.path}
+                  onCleared={success}
                   read={(cursor) => p.client.readLog(selected.key, cursor)}
                   clear={() => {
                     state.report(selected.key)

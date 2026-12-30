@@ -9,29 +9,35 @@
     ],
     "implementation": [
       "src/modules/Ruby/Module.tsx",
-      "src/modules/Perl/Module.tsx",
-      "src/components/LanguageProjects/Module.tsx"
+      "src/components/LanguageProjects/Module.tsx",
+      "src/app/Composition.ts",
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/ruby-perl.md",
     "depends": [],
     "strategy": "REUSE",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/ruby-perl-pre.md",
-      "post": "docs/v1/reviews/ruby-perl-post.md"
+      "pre": "docs/v1/reviews/language-runtime/ruby-pre.md",
+      "post": "docs/v1/reviews/language-runtime/ruby-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rp_backend_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -39,16 +45,58 @@
       {
         "stage": "pre",
         "resolution": "仅 Ruby 有 RubyMine。项目才是服务所有者。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/ruby/parity.md 的 R1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/ruby-perl.md"
+      "docs/v1/evidence/macos/ruby-perl.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-ruby-perl.py --screenshots-dir <private>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/ruby-perl.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/ruby/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module ruby --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.ruby",
+    "assertions": {
+      "R1-F": "PASSED",
+      "R1-R": "PASSED",
+      "ruby.mac.core.entry": "PASSED",
+      "ruby.mac.core.scope": "PASSED",
+      "ruby.mac.ui.frame": "PASSED",
+      "ruby.mac.ui.extras": "PASSED",
+      "ruby.mac.service.direct": "PASSED",
+      "ruby.mac.service.transition": "PASSED",
+      "ruby.mac.service.consumers": "PASSED",
+      "ruby.mac.project.runtime": "PASSED",
+      "ruby.mac.tasks.owner": "PASSED",
+      "ruby.mac.terminal.session": "PASSED",
+      "ruby.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "三页首选项目，侧栏图标有效 17，Sublime 后有 RubyMine，普通抽屉和侧栏按项目身份操作。",
+      "open": [],
+      "proof": {
+        "R1-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Ruby Projects 三页顺序及 RubyMine 在 Sublime 后的入口按实窗菜单核对，两个项目独立返回 HTTP。",
+          "result": "PASSED"
+        },
+        "R1-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "RubyMine 只在适用模块注册，不从服务行增加第二套项目控制。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -58,33 +106,45 @@
     "source": [
       "src/fork/module/Ruby/index.ts",
       "src/fork/module/Perl/index.ts",
-      "src/fork/util/Version.ts"
+      "src/fork/util/Version.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts"
     ],
     "implementation": [
+      "src/modules/Ruby/Module.tsx",
       "crates/modules/interpreters/src/discovery.rs",
       "crates/platform/src/discovery.rs",
-      "crates/application/tests/interpreter_projects.rs"
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs"
     ],
     "acceptance": "docs/v1/modules/ruby-perl.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/ruby-perl-pre.md",
-      "post": "docs/v1/reviews/ruby-perl-post.md"
+      "pre": "docs/v1/reviews/language-runtime/ruby-pre.md",
+      "post": "docs/v1/reviews/language-runtime/ruby-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rp_backend_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -96,16 +156,62 @@
       {
         "stage": "post",
         "resolution": "同模块冷启动扫描与版本刷新互相作废，改为保留请求期限的模块内等待与锁内复查，两个绑定均已复测。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/ruby/parity.md 的 R2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/ruby-perl.md"
+      "docs/v1/evidence/macos/ruby-perl.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked --offline -p flyenv-interpreters --test discovery -- --include-ignored",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/ruby-perl.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module ruby --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.ruby",
+    "assertions": {
+      "R2-F": "PASSED",
+      "R2-R": "PASSED",
+      "ruby.mac.core.failure": "PASSED",
+      "ruby.mac.ui.controls": "PASSED",
+      "ruby.mac.interaction.nested": "PASSED",
+      "ruby.mac.messages.error": "PASSED",
+      "ruby.mac.messages.lifetime": "PASSED",
+      "ruby.mac.installations.first": "PASSED",
+      "ruby.mac.installations.coexist": "PASSED",
+      "ruby.mac.installations.path": "PASSED",
+      "ruby.mac.installations.rows": "PASSED",
+      "ruby.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Unix 加 /opt/local/lib，ruby -v 取 ruby 后数字点，丢弃 p 补丁标识。成功探测按真实路径、时间和大小复用，失败可重试。服务表保留错误行，版本仅显示。",
+      "open": [],
+      "proof": {
+        "R2-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Ruby 项目实际报告 3.3.5 与 2.6.10。临时 Bash 和 Zsh 配置执行 ruby33 都指向 3.3.5，空串、含空格参数和星号原样传入。",
+          "result": "PASSED"
+        },
+        "R2-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无效别名 ../bad 未产生文件。拒绝写入保留草稿，改名后只有新别名，取消删除保持可用，确认删除清空台账。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -118,31 +224,35 @@
       "src/fork/module/Perl/index.ts"
     ],
     "implementation": [
+      "src/modules/Ruby/Module.tsx",
       "crates/modules/interpreters/src/lib.rs",
-      "crates/core/src/package_manager/catalog/port.rs"
+      "crates/core/src/package_manager/catalog/port.rs",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs"
     ],
     "acceptance": "docs/v1/modules/ruby-perl.md",
     "depends": [
       "R2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "FIXTURE_VERIFIED",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/ruby-perl-pre.md",
-      "post": "docs/v1/reviews/ruby-perl-post.md"
+      "pre": "docs/v1/reviews/language-runtime/ruby-pre.md",
+      "post": "docs/v1/reviews/language-runtime/ruby-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "rp_backend_post",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -150,16 +260,57 @@
       {
         "stage": "pre",
         "resolution": "仅 Brew 和 Port，按每个端口确认安装，不用 erl。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/ruby/parity.md 的 R3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/ruby-perl.md"
+      "docs/v1/evidence/macos/ruby-perl.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-ruby-perl.py --screenshots-dir <private>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/ruby-perl.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/ruby/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module ruby --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.ruby",
+    "assertions": {
+      "R3-F": "PASSED",
+      "R3-R": "PASSED",
+      "ruby.mac.versions.catalog": "PASSED",
+      "ruby.mac.versions.change": "PASSED",
+      "ruby.mac.packages.partial": "PASSED",
+      "ruby.mac.packages.trust": "PASSED",
+      "ruby.mac.upgrade.preview": "PASSED",
+      "ruby.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "私有 Brew 及 MacPorts 行分别命中 Ruby。反例将 ruby32 和 ruby33 分开登记，只将 ruby33 标为已装。保留各个 Ruby 端口自己的安装身份，不使用无关的 ruby/bin/erl 判定哪些条目可卸载。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "R3-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "私有 Brew 及 MacPorts 行分别命中 Ruby。反例将 ruby32 和 ruby33 分开登记，只将 ruby33 标为已装。",
+          "result": "PASSED"
+        },
+        "R3-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "原版误用 ruby/bin/erl 判定两行。保留独立端口状态，避免把未登记的软件当成可卸载对象。记录中只有一次 installed ruby32 ruby33。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -172,7 +323,12 @@
       "src/render/components/StartupGroup/class/StartupGroupRuntime.ts"
     ],
     "implementation": [
-      "src/components/LanguageProjects/Module.tsx"
+      "src/modules/Ruby/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "crates/application/src/composition/mcp/context.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/registry.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts"
     ],
     "acceptance": "docs/v1/modules/ruby-perl.md",
     "depends": [
@@ -181,18 +337,23 @@
       "R3"
     ],
     "strategy": "REUSE",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/ruby-perl-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/ruby-pre.md",
+      "post": "docs/v1/reviews/language-runtime/ruby-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "bun_deno_pre",
+        "reviewer": "review_runtimes",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -200,8 +361,51 @@
       {
         "stage": "pre",
         "resolution": "按消费者各自核验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/ruby/parity.md 的 R4。"
       }
     ],
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/checks.md"
+    ],
+    "acceptanceTarget": "module.ruby",
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/ruby/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module ruby --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "assertions": {
+      "R4-F": "PASSED",
+      "R4-R": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "REMOVE",
+      "actual": "保留原项目、列表、启动组和适用的 MCP 权限边界。V1 已移除独立 CodePlay 入口，历史脚本命令仅盘点。冷启两份 Ruby 项目不依赖先访问服务页，重开后目录与运行解释器一致。MCP 查询与安装有单独审批路径。",
+      "open": [],
+      "authority": {
+        "path": "docs/v1/GOAL.md",
+        "quote": "三项从产品及迁移验收范围移除，原版入口仍作为固定盘点事实登记。"
+      },
+      "proof": {
+        "R4-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "冷启两份 Ruby 项目不依赖先访问服务页，重开后目录与运行解释器一致。MCP 查询与安装有单独审批路径。",
+          "result": "PASSED"
+        },
+        "R4-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有独立的 Ruby 守护启动许可。Ruby 源文件的 CodePlay 入口已移除，未额外注册代码执行器。",
+          "result": "PASSED"
+        }
+      }
+    }
   }
 ]

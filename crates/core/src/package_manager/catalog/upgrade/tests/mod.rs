@@ -147,6 +147,9 @@ root=${0%/bin/brew}
 [ "$root" != "$0" ] || exit 8
 [ "$HOMEBREW_NO_AUTO_UPDATE:$HOMEBREW_NO_ASK:$HOMEBREW_NO_INSTALL_CLEANUP:$HOMEBREW_NO_ANALYTICS" = 1:1:1:1 ] || exit 8
 printf '%s\n' "$*" >> "$root/calls"
+if [ -f "$root/check-network" ]; then
+    [ "$https_proxy" = "http://proxy.invalid:2345" ] && [ "$HOMEBREW_API_DOMAIN" = "https://mirror.invalid/api" ] || exit 11
+fi
 case "$*" in
  --prefix) echo "$root";;
  --cellar) echo "$root/Cellar";;
@@ -178,6 +181,40 @@ fn data(id: &Identity, key: &str, metadata: Value) {
         json!({"formulae":[metadata]}).to_string(),
     )
     .unwrap();
+}
+
+#[test]
+fn package_profile_reaches_both_parallel_installation_and_upgrade_queries() {
+    let (_root, id) = fixture();
+    fake(&id);
+    fs::write(id.prefix.join("check-network"), "").unwrap();
+    let profile = crate::download::NetworkProfile::default();
+    profile.set_proxy(vec![(
+        "https_proxy".into(),
+        "http://proxy.invalid:2345".into(),
+    )]);
+    profile.set_brew_source(
+        &[(
+            "HOMEBREW_API_DOMAIN".into(),
+            "https://mirror.invalid/api".into(),
+        )]
+        .into(),
+    );
+    profile.run(|| {
+        let install = installation::identify(&id.bin);
+        let entry = read_one(&id, "homebrew/core/php", None);
+        assert!(
+            install.is_ok() && entry.is_ok(),
+            "prefix {:?}, info {:?}",
+            install.err(),
+            entry.err()
+        );
+    });
+    assert!(!crate::download::package_environment(PackageSource::Port).contains_key("https_proxy"));
+    let calls = fs::read_to_string(id.prefix.join("calls")).unwrap();
+    for arg in ["--prefix", "--cellar", "info --json", "outdated --json"] {
+        assert!(calls.contains(arg), "{arg}");
+    }
 }
 
 #[test]

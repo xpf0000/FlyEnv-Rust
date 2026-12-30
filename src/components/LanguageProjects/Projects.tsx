@@ -1,4 +1,4 @@
-import { cleanup, computed, effect, Image, Scroll, signal, Text, View, type JSX } from "nsh"
+import { cleanup, computed, effect, Image, platform, Scroll, signal, Text, View, type JSX } from "nsh"
 import { Button, Input, Tooltip } from "nsh/base"
 import { fail, notify } from "../../core/Notification"
 import { Action, confirm, Glyph, IconButton, panel } from "../UI/index"
@@ -41,6 +41,7 @@ export type ProjectsProps = {
   client: ProjectFileClient
   runs: ProjectRuns
   moduleId: string
+  runtimeProjects?: boolean
   title: string
   runtimeLabel: string
   headerAction?: HeaderAction
@@ -59,11 +60,13 @@ export function Projects(p: ProjectsProps) {
   const notice = signal(""),
     pendingRemove = signal(false),
     width = signal(882)
+  const reloading = signal(false)
   const quick = signal<{ id: string; revision: string } | undefined>(undefined)
   const creating = signal(false)
   const extra = signal("")
   const activeMenu = signal("")
   const order = signal<{ id: string; index: number; revision: string } | undefined>(undefined)
+  const runtime = p.runtimeProjects && platform.os === "macos"
   const grid = computed(() => Math.max(940, width() - 2))
   const pathWidth = computed(() => Math.ceil((grid() - 780) / 2))
   let active = true
@@ -199,15 +202,16 @@ export function Projects(p: ProjectsProps) {
           </If>
         </View>
         <View class="flex-1" />
-        <If when={!!p.store.error()}>
+        <If when={!!p.store.error() || reloading()}>
           <IconButton
             id="project-refresh"
             name="icon_refresh"
             label={t("refresh")}
-            disabled={p.store.busy() || pendingRemove() || !!quick()}
+            loading={reloading()} disabled={reloading() || p.store.busy() || pendingRemove() || !!quick()}
             onPress={() => {
-              void p.store.load(true)
-              void p.runs.refresh()
+              reloading.set(true)
+              void Promise.allSettled([p.store.load(true), p.runs.refresh()])
+                .finally(() => reloading.set(false))
             }}
           />
         </If>
@@ -248,9 +252,10 @@ export function Projects(p: ProjectsProps) {
       </If>
       <Scroll testID="project-scroll" bounces={false} horizontal class="min-h-0 flex-1">
         <View style={{ width: grid() }} class="h-full">
-          <ProjectHeader linksWidth={300} pathWidth={pathWidth()} />
+          <ProjectHeader runtime={runtime} linksWidth={300} pathWidth={pathWidth()} />
           <If when={!items().length && !p.store.error() && !p.store.fetching()}>
-            <View class="h-[60px] items-center justify-center">
+            <View testID="project-empty" class="h-[60px] items-center justify-center"
+              style={runtime ? { width: Math.max(0, width() - 2) } : undefined}>
               <Text class="text-sm text-muted-foreground">
                 {label("empty")}
               </Text>
@@ -284,7 +289,8 @@ export function Projects(p: ProjectsProps) {
                       notice.set("")
                       p.dirty(true)
                     }}
-                    invalid={() => notify("languageProjects.invalidPorts", undefined, true)}
+                    invalid={escape => notify("languageProjects.invalidPorts", undefined, true,
+                      undefined, p.runtimeProjects ? escape : undefined)}
                     cancel={cancel}
                     save={(next) => void save(next)}
                     open={(target) => open(item().id, target)}
@@ -319,10 +325,11 @@ export function Projects(p: ProjectsProps) {
       </If>
       <If when={creating()}>{p.headerAction?.render(p.store, () => creating.set(false))}</If>
       <If when={!!extra()}>{p.rowAction?.render(extra(), () => extra.set(""), p.store)}</If>
-      <ProjectFileDrawer files={p.files} client={p.client} />
+      <ProjectFileDrawer files={p.files} client={p.client} runtimeProjects={p.runtimeProjects} />
       <If when={!!draft()}>
         <ProjectEditor
           presets={p.presets}
+          nativePaths={p.runtimeProjects}
           moduleId={p.moduleId}
           runtimeLabel={p.runtimeLabel}
           project={draft()!.project}

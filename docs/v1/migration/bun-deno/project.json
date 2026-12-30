@@ -1,0 +1,573 @@
+[
+  {
+    "id": "language.project-rows",
+    "owner": "Shared language project list",
+    "source": [
+      "src/render/components/LanguageProjects/index.vue",
+      "src/render/components/LanguageProjects/Project.ts",
+      "src/render/components/LanguageProjects/ProjectItem.ts",
+      "src/render/components/LanguageProjects/ports.ts",
+      "src/render/components/LanguageProjects/sort.vue"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/Projects.tsx",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "src/components/LanguageProjects/QuickProject.tsx",
+      "src/components/LanguageProjects/ProjectMenu.tsx",
+      "crates/core/src/language_projects/actions.rs",
+      "crates/core/src/language_projects/documents.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/modules/node/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/variables.rs",
+      "src/components/UI/MessageLayer.tsx",
+      "src/core/Notification.ts",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/bun-deno.md",
+    "depends": [
+      "BD4"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "复核七列、工具槽、排序和行内快编。筛选后按稳定身份操作。"
+      },
+      {
+        "stage": "post",
+        "resolution": "目录改名后按登记身份停止并回收，存档整数值以 JSON 数字语义投影。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-rows。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/project-rows.md",
+      "docs/v1/evidence/macos/project-actions.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "language.project-rows.mac.forward": "PASSED",
+      "language.project-rows.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "行菜单能复制目录、打开 Finder、终端和适用 IDE。已知 IDE 使用固定 scheme 拼接 encodeURIComponent 路径。额外入口由语言注册决定。",
+      "open": [],
+      "proof": {
+        "language.project-rows.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "三套菜单实测顺序及各语言 IDE 差异。project_actions 在捕获的打开请求中检查传给目录、终端和编辑器的登记路径。",
+          "result": "PASSED"
+        },
+        "language.project-rows.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "扩展由 provider 提供，派发错误能返回调用方。未登记目录不作为任意外部命令，未启动用户的第三方 IDE。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.project-editor",
+    "owner": "Shared macOS language project form",
+    "source": [
+      "src/render/components/LanguageProjects/ProjectEdit.vue",
+      "src/render/components/LanguageProjects/ports.ts",
+      "src/render/components/LanguageProjects/Project.ts"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectEditor.tsx",
+      "src/components/LanguageProjects/ProjectFields.tsx",
+      "src/components/LanguageProjects/ProjectDraft.ts",
+      "src/components/LanguageProjects/ProjectFileEntries.tsx",
+      "crates/core/src/language_projects/mod.rs"
+    ],
+    "acceptance": "docs/v1/modules/bun-deno.md",
+    "depends": [
+      "language.project-rows"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版抽屉、分段、输入和取消行为按原版实测实现。环境路径按运行时使用文件选择。"
+      },
+      {
+        "stage": "post",
+        "resolution": "关闭命令输入的自动更正，Deno 和 Java 参数逐字回归。仅公共表单通过，系统选择器、提权及外部 PID 待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-editor。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/project-editor.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "language.project-editor.mac.forward": "PASSED",
+      "language.project-editor.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "普通编辑器按目录、服务模式及命令或文件、端口校验，保存完整快照。取消不改登记。专属编辑器仅对对应模块生效。",
+      "open": [],
+      "proof": {
+        "language.project-editor.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "完整 Node 新增校验目录、启动模式和端口，保存后整项比较含隐藏字段，并在编辑器再次打开。专属预设另验。",
+          "result": "PASSED"
+        },
+        "language.project-editor.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无效新增留在表单，不产生文件。node-projects 在另一写者更新后保存旧草稿失败，已有磁盘记录得以保留。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.project-license",
+    "owner": "Shared project creation and application license authority",
+    "source": [
+      "src/render/components/LanguageProjects/index.vue",
+      "src/render/components/LanguageProjects/Project.ts",
+      "src/render/components/Setup/store.ts",
+      "src/fork/module/App/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/Projects.tsx",
+      "src/store/License.ts",
+      "crates/core/src/language_projects/mod.rs",
+      "crates/application/src/composition.rs"
+    ],
+    "acceptance": "docs/v1/modules/bun-deno.md",
+    "depends": [
+      "language.project-rows"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按语言统计登记总数，锁跳至许可证。第四项起保存前复验现有许可，失活不隐藏、不删除已有项目。"
+      },
+      {
+        "stage": "post",
+        "resolution": "失活后关闭新增表单时重新校验。直接关闭和重读后关闭均回归。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-license。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/project-license-authority.md",
+      "docs/v1/evidence/macos/project-license-window.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "language.project-license.mac.forward": "PASSED",
+      "language.project-license.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "未激活且本模块已登记三项时项目页用锁替代添加及扩展操作，点击进入设置许可。新增逻辑复核总数。",
+      "open": [],
+      "proof": {
+        "language.project-license.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 未激活时第三个项目保存后，添加按钮显示免费上限，点击打开许可设置。project-license 检查模块独立计数和新增复核。",
+          "result": "PASSED"
+        },
+        "language.project-license.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "锁定时不显示扩展创建按钮。取消和失败未产生新记录。已有项目仍能编辑，切换模块或迟到的授权结果不转移额度。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.project-environment",
+    "owner": "LanguageProjects directory document",
+    "source": [
+      "src/render/components/LanguageProjects/Project.ts",
+      "src/render/components/LanguageProjects/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "crates/core/src/language_projects/environment.rs",
+      "crates/core/src/language_projects/mod.rs",
+      "src/components/LanguageProjects/ProjectEditor.tsx"
+    ],
+    "acceptance": "docs/v1/modules/bun-deno.md",
+    "depends": [
+      "language.project-editor"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "只替换完整项目 ID 的导出，保留手写行和其他项目，写失败显式告知。"
+      },
+      {
+        "stage": "post",
+        "resolution": "完整表单补写，快编按绑定变化处理。提前验证可写和目录身份。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-environment。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/project-environment.md",
+      "docs/v1/evidence/macos/original/project-directory-env.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "language.project-environment.mac.forward": "PASSED",
+      "language.project-environment.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "项目环境按 ID 更新 .flyenv。系统版本可建空文件，绑定版本写入存在的根、bin、sbin。完整编辑和适用快编刷新，顺序先文件后目录许可。",
+      "open": [],
+      "proof": {
+        "language.project-environment.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "绑定变化和完整保存触发 .flyenv 更新，快编备注不改文件。shell 测试确认先写项目环境，再申请相应的目录授权。",
+          "result": "PASSED"
+        },
+        "language.project-environment.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "链接、读失败或换目录时不向错误地址写入。多语言共用同一目录时保留其他登记，取消或恢复请求过期不会扩大权限。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.project-runtime-env",
+    "owner": "LanguageProjects launch and terminal",
+    "source": [
+      "src/fork/module/LanguageProject/index.ts",
+      "src/fork/util/ServiceStart.ts",
+      "src/fork/util/MacTerminal.ts"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "crates/core/src/language_projects/run/variables.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run.rs"
+    ],
+    "acceptance": "docs/v1/modules/bun-deno.md",
+    "depends": [
+      "language.project-editor"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-1-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-1-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按原版逐行读取环境变量，保留原生的文件限制、监管和运行时别名。"
+      },
+      {
+        "stage": "post",
+        "resolution": "四项目按实际 HTTP 核实 file 模式。普通进程参数与终端名称检查分列，未把派发视为真实终端。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-runtime-env。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/project-environment.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "language.project-runtime-env.mac.forward": "PASSED",
+      "language.project-runtime-env.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "真实 Go、Java、Python 和 Dart 子进程分别回报选定工具链、项目目录与局部环境。managed_environment 检查当前来源与带等号、引号的值。解释器路径和环境基于实际文件与已校验的目录，旧绑定失效不冒用另一目录下的程序。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.project-runtime-env.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "真实 Go、Java、Python 和 Dart 子进程分别回报选定工具链、项目目录与局部环境。managed_environment 检查当前来源与带等号、引号的值。",
+          "result": "PASSED"
+        },
+        "language.project-runtime-env.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "切换来源不带入旧设置。子进程只使用该项目环境，另一个并发项目保有自己的解释器和输出。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.project-shell",
+    "owner": "Shared macOS project directory grants",
+    "source": [
+      "src/render/components/LanguageProjects/Project.ts",
+      "src/fork/module/Tool/init.ts",
+      "src/fork/module/Tool/shellProfiles.ts",
+      "static/sh/macOS/fly-env.sh"
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "crates/core/src/language_projects/shell/mod.rs",
+      "crates/core/src/language_projects/shell/profile.rs",
+      "src/components/LanguageProjects/Module.tsx"
+    ],
+    "acceptance": "docs/v1/modules/bun-deno.md",
+    "depends": [
+      "language.project-environment"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "私有数据根串行重读，授权按项目引用撤销。"
+      },
+      {
+        "stage": "post",
+        "resolution": "换路径撤销原有引用，重验已确认规范路径，拒绝多链接和混合行尾。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-shell。"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/project-environment.md",
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "language.project-shell.mac.forward": "PASSED",
+      "language.project-shell.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "项目目录许可跨语言同步。macOS 在 .zshrc 幂等安装 shell 钩子，仅精确命中已许可目录时加载环境。",
+      "open": [],
+      "proof": {
+        "language.project-shell.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "project_shell 在隔离的 Mac 家目录检查 .zshrc 和目录授权，多个语言对同一目录独立登记，重开仍可用。",
+          "result": "PASSED"
+        },
+        "language.project-shell.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "目录换址只撤销旧引用。拒绝、文档变化或损坏列表均不能授予新的目录，既有其他授权不丢失。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

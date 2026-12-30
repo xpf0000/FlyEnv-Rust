@@ -32,7 +32,7 @@ impl OpenSearchModule {
                 return Ok(status);
             }
             if Instant::now() >= until {
-                return Err(Error::new("stopping", "Waiting for OpenSearch JVM to exit"));
+                return Err(lock(&self.service)?.stop_timeout("Waiting for OpenSearch JVM to exit"));
             }
             thread::sleep(Duration::from_millis(40));
         }

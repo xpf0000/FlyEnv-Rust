@@ -1,13 +1,18 @@
-import { cleanup, computed, effect, reduceMotion, Scroll, signal, Text, View, windowSize } from "nsh"
+import { cleanup, computed, effect, Image, reduceMotion, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Accordion, AccordionHeader, AccordionItem, AccordionPanel, AccordionTrigger, Button } from "nsh/base"
+import folder from "../../../assets/icons/element-plus/Folder.svg"
+import { icon } from "../UI/icons"
 import { fail } from "../../core/Notification"
 import { Check, ChoiceField, Glyph, faint, font, Field, outline, Tip } from "../UI/index"
 import { t } from "../../lang/index"
+import { CardAppearance, cardShadow } from "../UI/ModuleCard"
 import type { DocumentController } from "../../core/Module/DocumentController"
 interface Entry { value: string; complex: boolean }
 
 interface FieldsProps<K extends string> {
-  document: DocumentController
+  document: Pick<DocumentController, "loading" | "editSession"> & {
+    draft: { (): string; set(value: string): void }
+  }
   setValid(valid: boolean): void
   names: readonly K[]
   groups?: readonly { title: string; names: readonly K[] }[]
@@ -19,7 +24,9 @@ interface FieldsProps<K extends string> {
   drawer?: boolean
   userFile?: boolean
   blankPlaceholder?: boolean
-  file?: { names: ReadonlySet<K>; choose(current: string): Promise<string | null> }
+  trimInput?: boolean
+  insetForm?: boolean
+  file?: { names: ReadonlySet<K>; choose(current: string, name: K): Promise<string | null> }
   masked?: K
 }
 
@@ -33,7 +40,11 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
     const w = windowSize().width
     return w >= 1536 ? 5 : w >= 1280 ? 4 : w >= 1024 ? 3 : 2
   }
-  const cardWidth = () => Math.floor((width() - 16 * (columns() - 1)) / columns())
+  const cardWidth = () => {
+    const size = (width() - 16 * (columns() - 1)) / columns()
+    // Keep the Vue grid's fractional tracks without overflowing a full row.
+    return p.insetForm ? Math.floor(size * 64) / 64 : Math.floor(size)
+  }
   // Incomplete text is local to this form. Only complete edits enter the shared draft.
   const pending = signal<{ session: object; values: Partial<Record<K, string>> }>({
     session: p.document.editSession(),
@@ -54,6 +65,7 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
     p.defaults[name]
   const readOnly = (name: K) =>
     p.document.loading() || !editable() || !!parsed().entries.get(name)?.complex
+  const disabled = (name: K) => readOnly(name) || !parsed().entries.has(name)
   const toggle = (name: K, enabled: boolean) => {
     const session = p.document.editSession()
     if (readOnly(name)) return
@@ -69,6 +81,20 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
     setPending(name, next === before && v !== parsed().entries.get(name)?.value ? v : undefined)
     p.document.draft.set(next)
   }
+  // Element Plus trims the model but keeps the active input intact. A space
+  // after "100" can still become part of "100 MB" on the next keystroke.
+  const typing = signal<{ session: object; name: K; raw: string } | null>(null)
+  const inputValue = (name: K) => {
+    const field = value(name)
+    const text = typing()
+    return text && text.name === name && text.session === p.document.editSession() &&
+      !disabled(name) && text.raw.trim() === field ? text.raw : field
+  }
+  const input = (name: K, raw: string) => {
+    const text = p.trimInput ? raw.trim() : raw
+    if (p.trimInput) typing.set(text === raw ? null : { session: p.document.editSession(), name, raw })
+    change(name, text)
+  }
   let alive = true
   cleanup(() => { alive = false })
   const choosing = signal(false)
@@ -77,7 +103,7 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
     const session = p.document.editSession(), before = value(name)
     choosing.set(true)
     try {
-      const path = await p.file.choose(before)
+      const path = await p.file.choose(before, name)
       if (path && alive && session === p.document.editSession() && value(name) === before) change(name, path)
     } catch (cause) {
       if (alive) fail(cause)
@@ -86,6 +112,13 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
     }
   }
   const expanded = signal(p.groups?.map(group => group.title) ?? [])
+  const cardStyle = () => {
+    const width = Math.max(1, cardWidth())
+    if (!p.insetForm) return { width }
+    return { width, boxShadow: cardShadow() }
+  }
+  // Element Plus paints its border inside the 11pt input and 12pt select
+  // insets. The native border already takes one point of the content box.
   const grid = (names: readonly K[]) => (
     <View
       class={"flex-row flex-wrap gap-4" + (p.groups ? " pb-[25px]" : "")}
@@ -93,8 +126,10 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
     >
       <Each of={names} key={(name) => name}>
         {(name) => (
-          <View class={outline + (p.drawer || p.userFile ? " min-w-0 shadow-md" : " min-w-0")} style={{ width: Math.max(1, cardWidth()) }}>
-            <View class={"flex-row items-center justify-between gap-1 border-b border-border " +
+          <View class={p.insetForm ? "rounded border bg-card min-w-0 " + CardAppearance().divider :
+            outline + (p.drawer || p.userFile ? " min-w-0 shadow-md" : " min-w-0")}
+            style={cardStyle()}>
+            <View class={"flex-row items-center justify-between gap-1 border-b " + CardAppearance().divider + " " +
               (p.userFile ? "px-3 h-[61px]" : p.drawer ? "px-5 h-[69px]" : "px-3 min-h-[60px]")}>
               <Check drawer={p.drawer} compact={p.userFile}
                 label={name()}
@@ -115,18 +150,23 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
                     <Field
                       id={"common-" + name()}
                       masked={p.masked === name()}
+                      inputClass={p.insetForm ? (p.file?.names.has(name()) ? "rounded-l " : "rounded ") +
+                        "px-[10px] disabled:bg-dropdown-focus disabled:text-disabled" : undefined}
                       label={name()}
                       placeholder={p.blankPlaceholder ? "" : name()}
-                      value={value(name())}
-                      disabled={readOnly(name()) || !parsed().entries.has(name())}
-                      onChange={(v) => change(name(), v)}
+                      value={p.trimInput ? inputValue(name()) : value(name())}
+                      disabled={disabled(name())}
+                      onChange={(v) => input(name(), v)}
+                      onBlur={p.trimInput ? () => { if (typing()?.name === name()) typing.set(null) } : undefined}
                     />
                     <If when={!!p.file?.names.has(name())}>
                       <Button testID={"common-browse-" + name()} accessibilityLabel={t("open") + " " + name()}
-                        disabled={choosing() || readOnly(name()) || !parsed().entries.has(name())}
+                        disabled={choosing() || disabled(name())}
                         onPress={() => void browse(name())}
-                        class="h-8 w-[46px] items-center justify-center rounded-r border border-input bg-form-nav disabled:opacity-50">
-                        <Glyph name="folder" size={14} />
+                        class={"h-8 w-[46px] items-center justify-center rounded-r border border-input " +
+                          (p.insetForm ? "bg-dropdown-focus" : "bg-form-nav disabled:opacity-50")}>
+                        <Image src={p.insetForm ? folder : icon("folder")} class={"size-[14px] " +
+                          (p.insetForm && (choosing() || disabled(name())) ? "tint-disabled" : "tint-foreground")} />
                       </Button>
                     </If>
                   </View>
@@ -134,10 +174,13 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
               >
                 <ChoiceField drawer={p.drawer} dropdown={p.userFile}
                   id={"common-" + name()}
+                  paddingClass={p.insetForm ? "px-[11px]" : undefined}
+                  triggerClass={p.insetForm ? "rounded border-input " +
+                    (disabled(name()) ? "bg-dropdown-focus" : "bg-card") : undefined}
                   label={name()}
                   fill
                   items={p.choices?.[name()] ?? []}
-                  disabled={readOnly(name()) || !parsed().entries.has(name())}
+                  disabled={disabled(name())}
                   value={value(name())}
                   onChange={(v) => change(name(), v)}
                 />
@@ -161,9 +204,17 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
       </Each>
     </View>
   )
+  // Publish the native scroll position as the form moves. NSH 0.8.1
+  // otherwise leaves the lower groups unmounted after a large scroll.
+  const position = signal(0)
   return (
-    <Scroll class="flex-1">
-      <View class={p.drawer ? "p-2" : "p-6 gap-3"}>
+    <Scroll testID="common-scroll" class={p.insetForm ? "flex-1 mx-4 my-6" : "flex-1"}
+      accessibilityValue={p.insetForm ? { min: 0, max: 100, now: position() } : undefined}
+      onScroll={p.insetForm ? ({ offset, contentSize, size }) => {
+        const range = Math.max(1, contentSize.height - size.height)
+        position.set(Math.max(0, Math.min(100, Math.round(offset.y * 100 / range))))
+      } : undefined}>
+      <View class={p.insetForm ? "px-2" : p.drawer ? "p-2" : "p-6 gap-3"}>
         <If when={!editable()}>
           <Text class={faint}>{t("commonReadOnly")}</Text>
         </If>
@@ -173,7 +224,8 @@ export function CommonFields<K extends string>(p: FieldsProps<K>) {
               <AccordionItem value={group().title} class="border-t border-border">
                 <AccordionHeader>
                   <AccordionTrigger testID={"common-group-" + group().title}
-                    class="h-12 flex-row items-center justify-between focus-visible:ring-2 focus-visible:ring-ring">
+                    class={(p.insetForm ? "h-[49px]" : "h-12") +
+                      " flex-row items-center justify-between focus-visible:ring-2 focus-visible:ring-ring"}>
                     <Text class={font}>{group().title}</Text>
                     <View class={"mr-1.5 size-[7px] rotate-45 border-disabled border-r " +
                       (expanded().includes(group().title) ? "border-b" : "border-t")} />

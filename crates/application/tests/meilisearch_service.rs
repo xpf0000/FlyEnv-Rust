@@ -126,6 +126,10 @@ fn separate_versions_keep_search_data_and_credentials_private() {
     let new_dir = dir(&new_target);
     let old_dir = dir(&old_target);
     assert_ne!(new_dir, old_dir);
+    assert!(
+        !new_dir.exists() && !old_dir.exists(),
+        "display created data directories"
+    );
     let prefs = call(&app, "meilisearchPreferences.get", json!({}));
     assert_eq!(prefs["selected"], "");
     select(&new);
@@ -154,13 +158,33 @@ fn separate_versions_keep_search_data_and_credentials_private() {
         .unwrap()
         .replace("localhost:7700", &format!("127.0.0.1:{port}"));
     save(&config);
+    let launched = Instant::now();
     let a = open(&new);
+    assert!(
+        launched.elapsed() >= Duration::from_secs(2),
+        "reported running before the two-second startup window elapsed"
+    );
     assert_eq!(a["state"], "running");
     assert_eq!(
         call(&app, "meilisearch.ext.webUrl", json!({})),
         format!("http://127.0.0.1:{port}/")
     );
     assert_eq!(api(port, "/indexes", None, None).0, 200);
+    let main = PathBuf::from(read()["path"].as_str().unwrap());
+    let other_port = if port == 7700 { 7701 } else { 7700 };
+    let web = || call(&app, "meilisearch.ext.webUrl", json!({}));
+    let saved = fs::read_to_string(&main).unwrap();
+    fs::write(
+        &main,
+        format!("# http_addr = \"localhost:{other_port}\"\n{saved}"),
+    )
+    .unwrap();
+    assert_eq!(web(), Value::Null);
+    fs::remove_file(&main).unwrap();
+    assert_eq!(web(), Value::Null);
+    assert!(!main.exists());
+    fs::write(&main, saved).unwrap();
+    assert_eq!(web(), format!("http://127.0.0.1:{port}/"));
     index(port, None, "Fjord");
     assert_eq!(search(port, None, "Fjord"), 1);
     stop();
@@ -303,7 +327,7 @@ fn separate_versions_keep_search_data_and_credentials_private() {
     assert_eq!(fs::read_to_string(&marker).unwrap().trim(), new_version);
     // A pre-existing incompatible target must not interrupt the active listener.
     let other_db = old_dir.join("data.ms");
-    fs::create_dir(&other_db).unwrap();
+    fs::create_dir_all(&other_db).unwrap();
     fs::write(other_db.join("VERSION"), &new_version).unwrap();
     let rejected = app
         .request("meilisearch.start", &json!({"bin":old}).to_string())
@@ -382,4 +406,176 @@ fn separate_versions_keep_search_data_and_credentials_private() {
     }
     app.shutdown().unwrap();
     assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "requires FLYENV_TEST_MEILI_NEW and FLYENV_TEST_MEILI_OLD"]
+fn original_toml_and_authenticated_tls_use_the_chosen_version() {
+    for variable in ["FLYENV_TEST_MEILI_NEW", "FLYENV_TEST_MEILI_OLD"] {
+        verify_options_and_tls(variable);
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn verify_options_and_tls(variable: &str) {
+    use std::process::Command;
+    let area = tempfile::tempdir().unwrap();
+    let home = area.path().canonicalize().unwrap();
+    let app = AppContext::open(home.clone()).unwrap();
+    let bin = PathBuf::from(std::env::var_os(variable).unwrap())
+        .canonicalize()
+        .unwrap();
+    let dirs = [bin.parent().unwrap()];
+    call(&app, "meilisearch.scan", json!({"dirs":dirs}));
+    call(
+        &app,
+        "meilisearchPreferences.save",
+        json!({"selected":bin,"dirs":dirs,"notes":{}}),
+    );
+    let target = call(&app, "meilisearch.ext.documentTarget", json!({"bin":bin}));
+    let cwd = PathBuf::from(target["directory"].as_str().unwrap());
+    let port = TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let launch = |extra: &str| {
+        let file = call(&app, "meilisearch.configRead", json!({}));
+        let text = format!(
+            "http_addr = \"127.0.0.1:{port}\"\nno_analytics = true\nexperimental_max_number_of_batched_tasks = 100\n{extra}\n"
+        );
+        call(
+            &app,
+            "meilisearch.configSave",
+            json!({"revision":file["revision"],"text":text}),
+        );
+        let started = app.request("meilisearch.start", &json!({"bin":bin}).to_string());
+        if let Err(e) = started {
+            let log = call(
+                &app,
+                "meilisearch.logs",
+                json!({"kind":target["stderrKind"]}),
+            );
+            panic!(
+                "Meilisearch {e}: {}",
+                log["text"]
+                    .as_str()
+                    .unwrap()
+                    .lines()
+                    .rev()
+                    .take(6)
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
+    };
+    let stop = || {
+        call(&app, "meilisearch.stop", json!({}));
+    };
+    launch("");
+    index(port, None, "Lighthouse");
+    for name in ["/dumps", "/snapshots"] {
+        let (code, created) = api(port, name, None, Some(json!({})));
+        assert_eq!(code, 202, "{created}");
+        let until = Instant::now() + Duration::from_secs(40);
+        loop {
+            let (code, state) = api(port, &format!("/tasks/{}", created["taskUid"]), None, None);
+            assert_eq!(code, 200);
+            if state["status"] == "succeeded" {
+                break;
+            }
+            assert!(
+                state["status"] != "failed" && Instant::now() < until,
+                "{state}"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    stop();
+    for kind in ["dump", "snapshot"] {
+        let file = fs::read_dir(cwd.join(format!("{kind}s")))
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .map(|entry| entry.path())
+            .find(|p| p.is_file())
+            .expect("generated export");
+        launch(&format!(
+            "db_path = \"{}/from-{kind}\"\nimport_{kind} = \"{}\"",
+            cwd.display(),
+            file.display()
+        ));
+        // Both baseline engines accept these TOML options but do not import
+        // without a separate CLI flag. FlyEnv never supplied that flag.
+        let (code, indexes) = api(port, "/indexes", None, None);
+        assert_eq!(code, 200);
+        assert_eq!(indexes["results"], json!([]));
+        let original = fs::read_to_string(home.join("meilisearch/meilisearch.toml")).unwrap();
+        assert!(original.contains(&format!("import_{kind} = ")));
+        stop();
+    }
+    fs::write(cwd.join("tls.cnf"),"[req]\ndistinguished_name=dn\n[dn]\n[server]\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1,DNS:localhost\n").unwrap();
+    assert!(
+        Command::new("/usr/bin/openssl")
+            .current_dir(&cwd)
+            .args([
+                "req",
+                "-new",
+                "-newkey",
+                "rsa:2048",
+                "-x509",
+                "-nodes",
+                "-config",
+                "tls.cnf",
+                "-extensions",
+                "server",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=localhost",
+                "-keyout",
+                "server.key",
+                "-out",
+                "server.pem"
+            ])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    launch(
+        "ssl_cert_path = \"server.pem\"\nssl_key_path = \"server.key\"\nssl_resumption = true\nssl_tickets = true",
+    );
+    let url = format!("https://127.0.0.1:{port}/");
+    assert_eq!(call(&app, "meilisearch.ext.webUrl", json!({})), url);
+    let client = |argument: &str| {
+        Command::new("python3")
+            .current_dir(&cwd)
+            .arg("-B")
+            .arg(
+                PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../tests/parity/meilisearch-client-auth.py"),
+            )
+            .arg(argument)
+            .status()
+            .unwrap()
+    };
+    let result = client(&format!("server:{port}"));
+    stop();
+    assert!(result.success(), "TLS failed with {variable}");
+    assert!(client("prepare").success());
+    launch(
+        "ssl_cert_path = \"server.pem\"\nssl_key_path = \"server.key\"\nssl_auth_path = \"config/fixture-ca.pem\"\nssl_require_auth = true",
+    );
+    assert_eq!(call(&app, "meilisearch.ext.webUrl", json!({})), url);
+    let result = client(&format!("mutual:{port}"));
+    stop();
+    assert!(
+        result.success(),
+        "client authentication failed with {variable}"
+    );
+    assert!(TcpStream::connect(("127.0.0.1", port)).is_err());
+    eprintln!(
+        "{variable} {port}: TLS, anonymous rejection, client authentication and stop verified"
+    );
 }

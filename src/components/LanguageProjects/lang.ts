@@ -29,6 +29,11 @@ registerMessages("languageProjects", {
     "FlyEnv will update ~/.zshrc if needed. When zsh enters this directory it will run the commands in .flyenv. Only confirm if you trust this project.\n\n{path}",
     "FlyEnv 会在需要时更新 ~/.zshrc。以后 zsh 进入此目录时会执行 .flyenv 中的命令。请仅在信任此项目时确认。\n\n{path}",
   ],
+  trustWindowsDirectory: [
+    "FlyEnv will update your PowerShell and Git Bash profiles if needed. PowerShell will run the commands in .flyenv in this directory. Only confirm if you trust this project.\n\n{path}",
+    "FlyEnv 会在需要时更新 PowerShell 和 Git Bash 配置。PowerShell 进入此目录时会执行 .flyenv 中的命令。请仅在信任此项目时确认。\n\n{path}",
+  ],
+  windowsSyncFailed: ["Could not sync project directories with PowerShell.", "未能将项目目录同步到 PowerShell。"],
   shellSyncFailed: ["Could not sync project directories with zsh.", "未能将项目目录同步到 zsh。"],
   environmentWriteFailed: ["Project saved. Could not update its shell environment.", "项目已保存，未能更新项目的 shell 环境。"],
   missingEnvironment: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],

@@ -8,15 +8,14 @@ const stubs = {
   "../../lang": "export const t=k=>k",
   "../../bridge": "export class BackendError extends Error {}; export const request=globalThis.fixture.request",
   "./Api": "export const nginx=globalThis.fixture.nginx",
-  "../../core/Notification": "export const notify=()=>{}, fail=e=>globalThis.fixture.errors.push(e.message)",
-  "../../core/Module/VersionPreferences": "export const checkScanDirectories=()=>{}",
+  "../../core/Notification": "export const notify=()=>{}, fail=e=>globalThis.fixture.errors.push(e.message), messageError=fail",
 }
 registerHooks({
   resolve(id, ctx, next) {
     if (Object.hasOwn(stubs, id)) return {
       url: "data:text/javascript," + encodeURIComponent(stubs[id]), shortCircuit: true,
     }
-    return next(id === "../../core/Module/ModuleInstalledItem" || id === "./ConfigRestarts" ? id + ".ts" : id, ctx)
+    return next(["../../core/Module/ModuleInstalledItem", "../../core/Module/VersionPreferences", "./ConfigRestarts", "./Lifecycle"].includes(id) ? id + ".ts" : id, ctx)
   },
 })
 const first = { bin: "/a/nginx", installDir: "/a", version: "1.28" }

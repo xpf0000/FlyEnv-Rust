@@ -7,6 +7,7 @@ pub struct OfficialBrew {
     pub families: &'static [&'static str],
 }
 
+pub type PortFamily = (&'static str, fn(&str) -> bool);
 pub type PortVersionProbe = fn(&str, std::time::Duration) -> flyenv_shared::Result<Option<String>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,7 +16,15 @@ pub enum BrewLookup {
     ExactSearch,
     /// Query only the base and numbered siblings actually returned by search.
     VersionedSearch,
+    /// Search multiple declared core families in one request, including @versions.
+    VersionedFamilies(&'static [&'static str]),
     Versioned,
+    /// The base formula always participates, even before the tap is installed.
+    /// Only qualified, numbered siblings from the same tap can be added.
+    TappedVersions {
+        /// The registered tap command may differ from Homebrew's canonical formula namespace.
+        tap_command: &'static str,
+    },
     /// Core server formulae with mutually independent versioned siblings.
     IndependentVersions,
     /// Versioned formulae supplied both by Core and an optional declared tap.
@@ -26,6 +35,9 @@ pub enum BrewLookup {
 #[derive(Clone, Copy)]
 pub struct PortQuery {
     pub name: &'static str,
+    /// A built-in module may declare a broader search and a matching name predicate.
+    pub family: Option<PortFamily>,
+    pub description: Option<fn(&str) -> bool>,
     /// Space-separated category sequence, or empty to allow any category.
     pub category: &'static str,
     /// Require a numeric suffix with optional dotted components instead of optional digits.
@@ -34,6 +46,8 @@ pub struct PortQuery {
     pub exact: bool,
     /// Some modules use a CLI presence check instead of port's active version.
     pub installed: Option<fn(&str) -> bool>,
+    /// Some publishers locate an installation by the catalog release, not by its port name.
+    pub installed_release: Option<fn(&str) -> bool>,
     pub supports_version: Option<fn(&str) -> bool>,
     pub install_option: Option<fn(&str) -> Option<&'static str>>,
 }
@@ -42,10 +56,13 @@ impl From<&'static str> for PortQuery {
     fn from(name: &'static str) -> Self {
         Self {
             name,
+            family: None,
+            description: None,
             category: "",
             dotted_version: false,
             exact: false,
             installed: None,
+            installed_release: None,
             supports_version: None,
             install_option: None,
         }
@@ -73,9 +90,41 @@ pub enum PackageSource {
     Port,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CatalogPart {
+    Tap,
+    Formulae,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+pub struct CatalogQuery {
+    pub source: PackageSource,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub part: Option<CatalogPart>,
+}
+
 impl CatalogSpec {
     pub fn supports(self, source: PackageSource) -> bool {
         source != PackageSource::Port || !self.port_description.is_empty()
+    }
+
+    /// Validate before manager discovery or a module's empty-catalog shortcut.
+    pub fn validate_part(
+        self,
+        source: PackageSource,
+        part: Option<CatalogPart>,
+    ) -> flyenv_shared::Result<()> {
+        if part.is_some()
+            && (source != PackageSource::Brew
+                || !matches!(self.brew_lookup, BrewLookup::TappedVersions { .. }))
+        {
+            return Err(flyenv_shared::Error::new(
+                "unsupported_capability",
+                "Independent catalog query is unavailable",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -93,6 +142,8 @@ pub struct PackageRow {
     pub installed: Vec<String>,
     pub active: Option<String>,
     pub installation_known: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub trust_required: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -169,6 +220,8 @@ pub mod related {
     pub type Completion = Box<dyn FnOnce(Completed<'_>) -> Result<()> + Send>;
 
     pub struct Change {
+        /// Only a module may opt its related installation into whole-tap trust.
+        pub brew_install_trust: Option<&'static str>,
         pub check: Box<dyn Fn() -> Result<()> + Send>,
         pub after_success: Option<Completion>,
     }

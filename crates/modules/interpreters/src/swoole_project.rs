@@ -53,6 +53,7 @@ pub(super) fn inspect(request: InspectProject) -> Result<ProjectMarkers> {
     Ok(ProjectMarkers { preset, files })
 }
 
+#[cfg(target_os = "macos")]
 pub(super) fn defaults(
     bin: &Path,
     vars: &mut std::collections::BTreeMap<String, String>,
@@ -166,6 +167,57 @@ fn prepare_stored(row: &mut serde_json::Value) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn defaults_use_only_nearby_files_and_preserve_each_explicit_value() {
+        use std::{collections::BTreeMap, fs};
+
+        let tmp = tempfile::tempdir().unwrap();
+        // Available in another installation, but never the chosen one.
+        for name in ["php.ini", "cacert.pem"] {
+            fs::write(tmp.path().join(name), "other").unwrap();
+        }
+        for (index, ini, ca) in [
+            (0, false, false),
+            (1, true, false),
+            (2, false, true),
+            (3, true, true),
+        ] {
+            let root = tmp.path().join(index.to_string());
+            fs::create_dir(&root).unwrap();
+            let cert = root.join("cacert.pem");
+            if ini {
+                fs::write(root.join("php.ini"), "").unwrap();
+            }
+            if ca {
+                fs::write(&cert, "").unwrap();
+            }
+            let keys = [
+                ("PHPRC", &root, ini),
+                ("CURL_CA_BUNDLE", &cert, ca),
+                ("SSL_CERT_FILE", &cert, ca),
+            ];
+            for specified in 0..8 {
+                let mut vars = BTreeMap::from([("APP_ENV".to_owned(), "dev".to_owned())]);
+                for (i, (key, _, _)) in keys.iter().enumerate() {
+                    if specified & (1 << i) != 0 {
+                        vars.insert((*key).to_owned(), format!("/custom/{i}"));
+                    }
+                }
+                let mut expected = vars.clone();
+                for (key, path, exists) in keys {
+                    if exists {
+                        expected
+                            .entry(key.to_owned())
+                            .or_insert_with(|| path.to_string_lossy().into_owned());
+                    }
+                }
+                defaults(&root.join("swoole-cli"), &mut vars).unwrap();
+                assert_eq!(vars, expected, "files={index} variables={specified}");
+            }
+        }
+    }
 
     #[test]
     fn startup_migration_is_idempotent_and_preserves_custom_and_unknown_fields() {

@@ -3,6 +3,7 @@ import ElementPlus from "element-plus"
 import Icon from "./src/render/components/VueSvgIcon/use.vue"
 import { AsyncComponentShow } from "./src/render/util/AsyncComponent"
 import { I18nT as translate } from "./service-adapters.mjs"
+import { AppStore } from "./common-adapters.mjs"
 export * from "./common-adapters.mjs"
 export { AppModuleSetup } from "./src/render/core/Module"
 export class ModuleCustomer {}
@@ -30,7 +31,7 @@ const installed = [...versions, "0.0.1"].map((version, i) => {
   const path = base + version
   return { version, path, typeFlag, enable: i !== 2, bin: path + "/bin/" + exe }
 })
-export const BrewStore = () => ({ module: () => ({ installed }) })
+export const BrewStore = () => ({ module: () => ({ installed }), currentVersion: () => installed[0] })
 const project = installed.slice(0, 2).map(({ version, path, bin }, i) => ({
   id: typeFlag + "-" + i, typeFlag, path: base + (i ? "worker" : "api"),
   isService: i === 0, comment: i ? "CLI worker" : "Local API",
@@ -62,9 +63,40 @@ export function ProjectSetup(flag) {
 }
 
 const packageFile = project[0].path + "/package.json"
+const documents = new Map()
+if (new URLSearchParams(location.search).has("documents")) {
+  const item = project[0]
+  const file = (name, suffix, value) => {
+    const path = item.path + "/" + suffix
+    documents.set(path, value)
+    return { name, path }
+  }
+  item.comment = "Private project 0"
+  item.configPath = [
+    file("First", "first.ini", "project 0 first.ini\n"),
+    file("Second", "second.ini", "active=1\n"),
+    file("External", "external.ini", "external\n"),
+  ]
+  item.logPath = [file("Audit", "audit.log", "project 0 audit.log\n")]
+  documents.set("/service-proof/module-customer/" + item.id + "-error.log", "stderr for 0\n")
+  window.openProjectFile = async kind => {
+    const view = kind === "config"
+      ? await import("./src/render/components/LanguageProjects/ConfigViewer.vue")
+      : await import("./src/render/components/LanguageProjects/LogViewer.vue")
+    AppStore().editorConfig.init({ theme: "vs-dark", fontSize: 16, lineHeight: 2 })
+    AsyncComponentShow(view.default, { item })
+  }
+}
+export class FileWatcher {
+  constructor(path) {
+    if (!documents.has(path)) throw Error("Unexpected watcher")
+  }
+  close() {}
+}
 export const fs = {
-  async existsSync(path) { return path === packageFile },
+  async existsSync(path) { return path === packageFile || documents.has(path) },
   async readFile(path) {
+    if (documents.has(path)) return documents.get(path)
     if (path !== packageFile) throw Error("Unexpected file")
     return JSON.stringify({
       scripts: { dev: "node server.js", test: "node --test" },

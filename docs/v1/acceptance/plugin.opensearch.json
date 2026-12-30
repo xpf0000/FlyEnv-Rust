@@ -1,0 +1,331 @@
+{
+  "target": "plugin.opensearch",
+  "excluded": {
+    "tool": "入口来自搜索引擎分类，未在工具箱注册独立卡片。",
+    "dynamic": "无按输入内容尺寸重新计算占位的生成器。普通窗口断点和滚动归入 UI 检查。",
+    "batch": "无用户多输入批量生成文件功能，版本扫描分项失败另验。",
+    "database": "原版将搜索服务注册为普通服务，无数据库接管向导。索引及目录保护归服务和配置验收。",
+    "static": "OpenSearch 在 macOS 仅使用 Homebrew，原版无 Static。",
+    "sql": "原版无 SQL 配置节、导入导出或 SQL 客户端入口。",
+    "project": "原版无语言工程列表与项目运行入口。",
+    "dependency": "没有要求先打开其他语言模块才能取得的工程依赖。",
+    "drawer": "无独立抽屉业务。目录、别名、文件与确认弹窗分别验证。"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "OSP03",
+      "assertion": "opensearch.core.entry",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "从搜索引擎点击 OpenSearch，无选中项先显示版本源，进入服务后控制目标和配置回读对应同一程序。正式宿主经官方 0.1.1 包启动 3.9.0，真实 JVM 87677 监听 59905 和 59906。面板 87801 在 5602 复用，独立停止及主服务联停均释放标记和端口。"
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "OSP23",
+      "assertion": "opensearch.core.failure",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "TLS 集群打开 Dashboards 得到原版限制提示，仍可控制主服务。真实 3.9.0 配对成功，旧代请求无法重新打开。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "OSP01",
+      "assertion": "opensearch.core.scope",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "固定原版 c39c72df 与起点 a8715b64 加已有改动，隔离配置与应用根。OpenSearch 的侧栏和共享服务表经过实窗，真实服务为 3.9.0。页面截图用可重复的程序探测夹具。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "OSP03",
+      "assertion": "opensearch.ui.frame",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "1200、900、800、1480 点对照原版同状态整窗，覆盖英文浅色与中文深浅。侧栏 280 / 45 点。首行 y=143 / 198，深色各加 1。开关 40×32，同行点击区分离。插件行位于 Meilisearch 与 Typesense 之间。",
+      "observed": {
+        "widths": [
+          800,
+          900,
+          1200,
+          1480
+        ],
+        "sameState": true,
+        "fullWindow": true
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "OSP02",
+      "assertion": "opensearch.ui.controls",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "停止、启动中、运行和 TLS 错误实窗。运行时开发模式可点，TLS 按钮禁用。路径菜单与右侧独立开关各自可用。"
+    },
+    "ui.extras": {
+      "result": "PASSED",
+      "behavior": "OSP04",
+      "assertion": "opensearch.ui.extras",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "插件启用后四页，三份文件在同一配置页内切换。常用和签发仅属 YML，面板仅在运行时显示。更多只有环境变量、别名，行后没有额外服务按钮区。裁切路径立即显示完整内容，探测失败时同时保留红色路径、依赖提示与独立备注。延迟说明在第三行向下、第四行向上。在 Finder 对照实际安装目录，选择未变。菜单顺序相同，未验证行不能写 PATH 或别名。启动组按保存的策略处理版本失败，中文实测含旧 ZincSearch 成员。",
+      "observed": {
+        "expected": [
+          "服务",
+          "版本管理",
+          "配置文件",
+          "日志",
+          "自定义目录",
+          "运行时 Dashboards",
+          "刷新",
+          "行内启停与重启",
+          "更多 → 环境变量",
+          "更多 → 别名",
+          "Homebrew"
+        ],
+        "actual": [
+          "服务",
+          "版本管理",
+          "配置文件",
+          "日志",
+          "自定义目录",
+          "运行时 Dashboards",
+          "刷新",
+          "行内启停与重启",
+          "更多 → 环境变量",
+          "更多 → 别名",
+          "Homebrew"
+        ],
+        "extraEntrances": []
+      }
+    },
+    "interaction.nested": {
+      "result": "PASSED",
+      "behavior": "OSP14",
+      "assertion": "opensearch.interaction.nested",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "点开开发模式，取消与确认重启分别核对启动次数。清空 CA 条目后不能签发。"
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "OSP13",
+      "assertion": "opensearch.files.write",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "从 opensearch.yml 编辑草稿，同目录与 Runtime-Export 下的 apache-custom.yml 均读回完整文本，导入源和原配置在另存后未变。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "PASSED",
+      "behavior": "OSP19",
+      "assertion": "opensearch.files.collision",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "在现有 apache-custom.yml 上先取消替换，保留 existing=old。再次确认替换后得到更新草稿，最后明确保存才改动 opensearch.yml。"
+    },
+    "panels.native": {
+      "result": "PASSED",
+      "behavior": "OSP16",
+      "assertion": "opensearch.panels.native",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "限隔离进程的 AppKit 打开、另存各连续取消两次，再选 Runtime-Input.ini，核验各自下次文件夹。Finder 定位 opensearch.yml 选中受测文件。添加扫描目录先取消，再在带隐藏子目录的隔离文件夹中选择，文件内容未改。未安装时显示 No Logs，三个工具禁用，重新扫描后恢复。CA 两栏接受无扩展名文件。往返 JVM 配置保留常用视图和选择。离开配置再回来恢复默认 CA。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "OSP09",
+      "assertion": "opensearch.service.direct",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "正式宿主经官方 0.1.1 包启动 3.9.0，真实 JVM 87677 监听 59905 和 59906。面板 87801 在 5602 复用，独立停止及主服务联停均释放标记和端口。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "OSP11",
+      "assertion": "opensearch.service.transition",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "忙态不显示面板入口，运行后显示。失败操作解锁，独立停止面板不影响后端。由隔离的测试 wrapper 收到第一条 TERM 后保持，重试时记录第二条并退出。等待 10 秒后显示一条错误。切离再返回，核对原进程 2844，创建于 Wed Dec 30 21:46:34 2026 +0800，校验专属启动记录和两次信号回执，不模拟监听端口。从侧栏重试后释放并保留选择，未遗留错误。"
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "OSP02",
+      "assertion": "opensearch.service.consumers",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "启动组按 versionBin 启动后，侧栏停掉 PID 31689。侧栏再启得到 31797，未改动的快捷保存保留该进程和文件修改时间。修改 node.name 保存后，隔离 wrapper 只多启动一次，PID 为 31878。AppKit 托盘停止后该进程退出，选中程序保留。该插件不在内置 MCP 白名单。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "OSP23",
+      "assertion": "opensearch.messages.error",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "实际点击不受支持的 TLS 面板，中英文均显示对应错误一次。顶部区域内只有一个错误，未叠加旧通知。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "OSP21",
+      "assertion": "opensearch.messages.lifetime",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "悬停 3.2 秒仍保留消息，关闭后再试。第二次移开后自动消失，不重复显示。停用开发模式的管理员提醒与成功提示分别处理。"
+    },
+    "installations.first": {
+      "result": "PASSED",
+      "behavior": "OSP03",
+      "assertion": "opensearch.installations.first",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "空预选先进入版本管理。未点击版本文字或启动前，切到服务已自动选择 2.19.0，持久化选择与启动器路径相符。",
+      "observed": {
+        "preselected": false,
+        "clickedBeforeCheck": false
+      }
+    },
+    "installations.coexist": {
+      "result": "PASSED",
+      "behavior": "OSP04",
+      "assertion": "opensearch.installations.coexist",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "2.19.0 和 2.18.0 通过同一个缓存实窗冷扫，同时显示各自可控行。安装标志和运行状态分开，未启动的行不会显示停止。"
+    },
+    "installations.path": {
+      "result": "PASSED",
+      "behavior": "OSP07",
+      "assertion": "opensearch.installations.path",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "旧 user.json 只留 path 与 version，冷启动定位第二行。删除多余扫描目录后，选择、目录实体和无关设置保留。官方 Homebrew 安装与隔离 wrapper 分别核对，真实 PID 与安装目录相符。登录 PATH 和别名边界另由公共用例验证。"
+    },
+    "installations.rows": {
+      "result": "PASSED",
+      "behavior": "OSP04",
+      "assertion": "opensearch.installations.rows",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "按版本、路径、备注、环境变量、别名、服务和操作核对表头顺序。窄窗保留固定操作列，菜单内的别名与环境变量指向当前 bin。保存后重开，在隔离 Bash 和 Zsh 同时验证 PATH 与别名解析，移除后不遗留启动项。编辑旧路径备注后在 user.json 核实模块、版本、bin 和目录。显式导入备份后保存的四项键与备份逐字相同。"
+    },
+    "versions.catalog": {
+      "result": "PASSED",
+      "behavior": "OSP05",
+      "assertion": "opensearch.versions.catalog",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "仅 Homebrew opensearch，无 Static 或 MacPorts。无管理器和隔离可用管理器均覆盖。"
+    },
+    "versions.change": {
+      "result": "PASSED",
+      "behavior": "OSP05",
+      "assertion": "opensearch.versions.change",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "隔离 brew 真实 PTY 执行，取消安装零执行，确认后重读到卸载。取消卸载后仍在，确认后恢复安装行。"
+    },
+    "packages.partial": {
+      "result": "PASSED",
+      "behavior": "OSP05",
+      "assertion": "opensearch.packages.partial",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "该来源只列单一配方，实窗核验可用行。公共 PackageCatalog 和 Rust 混合输入保留已验证行，失败和未授权项不可直接安装。",
+      "observed": {
+        "usableRetained": true,
+        "unknownInstallEnabled": false,
+        "failedSeparated": true
+      }
+    },
+    "packages.trust": {
+      "result": "PASSED",
+      "behavior": "OSP05",
+      "assertion": "opensearch.packages.trust",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "单一官方配方没有添加 tap 流程。终端记录只操作 opensearch，取消卸载未执行命令。"
+    },
+    "upgrade.preview": {
+      "result": "PASSED",
+      "behavior": "OSP05",
+      "assertion": "opensearch.upgrade.preview",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "共用 PackageCatalogUpgrade 与 BrewUpgradeDialog 在 macOS 运行 17 项。稳定版与 revision、未链接、路径冲突及退出后重新采样均走共用控制器。"
+    },
+    "config.persist": {
+      "result": "PASSED",
+      "behavior": "OSP13",
+      "assertion": "opensearch.config.persist",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "三个文件分别读取，开发模式写回 YAML。取消重启时 PID 不变，确认后 PID 更换，签发完成的内容回到源码页可读。导入后直接保存未改原文件。"
+    },
+    "config.effective": {
+      "result": "PASSED",
+      "behavior": "OSP14",
+      "assertion": "opensearch.config.effective",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "真实 JVM 配置及启动目录由宿主确认。TLS 使用分开的 CA、节点、管理员证书，旧文备份可读，无根私钥副本。"
+    },
+    "logs.rotate": {
+      "result": "PASSED",
+      "behavior": "OSP15",
+      "assertion": "opensearch.logs.rotate",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "path.logs 下按 cluster.name 选中的 local-search.log。追加后可见，新文件替换后刷新，取消不变，确认后仅清空当前文件，保留轮转前文本。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "OSP22",
+      "assertion": "opensearch.tasks.owner",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "面板任务绑定版本、bin、PID 和 generation。同代重复打开复用面板，停止清理后旧代打开被拒绝。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "OSP17",
+      "assertion": "opensearch.tasks.partial",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "签发失败只清理本次写入，已有证书和备份保留。面板失败不误停主服务。"
+    },
+    "terminal.session": {
+      "result": "PASSED",
+      "behavior": "OSP05",
+      "assertion": "opensearch.terminal.session",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "在原页面启动受控安装，切到服务再返回，仍回连同一真实 PTY，完成后刷新。TerminalProviders 另验不同所有者隔离。"
+    },
+    "cache.restart": {
+      "result": "PASSED",
+      "behavior": "OSP06",
+      "assertion": "opensearch.cache.restart",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "两个程序连续四次 App.tsx 进程的探测增量依次是 [1,1]、[0,0]、[0,1]、[0,0]。只替换第二项，四次仍都显示两行。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "OSP01",
+      "assertion": "opensearch.wire.contract",
+      "artifact": "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+      "quote": "官方安装前未注册，启用可调用，停用后 status 和 terminal.catalogOpen 均被拒绝。旧代失效由宿主实测。"
+    }
+  },
+  "probes": "docs/v1/evidence/macos/plugin.opensearch-probes.json"
+}

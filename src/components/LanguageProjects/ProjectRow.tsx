@@ -1,4 +1,4 @@
-import { Image, Text, View, type Signal } from "nsh"
+import { Image, platform, Text, View, type Signal } from "nsh"
 import { Button, Tooltip } from "nsh/base"
 import { t } from "../../lang"
 import { fail, notify } from "../../core/Notification"
@@ -13,10 +13,10 @@ import type { ProjectsProps } from "./Projects"
 const label = (key: string) => t("languageProjects." + key)
 const clip = { numberOfLines: 1, textOverflow: "ellipsis" } as const
 const heading = "text-sm font-semibold text-muted-foreground"
-export function ProjectHeader(p: { linksWidth: number; pathWidth: number }) {
+export function ProjectHeader(p: { linksWidth: number; pathWidth: number; runtime?: boolean }) {
   return (
     <View class="h-[53px] flex-row items-center border-b border-border">
-      <View class="pl-9 pr-3" style={{ width: p.pathWidth }}>
+      <View class={p.runtime ? "pl-9 pr-6" : "pl-9 pr-3"} style={{ width: p.pathWidth }}>
         <Text class={heading} style={clip}>
           {label("path")}
         </Text>
@@ -51,7 +51,7 @@ export function ProjectRow(p: {
   quick: boolean
   begin: () => void
   change: () => void
-  invalid: () => void
+  invalid: (escape: () => void) => void
   cancel: () => void
   save: (item: LanguageProject) => void
   open: (target: ProjectOpenTarget) => void
@@ -61,16 +61,25 @@ export function ProjectRow(p: {
   preview: (index: number) => void
   finish: () => void
 }) {
+  const runtime = p.page.runtimeProjects && platform.os === "macos"
   const runs = p.page.runs
   const id = p.item.id
   const owned = () => runs.owned(id)
   const pending = () => runs.busy(id)
   const error = () => runs.rowError(id)
+  const success = (message: string) => {
+    // A row action may finish just before the user opens a log. Let that
+    // drawer receive Escape while its module's transient message is visible.
+    const files = p.page.files
+    const escape = runtime
+      ? () => { if (files.active()) void files.close() } : undefined
+    notify(message, undefined, false, undefined, escape)
+  }
   const terminal = async () => {
     const saved = p.page.store.snapshot()
     if (!saved || !p.item.isService || p.disabled || owned() || pending()) return
     try {
-      if (await runs.terminal(id, saved.revision)) notify(owned() ? "success" : "languageProjects.dispatched")
+      if (await runs.terminal(id, saved.revision)) success(owned() ? "success" : "languageProjects.dispatched")
     } catch (error) {
       fail(error)
     }
@@ -82,7 +91,7 @@ export function ProjectRow(p: {
       if (!await runs.run(id, "stop", p.item.path)) return fail(runs.rowError(id) || p.item.path)
       return terminal()
     }
-    return runs.runFromRow(id, action, p.item.path, () => notify("success"))
+    return runs.runFromRow(id, action, p.item.path, () => success("success"))
   }
   const role = () => t(owned() ? "stop" : "start")
   const pid = () => runs.state(id)?.pid
@@ -103,9 +112,10 @@ export function ProjectRow(p: {
         if (!p.quick && e.key === "F2") begin()
       }}
     >
-      <View class="pl-9 pr-3" style={{ width: p.pathWidth }}>
+      <View class={runtime ? "px-3" : "pl-9 pr-3"} style={{ width: p.pathWidth }}>
         <Button
-          class="group min-w-0 rounded focus-visible:outline"
+          class={runtime ?
+            "group min-w-0 rounded pl-6 pr-3 py-0.5 focus-visible:outline" : "group min-w-0 rounded focus-visible:outline"}
           testID={"project-path-" + id}
           accessibilityLabel={p.item.path}
           tooltip={<Tip text={p.item.path} />}
@@ -205,6 +215,7 @@ export function ProjectRow(p: {
         }
       >
         <QuickProject
+          capturePortEscape={p.page.runtimeProjects}
           savedPort={p.page.store.snapshot()?.portInputs.find((raw) => raw.id === p.item.id)?.quickPrimary}
           project={p.item}
           linksWidth={p.linksWidth}

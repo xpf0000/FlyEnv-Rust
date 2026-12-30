@@ -13,10 +13,11 @@ export interface DiscoveryProvider<Item> {
 
 export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
   status(): Promise<Service>
-  control(action: Exclude<ServiceAction, "check">, bin: string): Promise<Service>
-  startVersion?(bin: string): Promise<Service>
-  stopVersion?(bin: string): Promise<Service>
+  control(action: Exclude<ServiceAction, "check">, bin: string, interactive?: boolean): Promise<Service>
+  startVersion?(bin: string, interactive?: boolean): Promise<Service>
+  stopVersion?(bin: string, interactive?: boolean): Promise<Service>
   retryRestart?: boolean
+  restartEachSave?: boolean
   restartSaved?(bin: string, generation: number): Promise<Service>
   check?: { run(bin: string): Promise<{ output: string }>; checked(output: string): void }
 }
@@ -133,6 +134,10 @@ export class InstallationsController<Item extends { bin: string }> {
 export class InstalledController<Item extends { bin: string }> extends InstallationsController<Item> {
   readonly service = signal<Service | null>(null)
   readonly serviceBusy = signal(false)
+  // An exclusive operation cannot change kind while serviceBusy is true.
+  // A configuration check locks the controls but leaves the engine running.
+  private activeAction?: ServiceAction
+  readonly changingService = () => this.serviceBusy() && this.activeAction !== "check"
   private readonly configFlights = signal(0)
   readonly serviceInUse = () => this.running() || this.serviceBusy() || this.configFlights() > 0
   readonly running = () => this.service()?.state === "running"
@@ -146,12 +151,14 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     const restart = provider.restartSaved
     if (restart) this.configRestarts = new ConfigRestarts({
       status: this.service,
+      readStatus: () => provider.status(),
       selected: () => this.current()?.bin ?? "",
       available: currentOwner,
       busy: this.serviceBusy,
       retryRestart: provider.retryRestart,
+      restartEachSave: provider.restartEachSave,
       restart,
-      activity: (delta) => this.configFlights.update((count) => count + delta),
+      activity: this.configActivity,
       observe: (state) => {
         this.revision++
         this.service.set(state)
@@ -163,19 +170,52 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     })
   }
 
-  saveWithRestart = (write: (text: string, revision: string) => Promise<ConfigFile>) =>
-    async (text: string, revision: string) => {
-      const committed = this.configRestarts?.capture()
+  private configActivity = (delta: number) => {
+    this.configFlights.update((count) => count + delta)
+    if (this.provider.restartEachSave) this.serviceBusy.set(!!this.activeAction || this.configFlights() > 0)
+  }
+
+  // A confirmed immediate restart uses the same lifecycle lock as a saved
+  // document, without queuing another timer or changing the selected version.
+  restartSaved = async (bin: string, generation: number) => {
+    const restart = this.provider.restartSaved
+    if (!restart || this.serviceBusy()) throw Error("Service is unavailable")
+    this.configRestarts?.cancel()
+    const current = this.generation
+    this.configActivity(1)
+    try {
+      const state = await restart(bin, generation)
+      if (this.isCurrent(current)) {
+        this.revision++
+        this.service.set(state)
+      }
+      return state
+    } finally {
+      this.configActivity(-1)
+    }
+  }
+
+  // Reopening a config tab creates a fresh Conf instance even when the
+  // document is retained to protect an unsaved draft.
+  private configEditor?: object
+  beginConfigEditor = () => { this.configEditor = {} }
+
+  saveWithRestart = (write: (text: string, revision: string) => Promise<ConfigFile>) => {
+    const document = {}
+    return async (text: string, revision: string) => {
+      const committed = this.configRestarts?.capture(this.configEditor ?? document)
       const file = await write(text, revision)
       if (file.revision !== revision) committed?.()
       return file
     }
+  }
 
   protected onInvalidated() {
     this.configRestarts?.cancel()
     this.revision++
     this.statusQueue = undefined
     this.service.set(null)
+    this.activeAction = undefined
     this.serviceBusy.set(false)
     this.lastStatusError = ""
   }
@@ -207,11 +247,12 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     return this.statusQueue
   }
 
-  serviceAction = async (action: ServiceAction, bin = this.selected(), bound = false): Promise<boolean> => {
+  serviceAction = async (action: ServiceAction, bin = this.selected(), bound = false, interactive = true): Promise<boolean> => {
     if (this.serviceBusy() || (action !== "stop" && !this.installations().some(item => item.bin === bin))) return false
     if (action !== "check") this.configRestarts?.cancel()
     const generation = this.generation
     const check = this.provider.check
+    this.activeAction = action
     this.serviceBusy.set(true)
     this.revision++
     try {
@@ -225,7 +266,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
           ? (action === "stop" ? this.provider.stopVersion : this.provider.startVersion)
           : undefined
         if (bound && !operation) return false
-        const state = operation ? await operation(bin) : await this.provider.control(action, bin)
+        const state = operation ? await operation(bin, interactive) : await this.provider.control(action, bin, interactive)
         if (!this.isCurrent(generation)) return false
         this.service.set(state)
         if (state.error) this.provider.fail(new Error(state.error))
@@ -238,6 +279,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     } finally {
       if (this.isCurrent(generation)) {
         this.revision++
+        this.activeAction = undefined
         this.serviceBusy.set(false)
         if (this.statusQueue) void this.statusQueue.then(() => this.isCurrent(generation) && this.refreshStatus())
         else void this.refreshStatus()
@@ -245,11 +287,11 @@ export class InstalledController<Item extends { bin: string }> extends Installat
     }
   }
 
-  groupControl = async (action: "start" | "stop") => {
+  groupControl = async (action: "start" | "stop", interactive = true) => {
     const state = this.service()
     if (!state || this.serviceBusy()) return false
-    if (action === "start") return this.running() || !this.selected() || this.serviceAction("start", this.selected())
-    return !this.running() || (!!state.bin && this.serviceAction("stop", state.bin, true))
+    if (action === "start") return this.running() || !this.selected() || this.serviceAction("start", this.selected(), false, interactive)
+    return !this.running() || (!!state.bin && this.serviceAction("stop", state.bin, true, interactive))
   }
 
   toggleService = () => {

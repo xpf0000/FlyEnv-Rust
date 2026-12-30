@@ -37,6 +37,10 @@ pub enum ProjectEditor {
 enum Target {
     Finder,
     Terminal,
+    #[cfg(windows)]
+    PowerShell,
+    #[cfg(windows)]
+    PowerShell7,
     VSCode,
     PhpStorm,
     WebStorm,
@@ -103,6 +107,56 @@ impl LanguageProjects {
     }
 }
 impl Target {
+    #[cfg(windows)]
+    fn command(self, _extra: Option<ProjectEditor>, path: &Path) -> Result<Command> {
+        use std::os::windows::process::CommandExt;
+        let system = flyenv_platform::windows_helper::system_directory()?;
+        let directory = super::shell::windows_path(path)?;
+        let snapshot = flyenv_platform::windows_environment::snapshot();
+        let program = match self {
+            Self::Finder => {
+                let parent = system
+                    .parent()
+                    .ok_or_else(|| Error::new("open", "Missing Explorer directory"))?;
+                let mut open = Command::new(parent.join("explorer.exe"));
+                open.current_dir(parent).arg(directory);
+                return Ok(open);
+            }
+            Self::PowerShell => system.join(r"WindowsPowerShell\v1.0\powershell.exe"),
+            Self::PowerShell7 => {
+                let value = snapshot
+                    .iter()
+                    .find(|(k, _)| k.eq_ignore_ascii_case("path"))
+                    .map(|(_, v)| std::ffi::OsString::from(v))
+                    .or_else(|| std::env::var_os("PATH"))
+                    .unwrap_or_default();
+                find_pwsh(std::env::split_paths(&value))?
+            }
+            _ => {
+                return Err(Error::new(
+                    "platform",
+                    "This project editor is unavailable on Windows",
+                ));
+            }
+        };
+        // Create the console directly with the registered directory as cwd.
+        // No command, script, -ExecutionPolicy or RunAs is supplied by the UI.
+        const CREATE_NEW_CONSOLE: u32 = 0x10;
+        let mut cmd = project_console(&program, Path::new(&directory));
+        for (key, value) in snapshot.iter() {
+            if !key.is_empty()
+                && !key.contains(['=', '\0'])
+                && !value.contains('\0')
+                && !key.eq_ignore_ascii_case("FLYENV_OPEN_PROJECT")
+            {
+                cmd.env(key, value);
+            }
+        }
+        cmd.creation_flags(CREATE_NEW_CONSOLE);
+        Ok(cmd)
+    }
+
+    #[cfg(not(windows))]
     fn command(self, extra: Option<ProjectEditor>, path: &Path) -> Result<Command> {
         let mut cmd = Command::new("/usr/bin/open");
         let scheme = match self {
@@ -152,6 +206,35 @@ impl Target {
     }
 }
 
+#[cfg(any(windows, test))]
+fn find_pwsh(directories: impl Iterator<Item = PathBuf>) -> Result<PathBuf> {
+    directories
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join("pwsh.exe"))
+        .find(|bin| bin.is_file())
+        .ok_or_else(|| Error::new("open", "pwsh.exe was not found in PATH"))
+}
+
+#[cfg(any(windows, test))]
+fn project_console(program: &Path, directory: &Path) -> Command {
+    let mut command = Command::new(program);
+    // Profiles can change location. Restore the project afterwards with a
+    // constant command that treats the directory strictly as literal data.
+    command.env("FLYENV_OPEN_PROJECT",directory).args(["-NoExit","-Command",
+      "try { Set-Location -LiteralPath $env:FLYENV_OPEN_PROJECT } finally { Remove-Item Env:FLYENV_OPEN_PROJECT }"]).current_dir(directory);
+    command
+}
+
+#[cfg(windows)]
+pub(super) fn launch(mut command: Command) -> Result<()> {
+    let mut child = command.spawn()?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
+#[cfg(not(windows))]
 pub(super) fn launch(mut command: Command) -> Result<()> {
     if !cfg!(target_os = "macos") {
         return Err(Error::new("platform", "Project opening requires macOS"));
@@ -178,4 +261,34 @@ pub(super) fn launch(mut command: Command) -> Result<()> {
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod windows_tests {
+    use super::*;
+    #[test]
+    fn project_path_is_never_interpreted_as_a_shell_command() {
+        let area = tempfile::tempdir().unwrap();
+        let directory = area.path().join("a ' & $name; [1]");
+        let possible = || [PathBuf::from("."), area.path().to_owned()].into_iter();
+        assert!(find_pwsh(possible()).is_err());
+        let exe = area.path().join("pwsh.exe");
+        std::fs::write(&exe, "").unwrap();
+        let cmd = project_console(&find_pwsh(possible()).unwrap(), &directory);
+        assert_eq!(cmd.get_program(), exe);
+        let args = cmd.get_args().collect::<Vec<_>>();
+        assert_eq!(args[..2], ["-NoExit", "-Command"]);
+        assert!(
+            args[2]
+                .to_string_lossy()
+                .contains("Set-Location -LiteralPath")
+        );
+        assert!(!args[2].to_string_lossy().contains("$name"));
+        assert!(
+            cmd.get_envs()
+                .any(|(name, value)| name == "FLYENV_OPEN_PROJECT"
+                    && value == Some(directory.as_os_str()))
+        );
+        assert_eq!(cmd.get_current_dir(), Some(directory.as_path()));
+    }
 }

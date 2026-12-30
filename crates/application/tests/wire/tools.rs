@@ -252,7 +252,11 @@ pub fn samples(app: &AppContext) -> Value {
     let output = images.path().join("output");
     std::fs::create_dir(&output).unwrap();
     // One-pixel, opaque grayscale PNG.
-    const PIXEL: &[u8] = &[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0, 0, 0, 0, 58, 126, 155, 85, 0, 0, 0, 10, 73, 68, 65, 84, 120, 156, 99, 248, 15, 0, 1, 1, 1, 0, 177, 56, 246, 20, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
+    const PIXEL: &[u8] = &[
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 0,
+        0, 0, 0, 58, 126, 155, 85, 0, 0, 0, 10, 73, 68, 65, 84, 120, 156, 99, 248, 15, 0, 1, 1, 1,
+        0, 177, 56, 246, 20, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ];
     std::fs::write(&input, PIXEL).unwrap();
     std::fs::write(&bad, b"broken").unwrap();
     let config = json!({"format":"png"}).to_string();
@@ -267,18 +271,124 @@ pub fn samples(app: &AppContext) -> Value {
     assert_eq!(image_scan["result"].as_array().unwrap().len(), 2);
     assert_eq!(image_scan["result"][0]["info"]["width"], 1);
     assert!(image_scan["result"][1]["error"].is_string());
-    let image_batch = sample("imageCompressBatch", json!({"paths":[input,bad],"directory":output,"overwrite":false,"config":config}));
+    let image_batch = sample(
+        "imageCompressBatch",
+        json!({"paths":[input,bad],"directory":output,"overwrite":false,"config":config}),
+    );
     assert_eq!(image_batch["result"]["trial"], "started");
     assert!(image_batch["result"]["items"][1]["error"].is_string());
     assert!(output.join("fixture.png").is_file());
     assert_eq!(std::fs::read(&input).unwrap(), PIXEL);
-    let image_preview = sample("imageCompressPreview", json!({"path":input,"kind":"basic","format":"png","config":config}));
+    let image_preview = sample(
+        "imageCompressPreview",
+        json!({"path":input,"kind":"basic","format":"png","config":config}),
+    );
     let exported = output.join("export.png");
-    let image_export = sample("imageCompressExport", json!({"path":exported,"previewId":image_preview["result"]["previewId"]}));
+    let image_export = sample(
+        "imageCompressExport",
+        json!({"path":exported,"previewId":image_preview["result"]["previewId"]}),
+    );
     assert!(exported.is_file());
-    let capture = sample("capturer", json!({"action":"load","key":[],"dir":"","name":"","chinese":false}));
+    let capture = sample(
+        "capturer",
+        json!({"action":"load","key":[],"dir":"","name":"","chinese":false}),
+    );
     assert_eq!(capture["result"]["name"], "flyenv-capturer-{timestamp}");
     let mut operations = json!({"fileStat":stat,"fileHashes":inspect,"cancelFileInfo":cancel,"generateQr":qr,"capturer":capture,"favorites":favorites,"setFavorite":liked,"convertBase64":base64,"parseUrl":url,"convertUriComponent":uri,"jwtSign":signed,"jwtRead":parsed,"hashText":hashes,"encryptText":encrypted,"decryptText":decrypted,"convertJson":json_converter,"jsonSplit":split,"mimeCatalog":mime,"imageCompressSettings":image_settings,"imageCompressSaveSettings":image_save,"imageCompressList":image_list,"imageCompressProgress":image_progress,"imageCompressScan":image_scan,"imageCompressBatch":image_batch,"imageCompressPreview":image_preview,"imageCompressExport":image_export,"customTools":custom,"setCustom":custom_change,"previewLegacyTools":preview,"applyLegacyTools":apply});
+    // Never open system properties or edit a machine environment in the
+    // protocol suite. These are schema examples with actual rejection checks.
+    let path = r"%SystemRoot%\system32";
+    let update = json!({"paths":[path,""],"expectedPath":path});
+    operations["envPathList"] = json!({"args":{},"result":{"rawPath":path,
+        "list":[{"path":path,"raw":r"C:\Windows\system32","error":false}]}});
+    operations["envPathUpdate"] = json!({"args":update,"result":true});
+    operations["envPathCheck"] = json!({"args":{"path":path},"result":r"C:\Windows\system32"});
+    operations["envPathOpen"] = json!({"args":{"path":path},"result":false});
+    operations["openSysdmCpl"] = json!({"args":{},"result":true});
+    #[cfg(not(windows))]
+    for name in [
+        "envPathList",
+        "envPathUpdate",
+        "envPathCheck",
+        "envPathOpen",
+        "openSysdmCpl",
+    ] {
+        let method = format!("tools.ext.{name}");
+        assert_eq!(
+            app.request(&method, &operations[name]["args"].to_string())
+                .unwrap_err()
+                .code,
+            "platform"
+        );
+    }
+    for payload in [
+        r#"{"paths":[]}"#,
+        r#"{"paths":[],"expectedPath":"","otherVars":{"KEY":"test"}}"#,
+    ] {
+        assert!(app.request("tools.ext.envPathUpdate", payload).is_err());
+    }
+    operations["portHistory"] = sample("portHistory", json!({"value":"8133"}));
+    assert_eq!(operations["portHistory"]["result"][0], "8133");
+    assert_eq!(
+        app.request("tools.ext.getPortPids", r#"{"port":"65536"}"#)
+            .unwrap_err()
+            .code,
+        "argument"
+    );
+    assert!(
+        app.request(
+            "tools.ext.stopPortProcesses",
+            r#"{"id":0,"pids":[42],"confirmed":true}"#
+        )
+        .is_err()
+    );
+    #[cfg(target_os = "macos")]
+    let stop;
+    #[cfg(not(target_os = "macos"))]
+    let stop = json!({"id":1,"pids":[42],"confirmed":true});
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        let socket = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("15")
+            .spawn()
+            .unwrap();
+        let mut result = sample(
+            "getPortPids",
+            json!({"port":socket.local_addr().unwrap().port().to_string()}),
+        );
+        let rows = result["result"]["rows"].as_array_mut().unwrap();
+        assert!(rows.iter().any(|r| r["pid"] == std::process::id()));
+        rows.retain(|r| r["pid"] == child.id());
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0]["command"].as_str().unwrap().contains("sleep"));
+        // Emit just the fixture. Never include the test runner's other children.
+        rows[0]["user"] = json!("fixture");
+        stop = json!({"id":result["result"]["id"],"pids":[child.id()],"confirmed":true});
+        let mut refused = stop.clone();
+        refused["confirmed"] = json!(false);
+        assert!(
+            app.request("tools.ext.stopPortProcesses", &refused.to_string())
+                .is_err()
+        );
+        assert!(child.try_wait().unwrap().is_none());
+        operations["getPortPids"] = result;
+        operations["stopPortProcesses"] = sample("stopPortProcesses", stop.clone());
+        assert_eq!(child.wait().unwrap().signal(), Some(9));
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        operations["getPortPids"] = json!({"args":{"port":"8133"},"result":{"id":1,"rows":[{"pid":42,"ppid":2,"user":"fixture","command":"fixture"}]}});
+        operations["stopPortProcesses"] = json!({"args":stop,"result":true});
+    }
+    let args = json!({"stop":stop,"cols":80,"rows":24,"resumeOnly":true});
+    assert!(
+        app.request("tools.ext.portSudo", &args.to_string())
+            .is_err()
+    );
+    operations["portSudo"] =
+        json!({"args":args,"result":flyenv_terminal::Opened{id:1,pid:Some(42),resumed:true}});
     let ssl = json!({"domains":"*.mydomain.tld\nmydomain.tld","root":"","savePath":output});
     operations["sslMake"] = if cfg!(target_os = "macos") {
         sample("sslMake", ssl)

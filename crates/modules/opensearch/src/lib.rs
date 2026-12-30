@@ -1,5 +1,7 @@
 //! The original OpenSearch plugin on macOS, including its companion Dashboards.
 #![cfg(target_os = "macos")]
+mod desktop;
+pub use desktop::desktop_path_key;
 mod discovery;
 mod document;
 mod operations;
@@ -99,15 +101,29 @@ impl OpenSearchModule {
         install.verify()?;
         Ok(install.clone())
     }
+
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        // Homebrew launches the wrapper, even when the JVM lives in libexec.
+        version_preferences::runtime(&self.owner.path).with_entries(
+            &self.verified,
+            |_, row| (&row.version, &row.install_dir),
+            |a, b| a == b,
+        )
+    }
 }
 impl VersionPreferencesProvider for OpenSearchModule {
+    fn versioned_notes(&self) -> bool {
+        true
+    }
+
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.installation(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            let row = self.installation(path)?;
+            Ok((row.version, row.install_dir))
         })
     }
 }

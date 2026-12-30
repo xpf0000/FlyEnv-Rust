@@ -190,6 +190,7 @@ impl SqlModule {
         Ok(())
     }
     pub(super) fn prepare(&self, doc: &Documents) -> Result<()> {
+        doc.require_managed(&self.owner.path)?;
         if doc.data.try_exists()? || doc.data.is_symlink() {
             return self.owned_data(doc);
         }

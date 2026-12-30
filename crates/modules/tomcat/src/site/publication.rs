@@ -2,7 +2,9 @@
 //! touches only the exact contents written here, never the entire Catalina tree.
 use super::*;
 use flyenv_core::files::{read_config, save_private_config};
-use std::{fs, os::unix::fs::MetadataExt};
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 type Identity = (u64, u64);
 fn identity(path: &Path) -> Result<Option<Identity>> {
     if path.is_symlink() {
@@ -15,7 +17,14 @@ fn identity(path: &Path) -> Result<Option<Identity>> {
         return Err(invalid("Tomcat configuration moved"));
     }
     let meta = path.symlink_metadata()?;
-    Ok(Some((meta.dev(), meta.ino())))
+    #[cfg(unix)]
+    return Ok(Some((meta.dev(), meta.ino())));
+    #[cfg(windows)]
+    Ok(Some(if meta.is_dir() {
+        base::directory(path)?
+    } else {
+        flyenv_platform::windows_private::file_index(path)?
+    }))
 }
 
 struct Edit {

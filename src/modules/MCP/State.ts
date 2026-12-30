@@ -229,6 +229,7 @@ export function createState(current: () => boolean, client: Client, changed?: (i
     client, config, catalog, bridgePath, running, starting, loading, saving, adding, offline,
     initialize, refresh, refreshToolCatalog, configuration, tools, bridge, save, enabled, control, oneClick, tick, dispose,
     service: {
+      fetching: starting,
       running, disabled: () => starting() || loading(),
       disabledReason: () => starting() ? "busy" : loading() ? "loading" : undefined,
       toggle: () => { void control(!running()) },

@@ -30,7 +30,8 @@ def verify(app, base):
 
         def choose_chinese():
             drive("press-combo", "Language")
-            drive("press-choice", "简体中文")
+            drive("end-language-menu", "Language")
+            drive("press-choice", "zh - 中文-简体")
 
         def check_modern_tray(label):
             drive("hide-private-main", "main")
@@ -46,9 +47,8 @@ def verify(app, base):
         settings.rename(backup)
         settings.mkdir()
         choose_chinese()
-        drive("wait", "notice-close")
+        drive("wait", "message-text")
         drive("wait-label", "Language")
-        drive("press", "notice-close")
         assert not list(settings.iterdir())
         check_modern_tray("Show Main Window")
         settings.rmdir()
@@ -60,8 +60,7 @@ def verify(app, base):
         chinese = {**initial, "locale": "zh-CN"}
         await_result(lambda: json.loads(settings.read_bytes()) == chinese, "Language was not committed")
         check_modern_tray("显示主界面")
-        drive("press-combo", "托盘弹窗样式")
-        drive("press-choice", "经典")
+        drive("press", "settings-tray-classic")
         await_result(lambda: json.loads(settings.read_bytes()) == {**chinese, "trayStyle": "classic"},
                      "Classic tray style was not committed")
         drive("hide-private-main", "main")

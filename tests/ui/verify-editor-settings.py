@@ -52,7 +52,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-settings-ui-") as temp:
         steps(choose_font("appFont", "Arial"))
         assert json.loads(file.read_text())["appFont"] == "Arial"
         steps(press("tab-base") + press("settings-theme") + 'await app.press("text:Dark Theme")\n'
-              + press("settings-language") + 'await app.press("text:简体中文")\n'
+              + press("settings-language") + 'await app.wait(300)\nawait app.keyboard.press("end")\n'
+              + 'await app.waitFor("text:zh - 中文-简体")\nawait app.press("text:zh - 中文-简体")\n'
               + 'await app.setViewport(860,640)\nawait app.waitUntil(()=>app.layout("id:sidebar")?.width===45)\n'
               + press("tab-editor") + press("settings-codeFont-filter") + 'await app.waitFor("text:AaBbCc")\n'
               + shot("options"))

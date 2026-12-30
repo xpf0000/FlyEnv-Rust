@@ -35,16 +35,20 @@ pub(super) fn validate(mut response: Response, expected: &str) -> Result<()> {
         .by_ref()
         .take(2 * 1024 * 1024)
         .read_to_end(&mut body)?;
-    let value: serde_json::Value = serde_json::from_slice(&body).map_err(|_| {
-        Error::new(
-            "dashboardsBackendUnavailable",
-            "OpenSearch returned an invalid response",
-        )
-    })?;
-    if value["version"]["number"].as_str() != Some(expected) {
+    let value: Option<serde_json::Value> = serde_json::from_slice(&body).ok();
+    let actual = value
+        .as_ref()
+        .and_then(|v| v["version"]["number"].as_str())
+        .ok_or_else(|| {
+            Error::new(
+                "dashboardsBackendUnavailable",
+                "OpenSearch returned HTTP 200 without a version number",
+            )
+        })?;
+    if actual != expected {
         return Err(Error::new(
             "dashboardsVersionMismatch",
-            format!("Expected OpenSearch version {expected}"),
+            format!("Dashboards version {actual} does not match OpenSearch version {expected}."),
         ));
     }
     Ok(())

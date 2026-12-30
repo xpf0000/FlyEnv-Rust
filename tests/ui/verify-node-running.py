@@ -112,6 +112,9 @@ http.createServer((req,res)=>res.end(JSON.stringify({
     screenshots=args.screenshots_dir
     (home/module).mkdir(exist_ok=True)
     (home/module/"initialized").touch()
+    (home / module / "preferences.json").write_text(json.dumps({
+        "dirs": [str(binary.parent) for binary in bins], "selected": "", "notes": {},
+    }))
     (home/module/"projects.json").write_text(json.dumps(projects))
     aliases = home / module / "project-runtimes"
     def check_launchers(count):

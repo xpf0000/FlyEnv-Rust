@@ -201,11 +201,31 @@ impl ConsulModule {
     fn default_path(&self, major: &str) -> PathBuf {
         self.owner.path.join(format!("consul-{major}-data"))
     }
+    fn pending(&self, db: &Registry, bin: &Path, major: &str) -> Result<Option<PathBuf>> {
+        if db.choices.contains_key(bin) {
+            return Ok(None);
+        }
+        flyenv_core::user_config::desktop_directory(
+            &self.owner.path,
+            "flyenv-consul-storage-dir",
+            bin,
+            format!("consul/consul-{major}-data"),
+            db.records.contains_key(&self.default_path(major)),
+        )
+    }
+    pub(super) fn pending_storage(&self, bin: &Path) -> Result<Option<PathBuf>> {
+        let _guard = lock(&self.files)?;
+        let install = self.verified_installation(bin)?;
+        self.pending(&Registry::read(&self.owner.path)?, bin, install.major())
+    }
     pub(super) fn storage(&self, bin: &Path) -> Result<Storage> {
         let _guard = lock(&self.files)?;
         let install = self.verified_installation(bin)?;
         let db = Registry::read(&self.owner.path)?;
         let root = self.default_path(install.major());
+        if self.pending(&db, bin, install.major())?.is_some() {
+            return Err(ownership());
+        }
         let path = db.choices.get(bin).unwrap_or(&root).clone();
         if path == root && !db.records.contains_key(&path) && !path.try_exists()? {
             self.owner
@@ -232,6 +252,9 @@ impl ConsulModule {
         let root = &self.owner.path;
         let mut db = Registry::read(root)?;
         let default = self.default_path(major);
+        if chosen.is_none() && self.pending(&db, bin, major)?.is_some() {
+            return Err(ownership());
+        }
         let path = chosen
             .or_else(|| db.choices.get(bin).map(PathBuf::as_path))
             .unwrap_or(&default)

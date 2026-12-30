@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,34 +22,40 @@ import (
 var linuxServiceSlots = make(chan struct{}, 64)
 
 type linuxLaunch struct {
-	Service string            `json:"service"`
-	Bin     string            `json:"bin"`
-	Args    []string          `json:"args"`
-	Env     map[string]string `json:"env"`
-	Cwd     string            `json:"cwd"`
-	OutFile string            `json:"outFile"`
-	ErrFile string            `json:"errFile"`
+	ClientPID int               `json:"-"`
+	Native    bool              `json:"native,omitempty"`
+	Service   string            `json:"service"`
+	Bin       string            `json:"bin"`
+	Args      []string          `json:"args"`
+	Env       map[string]string `json:"env"`
+	Cwd       string            `json:"cwd"`
+	OutFile   string            `json:"outFile"`
+	ErrFile   string            `json:"errFile"`
 }
 
-func launchLinuxService(req linuxLaunch, p linuxPolicy) (int, error) {
+func launchLinuxService(req linuxLaunch, p linuxPolicy, transport ...net.Conn) (int, error) {
 	self, err := os.Executable()
 	if err != nil {
 		return 0, err
 	}
-	return launchLinuxServiceWithBinary(req, p, self)
+	return launchLinuxServiceWithBinary(req, p, self, transport...)
 }
 
-func launchLinuxServiceWithBinary(req linuxLaunch, p linuxPolicy, self string) (int, error) {
+func launchLinuxServiceWithBinary(req linuxLaunch, p linuxPolicy, self string, transport ...net.Conn) (int, error) {
 	if err := validateLinuxServiceRequest(req, p); err != nil {
 		return 0, err
 	}
-	for _, path := range []string{req.Bin, req.Cwd, req.OutFile, req.ErrFile} {
+	paths := []string{req.Bin, req.Cwd}
+	if !req.Native {
+		paths = append(paths, req.OutFile, req.ErrFile)
+	}
+	for _, path := range paths {
 		if !filepath.IsAbs(path) || filepath.Clean(path) != path || strings.ContainsAny(path, "\x00\r\n") {
 			return 0, fmt.Errorf("invalid service path")
 		}
 	}
 	// Logs are user files; they are opened ONLY by the child after credentials drop.
-	for _, path := range []string{req.OutFile, req.ErrFile} {
+	for _, path := range paths[2:] {
 		if _, err := unixDataPath(path, p.DataRoot); err != nil {
 			return 0, fmt.Errorf("service logs: %w", err)
 		}
@@ -68,6 +75,17 @@ func launchLinuxServiceWithBinary(req linuxLaunch, p linuxPolicy, self string) (
 	}
 	cmd := exec.Command(self, "--linux-service-child")
 	cmd.Stdin = bytes.NewReader(data)
+	if req.Native {
+		files, err := nativeServiceFiles(transport, req, p)
+		if err != nil {
+			return 0, err
+		}
+		for _, f := range files {
+			defer f.Close()
+		}
+		cmd.Stdout, cmd.Stderr = files[0], files[1]
+		cmd.ExtraFiles = files[2:]
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Credential: credential, AmbientCaps: []uintptr{unix.CAP_NET_BIND_SERVICE}}
 	select {
 	case linuxServiceSlots <- struct{}{}:
@@ -101,6 +119,9 @@ func validateLinuxServiceRequest(req linuxLaunch, p linuxPolicy) error {
 	}
 	if !approved {
 		return fmt.Errorf("unapproved service executable name")
+	}
+	if req.Native {
+		return validateNativeService(req, p)
 	}
 	args := req.Args
 	pathIndexes := []int{}
@@ -187,16 +208,18 @@ func linuxServiceChild() error {
 	if err := os.Chdir(req.Cwd); err != nil {
 		return err
 	}
-	for fd, path := range map[int]string{1: req.OutFile, 2: req.ErrFile} {
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-		if err != nil {
-			return err
-		}
-		if err = unix.Dup2(int(f.Fd()), fd); err != nil {
+	if !req.Native {
+		for fd, path := range map[int]string{1: req.OutFile, 2: req.ErrFile} {
+			f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
+			if err != nil {
+				return err
+			}
+			if err = unix.Dup2(int(f.Fd()), fd); err != nil {
+				f.Close()
+				return err
+			}
 			f.Close()
-			return err
 		}
-		f.Close()
 	}
 	env := []string{}
 	for k, v := range req.Env {
@@ -204,6 +227,9 @@ func linuxServiceChild() error {
 			return fmt.Errorf("invalid environment")
 		}
 		env = append(env, k+"="+v)
+	}
+	if req.Native {
+		return superviseNativeService(req, env)
 	}
 	return syscall.Exec(req.Bin, append([]string{req.Bin}, req.Args...), env)
 }

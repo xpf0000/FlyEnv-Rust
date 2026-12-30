@@ -7,6 +7,7 @@ import runpy
 import tempfile
 
 from native_window import live_window
+from runtime_catalog import reveal_candidate
 from node_window import application_environment, show_node_navigation
 
 
@@ -19,10 +20,6 @@ def wait(id):
 
 def press(id):
     return f'await app.press("id:{id}")\n'
-
-
-def search(candidate, name):
-    return f'await app.type("id:sdkman-{candidate}-search",{json.dumps(name)})\n'
 
 
 def main():
@@ -59,16 +56,16 @@ def main():
             return {path.relative_to(manager):path.stat().st_size for path in manager.rglob('*') if path.is_file()}
         files = snapshot()
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
-            steps(enter + press('tab-sdkman') + wait('sdkman-java-search') +
-                  search('java', selections['java']) + wait('sdkman-java-current-' + selections['java']) +
-                  'await app.waitFor("text:Local")\nawait app.waitFor("text:Corretto")\n' + shot('sdkman-java'))
+            steps(enter + press('tab-versions') + wait('tab-sdkman') + press('tab-sdkman') + wait('sdkman-java-catalog') +
+                  reveal_candidate('java', selections['java']) + wait('sdkman-java-current-' + selections['java']) +
+                  wait('sdkman-java-installed-' + selections['java']) + 'await app.waitFor("text:Corretto")\n' + shot('sdkman-java'))
             steps(press('tab-maven') + press('tab-maven-sdkman') + wait('sdkman-maven-catalog') +
                   wait('sdkman-maven-current-' + selections['maven']) +
                   wait('sdkman-maven-installed-' + selections['maven']) +
                   f'await app.waitFor("text:maven-{selections["maven"]}")\n'
                   'expect(app.texts().includes("Vendor")).toBe(false)\n' +
                   shot('sdkman-maven'))
-            steps(press('tab-sdkman') + wait('sdkman-java-current-' + selections['java']))
+            steps(press('tab-versions') + reveal_candidate('java', selections['java']) + wait('sdkman-java-current-' + selections['java']))
         assert files == snapshot()
         assert all((manager/'candidates'/family/'current').readlink() == link for family, link in selections_link.items())
         print('Actual SDKMAN catalogs displayed Java local/current and Maven installed/current markers in native tabs.')

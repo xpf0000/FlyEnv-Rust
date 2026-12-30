@@ -3,35 +3,42 @@
     "id": "NV1",
     "owner": "Node version sources and shared discovery",
     "source": [
-      "src/render/components/Nodejs/node.ts"
+      "src/render/components/Nodejs/node.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/render/components/Nodejs/default/setup.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/Versions/State.ts",
       "crates/modules/node/src/versions.rs",
       "crates/modules/node/src/versions/dist.rs",
-      "src/modules/Nodejs/Module.tsx"
+      "src/modules/Nodejs/Versions/Index.tsx",
+      "crates/modules/node/src/lib.rs",
+      "crates/platform/src/paths.rs",
+      "crates/core/src/user_config.rs"
     ],
     "acceptance": "docs/v1/modules/node-versions.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-versions-pre.md",
-      "post": "docs/v1/reviews/node-versions-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_versions_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_versions_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -42,16 +49,53 @@
       {
         "stage": "post",
         "resolution": "NV1 的通过范围与待验见 node-versions-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NV1。"
+      },
+      {
+        "stage": "post",
+        "resolution": "复用同一 AppDir、env/node 和 user.json 的工具选项，受管版本和已有安装的删除权限不混用。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-versions.md"
+      "docs/v1/evidence/macos/node-versions.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-versions.md",
-        "command": "python3 -B tests/ui/verify-node-versions.py --download --archives ARCHIVES --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NV1.mac.forward": "PASSED",
+      "NV1.mac.reverse": "PASSED",
+      "node.mac.versions.catalog": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "FlyEnv、fnm、nvm 三源，记住 currentNodeTool，nodejs.org/dist/ 读取主版本大于 7 的降序列表并复用一小时。",
+      "open": [],
+      "proof": {
+        "NV1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 版本页 FlyEnv、fnm、nvm 切换后重开选中 nvm。真实 node.catalog 本轮得到 528 项，控制数据覆盖主版本边界和倒序。",
+          "result": "PASSED"
+        },
+        "NV1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "源内搜索和返回保留状态。未安装的管理器显示安装入口，不因切换工具改变当前 Node 或把 fnm 数据展示到 nvm。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -62,33 +106,36 @@
       "src/render/components/Nodejs/default/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/Versions/Index.tsx",
       "src/modules/Nodejs/Versions/Copy.ts",
-      "src/components/UI/TableSearch.tsx"
+      "src/components/UI/TableSearch.tsx",
+      "src/modules/Nodejs/Versions/State.ts",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-versions.md",
     "depends": [
       "NV1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-versions-pre.md",
-      "post": "docs/v1/reviews/node-versions-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_versions_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_versions_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -99,16 +146,47 @@
       {
         "stage": "post",
         "resolution": "NV2 的通过范围与待验见 node-versions-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NV2。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-versions.md"
+      "docs/v1/evidence/macos/node-versions.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-versions.md",
-        "command": "python3 -B tests/ui/verify-node-versions.py --download --archives ARCHIVES --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NV2.mac.forward": "PASSED",
+      "NV2.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "已装在前，FlyEnv ARM 远端主版本大于 15，双向子串搜索，59 像素虚拟行，复制命令与切换默认分开。",
+      "open": [],
+      "proof": {
+        "NV2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Apple Silicon 的远程表排除 14.21.3，管理器来源仍可见该版本。v20.18.1 过滤后切源再返回，原过滤保持，清空后恢复。",
+          "result": "PASSED"
+        },
+        "NV2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "悬停操作与设为当前分开。node-versions 检查 fnm use、nvm use 和带空格路径的导出命令，复制不执行版本切换。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -119,35 +197,38 @@
       "src/fork/module/Node/index.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/versions.rs",
       "crates/modules/node/src/unpack.rs",
       "crates/core/src/download/managed_zip.rs",
       "crates/shared/src/archive/prefixed.rs",
-      "crates/application/tests/node_versions.rs"
+      "src/modules/Nodejs/Versions/State.ts",
+      "src/modules/Nodejs/Versions/Index.tsx",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-versions.md",
     "depends": [
       "NV1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-versions-pre.md",
-      "post": "docs/v1/reviews/node-versions-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_versions_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_versions_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -158,16 +239,57 @@
       {
         "stage": "post",
         "resolution": "NV3 的通过范围与待验见 node-versions-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NV3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-versions.md"
+      "docs/v1/evidence/macos/node-versions.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/node/transfer.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-versions.md",
-        "command": "python3 -B tests/ui/verify-node-versions.py --download --archives ARCHIVES --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/transfer.md",
+        "command": "python3 -B tests/ui/verify-runtime-progress.py --node --screenshots-dir \"$OUT/node\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NV3.mac.forward": "PASSED",
+      "NV3.mac.reverse": "PASSED",
+      "node.mac.versions.change": "PASSED",
+      "node.mac.static.initial": "PASSED",
+      "node.mac.static.partial": "PASSED",
+      "node.mac.static.cancel": "PASSED",
+      "node.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "官方 tar.xz 校验后发布到 nodejs/v24.14.0，分别运行 node、npm、npx、corepack。重装产生新的身份，按新凭据可以移除。暂存、发布和删除保留主机、授权目录、版本与凭据检查，不覆盖占位目录或仍在使用的版本。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "NV3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "官方 tar.xz 校验后发布到 nodejs/v24.14.0，分别运行 node、npm、npx、corepack。重装产生新的身份，按新凭据可以移除。",
+          "result": "PASSED"
+        },
+        "NV3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "22.14.0 取消时 24 仍独立完成。占用发布目录保留 foreign，重复请求返回忙，旧回执或仍绑定环境时拒绝卸载。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -175,37 +297,46 @@
     "id": "NV4",
     "owner": "Node command selection and first install",
     "source": [
-      "src/render/components/Nodejs/default/setup.ts"
+      "src/render/components/Nodejs/default/setup.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/render/components/Nodejs/node.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/Versions/State.ts",
       "src/components/ServiceManager/Commands.ts",
       "crates/core/src/command_env/mod.rs",
-      "crates/modules/node/src/scripts.rs"
+      "crates/modules/node/src/scripts.rs",
+      "src/modules/Nodejs/Versions/Index.tsx",
+      "crates/modules/node/src/lib.rs",
+      "crates/platform/src/paths.rs",
+      "crates/modules/node/src/versions.rs",
+      "crates/core/src/user_config.rs"
     ],
     "acceptance": "docs/v1/modules/node-versions.md",
     "depends": [
       "NV3"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-versions-pre.md",
-      "post": "docs/v1/reviews/node-versions-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_versions_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_versions_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -216,16 +347,56 @@
       {
         "stage": "post",
         "resolution": "NV4 的通过范围与待验见 node-versions-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NV4。"
+      },
+      {
+        "stage": "post",
+        "resolution": "复用同一 AppDir、env/node 和 user.json 的工具选项，受管版本和已有安装的删除权限不混用。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-versions.md"
+      "docs/v1/evidence/macos/node-versions.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-versions.md",
-        "command": "python3 -B tests/ui/verify-node-versions.py --download --archives ARCHIVES --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NV4.mac.forward": "PASSED",
+      "NV4.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "第一份官方安装后受管链接指向 24.14.0。再装 22.14.0 不抢占，手动切到 22、清除、切回 24，每步都读取目标路径。保留用户已有选择，不能借另一个安装的路径操作撤销其持有的环境项。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "NV4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "第一份官方安装后受管链接指向 24.14.0。再装 22.14.0 不抢占，手动切到 22、清除、切回 24，每步都读取目标路径。",
+          "result": "PASSED"
+        },
+        "NV4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消卸载保留安装及备注。删除非当前行后 24 的链接仍有效，未写宿主 .bashrc 或 .zshrc。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -236,34 +407,38 @@
       "src/render/components/Nodejs/fnm/setup.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/managers.rs",
       "crates/modules/node/src/tools/commands.rs",
       "crates/modules/node/src/tools/output.rs",
-      "src/modules/Nodejs/Versions/Index.tsx"
+      "src/modules/Nodejs/Versions/Index.tsx",
+      "src/modules/Nodejs/Versions/Manager.ts",
+      "src/modules/Nodejs/Versions/State.ts",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-versions.md",
     "depends": [
       "NV1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-versions-pre.md",
-      "post": "docs/v1/reviews/node-versions-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_versions_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_versions_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -274,16 +449,51 @@
       {
         "stage": "post",
         "resolution": "NV5 的通过范围与待验见 node-versions-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NV5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-versions.md"
+      "docs/v1/evidence/macos/node-versions.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-versions.md",
-        "command": "python3 -B tests/ui/verify-node-versions.py --download --archives ARCHIVES --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NV5.mac.forward": "PASSED",
+      "NV5.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "fnm 与 nvm 缺失状态在两种语言切换官方脚本和包来源。官方入口由私有脚本捕获安装目标，另用现有真实管理器读取版本。原版点击即开始安装管理器。保留既有执行前确认，MacPorts 路径明确提示停用 libuuid 的影响，取消不启动脚本。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "NV5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "fnm 与 nvm 缺失状态在两种语言切换官方脚本和包来源。官方入口由私有脚本捕获安装目标，另用现有真实管理器读取版本。",
+          "result": "PASSED"
+        },
+        "NV5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "点击来源本身不启动安装，执行须经用户操作。测试没有在用户机器安装或覆盖任一管理器。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -294,33 +504,36 @@
       "src/render/components/Nodejs/nvm/setup.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/Versions/Manager.ts",
       "crates/modules/node/src/tools.rs",
-      "crates/application/tests/node_tools.rs"
+      "src/modules/Nodejs/Versions/State.ts",
+      "src/modules/Nodejs/Versions/Index.tsx",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-versions.md",
     "depends": [
       "NV5"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-versions-pre.md",
-      "post": "docs/v1/reviews/node-versions-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_versions_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_versions_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -331,16 +544,51 @@
       {
         "stage": "post",
         "resolution": "NV6 的通过范围与待验见 node-versions-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NV6。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-versions.md"
+      "docs/v1/evidence/macos/node-versions.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-versions.md",
-        "command": "python3 -B tests/ui/verify-node-versions.py --download --archives ARCHIVES --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NV6.mac.forward": "PASSED",
+      "NV6.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "两个管理器各经过受管终端的安装命令、默认命令、离页返回与取消。node_tools 校验各自的代理、前缀和 nvm 初始化上下文。保留既有的操作前确认。原版终端结束后的确认只对应查看结果和刷新，不能解释为执行授权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "NV6.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两个管理器各经过受管终端的安装命令、默认命令、离页返回与取消。node_tools 校验各自的代理、前缀和 nvm 初始化上下文。",
+          "result": "PASSED"
+        },
+        "NV6.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "同一版本的安装脚本在复挂后计数仍为一次。切默认不继承仅装卸时的应用代理，终端关闭后对应任务不继续。",
+          "result": "PASSED"
+        }
       }
     }
   }

@@ -4,6 +4,8 @@ use super::*;
 use flyenv_module_api::files::ConfigFile;
 use std::collections::BTreeMap;
 mod batch;
+#[cfg(target_os = "macos")]
+pub(in crate::store) mod desktop;
 mod edit;
 mod proxy;
 mod render;
@@ -39,7 +41,7 @@ const ENGINES: [Engine; 4] = [
 ];
 
 impl Engine {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     pub(super) fn accepts(kind: &str, text: &str) -> bool {
         ENGINES
             .iter()
@@ -135,8 +137,21 @@ pub(crate) struct Reply {
 }
 
 impl Sites {
-    #[cfg(target_os = "macos")]
-    pub(super) fn vhost_id_occupied(&self, key: &str) -> bool {
+    #[cfg(any(target_os = "macos", windows))]
+    pub(super) fn vhost_id_occupied(&self, site: &Site) -> bool {
+        let key = &site.id;
+        #[cfg(target_os = "macos")]
+        if desktop::Index::read(self)
+            .and_then(|index| {
+                if let Some(index) = index {
+                    index.check_new(site, None)?;
+                }
+                Ok(())
+            })
+            .is_err()
+        {
+            return true;
+        }
         let occupied = |name: PathBuf| {
             let path = self.directory.path.join(name);
             path.is_symlink() || path.try_exists().unwrap_or(true)
@@ -231,16 +246,34 @@ impl Sites {
                     ));
                 }
                 let name = engine.relative(&reg.id)?;
-                if let Some(file) = self.optional_vhost(&name)? {
+                if engine != Engine::Nginx
+                    && let Some(file) = self.optional_vhost(&name)?
+                {
+                    return Ok(file);
+                }
+                #[cfg(target_os = "macos")]
+                let skip = match desktop::active(self, &doc, row) {
+                    Ok(Some(file)) if engine == Engine::Nginx => return Ok(file),
+                    Err(error) if engine == Engine::Nginx => return Err(error),
+                    // Do not create a potentially conflicting Nginx sibling
+                    // when the user opens a different server's document.
+                    Ok(Some(_)) | Err(_) => Some(Engine::Nginx),
+                    Ok(None) => None,
+                };
+                #[cfg(not(target_os = "macos"))]
+                let skip = None;
+                if engine == Engine::Nginx
+                    && let Some(file) = self.optional_vhost(&name)?
+                {
                     return Ok(file);
                 }
                 if initialize {
                     let mut batch = Batch::new(self);
-                    batch.initialize(row)?;
+                    batch.initialize(row, skip)?;
                     let file = self
                         .optional_vhost(&name)?
                         .ok_or_else(|| Error::new("conflict", "Virtual host file was removed"))?;
-                    batch.commit();
+                    batch.commit()?;
                     return Ok(file);
                 }
             }
@@ -282,9 +315,21 @@ impl Sites {
                 "Configuration changed on disk. Reopen it before saving.",
             ));
         }
-        let file = files::save_private_config_bound(
+        let native = previous.path.starts_with(&self.directory.path);
+        let save = if native {
+            files::save_private_config_bound
+        } else {
+            files::save_exact_private_config_bound
+        };
+        // open_vhost has already resolved a unique active desktop entry.
+        let root = if native {
+            &self.directory.path
+        } else {
+            folder(&previous.path)?
+        };
+        let file = save(
             &previous.path,
-            &self.directory.path,
+            root,
             &args.text,
             &previous.revision,
             &identity,
@@ -294,7 +339,11 @@ impl Sites {
 
     /// An exported full document is an archive, never a newly trusted directive
     /// on the receiving machine. Keep the original three companion file types.
-    pub(super) fn snapshot_overrides(&self, row: &mut Value) -> Result<()> {
+    pub(super) fn snapshot_overrides(
+        &self,
+        row: &mut Value,
+        mut active: Option<ConfigFile>,
+    ) -> Result<()> {
         let Some(key) = id(row).filter(|_| is_web_site(row)) else {
             return Ok(());
         };
@@ -309,7 +358,11 @@ impl Sites {
                 row["flyenvVhost"][engine.name()] = Value::String(file.text);
             }
             if matches!(engine, Engine::Nginx | Engine::Apache)
-                && let Some(file) = self.optional_vhost(&engine.relative(&key)?)?
+                && let Some(file) = if engine == Engine::Nginx && active.is_some() {
+                    active.take()
+                } else {
+                    self.optional_vhost(&engine.relative(&key)?)?
+                }
             {
                 // Keep any older imported archive. The companion always
                 // represents the latest file, bound to this ID in the JSON.
@@ -327,11 +380,39 @@ impl Sites {
     }
 
     pub fn for_web_server(&self, engine: Engine, skip: impl Fn(&str) -> bool) -> Result<SiteList> {
+        self.resolved_sites(engine, |_, site| Ok(skip(&site.id)))
+    }
+
+    /// Host/index.ts used the site name before #700 and the stable ID after
+    /// it. Leave both forms of the original wildcard include in place.
+    pub fn for_nginx(&self, imported: &BTreeSet<String>) -> Result<SiteList> {
+        #[cfg(target_os = "macos")]
+        if !imported.is_empty()
+            && let Some(index) = desktop::Index::for_render(self, imported)?
+        {
+            return self.resolved_sites(Engine::Nginx, |doc, site| {
+                Ok(index.active_path(self, doc, site)?.is_some())
+            });
+        }
+        self.for_web_server(Engine::Nginx, |key| imported.contains(key))
+    }
+
+    fn resolved_sites(
+        &self,
+        engine: Engine,
+        skip: impl Fn(&Document, &Site) -> Result<bool>,
+    ) -> Result<SiteList> {
         let _guard = lock(&self.edit)?;
         let doc = self.read()?;
         let ambiguous = doc.ambiguous_vhost_ids();
         let mut list = doc.list();
-        list.items.retain(|item| !skip(&item.id));
+        let mut retained = Vec::with_capacity(list.items.len());
+        for item in list.items {
+            if !skip(&doc, &item)? {
+                retained.push(item);
+            }
+        }
+        list.items = retained;
         let rows = doc
             .rows
             .iter()

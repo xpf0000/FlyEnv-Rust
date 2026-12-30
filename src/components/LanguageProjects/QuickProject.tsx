@@ -12,6 +12,7 @@ const input =
   "h-8 rounded border border-input bg-card px-[10px] text-sm text-foreground focus:border-primary"
 export function QuickProject(p: {
   savedPort?: string
+  capturePortEscape?: boolean
   project: LanguageProject
   linksWidth: number
   installations: () => Installation[]
@@ -19,7 +20,7 @@ export function QuickProject(p: {
   disabled: boolean
   cancel: () => void
   change: () => void
-  invalid: () => void
+  invalid: (escape: () => void) => void
   save: (next: LanguageProject) => void
 }) {
   let rowView!: ViewRef, trigger!: ViewRef
@@ -46,14 +47,16 @@ export function QuickProject(p: {
     warned = false
   const selecting = signal(false),
     composing = signal(false)
+  const cancel = () => {
+    if (closed || composing() || selecting() || p.disabled) return
+    closed = true
+    p.cancel()
+  }
   effect(() => {
     if (!selecting() && !composing() && !p.disabled)
       return keymap.bind(
         "escape",
-        () => {
-          closed = true
-          p.cancel()
-        },
+        cancel,
         { when: "always" },
       )
   })
@@ -88,7 +91,7 @@ export function QuickProject(p: {
         new Set(all).size !== all.length)
     ) {
       invalidPort.set(true)
-      if (!warned) p.invalid()
+      if (!warned) p.invalid(cancel)
       warned = true
       return
     }
@@ -115,6 +118,8 @@ export function QuickProject(p: {
           <Input
             testID={"project-quick-port-" + original.id}
             keyboardType="numeric"
+            captureKeys={p.capturePortEscape && !composing() ? ["Escape"] : undefined}
+            onKeyDown={({ key }) => { if (p.capturePortEscape && key === "Escape") cancel() }}
             autoFocus
             accessibilityLabel={label("columnPort")}
             disabled={p.disabled}

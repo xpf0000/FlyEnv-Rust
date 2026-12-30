@@ -128,7 +128,7 @@ def legacy_nginx(original, server, existing):
 
 with tempfile.TemporaryDirectory(prefix="flyenv-profile-" if args.legacy_nginx else "flyenv-ui-sites-") as temp:
     base = Path(temp).resolve()
-    state = base / ("Library/Application Support/FlyEnv-Native-PoC" if args.legacy_nginx else "app")
+    state = base / ("Library/Application Support/FlyEnv" if args.legacy_nginx else "app")
     state.mkdir(parents=True)
     show_site_navigation(state, nginx=True, apache=bool(httpd))
     env = application_environment(base, base / "fnm", base / "nvm")

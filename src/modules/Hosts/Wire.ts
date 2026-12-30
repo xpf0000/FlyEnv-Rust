@@ -113,10 +113,16 @@ export interface SiteList {
   items: Site[]
   applyError: string | null
   certificateError?: string
+  certificateNeedsHelper?: boolean
+  certificateRequest?: string
   staged: boolean
 }
 export interface LegacySiteSource {
   path: string
+}
+export interface SiteTrustRequest {
+  ticket: string
+  cancel?: boolean
 }
 export interface LegacySiteToken {
   token: string
@@ -222,9 +228,13 @@ export interface RemoveSite {
   id: string
 }
 export type HostsWriteAction = "sync" | "clear" | "replace"
+export interface HostsView {
+  manual?: boolean
+}
 export interface HostsWriterStatus {
   available: boolean
   reason: string | null
+  path?: string
 }
 export interface HostsPreparation {
   action: HostsWriteAction
@@ -244,6 +254,7 @@ export interface HostsTicket {
 export interface HostsApplied {
   changed: boolean
   warning: string | null
+  saved?: SystemHostsPreview
 }
 export interface SiteHelperInstall {
   install: boolean
@@ -262,6 +273,7 @@ export interface SiteDnsStatus {
   conflicts: string[]
   running: boolean
   error: string | null
+  preferencesError?: string
   revision: string
 }
 export interface SiteDnsRequest {
@@ -269,6 +281,10 @@ export interface SiteDnsRequest {
   enabled: boolean
   ipv6: boolean
   revision: string
+}
+export interface SiteResolver {
+  revision: string
+  domain: string
 }
 export interface SiteQr {
   revision: string
@@ -286,14 +302,18 @@ export interface Operations {
   prepareSystemHosts: { args: HostsPreparation; result: HostsConfirmation }
   commitSystemHosts: { args: HostsTicket; result: HostsApplied }
   cancelSystemHosts: { args: HostsTicket; result: boolean }
-  systemHostsPreview: { args: NoArgs; result: SystemHostsPreview }
+  systemHostsPreview: { args: HostsView; result: SystemHostsPreview }
   installSiteHelper: { args: SiteHelperInstall; result: SiteDnsStatus }
   siteServices: { args: SiteRevision; result: SiteServices }
+  syncSiteHosts: { args: NoArgs; result: boolean }
+  syncAfterHelper: { args: NoArgs; result: boolean }
   siteDnsStatus: { args: NoArgs; result: SiteDnsStatus }
+  revealSiteResolver: { args: SiteResolver; result: boolean }
   configureSiteDns: { args: SiteDnsRequest; result: SiteDnsStatus }
   previewLegacySites: { args: LegacySiteSource; result: LegacySitesPreview }
   cancelLegacySites: { args: LegacySiteToken; result: boolean }
   applyLegacySites: { args: LegacySiteToken; result: SiteList }
+  trustSiteCertificate: { args: SiteTrustRequest; result: boolean }
   siteCertificateAuthority: { args: NoArgs; result: SiteAuthority | null }
   revealSiteAuthority: { args: NoArgs; result: boolean }
   siteCertificateTrust: { args: NoArgs; result: SiteCertificateTrust }

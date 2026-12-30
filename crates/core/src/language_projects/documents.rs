@@ -155,7 +155,8 @@ impl LanguageProjects {
     fn stored_project(&self, id: &str) -> Result<LanguageProject> {
         let doc = self.project_snapshot(&self.project_file()?)?;
         let index = doc.position(id)?;
-        let (project, _) = LanguageProject::from_stored(doc.rows[index].clone())?;
+        let (project, _) =
+            super::stored_runtime::view(doc.rows[index].clone(), doc.runtime.as_deref())?;
         Ok(project)
     }
 

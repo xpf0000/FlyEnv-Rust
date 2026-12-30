@@ -1,0 +1,597 @@
+[
+  {
+    "id": "desktop.G01",
+    "owner": "desktop storage implementation",
+    "status": "IMPLEMENTED",
+    "strategy": "ADAPT",
+    "depends": [],
+    "source": [
+      "src/main/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/main/core/ConfigManager.ts",
+      "src/main/core/MCPConfigManager.ts",
+      "src/main/core/ModuleOnboardingConfig.ts",
+      "src/shared/ModuleOnboarding.ts",
+      "src/render/components/ModuleOnboarding/persistence.ts",
+      "src/render/components/ServiceManager/EXT/store.ts",
+      "src/fork/module/Tool/path.ts",
+      "src/render/components/ServiceManager/base.vue",
+      "src/render/components/VersionManager/local/index.vue",
+      "src/render/components/VersionManager/local/setup.ts",
+      "src/render/components/Nodejs/node.ts"
+    ],
+    "implementation": [
+      "crates/application/src/command_env.rs",
+      "crates/application/src/command_env/priority.rs",
+      "crates/application/src/command_env/windows.rs",
+      "crates/application/src/composition.rs",
+      "crates/application/src/composition/desktop_environment.rs",
+      "crates/application/src/lib.rs",
+      "crates/application/src/settings.rs",
+      "crates/application/src/settings/desktop.rs",
+      "crates/application/src/settings/legacy.rs",
+      "crates/application/src/settings/legacy/mapping.rs",
+      "crates/application/src/version_migration/install.rs",
+      "crates/application/src/visibility.rs",
+      "crates/core/src/command_env/mod.rs",
+      "crates/core/src/user_config.rs",
+      "crates/core/src/version_preferences.rs",
+      "crates/modules/golang/src/lib.rs",
+      "crates/modules/gradle/src/lib.rs",
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/modules/interpreters/src/flutter_probe.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/modules/interpreters/src/rust_roots.rs",
+      "crates/modules/java/src/lib.rs",
+      "crates/modules/js-runtime/src/lib.rs",
+      "crates/modules/maven/src/lib.rs",
+      "crates/modules/mcp/src/config.rs",
+      "crates/modules/node/src/lib.rs",
+      "crates/modules/node/src/probe.rs",
+      "crates/modules/node/src/versions.rs",
+      "crates/modules/python/src/lib.rs",
+      "crates/modules/sdkman/Cargo.toml",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/windows.rs",
+      "crates/platform/src/java.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/scan.rs",
+      "src/bridge/Wire.ts",
+      "src/components/LanguageProjects/RuntimeEnvironment.ts",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/CommandModule.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts"
+    ],
+    "reviews": {
+      "pre": "docs/v1/reviews/desktop-storage-pre.md",
+      "post": "docs/v1/reviews/desktop-storage-shared-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "分别复用原用户目录和服务根。普通 Windows 安装沿用提权代理既有写入范围。旧设置不授予权限。"
+      }
+    ],
+    "acceptance": "docs/v1/modules/desktop-storage.md",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "COMPILED_ONLY",
+      "windows": "COMPILED_ONLY"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-runtime-appdir.py --desktop-storage",
+        "artifact": "docs/v1/evidence/macos/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --locked --offline --target x86_64-pc-windows-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/windows/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "cargo check --locked --offline --target aarch64-unknown-linux-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/linux/desktop-storage/checks.md",
+        "exitCode": 0
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/desktop-storage/checks.md",
+      "docs/v1/evidence/windows/desktop-storage/checks.md",
+      "docs/v1/evidence/linux/desktop-storage/checks.md",
+      "docs/v1/evidence/macos/desktop-storage/changes.tsv",
+      "docs/v1/evidence/macos/tomcat-discovery.md",
+      "docs/v1/evidence/macos/desktop-storage/bun-projects.png",
+      "docs/v1/evidence/macos/desktop-storage/bun-note.png"
+    ]
+  },
+  {
+    "id": "desktop.G02",
+    "owner": "desktop storage implementation",
+    "status": "IMPLEMENTED",
+    "strategy": "ADAPT",
+    "depends": [
+      "desktop.G01"
+    ],
+    "source": [
+      "src/main/index.ts",
+      "src/main/ui/WindowManager.ts",
+      "src/render/util/Storage.ts",
+      "src/render/util/InstalledVersionNote.ts",
+      "src/render/components/Conf/setup.ts",
+      "src/render/components/LanguageProjects/Project.ts",
+      "src/render/components/Tools/Json/store.ts"
+    ],
+    "implementation": [
+      "crates/application/src/desktop_storage/keys.rs",
+      "crates/application/src/desktop_storage/mod.rs",
+      "crates/application/src/desktop_storage/reader/bytes.rs",
+      "crates/application/src/desktop_storage/reader/catalog.rs",
+      "crates/application/src/desktop_storage/reader/log.rs",
+      "crates/application/src/desktop_storage/reader/mod.rs",
+      "crates/application/src/desktop_storage/reader/table.rs",
+      "crates/application/src/desktop_storage/reader/value.rs"
+    ],
+    "reviews": {
+      "pre": "docs/v1/reviews/desktop-storage-pre.md",
+      "post": "docs/v1/reviews/desktop-storage-shared-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "从正式窗口按实际调用方区分编码。只读验证清单、序列、校验和、来源、删除与备用驱动，损坏保留重试。"
+      }
+    ],
+    "acceptance": "docs/v1/modules/desktop-storage.md",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "linux": "COMPILED_ONLY",
+      "windows": "COMPILED_ONLY"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/parity/desktop-storage/run.py",
+        "artifact": "docs/v1/evidence/macos/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --locked --offline --target x86_64-pc-windows-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/windows/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "cargo check --locked --offline --target aarch64-unknown-linux-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/linux/desktop-storage/checks.md",
+        "exitCode": 0
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/desktop-storage/checks.md",
+      "docs/v1/evidence/windows/desktop-storage/checks.md",
+      "docs/v1/evidence/linux/desktop-storage/checks.md",
+      "docs/v1/evidence/macos/desktop-storage/changes.tsv",
+      "docs/v1/evidence/macos/desktop-storage/keys.tsv"
+    ]
+  },
+  {
+    "id": "desktop.G03",
+    "owner": "desktop storage implementation",
+    "status": "IMPLEMENTED",
+    "strategy": "ADAPT",
+    "depends": [
+      "desktop.G01",
+      "desktop.G02"
+    ],
+    "source": [
+      "plugins/ai-memory/render/manager.ts",
+      "plugins/command-shortcuts/render/manager.ts",
+      "plugins/dameng/render/store.ts",
+      "plugins/kafka/render/store.ts",
+      "plugins/llamacpp/render/controller.ts",
+      "plugins/llamacpp/render/profiles.ts",
+      "plugins/mariadb-cluster/render/manager.ts",
+      "plugins/mssql/render/store.ts",
+      "plugins/mysql-cluster/render/manager.ts",
+      "plugins/ntp-server/render/Module.ts",
+      "plugins/opensearch/render/store.ts",
+      "src/fork/module/Consul/index.ts",
+      "src/fork/module/Mariadb/index.ts",
+      "src/fork/module/MeiliSearch/index.ts",
+      "src/fork/module/Minio/index.ts",
+      "src/fork/module/Mysql/index.ts",
+      "src/fork/module/Postgresql/index.ts",
+      "src/fork/module/RustFS/index.ts",
+      "src/fork/module/Tomcat/index.ts",
+      "src/fork/module/Tool.win/GitBashIntegration.ts",
+      "src/fork/module/Tool.win/init.ts",
+      "src/main/Application.ts",
+      "src/render/App.vue",
+      "src/render/capturer/store/app.ts",
+      "src/render/components/AI/Prompt/setup.ts",
+      "src/render/components/AI/setup.ts",
+      "src/render/components/Conf/setup.ts",
+      "src/render/components/Consul/setup.ts",
+      "src/render/components/Feedback/store.ts",
+      "src/render/components/Host/Logs.vue",
+      "src/render/components/Host/store.ts",
+      "src/render/components/LanguageProjects/Project.ts",
+      "src/render/components/MeiliSearch/setup.ts",
+      "src/render/components/Minio/setup.ts",
+      "src/render/components/MkCert/MkCertStore.ts",
+      "src/render/components/Mysql/Manage/manage.ts",
+      "src/render/components/Neo4j/store.ts",
+      "src/render/components/Nodejs/node.ts",
+      "src/render/components/Ollama/models/all/setup.ts",
+      "src/render/components/PHP/DisableFunction.vue",
+      "src/render/components/PHP/store.ts",
+      "src/render/components/Podman/class/Podman.ts",
+      "src/render/components/Podman/compose-build/Form/Base.ts",
+      "src/render/components/Podman/compose-build/Version.ts",
+      "src/render/components/PostgreSql/Extension/setup.ts",
+      "src/render/components/PostgreSql/setup.ts",
+      "src/render/components/Rustfs/setup.ts",
+      "src/render/components/ServiceManager/EXT/store.ts",
+      "src/render/components/Setup/store.ts",
+      "src/render/components/StartupGroup/class/StartupGroupManager.ts",
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts",
+      "src/render/components/Tomcat/setup.ts",
+      "src/render/components/Tools/Capturer/setup.ts",
+      "src/render/components/Tools/CodeLibrary/setup.ts",
+      "src/render/components/Tools/CodePlayground/index.vue",
+      "src/render/components/Tools/CodePlayground/setup.ts",
+      "src/render/components/Tools/ImageCompress/setup.ts",
+      "src/render/components/Tools/Json/Index.vue",
+      "src/render/components/Tools/Json/store.ts",
+      "src/render/components/Tools/MarkdownPreview/index.vue",
+      "src/render/components/Tools/MarkdownPreview/setup.ts",
+      "src/render/components/VersionManager/podman/setup.ts",
+      "src/render/core/CloudflareTunnel/CloudflareTunnelStore.ts",
+      "src/render/core/Module.ts",
+      "src/render/store/searchHistory.ts",
+      "src/render/util/Brew.ts",
+      "src/render/util/InstalledVersionNote.ts",
+      "src/render/util/Storage.ts",
+      "src/render/util/UI.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/tomcat.rs",
+      "crates/application/src/composition/windows_projects.rs",
+      "crates/application/src/desktop_storage/keys.rs",
+      "crates/application/src/desktop_storage/targets/llama.rs",
+      "crates/application/src/desktop_storage/targets/mod.rs",
+      "crates/application/src/desktop_storage/targets/projects.rs",
+      "crates/application/src/desktop_storage/targets/services.rs",
+      "crates/application/src/desktop_storage/targets/tools.rs",
+      "crates/application/src/plugins/memory/mod.rs",
+      "crates/application/src/plugins/mod.rs",
+      "crates/application/src/plugins/services.rs",
+      "crates/application/src/plugins/shortcuts.rs",
+      "crates/core/src/language_projects/environment.rs",
+      "crates/core/src/language_projects/mod.rs",
+      "crates/core/src/language_projects/shell/mod.rs",
+      "crates/core/src/language_projects/stored_runtime.rs",
+      "crates/core/src/language_projects/windows.rs",
+      "crates/core/src/lib.rs",
+      "crates/core/src/user_config.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/version_preferences.rs",
+      "crates/core/src/windows_installations.rs",
+      "crates/core/src/windows_installations/projects.rs",
+      "crates/modules/cloudflare-tunnel/src/lib.rs",
+      "crates/modules/consul/src/document.rs",
+      "crates/modules/consul/src/lib.rs",
+      "crates/modules/consul/src/storage.rs",
+      "crates/modules/meilisearch/src/document.rs",
+      "crates/modules/meilisearch/src/lib.rs",
+      "crates/modules/meilisearch/src/service.rs",
+      "crates/modules/meilisearch/src/storage.rs",
+      "crates/modules/minio/src/document.rs",
+      "crates/modules/minio/src/lib.rs",
+      "crates/modules/minio/src/storage.rs",
+      "crates/modules/mysql-family/src/document.rs",
+      "crates/modules/mysql-family/src/initialize.rs",
+      "crates/modules/mysql-family/src/lib.rs",
+      "crates/modules/mysql-family/src/management.rs",
+      "crates/modules/mysql-family/src/management/desktop.rs",
+      "crates/modules/mysql-family/src/service.rs",
+      "crates/modules/opensearch/src/desktop.rs",
+      "crates/modules/opensearch/src/discovery.rs",
+      "crates/modules/opensearch/src/document.rs",
+      "crates/modules/opensearch/src/lib.rs",
+      "crates/modules/opensearch/src/security.rs",
+      "crates/modules/podman/src/projects.rs",
+      "crates/modules/postgresql/src/document.rs",
+      "crates/modules/postgresql/src/lib.rs",
+      "crates/modules/rustfs/src/document.rs",
+      "crates/modules/rustfs/src/lib.rs",
+      "crates/modules/rustfs/src/storage.rs",
+      "crates/modules/startup-group/src/lib.rs",
+      "crates/modules/tomcat/src/base.rs",
+      "crates/modules/tomcat/src/documents.rs",
+      "crates/modules/tomcat/src/lib.rs",
+      "plugins/command-shortcuts/fork/mod.rs",
+      "plugins/llama-cpp/fork/src/legacy.rs",
+      "plugins/llama-cpp/fork/src/legacy/desktop.rs",
+      "plugins/llama-cpp/fork/src/lib.rs",
+      "plugins/llama-cpp/fork/src/profiles.rs",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/components/VersionManager/Combined.tsx",
+      "src/core/Module/VersionPreferences.ts",
+      "src/modules/Consul/Module.tsx",
+      "src/modules/Consul/Wire.ts",
+      "src/modules/Consul/contract.json",
+      "src/modules/Gradle/Module.tsx",
+      "src/modules/Java/Module.tsx",
+      "src/modules/Java/Version.ts",
+      "src/modules/MeiliSearch/Module.tsx",
+      "src/modules/Minio/Module.tsx",
+      "src/modules/MySQLFamily/Module.tsx",
+      "src/modules/PostgreSQL/Module.tsx",
+      "src/modules/RustFS/Module.tsx",
+      "src/modules/Tomcat/Module.tsx",
+      "src/plugins/OpenSearch/Config.tsx",
+      "src/plugins/OpenSearch/Settings.ts",
+      "src/plugins/OpenSearch/Wire.ts",
+      "src/plugins/OpenSearch/contract.json"
+    ],
+    "reviews": {
+      "pre": "docs/v1/reviews/desktop-storage-pre.md",
+      "post": "docs/v1/reviews/desktop-storage-runtime-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "对接已实现消费者，区分显示路径和执行授权，保留未知字段与未实现数据。原有本机文档、文件归属和用户选择受保护。"
+      }
+    ],
+    "acceptance": "docs/v1/modules/desktop-storage.md",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "linux": "COMPILED_ONLY",
+      "windows": "COMPILED_ONLY"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/parity/desktop-storage/run.py",
+        "artifact": "docs/v1/evidence/macos/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --locked --offline --target x86_64-pc-windows-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/windows/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "cargo check --locked --offline --target aarch64-unknown-linux-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/linux/desktop-storage/checks.md",
+        "exitCode": 0
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/desktop-storage/checks.md",
+      "docs/v1/evidence/windows/desktop-storage/checks.md",
+      "docs/v1/evidence/linux/desktop-storage/checks.md",
+      "docs/v1/evidence/macos/desktop-storage/changes.tsv",
+      "docs/v1/evidence/macos/desktop-storage/keys.tsv",
+      "docs/v1/evidence/macos/tomcat-discovery.md",
+      "docs/v1/evidence/macos/desktop-storage/bun-projects.png",
+      "docs/v1/evidence/macos/desktop-storage/bun-note.png"
+    ]
+  },
+  {
+    "id": "desktop.G04",
+    "owner": "desktop storage implementation",
+    "status": "IMPLEMENTED",
+    "strategy": "ADAPT",
+    "depends": [
+      "desktop.G01",
+      "desktop.G02",
+      "desktop.G03"
+    ],
+    "source": [
+      "src/main/Launcher.ts",
+      "src/render/components/StartupGroup/class/StartupGroupStore.ts",
+      "src/main/index.ts",
+      "src/main/Application.ts",
+      "src/render/App.vue",
+      "src/render/components/LanguageProjects/Project.ts",
+      "src/render/components/StartupGroup/class/StartupGroupManager.ts",
+      "src/render/util/InstalledVersionNote.ts",
+      "src/render/util/Storage.ts"
+    ],
+    "implementation": [
+      "crates/application/Cargo.toml",
+      "crates/application/src/desktop_storage/mod.rs",
+      "crates/application/src/desktop_storage/writer.rs",
+      "crates/application/src/lib.rs",
+      "crates/core/src/files.rs",
+      "crates/core/src/files/create_private.rs",
+      "crates/core/src/files/deferred.rs",
+      "crates/core/src/files/windows.rs",
+      "crates/core/src/language_projects/mod.rs",
+      "crates/modules/startup-group/src/lib.rs",
+      "src/bridge/index.ts",
+      "src/lang/common.ts"
+    ],
+    "reviews": {
+      "pre": "docs/v1/reviews/desktop-storage-pre.md",
+      "post": "docs/v1/reviews/desktop-storage-shared-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "在模块工厂初始化前同步转换，记录来源与每个目标的结果，避免默认空表、失败重试或再次启动覆盖用户编辑。"
+      }
+    ],
+    "acceptance": "docs/v1/modules/desktop-storage.md",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "COMPILED_ONLY",
+      "windows": "COMPILED_ONLY"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-runtime-appdir.py --desktop-storage --locked-storage",
+        "artifact": "docs/v1/evidence/macos/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --locked --offline --target x86_64-pc-windows-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/windows/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "cargo check --locked --offline --target aarch64-unknown-linux-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/linux/desktop-storage/checks.md",
+        "exitCode": 0
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/desktop-storage/checks.md",
+      "docs/v1/evidence/windows/desktop-storage/checks.md",
+      "docs/v1/evidence/linux/desktop-storage/checks.md",
+      "docs/v1/evidence/macos/desktop-storage/changes.tsv",
+      "docs/v1/evidence/macos/desktop-storage/bun-projects.png",
+      "docs/v1/evidence/macos/desktop-storage/bun-note.png",
+      "docs/v1/evidence/macos/desktop-storage/before-bun-locked.png",
+      "docs/v1/evidence/macos/desktop-storage/bun-locked.png",
+      "docs/v1/evidence/macos/desktop-storage/startup-locked.png"
+    ]
+  },
+  {
+    "id": "desktop.G05",
+    "owner": "desktop storage implementation",
+    "status": "IMPLEMENTED",
+    "strategy": "ADAPT",
+    "depends": [
+      "desktop.G01"
+    ],
+    "source": [
+      "src/fork/module/Host/HostFile.ts",
+      "src/fork/module/Host/index.ts",
+      "src/render/components/Host/HostsSettingsController.ts",
+      "src/render/util/HostStartupSync.ts",
+      "src/fork/module/Nginx/Host.ts",
+      "src/render/components/Host/Vhost.vue",
+      "src/render/components/Host/store.ts"
+    ],
+    "implementation": [
+      "crates/application/src/composition/mcp/context/files.rs",
+      "crates/application/src/composition/mcp/context/site.rs",
+      "crates/application/src/composition/mcp/sites.rs",
+      "crates/application/src/desktop_storage/mod.rs",
+      "crates/application/src/legacy_site_backup.rs",
+      "crates/modules/hosts/src/lib.rs",
+      "crates/modules/hosts/src/registry.rs",
+      "crates/modules/hosts/src/split_dns.rs",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/store/catalog.rs",
+      "crates/modules/hosts/src/store/legacy.rs",
+      "crates/modules/hosts/src/store/rewrite.rs",
+      "crates/modules/hosts/src/store/vhost.rs",
+      "crates/modules/hosts/src/store/vhost/batch.rs",
+      "crates/modules/hosts/src/store/vhost/desktop.rs",
+      "crates/modules/hosts/src/store/vhost/desktop/owner.rs",
+      "crates/modules/hosts/src/store/vhost/edit.rs",
+      "crates/modules/nginx/src/lib.rs",
+      "crates/modules/nginx/src/prepare.rs",
+      "crates/modules/nginx/src/sites.rs",
+      "src/modules/Nginx/ServiceProvider.ts",
+      "src/modules/Nginx/Store.ts",
+      "src/modules/Nginx/VersionProvider.ts"
+    ],
+    "reviews": {
+      "pre": "docs/v1/reviews/desktop-storage-pre.md",
+      "post": "docs/v1/reviews/desktop-storage-sites-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "node_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "node_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "站点及 Nginx 配置按有效目录、登记和内容归属核对。并发变动不能覆盖，共用和异主文件保留。"
+      }
+    ],
+    "acceptance": "docs/v1/modules/desktop-storage.md",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "linux": "COMPILED_ONLY",
+      "windows": "COMPILED_ONLY"
+    },
+    "platformRuns": {
+      "macos": {
+        "command": "cargo test --locked --offline -p flyenv-application --test desktop_data -- --nocapture",
+        "artifact": "docs/v1/evidence/macos/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --locked --offline --target x86_64-pc-windows-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/windows/desktop-storage/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "cargo check --locked --offline --target aarch64-unknown-linux-gnu -p flyenv-application -p flyenv-native --lib",
+        "artifact": "docs/v1/evidence/linux/desktop-storage/checks.md",
+        "exitCode": 0
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/desktop-storage/checks.md",
+      "docs/v1/evidence/windows/desktop-storage/checks.md",
+      "docs/v1/evidence/linux/desktop-storage/checks.md",
+      "docs/v1/evidence/macos/desktop-storage/changes.tsv"
+    ]
+  }
+]

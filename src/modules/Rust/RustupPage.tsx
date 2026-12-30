@@ -215,7 +215,7 @@ export function createRustupPage(lookup: RustupLookup, releases: StaticSource,
     }))
     return <View class={panel} testID="rustup-panel">
       <Header label="Rustup" right={<IconButton id="rustup-refresh" name="icon_refresh"
-        size={20} label={t("refresh")} disabled={loading() || actions.busy()} onPress={() => void refresh()} />}>
+        size={20} label={t("refresh")} loading={loading()} disabled={loading() || actions.busy()} onPress={() => void refresh()} />}>
         <View class="ml-4">
           <Segments id="rustup-tabs" joined="small" onCard value={tab()}
             onChange={value => { if (value === "version" || value === "target") tab.set(value) }} items={[

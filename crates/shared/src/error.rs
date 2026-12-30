@@ -10,6 +10,10 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub struct Error {
     pub code: &'static str,
     pub message: String,
+    /// Retain a classification when an owner translates a lower-level error.
+    /// Only static codes cross this boundary, never request bodies or secrets.
+    #[serde(rename = "causeCode", skip_serializing_if = "Option::is_none")]
+    pub cause_code: Option<&'static str>,
 }
 
 impl Error {
@@ -17,7 +21,13 @@ impl Error {
         Self {
             code,
             message: message.to_string(),
+            cause_code: None,
         }
+    }
+
+    pub fn with_cause_code(mut self, code: &'static str) -> Self {
+        self.cause_code = Some(code);
+        self
     }
 }
 impl fmt::Display for Error {

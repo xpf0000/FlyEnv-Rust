@@ -3,7 +3,9 @@
 use super::*;
 use flyenv_module_api::service::{Installation, InstallationScan};
 use flyenv_platform::{
-    discovery::{DiscoveryLayout, discover_with_layout, version_components},
+    discovery::{
+        DiscoveryLayout, discover_for_version_sort, padded_version_key, version_components,
+    },
     scan,
     version_cache::Fingerprint,
 };
@@ -13,6 +15,7 @@ use std::process::Command;
 #[derive(Clone)]
 pub(super) struct Install {
     pub bin: PathBuf,
+    pub install_dir: PathBuf,
     pub home: PathBuf,
     pub version: String,
     pub config: PathBuf,
@@ -64,6 +67,7 @@ impl Install {
         }
         Ok(Self {
             bin: bin.into(),
+            install_dir: root.to_owned(),
             home,
             config,
             files,
@@ -146,11 +150,11 @@ impl InstallationProvider for OpenSearchModule {
         let layout = DiscoveryLayout {
             name: "opensearch",
             formula: "opensearch",
-            alternatives: &[],
+            alternatives: &["bin/opensearch"],
             system_roots: &[],
         };
         let candidates =
-            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+            discover_for_version_sort(layout, None, dirs, &permit, &self.environment, batch)?;
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         for c in candidates {
@@ -163,7 +167,7 @@ impl InstallationProvider for OpenSearchModule {
                     |(v, files): &(String, BTreeMap<PathBuf, Fingerprint>)| {
                         version_components(v).is_some() && files == &install.files
                     },
-                    |_| {
+                    |bin| {
                         let private = tempfile::Builder::new()
                             .prefix("probe-")
                             .tempdir_in(self.owner.create_subdirectory(Path::new("runtime"))?)?;
@@ -178,7 +182,14 @@ impl InstallationProvider for OpenSearchModule {
                         let v = parse(&output.stdout)
                             .or_else(|| parse(&output.stderr))
                             .filter(|_| output.status.success())
-                            .ok_or_else(|| Error::new("version", "OpenSearch --version failed"))?;
+                            .ok_or_else(|| {
+                                scan::version_probe_error(
+                                    bin,
+                                    "--version",
+                                    &output,
+                                    "OpenSearch --version failed",
+                                )
+                            })?;
                         Ok::<_, Error>((v, install.files.clone()))
                     },
                 )?;
@@ -204,7 +215,7 @@ impl InstallationProvider for OpenSearchModule {
         }
         report
             .items
-            .sort_by_key(|row| std::cmp::Reverse(version_components(&row.version)));
+            .sort_by_key(|row| std::cmp::Reverse(padded_version_key(&row.version)));
         let mut existing = lock(&self.verified)?;
         permit.check()?;
         *existing = verified;
@@ -223,4 +234,62 @@ fn version_ignores_jvm_and_build_fields() {
     );
     assert_eq!(parse(b"JVM: 21.0.0"), None);
     assert_eq!(parse(b"Version: 1.2.3.4.5.6"), None);
+}
+
+#[test]
+fn log_view_uses_the_yaml_layout_even_when_the_launcher_is_a_wrapper() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path().canonicalize()?;
+    let brew = root.join("libexec");
+    for dir in [&root, &brew] {
+        fs::create_dir_all(dir.join("bin"))?;
+        fs::create_dir_all(dir.join("config"))?;
+        fs::write(dir.join("bin/opensearch"), "#!/bin/sh\nexit 0\n")?;
+    }
+    let install = Install::identify(&root.join("bin/opensearch"), &root)?;
+    assert_eq!(
+        install.documents(true)?[0].1,
+        root.join("logs/opensearch.log")
+    );
+    let fallback = root.join("config/opensearch.yml");
+    fs::write(&fallback, "cluster.name: 'standalone'\n")?;
+    assert_eq!(
+        install.documents(true)?[0].1,
+        root.join("logs/standalone.log")
+    );
+    assert_eq!(install.documents(false)?[0].1, fallback);
+    // The actual service continues to launch from the verified libexec install.
+    assert_eq!(install.log_files()?[0].1, brew.join("logs/opensearch.log"));
+    let logs = root.join("separate logs");
+    fs::create_dir(&logs)?;
+    fs::write(
+        &fallback,
+        format!(
+            "cluster.name: 'standalone'\npath.logs: \"{}\"\n",
+            logs.display()
+        ),
+    )?;
+    assert_eq!(install.documents(true)?[0].1, logs.join("standalone.log"));
+    fs::write(
+        brew.join("config/opensearch.yml"),
+        "cluster.name: classic\n",
+    )?;
+    assert_eq!(install.documents(true)?[0].1, brew.join("logs/classic.log"));
+    fs::remove_file(brew.join("bin/opensearch"))?;
+    let direct = Install::identify(&root.join("bin/opensearch"), &root)?;
+    let jvm = root.join("config/jvm.options");
+    fs::write(&jvm, "-Xms512m")?;
+    assert_eq!(direct.home, root);
+    assert_eq!(
+        direct.documents(false)?[0].1,
+        brew.join("config/opensearch.yml")
+    );
+    assert_eq!(direct.documents(false)?[1].1, jvm);
+    assert_eq!(direct.documents(true)?[0].1, brew.join("logs/classic.log"));
+    fs::write(brew.join("config/jvm.options"), "-Xms256m")?;
+    assert_eq!(
+        direct.documents(false)?[1].1,
+        brew.join("config/jvm.options")
+    );
+    Ok(())
 }

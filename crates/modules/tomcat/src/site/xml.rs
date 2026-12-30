@@ -24,9 +24,9 @@ fn host(site: &Site, previous: Option<Node<'_, '_>>, text: &str, logs: &Path) ->
     let name = site.hostname();
     let mut result = format!(
         r#"<Host name="{name}" appBase="{}" appFlag="FlyEnv" unpackWARs="true" deployOnStartup="true" autoDeploy="true">"#,
-        escape(&site.root.to_string_lossy())
+        xml_path(&site.root)
     );
-    let directory = escape(&logs.join(site.id.to_string()).to_string_lossy());
+    let directory = xml_path(&logs.join(site.id.to_string()));
     let mut access = false;
     if let Some(old) = previous {
         if !managed(old) {
@@ -183,7 +183,7 @@ fn secure(
             }
         }
         result.push_str(&config);
-        result.push_str(&format!(r#"<Certificate certificateFile="{}" certificateKeyFile="{}" type="RSA"/></SSLHostConfig>"#,escape(&site.ssl.cert.to_string_lossy()),escape(&site.ssl.key.to_string_lossy())));
+        result.push_str(&format!(r#"<Certificate certificateFile="{}" certificateKeyFile="{}" type="RSA"/></SSLHostConfig>"#,xml_path(&site.ssl.cert),xml_path(&site.ssl.key)));
     }
     result.push_str("</Connector>");
     Ok(result)

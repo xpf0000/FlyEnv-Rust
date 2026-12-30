@@ -72,6 +72,12 @@ fn command(task: &Task<'_>, executable: &Path, args: &[&str], timeout: u64) -> R
     task.active()?;
     let output = output?;
     if !output.status.success() {
+        if args == ["--version"] {
+            return Err(Error::new(
+                "dashboardsNodeVersionFailed",
+                "Node.js version check failed",
+            ));
+        }
         return Err(unavailable());
     }
     Ok(output.stdout)
@@ -199,6 +205,36 @@ fn find_node(task: &Task<'_>, root: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failing_node_check_does_not_report_a_missing_dashboards_formula() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path().canonicalize()?;
+        let panel = Panel::default();
+        let task = Task {
+            owner: &panel,
+            check: &|| Ok(()),
+            epoch: 0,
+            until: Instant::now() + Duration::from_secs(10),
+            dir: root.clone(),
+            generation: coordination::generation(&root)?,
+        };
+        let bin = root.join("bin");
+        fs::create_dir(&bin)?;
+        let node = bin.join("node");
+        fs::write(&node, "#!/bin/sh\nexit 1\n")?;
+        fs::set_permissions(&node, fs::Permissions::from_mode(0o700))?;
+        fs::write(bin.join("use_node"), format!("NODE={}", node.display()))?;
+        assert_eq!(
+            find_node(&task, &root).unwrap_err().code,
+            "dashboardsNodeVersionFailed"
+        );
+        assert_eq!(
+            command(&task, &node, &["--cellar"], 2).unwrap_err().code,
+            "dashboardsHomebrewVersionUnavailable"
+        );
+        Ok(())
+    }
+
     #[test]
     fn exact_version_and_cli_are_required_and_bundled_node_search_is_bounded() -> Result<()> {
         let temp = tempfile::tempdir()?;

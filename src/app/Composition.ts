@@ -1,3 +1,5 @@
+import { windowsPrivilege, privilegeError } from "../components/FlyEnvHelper/WindowsController"
+import { helper, onHelperInstalled } from "../components/FlyEnvHelper/Controller"
 import { mysqlSite } from "../modules/Hosts/MySQLSite"
 import { MysqlCommon } from "../modules/MySQL/Common"
 import Manage from "../modules/MySQL/Manage"
@@ -13,6 +15,7 @@ import { createApacheModule } from "../modules/Apache/Module"
 import { createNginxModule } from "../modules/Nginx/Module"
 import { createCronModule } from "../modules/Cron/Module"
 import { createToolsModule } from "../modules/Tools/Module"
+import { createStartupSync } from "./StartupSync"
 import { createStartupGroups } from "../modules/StartupGroup/Module"
 import { resolveInstalledRuntime } from "../components/ServiceManager/Installations"
 import { ModuleClient } from "../bridge/ModuleClient"
@@ -96,11 +99,11 @@ export const sessions: TerminalSessions = new TerminalSessions(() => {
     for (const module of modules.all()) module.refreshInstalled?.()
   })
 })
-const startup = createStartupGroups((): AppModules => modules)
+const startupSync = createStartupSync(["macos", "windows", "linux"].includes(platform.os))
+const startup = createStartupGroups((): AppModules => modules, startupSync.ready)
 export const groupPower = startup.power
 const openLicense = () => modules.openSettings("licenses")
-const siteVersions = async () => {
-  if (platform.os === "windows") return []
+const phpInstallations = async () => {
   const preferences = await request<VersionPreferences>("phpPreferences.get")
   const [list] = await request<InstalledList[]>("application.installed", {
     mode: "load", targets: [{module: "php", dirs: preferences.dirs}],
@@ -108,8 +111,17 @@ const siteVersions = async () => {
   if (list.error) throw new Error(list.error.message)
   return list.items
 }
+// Windows site configuration does not run PHP-FPM. The RoadRunner
+// project editor independently selects a CLI from the installed CGI rows.
+const siteVersions = async () => platform.os === "windows" ? [] : phpInstallations()
 const cron = createCronModule()
+const tomcatAccess = platform.os === "windows" ? windowsPrivilege.file : undefined
+const tomcatHelper = platform.os === "linux" ? () => helper.need("helperUnavailable") : undefined
 const hosts = createHostsModule(siteVersions, {
+  helperBusy: () => helper.phase() !== "idle",
+  windowsHosts: platform.os === "windows" ? windowsPrivilege.hosts : undefined,
+  windowsCertificate: platform.os === "windows" ? windowsPrivilege.certificate : undefined,
+  enableWriter: platform.os === "linux" ? () => helper.need("helperUnavailable") : undefined,
   cron: (site, items) => cron.openSite(site, items, () => modules.openRelated("cron")),
   runningPhp: () => modules.get("php-fpm")?.service?.runningVersions?.() ?? [],
   installed: engine => {
@@ -118,20 +130,46 @@ const hosts = createHostsModule(siteVersions, {
   },
   running: engine => !!modules.get(engine)?.service?.running(),
   owner: id => modules.isVisible(id) ? modules.get(id) : undefined,
-  reloadTomcat: async revision => {
+  reloadTomcat: async (revision, trust, current) => {
     const owner = modules.get("tomcat")
     if (!owner?.service || owner.service.disabled()) return
-    try { await restartForWebSite(revision) }
+    try { await restartForWebSite(revision, current, trust, tomcatHelper) }
     finally { owner.tick?.() }
   },
   refresh: () => {
     for (const engine of ["nginx", "apache", "caddy", "frankenphp"]) modules.get(engine)?.tick?.()
   },
 }, platform.os === "macos" ? () => creator : undefined,
-  platform.os === "macos" ? () => createTomcatSites(
+  (completeTrust, current) => createTomcatSites(
     async () => { await modules.get("tomcat")?.initialize?.() },
     () => modules.get("tomcat")?.tick?.(),
-  ) : undefined, openLicense)
+    tomcatHelper, completeTrust, current, tomcatAccess,
+  ), openLicense)
+const canUseData = () => platform.os !== "windows" || windowsPrivilege.directoryReady()
+onHelperInstalled(async () => {
+  if (canUseData()) await hosts.syncAfterHelper()
+})
+
+// A refused first choice leaves the existing Settings recovery view usable.
+// Retrying the same startup read rejoins one directory owner. Never release
+// background services or hosts synchronization on a failed recovery.
+const desktopVisibility = platform.os === "windows" ? {
+  ...visibilityStorage,
+  async read() {
+    if (!await windowsPrivilege.initialize()) throw new Error(t("helper.windowsPrivilege.failed"))
+    return visibilityStorage.read()
+  },
+} : visibilityStorage
+
+export const desktopStartup = {
+  canUseData,
+  opened() {
+    void startupSync.opened(() => hosts.syncSiteHosts(), error => {
+      if (platform.os === "windows") privilegeError(error)
+      else console.error("Startup hosts synchronization failed", error)
+    })
+  },
+}
 const templates = platform.os === "macos" ? {
   node: createNodeTemplates(), python: createPythonTemplates(), golang: createGoTemplates(),
 } : undefined
@@ -143,10 +181,11 @@ const mcp = createMcpModule(change => {
     if (change.kind === "installed") owner?.refreshInstalled?.()
     else owner?.tick?.()
   })
+export const tools = createToolsModule({machinePath: windowsPrivilege.machinePath})
 export const modules: AppModules = new AppModules(
   osName,
-  buildNavigation([startup.definition, cron, createToolsModule(), createGitModule(), hosts, createMkCertModule(sessions), createDnsModule(),
-    ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" ?
+  buildNavigation([startup.definition, cron, tools, createGitModule(), hosts, createMkCertModule(sessions), createDnsModule(),
+    ...createPhpModules(() => modules.activeId(), sessions, openLicense, platform.os === "macos" || platform.os === "windows" ?
       (current, php) => createComposerTab(sessions, current, php) : undefined, platform.os === "macos" ? creator : undefined),
     createHttpServeModule({
       choose: () => FlyEnv.chooseHttpServeDirectory(),
@@ -154,23 +193,16 @@ export const modules: AppModules = new AppModules(
       openDirectory: path => FlyEnv.openHttpServeDirectory(path),
       saveQr: ({ path, url }) => FlyEnv.saveHttpServeQr(path, url),
     }),
-    createApacheModule(sessions), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions), createFrankenPhpModule(sessions), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createErlangModule(sessions, openLicense), createRoadRunnerModule(openLicense, async () => projectRuntimes(await siteVersions())), createSwooleCliModule(openLicense), createZigModule(sessions, openLicense), createFlutterModule(openLicense), createDotNetModule(sessions, openLicense), createRustModule(sessions, openLicense), createGradleModule(sessions, (current, installed) => createSdkmanPage("gradle", current, sessions, installed)), createJavaModule((refreshJava, current) => {
-    if (platform.os === "windows") return createMavenTab(sessions, current)
-    const java = createSdkmanPage("java", current, sessions, refreshJava)
-    const maven = createMavenTab(sessions, current, refreshMaven =>
-      createSdkmanPage("maven", current, sessions, refreshMaven))
-    return {
-      ...maven,
-      tabs: [{ id: "sdkman", title: () => "SDKMAN", page: java.page }, ...maven.tabs],
-      pending: () => java.pending() || maven.pending(),
-      dispose: () => { java.dispose(); maven.dispose() },
-    }
-  }, openLicense), ...createSqlModules(sessions, {
+    createApacheModule(sessions), createNginxModule(sessions), createCaddyModule(sessions), createTomcatModule(sessions, hosts.registrationTrust, tomcatHelper, tomcatAccess), createFrankenPhpModule(sessions), createRedisModule(sessions), createNodeModule(sessions, openLicense, templates?.node), createPythonModule(sessions, openLicense, templates?.python), createGoModule(sessions, openLicense, templates?.golang), createBunModule(openLicense), createDenoModule(sessions, openLicense), createRubyModule(sessions, openLicense), createPerlModule(sessions, openLicense), createErlangModule(sessions, openLicense), createRoadRunnerModule(openLicense, async () => projectRuntimes(await phpInstallations(), platform.os === "windows")), createSwooleCliModule(openLicense), createZigModule(sessions, openLicense), createFlutterModule(openLicense), createDotNetModule(sessions, openLicense), createRustModule(sessions, openLicense), createGradleModule(sessions, (current, installed) => createSdkmanPage("gradle", current, sessions, installed)), createJavaModule(sessions, openLicense,
+    (current, refreshJava) => createSdkmanPage("java", current, sessions, refreshJava),
+    (_, current) => createMavenTab(sessions, current, platform.os === "windows" ? undefined :
+      refreshMaven => createSdkmanPage("maven", current, sessions, refreshMaven)),
+  ), ...createSqlModules(sessions, {
     MysqlCommon, Manage, site: (current, family) => adminSite(mysqlSite(siteVersions, engine => !!modules.get(engine)?.service?.running()), current, family),
-  }), createMailpitModule(sessions), createMinioModule(sessions), createMeilisearchModule(), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), mcp, createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(sessions), createMemcachedModule(), createMongoModule(sessions, current =>
+  }), createMailpitModule(sessions), createMinioModule(sessions), createMeilisearchModule(sessions), createZincSearchModule(), createCloudflaredModule(sessions), createTunnelModule(), ...createAiCliModules(), createN8nModule(), createHermesModule(), createOpenClawModule(), createPodmanModule(), mcp, createPureFtpdModule(sessions), createFtpSrvModule(), createOllamaModule(sessions), createNumaModule(sessions), createCliProxyAPIModule(sessions), createRustFSModule(), createTypesenseModule(sessions), createConsulModule(sessions), createEtcdModule(sessions), createRnacosModule(sessions), createQdrantModule(), createClickHouseModule(), createNeo4jModule(() => { if (modules.select("java")) sessions.hide() }), createTemporalModule(), createTemporalCliModule(), createElasticsearchModule(), createRabbitMQModule(sessions), createMemcachedModule(), createMongoModule(sessions, current =>
     resolveInstalledRuntime("node", new ModuleClient("node"), current, () => modules.isVisible("node"),
       () => modules.get("node")?.refreshVersionPreferences?.())), createPostgresModule(sessions), createSetupModule(() => modules)]),
-  visibilityStorage,
+  desktopVisibility,
 )
 modules.reset("nginx")
 if (platform.os === "macos") market.observeLocal(report => {

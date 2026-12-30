@@ -204,10 +204,12 @@ sdk "$2" "$3" "$4""#
                 CommandSpec {
                     program: Program::Executable { path: shell, args },
                     cwd: Some(root.clone()),
-                    env: BTreeMap::from([
-                        ("SDKMAN_DIR".to_owned(), root_string.into()),
-                        ("BASH_ENV".to_owned(), String::new()),
-                    ]),
+                    env: {
+                        let mut env = flyenv_core::download::proxy_environment();
+                        env.insert("SDKMAN_DIR".into(), root_string.into());
+                        env.insert("BASH_ENV".into(), String::new());
+                        env
+                    },
                 },
             )
             .map_err(tty)?;

@@ -10,6 +10,12 @@ pub struct VersionPreferences {
 }
 
 pub trait VersionPreferencesProvider: Send + Sync {
+    /// Opt into the release-specific identity used by the installed-versions
+    /// table. Import must use the same key and respect existing path-only notes.
+    fn versioned_notes(&self) -> bool {
+        false
+    }
+
     fn get_preferences(&self) -> Result<VersionPreferences>;
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences>;
 }

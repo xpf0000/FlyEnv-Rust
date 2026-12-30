@@ -85,6 +85,7 @@ fn icons(dir: &Path, inputs: &PlatformFiles, yaml: &mut Value, result: &mut Appl
             continue;
         }
         if platform == "linux" {
+            result.has_icon_config = true;
             result.warnings.push("Linux icon auto-generation is limited; launcher config was not applied for linux specifically".into());
             continue;
         }
@@ -134,11 +135,8 @@ pub(super) fn save(
     let raw = settings.project_name.trim();
     let name = native::sanitize(if raw.is_empty() { fallback } else { raw });
     yaml["name"] = Value::String(name.clone());
-    let old = dependencies(&snapshot.yaml)?;
     sync_dependencies(&mut yaml, &settings.dependencies)?;
     icons(dir, &settings.app_icons, &mut yaml, result)?;
-    result.requires_pub_get =
-        result.has_icon_config || !old.is_empty() || !settings.dependencies.is_empty();
     if yaml != snapshot.yaml {
         let next = serde_yaml_ng::to_string(&yaml).map_err(|e| Error::new("pubspec", e))?;
         let file = &snapshot.files[Path::new(PUBSPEC)];

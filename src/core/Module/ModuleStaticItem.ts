@@ -13,6 +13,9 @@ export interface ModuleStaticItem extends Omit<Version, "managed"> {
 
 export interface StaticOperations {
   refreshOnEnter?: boolean
+  /** Static setup reloads the catalog and scans local versions even when
+   * the installer resolves false. No refresh for an explicit cancellation. */
+  refreshOnTransferEnd?: boolean
   catalog(): Promise<ModuleStaticItem[]>
   watch(update: (next: Transfer) => void): () => void
   download(request: Readonly<{ version: string }>): Promise<Transfer>
@@ -105,25 +108,22 @@ export class StaticController {
   private update(next: Transfer) {
     const previous = this.transfer()
     const target = this.downloadTarget
+    const finishing = this.starting || (previous?.version === next.version && inProgress(previous.state))
     this.transfer.set(target?.version === next.version ? { ...next, url: target.url, occurrence: target.occurrence } : next)
     if (
       next.state === "installed" &&
       (previous?.state !== "installed" || previous.version !== next.version)
     ) {
       if (next.warning) this.provider.installedWarning?.(next.warning)
-      void this.refreshAfterChange(
-        next.version,
-        this.starting || (previous?.version === next.version && inProgress(previous.state))
-          ? true
-          : undefined,
-      )
+      void this.refreshAfterChange(next.version, finishing ? true : undefined)
     }
     if (
       next.state === "error" &&
-      next.error &&
       (previous?.state !== "error" || previous.version !== next.version)
-    )
-      this.provider.fail(next.error)
+    ) {
+      if (next.error) this.provider.fail(next.error)
+      if (finishing && this.provider.refreshOnTransferEnd) void this.refreshAfterChange(next.version)
+    }
   }
   private async refreshAfterChange(version: string, published?: boolean) {
     // A catalog read initiated before installation may still describe the old package tree.
@@ -141,7 +141,11 @@ export class StaticController {
       }
       return this.refresh()
     }
-    const results = await Promise.allSettled([this.provider.refreshInstalled(), refreshCatalog()])
+    // refresh() schedules its catalog request in a microtask. Start the scan
+    // after that request without making it depend on the catalog response.
+    const results = await Promise.allSettled(this.provider.refreshOnTransferEnd && published !== false
+      ? [refreshCatalog(), Promise.resolve().then(() => this.provider.refreshInstalled())]
+      : [this.provider.refreshInstalled(), refreshCatalog()])
     if (!this.disposed && results.some((result) => result.status === "rejected" || !result.value))
       this.provider.partial(version)
   }

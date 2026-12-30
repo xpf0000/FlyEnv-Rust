@@ -1,28 +1,26 @@
 import { cleanup, signal, Text, View } from "nsh"
-import type { Installation } from "../../bridge"
+import { BackendError, type Installation } from "../../bridge"
+import { configDialogTools, logOpenHint } from "../../components/Conf/FileTools"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import ModulePage from "../../components/ModulePage/Index"
 import { VersionDocuments } from "../../components/ModulePage/VersionDocuments"
-import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import ServiceManager from "../../components/ServiceManager/Index"
+import { managedServicePages } from "../../components/VersionManager/ManagedService"
 import { Action, confirm } from "../../components/UI"
 import { lazyService } from "../../core/Module/LazyService"
-import { serviceTargets } from "../../core/Module/StartupTargets"
 import { registerMessages, t } from "../../lang"
 import type { Operations, Profile } from "./Wire"
 
 registerMessages("elasticsearch", {
-  log: ["Log", "日志"],
+  cleanup: ["Elasticsearch was removed. Some files remain.", "已移除 Elasticsearch，仍有部分文件需要清理。"],
   enable: ["Enable local development", "启用本地开发模式"],
   confirm: [
     "Create a private single-node database for this installation? Local applications can read and write it without a password.",
     "为此安装创建私有单节点数据库？本机应用可以免密码读写该数据库。",
   ],
+  missing: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],
   required: [
     "Enable local development on the Service tab for this installation.",
     "请在服务页为该安装启用本地开发模式。",
   ],
-  local: ["Local development", "本地开发模式"],
 })
 
 const configs = ["elasticsearch.yml", "jvm.options", "log4j2.properties"] as const
@@ -32,20 +30,24 @@ export function createElasticsearchModule() {
     {
       typeFlag: "elasticsearch",
       moduleType: "searchEngine",
+      loadingReason: "sidebarSwitch.loading",
+      sidebarColors: true,
       label: { en: "Elasticsearch", zh: "Elasticsearch" },
       icon: "elasticsearch",
+      asideIcon: { size: 18, contain: true, expandedEndPadding: 10 },
       asideIndex: 3,
       isService: true,
       isTray: true,
       platforms: ["macOS", "Linux"],
-      capabilities: ["installations", "service", "check", "config", "logs"],
+      capabilities: ["installations", "service", "check", "config", "logs", "versions"],
     },
     (current) => {
       const client = new ModuleClient<Installation, Operations>("elasticsearch")
-      const { list, provider } = serviceInstallationTable("elasticsearch", "Elasticsearch", client, current, {
-        switchVersion: (bin) => client.control("start", bin),
+      const pages = managedServicePages(client, current, {
+        module: "elasticsearch", unrecognizedCandidate: true, label: "Elasticsearch", executable: "bin/elasticsearch",
+        homepage: "https://github.com/elastic/elasticsearch",
       })
-      const tab = signal("service")
+      const { list, lifecycle } = pages
       const working = signal(false)
       const confirmedSave = list.saveWithRestart(client.saveConfig)
       const documents = configs.map(
@@ -53,6 +55,7 @@ export function createElasticsearchModule() {
           new VersionDocuments(
             {
               current: list.current,
+              refreshOnOpen: true,
               target: async (bin) => {
                 const profile = await client.specific("documentTarget", { bin })
                 if (!profile.enabled) throw new Error(t("elasticsearch.required"))
@@ -63,8 +66,10 @@ export function createElasticsearchModule() {
                 }
               },
               read: client.readConfig,
+              missingMessage: error => error instanceof BackendError && error.code === "missing"
+                ? t("elasticsearch.missing") : undefined,
               save: confirmedSave,
-              tools: (key) => client.configToolsFor(key),
+              tools: (key) => configDialogTools(client, name.split(".").pop()!, key),
               log: client.readLog,
               reveal: client.revealLog,
               clear: client.clearLog,
@@ -73,81 +78,40 @@ export function createElasticsearchModule() {
                 return client.clearLog(kind, cursor.id)
               },
               discard: () => confirm(t("reload"), t("discard")),
-              check: {
-                disabled: () => !list.selected() || list.serviceBusy(),
-                run: () => void list.serviceAction("check"),
-              },
             },
             {
               configId: "elasticsearch-config-" + i,
-              language: ["yaml", "conf", "properties"][i],
-              logId: "elasticsearch-log",
+              language: "ini", fileCard: true, sourceOnly: true, monacoLogLayout: true,
+              missingFile: () => t("elasticsearch.missing"),
+              logId: "elasticsearch-log", logOpenHint,
               logLabel: () => "Elasticsearch",
               logName: "engine",
             },
           ),
       )
-      const scan = () => list.scan(false)
+      const tabs = [
+        pages.serviceTab(() => <Each of={list.current() ? [list.current()!] : []}
+          key={r => JSON.stringify([r.bin, r.version])}>
+          {r => <ProfileControls bin={r().bin} client={client} working={working}
+            current={() => current() && list.selected() === r().bin} />}
+        </Each>),
+        pages.versionTab,
+        ...configs.map((name, i) => ({
+          id: "config-" + i, title: () => name,
+          page: () => { list.beginConfigEditor(); return documents[i]!.config() },
+        })),
+        { id: "logs", title: () => t("managedService.log"), page: documents[0]!.log },
+      ]
       return {
-        page: () => (
-          <ModulePage
-            id="elasticsearch-tabs"
-            selected={tab()}
-            onChange={tab.set}
-            tabs={[
-              {
-                id: "service",
-                title: () => t("service"),
-                page: () => (
-                  <View class="flex-1">
-                    <Each of={list.current() ? [list.current()!] : []} key={(r) => r.bin}>
-                      {(r) => (
-                        <ProfileControls
-                          bin={r().bin}
-                          client={client}
-                          working={working}
-                          current={() => current() && list.selected() === r().bin}
-                        />
-                      )}
-                    </Each>
-                    <ServiceManager provider={provider} />
-                  </View>
-                ),
-              },
-              ...configs.map((name, i) => ({
-                id: "config-" + i,
-                title: () => name,
-                page: documents[i]!.config,
-              })),
-              { id: "logs", title: () => t("elasticsearch.log"), page: documents[0]!.log },
-            ]}
-          />
-        ),
+        ...lifecycle,
+        page: pages.page(tabs),
         service: {
-          running: list.running,
-          disabled: () =>
-            working() || list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
-          disabledReason: () =>
-            working() || list.serviceBusy()
-              ? "busy"
-              : !list.selected()
-                ? "notSelected"
-                : "serviceStatusUnavailable",
-          toggle: list.toggleService,
+          ...lifecycle.service,
+          disabled: () => working() || lifecycle.service.disabled(),
+          disabledReason: () => working() ? "sidebarSwitch.busy" : lifecycle.service.disabledReason(),
         },
-        groupControl: list.groupControl,
-        startupTargets: serviceTargets(list, scan),
-        initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-        monitor: list.serviceInUse,
-        tick: () => {
-          void list.refreshStatus()
-        },
-        inUse: () => working() || list.serviceInUse() || documents.some((doc) => doc.busy()),
-        dirty: () => documents.some((doc) => doc.dirty()),
-        refreshInstalled: () => {
-          void list.refreshAfterChange()
-        },
-        dispose: list.invalidate,
+        inUse: () => working() || lifecycle.inUse() || documents.some(doc => doc.busy()),
+        dirty: () => documents.some(doc => doc.dirty()),
       }
     },
   )
@@ -193,28 +157,17 @@ function ProfileControls(p: {
   }
   void load()
   return (
-    <View class="min-w-0 flex-row items-center gap-2 px-4 py-2">
-      <If when={!!profile() && !profile()!.enabled}>
-        <Action
-          id="elasticsearch-enable"
-          label={t("elasticsearch.enable")}
-          disabled={p.working()}
-          onPress={() => void enable()}
-        />
-      </If>
-      <If when={profile()?.enabled}>
-        <Text
-          testID="elasticsearch-profile"
-          class="min-w-0 shrink select-text text-xs text-muted-foreground"
-          style={{ numberOfLines: 1, textOverflow: "ellipsis-middle" }}
-        >
-          {t("elasticsearch.local") + " · " + profile()!.directory}
-        </Text>
-      </If>
-      <If when={!!error()}>
-        <Text class="text-xs text-destructive">{error()}</Text>
-        <Action label={t("retry")} onPress={() => void load()} />
-      </If>
-    </View>
+    <If when={!!error() || (!!profile() && !profile()!.enabled)}>
+      <View class="min-w-0 flex-row items-center gap-2 px-4">
+        <If when={!!profile() && !profile()!.enabled}>
+          <Action id="elasticsearch-enable" label={t("elasticsearch.enable")}
+            disabled={p.working()} onPress={() => void enable()} />
+        </If>
+        <If when={!!error()}>
+          <Text class="text-xs text-destructive">{error()}</Text>
+          <Action label={t("retry")} onPress={() => void load()} />
+        </If>
+      </View>
+    </If>
   )
 }

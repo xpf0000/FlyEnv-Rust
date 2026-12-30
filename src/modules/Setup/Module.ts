@@ -16,6 +16,7 @@ export function createSetupModule(registry: () => AppModules): ModuleDefinition 
         tab.set(section)
       }
     },
+    hideTerminalShortcut: () => tab() === "base",
     page: () => Setup({ modules: registry(), tab }),
   }
 }

@@ -1,4 +1,4 @@
-import { Image } from "nsh"
+import { Image, reduceMotion } from "nsh"
 import { Button } from "nsh/base"
 import { Tip } from "../UI/index"
 import { icon } from "../UI/icons"
@@ -35,7 +35,7 @@ export function RowButton(p: {
         style={{ width: p.size ?? 22, height: p.size ?? 22 }}
         class={
           p.spinning
-            ? "animate-spin tint-muted-foreground"
+            ? "tint-muted-foreground" + (reduceMotion() ? "" : " animate-spin")
             : p.disabled
               ? "tint-disabled"
               : p.name === "stop2"

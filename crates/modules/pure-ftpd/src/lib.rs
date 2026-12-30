@@ -1,5 +1,14 @@
-//! Pure-FTPd for macOS. Only the enrolled Helper can own a launchd job.
-#![cfg(target_os = "macos")]
+//! Only the enrolled Helper can own the per-account launchd job or systemd unit.
+#![cfg(any(target_os = "macos", target_os = "linux"))]
+
+#[cfg(target_os = "macos")]
+const NOFOLLOW: libc::c_int = libc::O_NOFOLLOW_ANY;
+#[cfg(target_os = "linux")]
+const NOFOLLOW: libc::c_int = libc::O_NOFOLLOW;
+#[cfg(target_os = "macos")]
+const OPEN: &str = "/usr/bin/open";
+#[cfg(target_os = "linux")]
+const OPEN: &str = "/usr/bin/xdg-open";
 mod config;
 mod discovery;
 mod helper;
@@ -102,7 +111,7 @@ impl PureFtpd {
             files: Default::default(),
             service: Default::default(),
             inspect_job: service::inspect_job,
-            helper: Box::new(helper::Darwin),
+            helper: Box::new(helper::System),
         })
     }
     fn verify(&self, bin: &Path) -> Result<discovery::Installed> {
@@ -152,12 +161,7 @@ impl PureFtpd {
                 Ok(())
             }
         });
-        refreshed.map_err(|_| {
-            Error::new(
-                "ftpRefresh",
-                "Account saved locally. The Helper could not confirm the active user database.",
-            )
-        })?;
+        refreshed.map_err(refresh_failure)?;
         Ok(true)
     }
     fn open(&self, target: Target) -> Result<bool> {
@@ -172,12 +176,25 @@ impl PureFtpd {
             return Err(Error::new("directory", "Expected a directory"));
         }
         Ok(command_output(
-            Command::new("/usr/bin/open").arg(dir.canonicalize()?),
+            Command::new(OPEN).arg(dir.canonicalize()?),
             Duration::from_secs(8),
         )?
         .status
         .success())
     }
+}
+// Preserve the one error that identifies a pre-dispatch failure. The bridge
+// can offer installation while the editor still reports the local save.
+fn refresh_failure(error: Error) -> Error {
+    let code = if error.code == "helperUnavailable" {
+        "helperUnavailable"
+    } else {
+        "ftpRefresh"
+    };
+    Error::new(
+        code,
+        "Account saved locally. The Helper could not confirm the active user database.",
+    )
 }
 impl VersionPreferencesProvider for PureFtpd {
     fn get_preferences(&self) -> Result<VersionPreferences> {

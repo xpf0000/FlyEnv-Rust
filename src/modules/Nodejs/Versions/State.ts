@@ -1,4 +1,5 @@
-import { signal } from "nsh"
+import type { NoteIdentity } from "../../../core/Module/VersionPreferences"
+import { platform, signal } from "nsh"
 import { commands, enablePathIfFree, loadCommands, managed, togglePath } from "../../../components/ServiceManager/Commands"
 import { confirm } from "../../../components/UI"
 import { fail, notify } from "../../../core/Notification"
@@ -30,7 +31,7 @@ export class Versions {
   private settings = Promise.resolve()
   private mutations = Promise.resolve()
 
-  constructor(private installed: () => Promise<boolean>, private forget: (bin: string) => Promise<void>) {
+  constructor(private installed: () => Promise<boolean>, private forget: (bin: string, row?: NoteIdentity) => Promise<void>) {
     this.fnm = new Manager("fnm", installed)
     this.nvm = new Manager("nvm", installed)
   }
@@ -44,6 +45,10 @@ export class Versions {
   enter = () => {
     if (this.entered) return
     this.entered = true
+    if (platform.os === "windows") {
+      void this.readLocal()
+      return
+    }
     void client.specific("currentNodeTool", {}).then(tool => {
       if (!this.disposed && !this.choosing) this.selected.set(tool)
     }).catch(fail)
@@ -61,7 +66,7 @@ export class Versions {
     }).catch(fail)
   }
   private async readCatalog() {
-    if (this.remoteLoading() || this.catalog().length) return
+    if (platform.os === "windows" || this.remoteLoading() || this.catalog().length) return
     this.remoteLoading.set(true)
     try {
       const rows = await client.catalog()
@@ -112,12 +117,16 @@ export class Versions {
     return Array.from(versions).filter(v => v.includes(query) || query.includes(v))
       .map(version => ({ version, local: manager ? undefined : byName.get(version) }))
   }
-  private bound = () => commands.state()?.managed.find(path => path.endsWith("/node"))
-  current = () => this.bound() ?? this.local()?.legacyCurrent
+  private bound = () => platform.os === "windows"
+    ? this.local()?.versions.find(row => managed(row.bin))?.bin
+    : commands.state()?.managed.find(path => path.endsWith("/node"))
+  // The Windows FlyEnv tab displays node.exe -v from env/node, even when
+  // the generic installation table has a saved non-NTFS PATH fallback.
+  current = () => platform.os === "windows" ? this.local()?.legacyCurrent : this.bound() ?? this.local()?.legacyCurrent
   switchTo = async (row: LocalVersion, automatic = false) => {
     if (this.switching() || this.disposed) return
     const bin = row.bin
-    if (!automatic && this.current() === bin && !managed(bin)) {
+    if (platform.os !== "windows" && !automatic && this.current() === bin && !managed(bin)) {
       notify("nodeVersions.external")
       return
     }
@@ -128,6 +137,9 @@ export class Versions {
       if (this.disposed || commands.unavailable()) return
       if (automatic) {
         await enablePathIfFree("node", bin, () => !this.disposed && !this.bound() && !this.local()?.legacyBinding)
+      } else if (platform.os === "windows") {
+        const root = bin.replace(/[\\/]node\.exe$/i, "")
+        if (await togglePath("node", bin, root) && !this.disposed) await this.readLocal()
       } else await togglePath("node", bin)
     } catch (error) { fail(error) }
     finally { this.switching.set("") }
@@ -142,7 +154,11 @@ export class Versions {
   }
   private synchronize(row: Row) {
     this.mutations = this.mutations.then(async () => {
-      if (row.local) await this.forget(row.local.bin).catch(fail)
+      if (row.local) {
+        const {bin, version} = row.local
+        const root = platform.os === "macos" && bin.endsWith("/bin/node") ? bin.slice(0, -"/bin/node".length) : ""
+        await this.forget(bin, root ? { version, installDir: root } : undefined).catch(fail)
+      }
       const [local, installed] = await Promise.all([this.readLocal(), this.installed().catch(() => false)])
       if (this.disposed) return
       if (!local || !installed) { notify("nodeVersions.refresh", undefined, true); return }

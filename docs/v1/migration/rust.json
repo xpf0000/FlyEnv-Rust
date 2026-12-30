@@ -9,29 +9,30 @@
     ],
     "implementation": [
       "src/modules/Rust/Module.tsx",
-      "src/app/Composition.ts"
+      "src/app/Composition.ts",
+      "src/components/LanguageProjects/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/rust.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rust-pre.md",
-      "post": "docs/v1/reviews/rust-post.md"
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -42,16 +43,52 @@
       {
         "stage": "post",
         "resolution": "双语四页、原生侧栏和冷组通过，托盘实际操作待联验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 RST1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/rust.md"
+      "docs/v1/evidence/macos/rust.md",
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-rust-projects.py --rustc RUSTC_A RUSTC_B --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/rust.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.rust",
+    "assertions": {
+      "RST1.mac.forward": "PASSED",
+      "RST1.mac.reverse": "PASSED",
+      "rust.mac.core.entry": "PASSED",
+      "rust.mac.core.scope": "PASSED",
+      "rust.mac.ui.frame": "PASSED",
+      "rust.mac.ui.extras": "PASSED",
+      "rust.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Rust 语言组 19，按项目、服务、版本、Rustup 排列。",
+      "open": [],
+      "proof": {
+        "RST1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Rust 从侧栏进入项目、服务、版本和 Rustup。三种尺寸的中英文窗口和双工具链项目均从正式入口操作。",
+          "result": "PASSED"
+        },
+        "RST1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Rustup 独立于普通版本来源，进入 Rustup 不启动工具链操作。切回项目时保留原两个项目的身份与绑定。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -59,35 +96,43 @@
     "id": "RST2",
     "owner": "Rust 扫描与独立工具链根",
     "source": [
-      "src/fork/module/Rust/index.ts"
+      "src/fork/module/Rust/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/Rust/Module.tsx",
       "crates/modules/interpreters/src/discovery.rs",
-      "crates/modules/interpreters/src/rust_roots.rs"
+      "crates/modules/interpreters/src/rust_roots.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/rust.md",
     "depends": [
       "RST1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rust-pre.md",
-      "post": "docs/v1/reviews/rust-post.md"
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -98,16 +143,54 @@
       {
         "stage": "post",
         "resolution": "正常发现、独立根、代理排除和缓存通过，Intel Mac 与全量旧数据待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 RST2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/rust.md"
+      "docs/v1/evidence/macos/rust.md",
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-interpreters --test rust_discovery",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/rust.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.rust",
+    "assertions": {
+      "RST2.mac.forward": "PASSED",
+      "RST2.mac.reverse": "PASSED",
+      "rust.mac.installations.coexist": "PASSED",
+      "rust.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "扫描受管、自定义和 RUSTUP_HOME/toolchains，空值回落 ~/.rustup，rustc --version 识别。",
+      "open": [],
+      "proof": {
+        "RST2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "受管目录、自定义目录与私有 RUSTUP_HOME 下的 toolchains 都进入探测。版本识别读取 rustc --version，检测工具链的默认标志另走 Rustup。",
+          "result": "PASSED"
+        },
+        "RST2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "空环境值不解析为当前目录。相同 release 的两个架构目录仍然独立，错误的二进制没有可绑定版本。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -119,32 +202,38 @@
       "src/main/core/IPCHandler.ts"
     ],
     "implementation": [
+      "src/modules/Rust/Module.tsx",
       "src/components/LanguageProjects/Module.tsx",
-      "crates/modules/interpreters/src/lib.rs"
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/rust.md",
     "depends": [
       "RST1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rust-pre.md",
-      "post": "docs/v1/reviews/rust-post.md"
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -155,16 +244,53 @@
       {
         "stage": "post",
         "resolution": "双版本真实进程、项目菜单、独立重启和回收通过。IDE 应用启动、sudo、外部 PID 和 MCP 待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 RST3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/rust.md"
+      "docs/v1/evidence/macos/rust.md",
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-rust-projects.py --rustc RUSTC_A RUSTC_B --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/rust.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.rust",
+    "assertions": {
+      "RST3.mac.forward": "PASSED",
+      "RST3.mac.reverse": "PASSED",
+      "rust.mac.service.direct": "PASSED",
+      "rust.mac.service.transition": "PASSED",
+      "rust.mac.service.consumers": "PASSED",
+      "rust.mac.project.runtime": "PASSED",
+      "rust.mac.tasks.owner": "PASSED",
+      "rust.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "项目菜单提供 RustRover，编辑与启动使用所选项目目录和绑定工具链。",
+      "open": [],
+      "proof": {
+        "RST3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗验证 RustRover 菜单及双编译器项目。各自目录执行 rustc --version，项目日志写入绑定版本。随后由 sleep 保持前台，两份 PID 分离。托盘与具名组另用受控监听项目。",
+          "result": "PASSED"
+        },
+        "RST3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "重启第一个不更换第二个 PID。服务退出后释放两个项目，没有将菜单执行目录改为程序所在目录。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -176,33 +302,40 @@
       "src/render/components/Rust/Index.vue"
     ],
     "implementation": [
+      "src/modules/Rust/Module.tsx",
       "crates/modules/interpreters/src/rust_release.rs",
       "crates/core/src/download/managed_zip.rs",
-      "src/modules/Rust/Module.tsx"
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/interpreters/src/toolchain.rs",
+      "crates/shared/src/archive/prefixed.rs"
     ],
     "acceptance": "docs/v1/modules/rust.md",
     "depends": [
       "RST1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rust-pre.md",
-      "post": "docs/v1/reviews/rust-post.md"
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -213,16 +346,56 @@
       {
         "stage": "post",
         "resolution": "原生官方冷装和热包通过，补验 Intel 包经 Rosetta 的完整路径。系统包写操作及 Rust 专属取消仍待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 RST4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/rust.md"
+      "docs/v1/evidence/macos/rust.md",
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-interpreters --test rust_release -- --ignored --nocapture",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/rust.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.rust",
+    "assertions": {
+      "RST4.mac.forward": "PASSED",
+      "RST4.mac.reverse": "PASSED",
+      "rust.mac.versions.catalog": "PASSED",
+      "rust.mac.versions.change": "PASSED",
+      "rust.mac.static.initial": "PASSED",
+      "rust.mac.static.partial": "PASSED",
+      "rust.mac.static.cancel": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "实际 one-env 目录的 1.100.1 归档为 141285572 字节。安装后 rustc -vV 返回 x86_64-apple-darwin，与原行地址一致，验证 cargo 后卸载。原版按 bin/cargo 是否存在标记已装。保留 Rust 端对可执行文件及受管身份的核验，无脚本包须有可执行的 bin/cargo 与可验证的 bin/rustc。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "RST4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实际 one-env 目录的 1.100.1 归档为 141285572 字节。安装后 rustc -vV 返回 x86_64-apple-darwin，与原行地址一致，验证 cargo 后卸载。",
+          "result": "PASSED"
+        },
+        "RST4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "arm64 宿主不擅自改写源地址的架构。没有 install.sh 的完整预编译包可直接发布。缺任一程序、cargo 不可执行、脚本为目录、链接或失败均不发布。未增加第二条来源探测。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -235,33 +408,36 @@
       "src/fork/module/Rust/index.ts"
     ],
     "implementation": [
+      "src/modules/Rust/Module.tsx",
       "crates/modules/interpreters/src/rustup.rs",
       "src/modules/Rust/RustupPage.tsx",
-      "src/modules/Rust/RustupRows.ts"
+      "src/modules/Rust/RustupRows.ts",
+      "src/modules/Rust/RustupActions.tsx",
+      "crates/modules/interpreters/src/rustup_actions.rs"
     ],
     "acceptance": "docs/v1/modules/rust.md",
     "depends": [
       "RST1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rust-pre.md",
-      "post": "docs/v1/reviews/rust-post.md"
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -272,16 +448,51 @@
       {
         "stage": "post",
         "resolution": "双语版本、目标和默认状态通过。Finder、剪贴板与原生输入系统行为待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 RST5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/rust.md"
+      "docs/v1/evidence/macos/rust.md",
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-rustup.py --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/rust.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.rust",
+    "assertions": {
+      "RST5.mac.forward": "PASSED",
+      "RST5.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "私有 CARGO_HOME 确定 rustup，读取工具链、逐行 cargo 版本及默认值。实窗核对 stable、带架构的完整编号、过滤目标和已安装标志。原版直接读取 target list。保留 Native 查询活动工具链并以 --toolchain 指定身份，避免将另一工具链的已装目标混入当前结果。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "RST5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "私有 CARGO_HOME 确定 rustup，读取工具链、逐行 cargo 版本及默认值。实窗核对 stable、带架构的完整编号、过滤目标和已安装标志。",
+          "result": "PASSED"
+        },
+        "RST5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "静态列表与本地探测分别保留有效结果。主机架构 1.85.0 不存在时同编号 x86_64 和 stable 目录都保留，不能删错候选。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -292,8 +503,11 @@
       "src/render/components/Rust/setup.ts"
     ],
     "implementation": [
+      "src/modules/Rust/Module.tsx",
       "crates/modules/interpreters/src/rustup_actions.rs",
-      "src/modules/Rust/RustupActions.tsx"
+      "src/modules/Rust/RustupActions.tsx",
+      "src/modules/Rust/RustupRows.ts",
+      "src/modules/Rust/RustupPage.tsx"
     ],
     "acceptance": "docs/v1/modules/rust.md",
     "depends": [
@@ -301,24 +515,24 @@
       "RST5"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/rust-pre.md",
-      "post": "docs/v1/reviews/rust-post.md"
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -329,16 +543,51 @@
       {
         "stage": "post",
         "resolution": "私有交互首装重探、数字版本及有效目标校验、跨页保活和终端回收通过。真实系统 Rustup 变更待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 RST6。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/rust.md"
+      "docs/v1/evidence/macos/rust.md",
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-rustup.py --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/rust.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.rust",
+    "assertions": {
+      "RST6.mac.forward": "PASSED",
+      "RST6.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "受控 Rustup 实窗按完整工具链名设置 1.84.0 默认，核对安装、卸载、目标增删与实际参数、代理、命令结束及确认后的状态。原版直接对当前默认工具链操作目标。保留起点的工具链身份复核、--toolchain 限定和卸载时对默认宿主的检查，避免同版本不同架构互相移除。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "RST6.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "受控 Rustup 实窗按完整工具链名设置 1.84.0 默认，核对安装、卸载、目标增删与实际参数、代理、命令结束及确认后的状态。",
+          "result": "PASSED"
+        },
+        "RST6.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消和失败不会生成目标目录。default 不强加安装代理，其他命令按配置继承，非目标工具链保持原状，中英文重开后可再操作。",
+          "result": "PASSED"
+        }
       }
     }
   }

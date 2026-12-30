@@ -6,6 +6,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, path::Path, sync::Mutex};
 
+#[cfg(any(target_os = "linux", windows, test))]
+mod hosts;
+#[cfg(target_os = "linux")]
+pub(crate) mod linux;
+#[cfg(target_os = "macos")]
+mod resolver;
+
 const FILE: &str = "site-network.json";
 #[derive(Clone, Copy, Deserialize, Serialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -52,25 +59,93 @@ pub(super) struct Status {
     installed: BTreeSet<String>,
     conflicts: BTreeSet<String>,
     error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preferences_error: Option<String>,
     revision: String,
 }
 
 fn failure(e: impl ToString) -> Error {
     Error::new("siteNetwork", e)
 }
+#[cfg(any(target_os = "linux", windows, test))]
+pub(super) fn hosts_preferences(root: &Path) -> Result<(bool, bool)> {
+    if !root.join(FILE).is_symlink() && !root.join(FILE).try_exists()? {
+        return Ok((true, true));
+    }
+    let options = read(root)?;
+    Ok((options.write_hosts, options.ipv6))
+}
+
+#[cfg(target_os = "macos")]
+fn original_switches(root: &Path) -> Result<(Option<bool>, Option<bool>)> {
+    let Some(data) = flyenv_core::user_config::read(root)? else {
+        return Ok((None, None));
+    };
+    let Some(setup) = data.get("setup") else {
+        return Ok((None, None));
+    };
+    let setup = setup
+        .as_object()
+        .ok_or_else(|| failure("Invalid FlyEnv settings"))?;
+    let Some(hosts) = setup.get("hosts") else {
+        return Ok((None, None));
+    };
+    let map = hosts
+        .as_object()
+        .ok_or_else(|| failure("Invalid FlyEnv Hosts settings"))?;
+    let option = |name: &str| {
+        map.get(name)
+            .map(|v| {
+                v.as_bool()
+                    .ok_or_else(|| failure("Invalid FlyEnv Hosts preference"))
+            })
+            .transpose()
+    };
+    Ok((option("write")?, option("ipv6")?))
+}
+
 fn read(root: &Path) -> Result<Options> {
+    #[cfg(target_os = "macos")]
+    let (write, ipv6) = original_switches(root)?;
+    #[cfg(not(target_os = "macos"))]
+    let (write, ipv6): (Option<bool>, Option<bool>) = (None, None);
     let path = root.join(FILE);
     if path.is_symlink() {
         return Err(failure("Redirected site DNS preferences"));
     }
-    if !path.try_exists()? {
-        return Ok(Options {
-            write_hosts: authorized(root).is_ok(),
+    let mut options = if path.try_exists()? {
+        flyenv_core::files::checked_private_file(&path, root)?;
+        preferences::read(root, FILE).map_err(failure)?
+    } else {
+        Options {
+            write_hosts: write.unwrap_or_else(|| authorized(root).is_ok()),
             ..Default::default()
-        });
+        }
+    };
+    if let Some(enabled) = write {
+        options.write_hosts = enabled;
     }
-    flyenv_core::files::checked_private_file(&path, root)?;
-    preferences::read(root, FILE).map_err(failure)
+    if let Some(enabled) = ipv6 {
+        options.ipv6 = enabled;
+    }
+    Ok(options)
+}
+
+fn save_options(root: &Path, options: Options) -> std::result::Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if flyenv_core::user_config::supports(root) {
+        use flyenv_core::user_config::{edit, set};
+        edit(root, |doc| {
+            set(
+                doc,
+                &["setup", "hosts", "write"],
+                options.write_hosts.into(),
+            )?;
+            set(doc, &["setup", "hosts", "ipv6"], options.ipv6.into())
+        })
+        .map_err(|e| e.message)?;
+    }
+    preferences::write(root, FILE, options).map(|_| ())
 }
 
 #[derive(Clone, Copy, Serialize, PartialEq, Eq)]
@@ -129,12 +204,28 @@ pub(super) fn authorized(root: &Path) -> Result<u32> {
     helper.require(pid)
 }
 
+/// A healthy Helper for another data root must stay read-only. An absent
+/// Helper, by contrast, should offer installation on an explicit edit.
+#[cfg(target_os = "macos")]
+pub(super) fn editor_peer(root: &Path) -> Result<Option<u32>> {
+    let (pid, health) = flyenv_platform::helper::Endpoint::system()
+        .business_health(&[flyenv_platform::helper::maintenance::VERSION])?;
+    Ok(matches!(site_capability(root, &health), HelperState::Ready).then_some(pid))
+}
+
+#[cfg(target_os = "linux")]
+pub(super) use linux::editor_peer;
+
 pub(super) fn manual_ipv6(sites: &Sites) -> Result<Option<bool>> {
     if let Some((options, _)) = &lock(&sites.dns.0)?.unsaved {
         return Ok(Some(options.ipv6));
     }
     let root = sites.application_root();
-    if root.join(FILE).try_exists()? {
+    #[cfg(target_os = "macos")]
+    if original_switches(root)? != (None, None) {
+        return Ok(Some(read(root)?.ipv6));
+    }
+    if root.join(FILE).try_exists()? || root.join(FILE).is_symlink() {
         return Ok(Some(read(root)?.ipv6));
     }
     Ok(authorized(root).ok().map(|_| true))
@@ -156,6 +247,10 @@ fn suffixes(names: &BTreeSet<String>) -> BTreeSet<String> {
 
 #[derive(Default)]
 struct State {
+    // The macOS context opens before the desktop has a window to ask in.
+    // Only a confirmed pre-dispatch failure, never a write to replay.
+    #[cfg(target_os = "macos")]
+    startup_failure: Option<Error>,
     // A lost response can follow a successful publication. Cleanup responsibility
     // therefore outlives the cache of fully successful synchronizations.
     cleanup: Option<bool>,
@@ -166,6 +261,15 @@ struct State {
     closed: bool,
 }
 impl State {
+    #[cfg(target_os = "macos")]
+    fn remember_unavailable(&mut self, error: &Error) {
+        // The transport distinguishes a request it could not deliver from
+        // a lost response. Never invite a replay after an uncertain write.
+        if error.code == "helperUnavailable" {
+            self.startup_failure = Some(error.clone());
+        }
+    }
+
     fn install_helper(&mut self, root: &Path) -> Result<()> {
         #[cfg(target_os = "macos")]
         flyenv_platform::elevation::install_helper(root)?;
@@ -188,17 +292,35 @@ impl State {
         }
     }
     fn persist(&mut self, root: &Path, options: Options) {
-        self.unsaved = preferences::write(root, FILE, options).err().map(|err| {
-            (
-                options,
-                format!("Network change applied, preferences not saved: {err}"),
-            )
-        });
+        self.unsaved = save_options(root, options).err().map(|err| (options, err));
+    }
+
+    // Keep the old status field intact for the existing DNS panel and older
+    // clients. The toolbar needs the underlying cause to render a warning.
+    fn preferences_warning(&self) -> Option<String> {
+        self.unsaved
+            .as_ref()
+            .map(|(_, err)| format!("Network change applied, preferences not saved: {err}"))
     }
 }
 
 #[derive(Default)]
 pub(crate) struct Controller(Mutex<State>);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Publication {
+    #[cfg(target_os = "macos")]
+    Startup,
+    Refresh,
+    Configure,
+}
+
+#[cfg(target_os = "macos")]
+fn startup_hosts(names: &BTreeSet<String>, write_hosts: bool, path: &Path) -> bool {
+    // darwin_sites.go publishes only concrete hosts. DNS wildcards, IPs and
+    // localhost names alone cannot justify an installation request.
+    write_hosts && names.iter().any(|name| resolver::valid_suffix(name)) && path.is_file()
+}
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -319,7 +441,7 @@ impl Controller {
     ) -> Result<()> {
         use crate::writer::Action;
         let mut state = lock(&self.0)?;
-        if state.cleanup == Some(true) {
+        if state.cleanup == Some(true) || state.hosts_receipt.is_some() {
             state.hosts_receipt = match action {
                 Action::Sync => entries.filter(|s| !s.is_empty()).map(|s| {
                     format!(
@@ -359,10 +481,15 @@ impl Controller {
         if !r.failure.is_empty() {
             error = Some(r.failure)
         }
-        if let Some((_, warning)) = &state.unsaved {
+        let preferences_error = if error.is_none() {
+            state.unsaved.as_ref().map(|(_, detail)| detail.clone())
+        } else {
+            None
+        };
+        if let Some(warning) = state.preferences_warning() {
             error = Some(match error {
                 Some(err) => format!("{err}\n{warning}"),
-                None => warning.clone(),
+                None => warning,
             });
         }
         let stamp = serde_json::to_vec(&(
@@ -385,11 +512,15 @@ impl Controller {
             installed: r.installed,
             conflicts: r.conflicts,
             error,
+            preferences_error,
             revision: format!("{:x}", Sha256::digest(stamp)),
         })
     }
     pub(super) fn status(&self, sites: &Sites) -> Result<Status> {
         let state = lock(&self.0)?;
+        #[cfg(any(target_os = "linux", windows))]
+        return state.hosts_status(sites);
+        #[cfg(not(any(target_os = "linux", windows)))]
         self.status_locked(sites, &state)
     }
     pub(super) fn install(&self, sites: &Sites, args: Install) -> Result<Status> {
@@ -410,7 +541,13 @@ impl Controller {
         }
         if before.available {
             if args.revision.is_none() {
-                self.apply(sites, &mut state, before.options, false, true)?;
+                self.apply(
+                    sites,
+                    &mut state,
+                    before.options,
+                    false,
+                    Publication::Configure,
+                )?;
                 return self.status_locked(sites, &state);
             }
             return Ok(before);
@@ -431,9 +568,10 @@ impl Controller {
             return Ok(after);
         }
         let options = state.options(root)?;
-        self.apply(sites, &mut state, options, false, true)?;
+        self.apply(sites, &mut state, options, false, Publication::Configure)?;
         self.status_locked(sites, &state)
     }
+    #[cfg(not(any(target_os = "linux", windows)))]
     pub(super) fn configure(&self, sites: &Sites, args: Request) -> Result<Status> {
         let mut state = lock(&self.0)?;
         let before = self.status_locked(sites, &state)?;
@@ -452,7 +590,7 @@ impl Controller {
         }
         let clear =
             !args.write_hosts && (before.options.write_hosts || state.cleanup == Some(true));
-        if let Err(err) = self.apply(sites, &mut state, options, clear, true) {
+        if let Err(err) = self.apply(sites, &mut state, options, clear, Publication::Configure) {
             state.error = Some(err.message.clone());
             return Err(err);
         }
@@ -464,12 +602,20 @@ impl Controller {
         state: &mut State,
         options: Options,
         clear: bool,
-        persist: bool,
+        publication: Publication,
     ) -> Result<()> {
         let root = sites.application_root();
         let rows = sites.registration_rows()?;
         let names = crate::store::registration_names(&rows);
         let old = state.options(root)?;
+        let persist = publication == Publication::Configure;
+        // The original user.json can change while decoding the registration.
+        // Passive publication must honor the most recent switch values.
+        let options = if !persist && flyenv_core::user_config::supports(root) {
+            old
+        } else {
+            options
+        };
         let mut warning = None;
         let clear = clear || (!options.write_hosts && state.cleanup == Some(true));
         // Share one snapshot, including on a DNS cache hit. This operation is
@@ -482,9 +628,40 @@ impl Controller {
         if !clear {
             save_mappings();
         }
+        #[cfg(target_os = "macos")]
+        let (options, startup_pid) = {
+            state.startup_failure = None;
+            // The missing-file default used by the passive switches describes
+            // enrollment. At startup the original write preference defaults
+            // to true, even before the Helper is installed.
+            let mut options = options;
+            let pid = if publication == Publication::Startup
+                && startup_hosts(
+                    &names,
+                    options.write_hosts
+                        || (state.unsaved.is_none()
+                            && !root.join(FILE).try_exists()?
+                            && original_switches(root)?.0.is_none()),
+                    crate::system_hosts::system_path(),
+                ) {
+                options.write_hosts = true;
+                let (pid, health) = flyenv_platform::helper::Endpoint::system()
+                    .business_health(&[flyenv_platform::helper::maintenance::VERSION])
+                    .inspect_err(|error| state.remember_unavailable(error))?;
+                Some(site_capability(root, &health).require(pid)?)
+            } else {
+                None
+            };
+            (options, pid)
+        };
+        #[cfg(not(target_os = "macos"))]
+        let startup_pid = None::<u32>;
         if options.enabled || options.write_hosts || old.enabled || clear || state.cleanup.is_some()
         {
-            let pid = authorized(root)?;
+            let pid = match startup_pid {
+                Some(pid) => pid,
+                None => authorized(root)?,
+            };
             if !persist
                 && !clear
                 && state
@@ -494,9 +671,12 @@ impl Controller {
             {
                 return Ok(());
             }
+            if state.options(root)? != old {
+                return Err(failure("Site DNS changed. Refresh and retry."));
+            }
             state.cleanup = Some(options.write_hosts || clear);
             state.last = None;
-            let result = dispatch(
+            let response = dispatch(
                 root,
                 pid,
                 &names,
@@ -504,7 +684,16 @@ impl Controller {
                 false,
                 clear,
                 state.hosts_receipt.as_deref(),
-            )?;
+            );
+            // The checked peer can exit or change before accepting the
+            // request. DNS-only and cleanup calls don't own a hosts prompt.
+            #[cfg(target_os = "macos")]
+            if startup_pid.is_some()
+                && let Err(error) = &response
+            {
+                state.remember_unavailable(error);
+            }
+            let result = response?;
             if result.hosts_applied && (options.write_hosts || clear) {
                 if clear {
                     save_mappings();
@@ -532,6 +721,90 @@ impl Controller {
         }
         Ok(())
     }
+    /// Called only after a confirmed installation. Never enroll a second
+    /// time or copy a privileged write request from the renderer.
+    #[cfg(not(windows))]
+    pub(super) fn after_helper(
+        &self,
+        sites: &Sites,
+        #[cfg(target_os = "macos")] writer: &crate::writer::Writer,
+    ) -> Result<bool> {
+        let mut state = lock(&self.0)?;
+        if state.closed {
+            return Err(failure("Closing"));
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let options = state.hosts_options(sites)?;
+            return self.sync_linux(sites, &mut state, options, true);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            // A healthy instance may be enrolled to a different data root.
+            // Never re-enroll it during the post-install callback.
+            state.startup_failure = None;
+            let root = sites.application_root();
+            let (helper, pid) = check_helper(root);
+            if helper == HelperState::OtherRoot {
+                return Ok(false);
+            }
+            helper.require(pid)?;
+            state.last = None;
+            let previous = state.hosts_receipt.clone();
+            drop(state);
+            // host.siteNetwork also reconciles resolvers. After installation
+            // publish only the hosts block, using the exact v51 file receipt.
+            let rows = sites.registration_rows()?;
+            let options = lock(&self.0)?.options(root)?;
+            let preview = || {
+                if let Err(error) = sites.save_mappings(&rows, options.ipv6) {
+                    eprintln!("Could not update app.hosts.txt ({})", error.code);
+                }
+            };
+            if options.write_hosts {
+                preview();
+            }
+            if lock(&self.0)?.options(root)? != options {
+                return Err(failure("Site DNS changed. Refresh and retry."));
+            }
+            writer.after_install(sites, options.write_hosts, previous.as_deref())?;
+            if !options.write_hosts {
+                preview();
+            }
+            Ok(true)
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        Ok(false)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn startup(&self, sites: &Sites) -> Result<()> {
+        let mut state = lock(&self.0)?;
+        if state.closed {
+            return Err(failure("Closing"));
+        }
+        let options = state.options(sites.application_root())?;
+        let result = self.apply(sites, &mut state, options, false, Publication::Startup);
+        if let Err(error) = &result
+            && state.startup_failure.is_none()
+        {
+            state.error = Some(error.message.clone());
+        }
+        result
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn take_startup_result(&self) -> Result<bool> {
+        let mut state = lock(&self.0)?;
+        if state.closed {
+            return Err(failure("Closing"));
+        }
+        match state.startup_failure.take() {
+            Some(error) => Err(error),
+            None => Ok(true),
+        }
+    }
+
     pub(crate) fn refresh(&self, sites: &Sites) -> Result<()> {
         let mut state = lock(&self.0)?;
         self.refresh_locked(sites, &mut state)
@@ -540,8 +813,15 @@ impl Controller {
         if state.closed {
             return Err(failure("Closing"));
         }
+        #[cfg(target_os = "linux")]
+        {
+            let options = state.hosts_options(sites)?;
+            if self.sync_linux(sites, state, options, true)? {
+                return Ok(());
+            }
+        }
         let options = state.options(sites.application_root())?;
-        let result = self.apply(sites, state, options, false, false);
+        let result = self.apply(sites, state, options, false, Publication::Refresh);
         if let Err(err) = &result {
             state.error = Some(err.message.clone());
             state.last = None;
@@ -551,6 +831,8 @@ impl Controller {
     pub(super) fn shutdown(&self, sites: &Sites) -> Result<()> {
         let mut state = lock(&self.0)?;
         state.closed = true;
+        #[cfg(target_os = "linux")]
+        self.clear_linux(sites, &mut state)?;
         let Some(clear) = state.cleanup else {
             return Ok(());
         };
@@ -576,12 +858,64 @@ impl Controller {
 }
 
 pub fn site_startup_required(root: &Path) -> bool {
-    root.join("hosts/host.json").is_file() || read(root).is_ok_and(|o| o.enabled || o.write_hosts)
+    crate::registry_path(root).is_ok_and(|p| p.is_file())
+        || read(root).is_ok_and(|o| o.enabled || o.write_hosts)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn startup_installs_only_for_concrete_hosts_and_consumes_the_failure_once() {
+        use serde_json::json;
+        let mut rows = vec![
+            json!({"name":"localhost","alias":"example.localhost ::1 127.0.0.1 192.0.2.1 *.test"}),
+            json!({"name":"pending.test","legacyReview":true}),
+        ];
+        let names = crate::store::registration_names;
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("hosts");
+        std::fs::write(&file, "127.0.0.1 localhost\n").unwrap();
+        assert!(!startup_hosts(&names(&[]), true, &file));
+        assert!(!startup_hosts(&names(&rows), true, &file));
+        rows.push(json!({"name":"localhost","type":"tomcat","alias":"one.test"}));
+        assert!(startup_hosts(&names(&rows), true, &file));
+        assert!(!startup_hosts(&names(&rows), false, &file));
+        std::fs::remove_file(&file).unwrap();
+        assert!(!startup_hosts(&names(&rows), true, &file));
+        assert!(!file.exists());
+
+        let controller = Controller::default();
+        for cause in [
+            "helper_key_missing",
+            "helper_pipe_unreachable",
+            "helper_health_invalid",
+            "helper_signature_invalid",
+        ] {
+            lock(&controller.0).unwrap().remember_unavailable(
+                &Error::new("helperUnavailable", "offline").with_cause_code(cause),
+            );
+            let error = controller.take_startup_result().unwrap_err();
+            assert_eq!(error.code, "helperUnavailable");
+            assert_eq!(error.cause_code, Some(cause));
+            assert!(controller.take_startup_result().unwrap());
+        }
+        for code in [
+            "helperUncertain",
+            "helperRejected",
+            "siteNetwork",
+            "helper_acl_invalid",
+        ] {
+            lock(&controller.0)
+                .unwrap()
+                .remember_unavailable(&Error::new(code, "no replay"));
+            assert!(controller.take_startup_result().unwrap());
+        }
+        lock(&controller.0).unwrap().closed = true;
+        assert!(controller.take_startup_result().is_err());
+    }
 
     #[test]
     fn private_preview_precedes_publication_but_follows_successful_removal() {
@@ -596,7 +930,9 @@ mod tests {
         let mut options = Options::default();
         // This temporary directory is never enrolled in the system Helper.
         let apply = |state: &mut State, options, clear| {
-            sites.dns.apply(&sites, state, options, clear, false)
+            sites
+                .dns
+                .apply(&sites, state, options, clear, Publication::Refresh)
         };
         assert!(apply(&mut state, options, true).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "previous");

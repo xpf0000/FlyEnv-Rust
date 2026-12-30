@@ -1,8 +1,9 @@
-import { cleanup, computed, signal, type Signal } from "nsh"
+import { cleanup, computed, platform, signal, untracked, type Signal } from "nsh"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { newProject, type ProjectStore } from "../../components/LanguageProjects/ProjectStore"
+import { saveEnvironment } from "../../components/LanguageProjects/Environment"
 import { notify } from "../../core/Notification"
 import { projectLabel as tr } from "./ProjectMessages"
 import type { Dependency, FlutterSettings, FlutterTemplate, LanguageProject, Operations, Outdated, PlatformFiles, PubEntry } from "./Wire"
@@ -25,12 +26,18 @@ const message = (e: unknown) => e instanceof Error ? e.message : String(e)
 // A drawer owns its query results and selected files. Once submitted the module
 // owns both the SDK command and the independent ProjectStore registration.
 export function projectState(ctx: ProjectContext, store: ProjectStore, id: string, close: () => void) {
-  const original = store.snapshot()
+  const creatingOnWindows = !id && platform.os === "windows"
+  // Read the opening revision once. A later commit must not remount this
+  // drawer while its submission is completing.
+  const original = untracked(() => store.snapshot())
   const saved = original?.items.find(row => row.id === id)
   const editing = !!id, projectDir = saved?.path ?? ""
   const revision = signal("")
   const name = signal(""), org = signal("com.example"), directory = signal("")
-  const template = signal<FlutterTemplate>("app"), bin = signal(saved?.binBin ?? "")
+  // EditProject.vue chooses the SDK only for Apply. Opening and refreshing
+  // the project use automatic discovery, independent of its saved binding.
+  const template = signal<FlutterTemplate>("app")
+  const bin = signal(platform.os === "macos" ? "" : saved?.binBin ?? "")
   const add = signal(true), check = signal(true)
   const packageNames = signal({ android: "", ios: "", web: "", desktop: "" })
   const firebaseFiles = signal(emptyFiles()), appIcons = signal(emptyFiles())
@@ -58,7 +65,7 @@ export function projectState(ctx: ProjectContext, store: ProjectStore, id: strin
     if (locked()) return
     choosing.set(true)
     try {
-      const path = await (target ? FlyEnv.chooseProjectLaunchFile() : FlyEnv.chooseProjectDirectory())
+      const path = await (target ? FlyEnv.chooseProjectLaunchFile(true) : FlyEnv.chooseProjectDirectory(true))
       if (!live() || !path) return
       if (target && key) target.update(prev => ({ ...prev, [key]: path }))
       else directory.set(path)
@@ -73,7 +80,9 @@ export function projectState(ctx: ProjectContext, store: ProjectStore, id: strin
     loading.set(true)
     error.set("")
     try {
-      const data = await ctx.client.specific("readProjectConfig", { projectDir, checkOutdated: true, flutterBin: bin() })
+      const data = await ctx.client.specific("readProjectConfig", {
+        projectDir, checkOutdated: true, flutterBin: platform.os === "macos" ? "" : bin(),
+      })
       if (!live()) return
       // Refresh installed packages must not silently accept other changed files.
       if (revision() && revision() !== data.revision) throw new Error(tr("stale"))
@@ -160,7 +169,18 @@ export function projectState(ctx: ProjectContext, store: ProjectStore, id: strin
       // A different field or an unrelated row may have changed since opening.
       item = { ...fresh, binBin: item.binBin, binVersion: item.binVersion, binPath: item.binPath }
     }
-    if (!await store.save(snapshot.revision, item, true)) throw new Error(store.error() || tr("registrationFailed"))
+    const registered = creatingOnWindows
+      ? await store.registerCreated(async () => {
+          const result = await saveEnvironment(
+            { revision: snapshot.revision, project: item, fullEdit: true },
+            request => ctx.client.specific("registerCreatedProject", request), ctx.current,
+          )
+          if (ctx.current() && result?.environmentError)
+            notify("languageProjects.environmentWriteFailed", result.environmentError, true)
+          return result
+        })
+      : await store.save(snapshot.revision, item, true)
+    if (!registered) throw new Error(store.error() || tr("registrationFailed"))
   }
   async function submit() {
     if (disabled() || !live()) return
@@ -181,6 +201,7 @@ export function projectState(ctx: ProjectContext, store: ProjectStore, id: strin
           ? await ctx.client.specific("applyProjectConfig", { ...args, projectDir, revision: revision() })
           : await ctx.client.specific("createFlutterProject", { ...args, template: template(), parentDir: directory() })
         if (!ctx.current()) return
+        if (creatingOnWindows) notify("flutterProject.projectCreated")
         output.update(before => before + result.output + "\n" + result.logs.join("\n"))
         outdated.set(result.outdated)
         warned = result.warnings.length > 0
@@ -205,7 +226,7 @@ export function projectState(ctx: ProjectContext, store: ProjectStore, id: strin
       }
       if (!ctx.current()) return
       if (!editing) ctx.created()
-      if (!store.snapshot()?.environmentError && !warned)
+      if (!creatingOnWindows && !store.snapshot()?.environmentError && !warned)
         notify("flutterProject." + (editing ? "saveSuccess" : "projectCreated"))
       if (live()) close()
     } catch (e) {

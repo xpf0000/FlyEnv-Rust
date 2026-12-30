@@ -116,12 +116,14 @@ impl Transfer {
             cancel: rx,
             destination: destination.to_owned(),
         };
+        let network = super::NetworkProfile::current();
         let spawned = thread::Builder::new()
             .name("package-download".into())
             .spawn(move || {
-                let result =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&context)))
-                        .unwrap_or_else(|_| Err(Error::new("internal", "Install worker panicked")));
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    network.run(|| work(&context))
+                }))
+                .unwrap_or_else(|_| Err(Error::new("internal", "Install worker panicked")));
                 match context.transfer.0.lock() {
                     Ok(mut task) => {
                         match result {

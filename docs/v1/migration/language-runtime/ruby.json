@@ -1,0 +1,96 @@
+[
+  {
+    "id": "ruby.project-file-bindings",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Ruby/Index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+      "docs/v1/evidence/macos/language-runtime/ruby/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/ruby/parity.md 的 ruby.project-file-bindings。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Ruby/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.ruby",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/ruby/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module ruby --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "ruby.project-file-bindings.mac.forward": "PASSED",
+      "ruby.project-file-bindings.mac.reverse": "PASSED",
+      "ruby.mac.files.write": "PASSED",
+      "ruby.mac.files.collision": "PASSED",
+      "ruby.mac.panels.native": "PASSED",
+      "ruby.mac.drawer.overlay": "PASSED",
+      "ruby.mac.config.persist": "PASSED",
+      "ruby.mac.config.effective": "PASSED",
+      "ruby.mac.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Ruby 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。原文件和外部目标各自核验。授权、目录、修订和链接检查仅影响当前文件，不扩大到另一项目。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "ruby.project-file-bindings.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Ruby 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。",
+          "result": "PASSED"
+        },
+        "ruby.project-file-bindings.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/ruby/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Ruby 取消清空时仍读到 project 0 audit.log。另一项目的配置和日志、当前 stderr、外部文件及登记列表均未变化。外改冲突未被覆盖，轮转后的旧文件保留截断后追加的行。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

@@ -1,4 +1,4 @@
-//! PHP settings read by the macOS installation actions. A PHP section
+//! PHP settings read by the per-installation actions. A PHP section
 //! overrides the global key, regardless of later extension sections.
 pub(super) fn directive<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     let mut section = "";

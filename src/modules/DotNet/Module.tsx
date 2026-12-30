@@ -18,10 +18,10 @@ export function createDotNetModule(sessions: TerminalSessions, openLicense: () =
     asideIndex: 19,
     isService: true,
     isTray: true,
-    platforms: ["macOS"],
+    platforms: ["macOS", "Windows"],
     capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, windowsInstalled: true,
     title: () => t("dotnet.title"),
     runtimeLabel: () => t("dotnet.bind"),
     // DotNet/Index.vue adds VSCode after the common editor list.
@@ -30,7 +30,7 @@ export function createDotNetModule(sessions: TerminalSessions, openLicense: () =
     archiveHomepage: null,
     // A directory hint can label an issue, never authorize PATH or a project binding.
     issueVersion: ({ installDir }) => {
-      const base = installDir.split("/").pop()
+      const base = installDir.split(/[\\/]/).pop()
       return base && /^\d+\./.test(base) ? base : undefined
     },
   })

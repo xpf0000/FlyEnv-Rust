@@ -49,7 +49,7 @@ fn node_user_config_is_profile_bound() {
 
 fn exercise(home: &Path) {
     let file = home.join(".npmrc");
-    let root = home.join("Library/Application Support/FlyEnv-Native-PoC");
+    let root = home.join("Library/Application Support/FlyEnv");
     let app = AppContext::open(root).unwrap();
     let target = r#"{"target":"npmrc"}"#;
     let read = || app.request("node.configRead", target);

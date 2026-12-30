@@ -1,3 +1,4 @@
+mod catalog;
 use super::{gvm_root, release, releases::archive_suffix, runtime_root};
 use flyenv_core::files::{checked_private_file, import_config};
 use flyenv_shared::{Error, Result, lock};
@@ -49,13 +50,17 @@ pub struct OpenRequest {
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Action {
+    Bootstrap,
     Install,
     Uninstall,
+    Default,
 }
 
 impl Action {
     fn token(&self) -> &'static str {
         match self {
+            Self::Bootstrap => "bootstrap",
+            Self::Default => "default",
             Self::Install => "install",
             Self::Uninstall => "uninstall",
         }
@@ -98,8 +103,18 @@ impl Root {
             return Ok(None);
         }
         checked_private_file(&init, &root)?;
-        checked_private_file(&root.join("scripts/gvm-default"), &root)?;
-        Ok(Some(Self(root)))
+        let root = Self(root);
+        // A custom installation can provide a self-contained init script.
+        // Check the stock script and saved default before sourcing either.
+        for file in [
+            root.path("scripts/gvm-default", false)?,
+            root.default_path()?,
+        ] {
+            if file.try_exists()? {
+                checked_private_file(&file, &root.0)?;
+            }
+        }
+        Ok(Some(root))
     }
 
     fn open() -> Result<Self> {
@@ -325,7 +340,13 @@ impl Manager {
     }
 
     pub fn open(&self, req: OpenRequest) -> Result<Opened> {
-        check_name(&req.name)?;
+        if matches!(req.action, Action::Bootstrap) {
+            if !req.name.is_empty() {
+                return Err(Error::new("argument", "The installer takes no version"));
+            }
+        } else {
+            check_name(&req.name)?;
+        }
         let owner = "go-version-manager";
         let options = SessionOptions {
             namespace: Some("golang".into()),
@@ -350,32 +371,48 @@ impl Manager {
             return Err(Error::new("confirmation", "Confirm the GVM version change"));
         }
         self.idle(*guard)?;
-        let root = Root::open()?;
-        root.verify_action_files(&req.name)?;
-        let installing = matches!(req.action, Action::Install);
-        if root.installed()?.contains(&req.name) == installing {
-            return Err(Error::new(
-                "superseded",
-                "GVM installation state changed. Refresh the list.",
-            ));
-        }
-        let path = root
-            .0
-            .to_str()
-            .ok_or_else(|| Error::new("path", "Invalid GVM path"))?;
-        let action = req.action.token().to_owned();
-        let pattern = format!("^{}$", req.name.replace('.', r"\."));
-        let args = vec![
-            "--noprofile".into(),
-            "--norc".into(),
-            "-c".into(),
-            include_str!("gvm-operation.sh").into(),
-            "flyenv-gvm".into(),
-            path.to_owned(),
-            action,
-            req.name,
-            pattern,
-        ];
+        let (cwd, args) = if matches!(req.action, Action::Bootstrap) {
+            if Root::discover()?.is_some() {
+                return Err(Error::new("superseded", "GVM is already installed"));
+            }
+            let home = std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute() && path.is_dir())
+                .ok_or_else(|| Error::new("path", "Missing home directory"))?;
+            (home, vec![
+                "--noprofile".into(), "--norc".into(), "-c".into(),
+                "set -o pipefail; curl -q -fsSL https://raw.githubusercontent.com/moovweb/gvm/master/binscripts/gvm-installer | /bin/bash".into(),
+                "flyenv-gvm-installer".into(),
+            ])
+        } else {
+            let root = Root::open()?;
+            root.verify_action_files(&req.name)?;
+            let installing = matches!(req.action, Action::Install);
+            if root.installed()?.contains(&req.name) == installing {
+                return Err(Error::new(
+                    "superseded",
+                    "GVM installation state changed. Refresh the list.",
+                ));
+            }
+            let path = root
+                .0
+                .to_str()
+                .ok_or_else(|| Error::new("path", "Invalid GVM path"))?;
+            let action = req.action.token().to_owned();
+            let pattern = format!("^{}$", req.name.replace('.', r"\."));
+            let args = vec![
+                "--noprofile".into(),
+                "--norc".into(),
+                "-c".into(),
+                include_str!("gvm-operation.sh").into(),
+                "flyenv-gvm".into(),
+                path.to_owned(),
+                action,
+                req.name,
+                pattern,
+            ];
+            (root.0, args)
+        };
         let opened = self
             .terminals
             .open(
@@ -386,8 +423,12 @@ impl Manager {
                         path: "/bin/bash".into(),
                         args,
                     },
-                    cwd: Some(root.0),
-                    env: Default::default(),
+                    cwd: Some(cwd),
+                    env: {
+                        let mut env = flyenv_core::download::proxy_environment();
+                        env.insert("BASH_ENV".into(), String::new());
+                        env
+                    },
                 },
             )
             .map_err(err)?;

@@ -27,6 +27,67 @@ fn fixture(root: &Path) -> Result<(OpenSearchModule, Install)> {
 }
 
 #[test]
+fn desktop_tls_defaults_follow_server_not_the_application_profile() -> Result<()> {
+    use std::env;
+    // Desktop path selection is process-wide. Keep the real profile and
+    // authority completely outside this test, including the missing-CA case.
+    const CHILD: &str = "FLYENV_OPENSEARCH_CA_FIXTURE";
+    if env::var_os(CHILD).is_none() {
+        let test = tempfile::Builder::new()
+            .prefix("flyenv-opensearch-ca-")
+            .tempdir()?;
+        let base = test.path().canonicalize()?;
+        let status = Command::new(env::current_exe()?)
+            .args([
+                "desktop_tls_defaults_follow_server_not_the_application_profile",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .env("HOME", &base)
+            .env("ZDOTDIR", &base)
+            .env("FLYENV_DATA_ROOT", base.join("Data"))
+            .env_remove("FLYENV_POC_HOME")
+            .env_remove("PORTABLE_EXECUTABLE_DIR")
+            .current_dir(&base)
+            .status()?;
+        assert!(status.success() && base.join("passed").is_file());
+        return Ok(());
+    }
+    let base = env::current_dir()?;
+    assert!(
+        base.file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("flyenv-opensearch-ca-")
+    );
+    assert_eq!(env::var_os("HOME").unwrap(), base.as_os_str());
+    let root = flyenv_platform::paths::macos_default_root(&base);
+    let (module, install) = fixture(&root)?;
+    let ca = base.join("Data/server/CA");
+    let check = || -> Result<()> {
+        let target = serde_json::to_value(module.target(&install.bin)?).unwrap();
+        assert_eq!(
+            target["caCert"],
+            serde_json::json!(ca.join("FlyEnv-Root-CA.crt"))
+        );
+        assert_eq!(
+            target["caKey"],
+            serde_json::json!(ca.join("FlyEnv-Root-CA.key"))
+        );
+        Ok(())
+    };
+    check()?;
+    assert!(!ca.exists());
+    for dir in [&ca, &root.join("CA")] {
+        fs::create_dir_all(dir)?;
+        fs::write(dir.join("FlyEnv-Root-CA.crt"), "path check only")?;
+    }
+    check()?;
+    fs::write(base.join("passed"), "")?;
+    Ok(())
+}
+
+#[test]
 fn linked_config_rejects_retarget_and_engine_replacement() -> Result<()> {
     let temp = tempfile::tempdir()?;
     let root = temp.path().canonicalize()?;

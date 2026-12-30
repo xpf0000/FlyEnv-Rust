@@ -79,6 +79,8 @@ D4 复测真实私有 npm 安装与[提示](dbgate-installing.png)，手动关�
 
 ## 单配方信任修复
 
+后续共用版本表新增黄色叹号及悬停说明，点击修复直接打开版本页内置终端。下文保留当时的实现和截图。现行行为见[共享单配方信任修复](../../../modules/homebrew-upgrade.md#单配方信任修复)。
+
 ed04a9f1 按用户要求替代上节复制命令的交互。原版 c39c72d 仅有添加 tap。独立前审 /root/pre 核对原版内置终端路径和现有任务边界，后审 /root/post 已批准实际改动与截图。
 
 P1–P3 在 macOS arm64 的 App.tsx 复验。[修复](repair/zh-repair.png)显示精确命令，确认后由 CatalogOperations 和 TerminalSessions 管理互斥、隐藏和退出回收。terminal.catalogOpen 新增 CatalogChange.trust，Rust 校验管理器路径、官方配方族及当前受限行，固定参数 trust --formula 和完整名称。命令结束后重新读取目录和该行版本。未修改本机信任设置。

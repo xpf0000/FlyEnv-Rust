@@ -35,7 +35,7 @@ pub(crate) struct Output {
 }
 
 impl Output {
-    fn push(&mut self, frame: String) {
+    pub(super) fn push(&mut self, frame: String) {
         if frame.is_empty() {
             return;
         }

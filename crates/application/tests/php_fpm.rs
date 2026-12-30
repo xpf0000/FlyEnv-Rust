@@ -384,6 +384,27 @@ fn candidate(dir: &Path, name: &str, sapi: &str) -> std::io::Result<PathBuf> {
 }
 
 #[test]
+fn scan_extracts_numeric_fpm_version_before_a_hyphen() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let dir = root.join("installations");
+    let dev = candidate(&dir, "8.7.0_1", "fpm-fcgi").unwrap();
+    let invalid = candidate(&dir, "invalid", "fpm-fcgi").unwrap();
+    for (bin, version) in [(&dev, "8.7.0-dev"), (&invalid, "8.7.bad-dev")] {
+        let script = fs::read_to_string(bin).unwrap();
+        fs::write(bin, script.replace("8.4.23", version)).unwrap();
+    }
+    let app = AppContext::open(root.join("data")).unwrap();
+    let rows = api(&app, "php.scan", json!({"dirs":[dir]}));
+    let rows = rows.as_array().unwrap();
+    assert!(
+        rows.iter()
+            .any(|r| r["bin"] == json!(dev) && r["version"] == "8.7.0")
+    );
+    assert!(rows.iter().all(|r| r["bin"] != json!(invalid)));
+}
+
+#[test]
 fn only_verified_fpm_can_supply_a_row_document_and_preferences() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().canonicalize().unwrap();

@@ -119,7 +119,8 @@ fn rack_name(row: &PackageRow) -> &str {
 fn mark_conflicts(rows: &mut [PackageRow]) {
     for i in 0..rows.len() {
         let row = &rows[i];
-        if row.installed.is_empty()
+        if row.installation_known
+            && row.installed.is_empty()
             && let Some(other) = rows.iter().find(|other| {
                 !other.installed.is_empty()
                     && other.name != row.name

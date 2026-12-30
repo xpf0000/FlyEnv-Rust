@@ -1,5 +1,5 @@
 // MemoryCalls.vue and calls.css at c39c72d. The host supplies the session audit projection.
-import { colorScheme, Image, Scroll, signal, Text, View } from "nsh"
+import { colorScheme, Image, reduceMotion, Scroll, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { Tip } from "../../../../components/UI"
 import { MemoryManager as manager } from "../manager"
@@ -132,7 +132,12 @@ function Empty() {
 
 export function Calls() {
   const width = signal(tableMin)
-  void manager.loadCalls()
+  const loading = signal(false)
+  const load = () => {
+    loading.set(true)
+    void manager.loadCalls().finally(() => loading.set(false))
+  }
+  load()
   return <View testID="memory-calls" class="flex-1 min-h-0 min-w-0 w-full overflow-hidden border rounded-xl border-memory-stroke/15 bg-memory-bg">
     <View class="flex-1 min-h-0 min-w-0 p-5 overflow-hidden">
       <View class="flex-row items-center justify-between gap-5 mb-[22px] shrink-0">
@@ -141,9 +146,10 @@ export function Calls() {
           <Text class="text-[26px] leading-[36.4px] font-medium my-2 text-memory-heading">{T("calls")}</Text>
           <Text class={regular + "text-memory-muted"}>{T("callsIntro")}</Text>
         </View>
-        <Button testID="memory-calls-refresh" accessibilityLabel={T("refresh")} onPress={() => void manager.loadCalls()}
+        <Button testID="memory-calls-refresh" accessibilityLabel={T("refresh")}
+          busy={loading()} disabled={loading()} onPress={load}
           class="flex-row items-center justify-center shrink-0 gap-2 min-h-9 py-[7px] px-[13px] border border-memory-stroke/20 rounded-[7px] bg-memory-soft/2 hover:border-memory-gold/50 hover:bg-memory-gold/5 focus-visible:outline">
-          <Image src={RefreshRight} class="size-[18px] tint-memory-text" />
+          <Image src={RefreshRight} class={"size-[18px] tint-memory-text" + (loading() && !reduceMotion() ? " animate-spin" : "")} />
           <Text class={regular + "text-memory-text"}>{T("refresh")}</Text>
         </Button>
       </View>

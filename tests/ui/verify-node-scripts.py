@@ -74,10 +74,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-package-scripts-") as tmp:
         path = base / f"package project {i+1}"
         path.mkdir()
         (path/"package.json").write_text(json.dumps({"name":"private-fixture","version":"1.0.0","private":True,
-                                                      "scripts":{"named check":"node check.cjs","--hello":"node check.cjs"}}))
+                                                      "scripts":{"named check":"node check.cjs","--hello":"node check.cjs",
+                                                                 "add":"node check.cjs add"}}))
         (path/"check.cjs").write_text("""const fs = require("node:fs")
 const record = {cwd: process.cwd(), bin: process.execPath, version: process.versions.node,
-  agent: process.env.npm_config_user_agent, pid: process.pid}
+  agent: process.env.npm_config_user_agent, pid: process.pid, arg: process.argv[2]}
 fs.appendFileSync("runs.jsonl", JSON.stringify(record) + "\\n")
 console.log("PACKAGE SCRIPT OUTPUT", record.version, record.pid)
 const timer = setInterval(() => {
@@ -92,6 +93,9 @@ const timer = setInterval(() => {
     ap, bp = Path(a["path"]), Path(b["path"])
     (home/"node").mkdir(exist_ok=True)
     (home/"node"/"initialized").touch()
+    (home / "node" / "preferences.json").write_text(json.dumps({
+        "dirs": [str(binary.parent) for binary in bins], "selected": "", "notes": {},
+    }))
     (home/"node/projects.json").write_text(json.dumps(projects))
     with live_window("App.tsx",home,env=env) as steps:
         steps(press("nav-node") + wait("project-more-"+a["id"]))
@@ -130,9 +134,17 @@ const timer = setInterval(() => {
         (bp/"package.json").write_text(original)
         steps(press("terminal-hide")+launch(b,"npm")+exited(0))
         record(b,3,"npm")
+        # A script named like the built-in "add" must run the project's
+        # script, without invoking a dependency operation in either manager.
+        for count, manager in enumerate(("yarn", "pnpm"), start=4):
+            steps(press("terminal-hide") + row(b, manager) + press("script-" + manager + "-add") + exited(0))
+            record(b, count, manager)
+            assert json.loads((bp / "runs.jsonl").read_text().splitlines()[-1])["arg"] == "add"
+            assert (bp/"package.json").read_text() == original
+            assert not any((bp / name).exists() for name in ("yarn.lock", "pnpm-lock.yaml", "node_modules"))
         (bp/"hold").touch()
         steps(press("terminal-hide")+launch(b,"npm"))
-        pending = record(b,4,"npm")
+        pending = record(b,6,"npm")
         steps(press("nav-nginx")+wait("nginx-tabs"))
         os.kill(pending, 0)
         steps('app.onDialog(()=>"Confirm")\n'+press("sidebar-exit"), expect_exit=True)

@@ -60,23 +60,32 @@ def infer(root, entry):
     code = "\n".join(sources(root, entry))
     if kind == "module" and (type(entry.get("asideIndex")) is int or re.search(r"\basideIndex\s*:", code)):
         effects.add("icon")
-    if re.search(r"<(?:Toggle|Switch|Checkbox|CheckBox|Radio)\b", code):
+    # A shared switch (for example SiteForm.Setting) is outside the module
+    # import walk. Its checked binding is still visible at the call site.
+    if (re.search(r"<(?:Toggle|Switch|Checkbox|CheckBox|Radio)\b", code)
+            or re.search(r"<[A-Z][\w.]*\b[^<>]*?\schecked\s*=", code)):
         effects.add("labels")
     if re.search(r"<(?:Sheet|Drawer)\b", code):
         groups.add("drawer")
-    if re.search(r"<(?:ServiceManager|DropdownMenu|ContextMenu)\b|\.rowActions\s*=", code):
+    # managedServicePages composes the table, service controls, Static tab and
+    # row menu outside the module's local import tree. Homebrew is optional.
+    managed = re.search(r"\bmanagedServicePages\s*\(", code)
+    if managed:
+        groups.update({"interaction", "static", "wire"})
+    if managed or re.search(r"<(?:ServiceManager|DropdownMenu|ContextMenu)\b|\.rowActions\s*=", code):
         effects.add("menu")
-    if re.search(r"\b(?:serviceInstallationTable|serviceTargets)\s*\(", code):
+    table = managed or re.search(r"\b(?:serviceInstallationTable|serviceTargets)\s*\(", code)
+    if table:
         groups.add("installations")
         effects.update({"install", "init"})
     if re.search(r"\binitialize\s*:\s*async\b", code):
         effects.add("init")
-    if re.search(r"\b(?:ownedServiceControls|serviceInstallationTable|serviceTargets)\s*\(", code):
+    if table or re.search(r"\bownedServiceControls\s*\(", code):
         effects.add("lifecycle")
         groups.update({"service", "messages"})
     if re.search(r"\bnew\s+CatalogOperations\s*\(", code):
         groups.add("terminal")
-    if re.search(r"\bnew\s+VersionDocuments\s*\(|\.configTools(?:For)?\b|FlyEnv\.(?:chooseConfig\w+|exportConfig)\s*\(", code):
+    if re.search(r"\b(?:new\s+VersionDocuments|configDialogTools)\s*\(|\.configTools(?:For)?\b|FlyEnv\.(?:chooseConfig\w+|exportConfig)\s*\(", code):
         groups.update({"panels", "files"})
     if re.search(r"\.specific\s*\(", code):
         groups.add("wire")

@@ -1,0 +1,10 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.resolver-reveal",
+  "scope": "macOS 站点 FlyEnv DNS 名称及解析规则文件定位",
+  "approvedBy": "user",
+  "source": "2026-12-28 用户对新版站点和帮助程序的截图反馈，图 4 及补充要求",
+  "decision": "MODIFY",
+  "statement": "Split DNS改成FlyEnv DNS. 里面需要能直接定位到解析配置文件.",
+  "appliesTo": "macOS 站点网络抽屉中的功能名、开关、按规则定位实际文件。独立 DNS Server 保持原有入口。"
+}

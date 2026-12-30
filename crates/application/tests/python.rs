@@ -246,3 +246,59 @@ time.sleep(60)
     api(&app, "application.shutdown", json!({}));
     assert_eq!(fs::read_dir(&runtime).unwrap().count(), 0);
 }
+
+#[test]
+fn python_keeps_the_first_usable_executable_in_each_root_or_one_failure() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("app");
+    let custom = root.path().canonicalize().unwrap().join("custom");
+    for (name, first, second) in [
+        ("one", "broken", "Python 3.11.7"),
+        ("two", "Python 3.10.0", "Python 3.12.0"),
+        ("three", "broken", "bad"),
+        ("four", "Python 3.11.7", "bad"),
+    ] {
+        for (exe, output) in [("python", first), ("python3", second)] {
+            let bin = custom.join(name).join("bin").join(exe);
+            fs::create_dir_all(bin.parent().unwrap()).unwrap();
+            fs::write(&bin, format!("#!/bin/sh\necho '{output}'\n")).unwrap();
+            fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    // Root discovery prefers bin/python3. Explicit bin roots also expose
+    // the unversioned launcher, including when the earlier probe failed.
+    let mut dirs = vec![custom.clone()];
+    dirs.extend(["one", "two", "three", "four"].map(|name| custom.join(name).join("bin")));
+    let app = AppContext::open(data).unwrap();
+    let results = api(
+        &app,
+        "application.installed",
+        json!({
+            "mode":"load", "targets":[{"module":"python","dirs":dirs}]
+        }),
+    );
+    let local = |key: &str| {
+        results[0][key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| {
+                r["bin"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with(custom.to_str().unwrap())
+            })
+            .collect::<Vec<_>>()
+    };
+    let items = local("items");
+    let issues = local("issues");
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0]["installDir"], json!(custom.join("three")));
+    assert_eq!(items.len(), 3, "{items:?}");
+    assert!(
+        items
+            .iter()
+            .any(|r| r["bin"] == json!(custom.join("two/bin/python")) && r["version"] == "3.10.0")
+    );
+    assert_eq!(items.iter().filter(|r| r["version"] == "3.11.7").count(), 2);
+}

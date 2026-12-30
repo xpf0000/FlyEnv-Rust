@@ -49,6 +49,9 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-lang-app-") as tmp:
             runtime = prefix + "runtime-input"
             steps(wait("nav-" + module) + press("nav-" + module) + wait(module + "-tabs")
                   + label(title) + press("tab-create") + wait(search) + shot(module)
+                  + field(search, framework.upper() + " 12") + wait(prefix + "suggestion-" + framework)
+                  + 'await app.keyboard.press("escape")\n' + wait(prefix + "card-" + framework)
+                  + press(prefix + "clear") + f'expect(app.value("id:{search}")).toBe("")\n'
                   + field(search, framework) + wait(prefix + "suggestion-" + framework)
                   + 'await app.keyboard.press("enter")\n' + press(prefix + "card-" + framework)
                   + wait(prefix + "choose") + shot(module + "-initial"))

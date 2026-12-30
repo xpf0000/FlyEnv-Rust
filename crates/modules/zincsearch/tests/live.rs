@@ -6,7 +6,9 @@ use flyenv_core::{
 };
 use flyenv_module_api::{
     download::TransferState,
-    module::{ConfigProvider, InstallationProvider, ServiceProvider, VersionProvider},
+    module::{
+        ConfigProvider, InstallationProvider, ServiceProvider, SoftwareModule, VersionProvider,
+    },
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::{Phase, ServiceAction, ServiceStatus},
 };
@@ -42,7 +44,52 @@ const DOCUMENT: &str = r#"{"fixture":"flyenvswitchretained"}"#;
 const SEARCH: &str = r#"{"search_type":"match","query":{"term":"flyenvswitchretained","field":"fixture"},"from":0,"max_results":5,"_source":[]}"#;
 
 #[test]
-#[ignore = "Requires the 0.4.10 official macOS arm64 archive and its online checksum"]
+#[ignore = "Requires the 1.0.0-beta3 official macOS arm64 archive"]
+fn browser_connections_do_not_block_reopening_a_stopped_service() -> Result<()> {
+    let scratch = tempfile::tempdir()?;
+    let root = scratch.path().canonicalize()?.join("keepalive");
+    let beta = archive("FLYENV_TEST_ZINCSEARCH_BETA_ARCHIVE")?;
+    let password = fixture_password(&root);
+    let (app, packages) = install(&root, &[(BETA, &beta, BETA_SHA)])?;
+    let bin = &packages[0];
+    let port = private_port()?;
+    let endpoint = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    set_config(
+        &app,
+        &root.join("index"),
+        port,
+        "127.0.0.1",
+        &password,
+        None,
+    )?;
+    let launched = Instant::now();
+    let pid = running(&app.control(ServiceAction::Start, Some(bin))?, bin, port)?;
+    assert!(
+        launched.elapsed() >= Duration::from_secs(2),
+        "reported running before the two-second startup window elapsed"
+    );
+    // The browser can keep its half of the connection after reading EOF.
+    let client = TcpStream::connect(endpoint)?;
+    read_http_health(client.try_clone()?, endpoint)?;
+    stop(&app, port, pid)?;
+    require_tcp_state(port, "FIN_WAIT_2")?;
+    let new_pid = running(&app.control(ServiceAction::Start, Some(bin))?, bin, port)?;
+    assert_ne!(pid, new_pid);
+    request(port, &password, "/healthz", None)?;
+    stop(&app, port, new_pid)?;
+    let unrelated = TcpListener::bind(endpoint)?;
+    let collision = app.control(ServiceAction::Start, Some(bin)).unwrap_err();
+    assert_eq!(collision.code, "listen");
+    assert_eq!(unrelated.local_addr()?, endpoint);
+    drop(client);
+    println!(
+        "HTTP FIN_WAIT_2 port {port}, stopped PID {pid}, reopened PID {new_pid}, unrelated listener protected"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "Requires the 0.4.10 official macOS arm64 archive"]
 fn preserves_the_current_listener_if_a_restart_cannot_bind() -> Result<()> {
     let scratch = tempfile::tempdir()?;
     let root = scratch.path().canonicalize()?;
@@ -55,9 +102,22 @@ fn preserves_the_current_listener_if_a_restart_cannot_bind() -> Result<()> {
     let data = bind_root.join("index");
     set_config(&app, &data, port, "127.0.0.1", &password, None)?;
     let first_pid = running(&app.control(ServiceAction::Start, Some(old))?, old, port)?;
+    let web = || {
+        app.operations()
+            .into_iter()
+            .find(|op| op.name == "webUrl")
+            .unwrap()
+            .invoke("{}")
+    };
+    assert_eq!(web()?, format!("\"http://127.0.0.1:{port}/\""));
     let unrelated = TcpListener::bind((Ipv6Addr::LOCALHOST, port))?;
     for host in ["::1", "::"] {
         set_config(&app, &data, port, host, &password, None)?;
+        assert_eq!(
+            web()?,
+            "null",
+            "edited endpoint must not target another listener"
+        );
         let refused = app.control(ServiceAction::Restart, Some(old)).unwrap_err();
         assert_eq!(refused.code, "listen");
         assert!(refused.message.contains(&format!("[{host}]:{port}")));
@@ -78,7 +138,7 @@ fn preserves_the_current_listener_if_a_restart_cannot_bind() -> Result<()> {
 
     close_health_connection(port)?;
     stop(&app, port, second_pid)?;
-    require_time_wait(port)?;
+    require_tcp_state(port, "TIME_WAIT")?;
     let reopened_pid = running(&app.control(ServiceAction::Start, Some(old))?, old, port)?;
     assert_ne!(reopened_pid, second_pid);
     request(port, &password, "/healthz", None)?;
@@ -127,7 +187,7 @@ fn preserves_the_current_listener_if_a_restart_cannot_bind() -> Result<()> {
 }
 
 #[test]
-#[ignore = "Requires two official macOS arm64 archives and access to their published checksums"]
+#[ignore = "Requires two official macOS arm64 archives"]
 fn limits_recovery_after_a_failed_release_switch() -> Result<()> {
     let scratch = tempfile::tempdir()?;
     let root = scratch.path().canonicalize()?;
@@ -258,7 +318,23 @@ fn install(
     app.catalog()?;
     let mut packages = Vec::new();
     for (version, archive, sha) in releases {
-        fs::copy(archive, cache.join(format!("zincsearch-{version}.tar.gz")))?;
+        let cached = cache.join(format!("zincsearch-{version}.tar.gz"));
+        fs::copy(archive, &cached)?;
+        // 3cca3746 removed the extra GitHub digest request and receipt field.
+        // Verify the actual cached archive against the fixed upstream digest.
+        let digest = command_output(
+            Command::new("/usr/bin/shasum")
+                .args(["-a", "256"])
+                .arg(&cached),
+            Duration::from_secs(15),
+        )?;
+        assert!(digest.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&digest.stdout)
+                .split_whitespace()
+                .next(),
+            Some(*sha)
+        );
         app.install(version)?;
         let deadline = Instant::now() + Duration::from_secs(90);
         loop {
@@ -277,12 +353,31 @@ fn install(
         }
         let path = root.join(format!("zincsearch/packages/zincsearch-{version}"));
         let receipt = fs::read_to_string(path.join(RECEIPT))?;
-        assert!(receipt.contains(sha));
+        let expected = tempfile::tempdir()?;
+        assert!(
+            Command::new("/usr/bin/tar")
+                .arg("-xf")
+                .arg(&cached)
+                .arg("-C")
+                .arg(expected.path())
+                .arg("zincsearch")
+                .status()?
+                .success()
+        );
+        assert!(
+            Command::new("/usr/bin/cmp")
+                .arg(expected.path().join("zincsearch"))
+                .arg(path.join("zincsearch"))
+                .status()?
+                .success()
+        );
         assert!(receipt.contains(&format!(
             "/v{version}/zincsearch_{version}_darwin_arm64.tar.gz"
         )));
         packages.push(path.join("zincsearch"));
-        println!("Official cached {version}: provider published expected URL and SHA-256 receipt");
+        println!(
+            "Official cached {version}: archive SHA-256, published executable and URL receipt match"
+        );
     }
     let rows = app.scan(&[])?;
     for (package, (version, _, _)) in packages.iter().zip(releases) {
@@ -367,7 +462,7 @@ fn read_http_health(mut http: TcpStream, address: SocketAddr) -> Result<()> {
     Ok(())
 }
 
-fn require_time_wait(port: u16) -> Result<()> {
+fn require_tcp_state(port: u16, state: &str) -> Result<()> {
     let local = format!("127.0.0.1.{port}");
     let mut netstat = Command::new("/usr/sbin/netstat");
     netstat.args(["-anv", "-p", "tcp"]);
@@ -378,9 +473,9 @@ fn require_time_wait(port: u16) -> Result<()> {
             let columns: Vec<_> = line.split_whitespace().collect();
             columns.first() == Some(&"tcp4")
                 && columns.get(3) == Some(&local.as_str())
-                && columns.get(5) == Some(&"TIME_WAIT")
+                && columns.get(5) == Some(&state)
         }),
-        "Expected a TIME_WAIT socket on the stopped private HTTP listener"
+        "Expected a {state} socket on the stopped private HTTP listener"
     );
     Ok(())
 }

@@ -2,7 +2,10 @@
 //! and atomic publication policy, with a separate transfer per version.
 mod dist;
 
-use super::NodeModule;
+use super::{
+    NodeModule,
+    local::{Installed, Local},
+};
 use dist::{Node, parts};
 use flyenv_core::{
     command_env,
@@ -15,6 +18,7 @@ use flyenv_module_api::{
     download::ReleaseInfo,
     module::{ModuleOperation, VersionProvider},
 };
+use flyenv_platform::paths::ServerPaths;
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory, preferences};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -39,25 +43,6 @@ pub(super) struct Packages {
     removal: Mutex<()>,
     pub(super) revision: Arc<std::sync::atomic::AtomicU64>,
     pub(super) sessions: Mutex<BTreeMap<u64, PathBuf>>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Local {
-    version: String,
-    bin: PathBuf,
-    removal_identity: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Installed {
-    root: PathBuf,
-    versions: Vec<Local>,
-    legacy_current: Option<PathBuf>,
-    legacy_binding: bool,
-    warnings: Vec<String>,
-    arm: bool,
 }
 
 fn existing(root: &Path) -> Result<Vec<(String, PathBuf)>> {
@@ -85,20 +70,6 @@ fn existing(root: &Path) -> Result<Vec<(String, PathBuf)>> {
         }
     }
     Ok(versions)
-}
-
-fn legacy_roots() -> Vec<PathBuf> {
-    let mut roots: Vec<_> = std::env::var_os("FLYENV_DATA_ROOT")
-        .map(PathBuf::from)
-        .into_iter()
-        .collect();
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-        roots.extend(["Library/PhpWebStudy", "Library/FlyEnv"].map(|s| home.join(s)));
-    }
-    roots
-        .into_iter()
-        .filter_map(|p| p.canonicalize().ok())
-        .collect()
 }
 
 impl Packages {
@@ -179,40 +150,40 @@ impl Packages {
         let mut warnings = Vec::new();
         let mut legacy_current = None;
         let mut legacy_binding = false;
-        let shared = flyenv_platform::paths::ServerPaths::for_profile(
+        let shared = ServerPaths::for_profile(
             self.owner
                 .path
                 .parent()
                 .ok_or_else(|| Error::new("path", "Missing profile"))?,
         )?;
+        // Service discovery and the FlyEnv tab read the same RunPath. Only
+        // the account's normal profile can obtain a shared removal identity.
         let fallback;
-        let sources = if let Some(paths) = shared {
-            std::slice::from_ref(&paths.run)
-        } else {
-            fallback = legacy_roots();
-            &fallback
+        let selected = match shared {
+            Some(paths) => Some(&paths.run),
+            None => {
+                fallback = ServerPaths::current()
+                    .ok()
+                    .and_then(|paths| paths.run.canonicalize().ok());
+                fallback.as_ref()
+            }
         };
-        for legacy in sources {
+        if let Some(legacy) = selected {
             let link = legacy.join("env/node");
             if link.is_symlink() || link.exists() {
                 legacy_binding = true;
-                if legacy_current.is_none() {
-                    legacy_current = ["node", "bin/node"]
-                        .iter()
-                        .map(|p| link.join(p))
-                        .find(|p| p.is_file())
-                        .and_then(|p| p.canonicalize().ok());
-                }
+                legacy_current = ["node", "bin/node"]
+                    .iter()
+                    .map(|p| link.join(p))
+                    .find(|p| p.is_file())
+                    .and_then(|p| p.canonicalize().ok());
             }
             let source = legacy.join("app/nodejs");
-            let rows_in_source = match existing(&source) {
-                Ok(list) => list,
-                Err(error) => {
-                    warnings.push(format!("{} · {error}", source.display()));
-                    continue;
-                }
-            };
-            for (version, bin) in rows_in_source {
+            let versions = existing(&source).unwrap_or_else(|error| {
+                warnings.push(format!("{} · {error}", source.display()));
+                Vec::new()
+            });
+            for (version, bin) in versions {
                 if rows.contains_key(&version) {
                     continue;
                 }
@@ -416,6 +387,26 @@ impl NodeModule {
             ModuleOperation::new("currentNodeTool", |q: Choice| {
                 let _guard = lock(&self.preferences_lock)?;
                 let root = self.projects.root();
+                if let Some(profile) = root
+                    .parent()
+                    .filter(|p| flyenv_core::user_config::supports(p))
+                {
+                    use flyenv_core::user_config;
+                    if let Some(tool) = q.tool {
+                        user_config::edit(profile, |data| {
+                            user_config::set(
+                                data,
+                                &["setup", "currentNodeTool"],
+                                serde_json::json!(&tool),
+                            )
+                        })?;
+                        return Ok(tool);
+                    }
+                    if let Some(data) = user_config::read(profile)? {
+                        return Ok(Selection::deserialize(&data["setup"]["currentNodeTool"])
+                            .unwrap_or_default());
+                    }
+                }
                 let name = "currentNodeTool.json";
                 if root.join(name).is_symlink() {
                     return Err(Error::new("ownership", "Invalid tool setting"));

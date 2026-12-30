@@ -45,6 +45,7 @@ const CUSTOM_DIRECTORIES: &[&str] = &[
     "node",
     "numa",
     "ollama",
+    "opensearch",
     "perl",
     "php",
     "postgresql",

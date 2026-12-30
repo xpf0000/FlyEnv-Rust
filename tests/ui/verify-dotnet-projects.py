@@ -181,7 +181,7 @@ def absent(*names):
 
 
 def verify(base, supplied, shots):
-    home = base / "Library/Application Support/FlyEnv-Native-PoC"
+    home = base / "Library/Application Support/FlyEnv"
     owner = home / "dotnet"
     owner.mkdir(parents=True)
     (owner / "initialized").touch()
@@ -207,7 +207,14 @@ def verify(base, supplied, shots):
     rows = projects(base, sdk)
     env["PATH"] += os.pathsep + rows[1]["binPath"]
     prefs = owner / "preferences.json"
-    prefs.write_text(json.dumps(dict(dirs=[row["binPath"] for row in rows],
+    # DotNet/index.ts uses the numeric directory name when both probes fail.
+    # The label cannot grant service, binding, environment or alias rights.
+    invalid = base / "toolchains/12.0.101-preview/dotnet"
+    invalid.parent.mkdir()
+    invalid.write_text("#!/bin/sh\nexit 3\n")
+    invalid.chmod(0o700)
+    bad_key = quote(str(invalid), safe="")
+    prefs.write_text(json.dumps(dict(dirs=[row["binPath"] for row in rows]+[str(invalid.parent)],
                                     selected=rows[1]["binBin"], notes={})))
     doc = owner / "projects.json"
     doc.write_text(json.dumps(rows))
@@ -274,12 +281,15 @@ def verify(base, supplied, shots):
                 "Version", "Path", "Remark", "Env", "Alias", "Action")
             steps(press("tab-service") + "".join(label(heading) for heading in columns)
                   + "".join(wait(f"select-{key}") + absent(f"service-start-{key}") for key in keys))
+            steps(wait("invalid-version-" + bad_key) + label("12.0.101-preview")
+                  + absent("select-" + bad_key) + absent("service-start-" + bad_key)
+                  + f'expect(app.enabled("id:environment-{bad_key}")).toBe(false)\n' + shot("unverified"))
             for key, version in zip(keys, versions):
                 steps(f'expect(app.accessibility("id:select-{key}").label.includes("{version}")).toBe(true)\n')
             key = keys[0]
             if not zh:
                 steps(press("service-directories") + wait("add-scan-directory") + shot("directories")
-                      + press("close-scan-directories") + press("select-" + key) + press("note-" + key)
+                      + press("close-scan-directories") + f'expect(app.enabled("id:select-{key}")).toBe(false)\n' + press("note-" + key)
                       + f'await app.type("id:edit-note-{key}", "Local")\nawait app.submit("id:edit-note-{key}")\n'
                       + label("Local") + confirm + press("environment-" + key)
                       + f'await app.waitUntil(()=>app.accessibility("id:environment-{key}")?.label==="Environment variables set by FlyEnv")\n'
@@ -293,7 +303,8 @@ def verify(base, supplied, shots):
             steps(label("Local") + label("dotnettest") + shot("service"))
             assert release(home / "command-env/alias/dotnettest", base, env) == versions[0]
             saved = json.loads(prefs.read_text())
-            assert saved["selected"] == rows[0]["binBin"] and saved["notes"][rows[0]["binBin"]] == "Local"
+            identity = json.dumps(["dotnet", versions[0], rows[0]["binBin"], rows[0]["binPath"]], separators=(",", ":"))
+            assert saved["selected"] == rows[1]["binBin"] and saved["notes"] == {identity: "Local"}, saved
             for name in [".bashrc", ".zshrc"]:
                 text = (base / name).read_text()
                 assert text.count("# >>> FlyEnv managed commands >>>") == 1
@@ -329,7 +340,7 @@ def verify(base, supplied, shots):
             first, second = [running_pid(row) for row in rows]
             assert first != second
             steps(press("project-logs-dotnet-0") + wait("project-log-editor") + shot("log")
-                  + press("project-file-close") + press("project-restart-dotnet-0") + running(0, True))
+                  + 'await app.keyboard.press("escape")\n'  + press("project-restart-dotnet-0") + running(0, True))
             assert f"Started dotnet-0 {versions[0]}" in (owner / "project-logs/dotnet-0.out.log").read_text()
             replacement = running_pid(rows[0], first)
             retired([first])

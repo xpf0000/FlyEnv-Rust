@@ -338,7 +338,12 @@ case "$1" in
  tap) {tap};;
  search) echo shivammathur/php/php@8.4;;
  info)
- if [ "$#" != 4 ]; then echo 'untrusted tap shivammathur/php' >&2; exit 1; fi
+ if [ "$2" = shivammathur/php/php@8.4 ]; then
+  echo 'Error: Refusing to load formula shivammathur/php/php@8.4 from untrusted tap shivammathur/php.' >&2; exit 1
+ fi
+ if [ "$#" != 4 ] || [ "$2" = shivammathur/php/php ]; then
+  echo 'Error: Refusing to load formula shivammathur/php/php-zts from untrusted tap shivammathur/php.' >&2; exit 1
+ fi
  [ "$2" = homebrew/core/php ] || exit 9
  printf '[{{"full_name":"php","versions":{{"stable":"8.5.1"}},"installed":[]}}]';;
  *) exit 1;;
@@ -347,13 +352,16 @@ esac"#
         )
         .unwrap();
         assert!(result.missing_tap.is_none());
-        assert_eq!(result.rows.len(), 1);
+        let tapped = tap.starts_with("echo");
+        assert_eq!(result.rows.len(), if tapped { 2 } else { 1 });
         assert_eq!(result.rows[0].name, "php");
         assert!(!result.warnings.is_empty());
         let calls = fs::read_to_string(root.path().join("calls")).unwrap();
-        assert!(!calls.contains("info shivammathur/"));
-        if tap.starts_with("echo") {
-            assert!(result.warnings.iter().any(|w| w.contains("untrusted tap")));
+        assert_eq!(calls.contains("info shivammathur/"), tapped);
+        if tapped {
+            assert_eq!(result.rows[1].name, "shivammathur/php/php@8.4");
+            assert!(!result.rows[1].installation_known);
+            assert!(result.warnings.iter().any(|w| w.contains("php-zts")));
         }
     }
 }

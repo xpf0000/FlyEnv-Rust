@@ -56,7 +56,7 @@ pub(super) fn parse(text: &str) -> Result<Settings> {
             port = Some(
                 arg.strip_prefix("127.0.0.1:")
                     .and_then(|n| n.parse::<u16>().ok())
-                    .filter(|n| *n >= 1024)
+                    .filter(|n| *n >= if cfg!(target_os = "linux") { 1 } else { 1024 })
                     .ok_or_else(invalid)?,
             );
         } else if directive.eq_ignore_ascii_case("loglevel")
@@ -328,13 +328,17 @@ mod tests {
     }
 
     #[test]
-    fn private_settings_accept_only_one_high_loopback_listener_and_an_apache_log_level() {
+    fn private_settings_accept_only_one_supported_loopback_listener_and_an_apache_log_level() {
+        #[cfg(target_os = "linux")]
+        assert_eq!(parse("Listen 127.0.0.1:80").unwrap().port, 80);
         assert_eq!(parse("Listen 127.0.0.1:18089").unwrap().port, 18089);
         let edited = parse("# author\r\nlisten 127.0.0.1:49152\r\nLogLevel info\n").unwrap();
         assert_eq!((edited.port, edited.level.as_str()), (49152, "info"));
         for input in [
             "",
             "Listen 80",
+            "Listen 127.0.0.1:0",
+            #[cfg(not(target_os = "linux"))]
             "Listen 127.0.0.1:1023",
             "Listen 0.0.0.0:8080",
             "Listen 127.0.0.1:65536",

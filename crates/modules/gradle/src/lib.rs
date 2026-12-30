@@ -1,25 +1,33 @@
 //! Gradle installations, SDKMAN candidates and official distributions on macOS.
+#[cfg(not(windows))]
 mod distributions;
+#[cfg(not(windows))]
 use distributions::Gradle;
+#[cfg(not(windows))]
 use flyenv_core::download::managed_zip::Packages;
+#[cfg(not(windows))]
 use flyenv_core::version_preferences;
+#[cfg(not(windows))]
 use flyenv_module_api::{
     module::{InstallationProvider, ModuleManifest, SoftwareModule},
     package_catalog::{BrewLookup, CatalogSpec, PortQuery},
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::{Installation, InstallationScan},
 };
+#[cfg(not(windows))]
 use flyenv_platform::{
     discovery::{DiscoveryLayout, discover_with_layout, version_components},
     discovery_env::DiscoveryEnvironment,
     scan::{self, ScanControl},
     version_cache::VersionCache,
 };
+#[cfg(not(windows))]
 use flyenv_shared::{
     Error, Result, directory_batch::DirectoryBatch, lock, managed::ManagedDirectory,
 };
+#[cfg(not(windows))]
 use std::{
-    collections::BTreeSet,
+    collections::BTreeMap,
     env,
     path::{Path, PathBuf},
     process::{Command, Output},
@@ -27,11 +35,13 @@ use std::{
     time::Duration,
 };
 
+#[cfg(not(windows))]
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "gradle",
     capabilities: &["installations", "versions", "packageCatalog"],
 };
 
+#[cfg(not(windows))]
 pub struct GradleModule {
     owner: ManagedDirectory,
     cache: Arc<VersionCache>,
@@ -39,10 +49,11 @@ pub struct GradleModule {
     scans: ScanControl,
     packages: Packages<Gradle>,
     operation: Mutex<()>,
-    verified: Mutex<BTreeSet<PathBuf>>,
+    verified: Mutex<BTreeMap<PathBuf, (String, PathBuf)>>,
     preferences_lock: Mutex<()>,
 }
 
+#[cfg(not(windows))]
 impl GradleModule {
     pub fn new(
         root: &Path,
@@ -65,6 +76,8 @@ impl GradleModule {
 }
 
 fn parse(output: Output) -> Result<String> {
+    #[cfg(target_os = "macos")]
+    let output = scan::merge_version_streams(output);
     let text = String::from_utf8_lossy(&output.stdout);
     if output.status.success() {
         for (at, prefix) in text.match_indices("Gradle ") {
@@ -94,6 +107,7 @@ fn parse(output: Output) -> Result<String> {
     ))
 }
 
+#[cfg(not(windows))]
 fn sdkman_gradles() -> Option<PathBuf> {
     env::var_os("SDKMAN_DIR")
         .map(PathBuf::from)
@@ -102,6 +116,7 @@ fn sdkman_gradles() -> Option<PathBuf> {
         .map(|root| root.join("candidates/gradle"))
 }
 
+#[cfg(not(windows))]
 impl InstallationProvider for GradleModule {
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
@@ -149,7 +164,11 @@ impl InstallationProvider for GradleModule {
             }
             let version = self.cache.version(
                 &row.bin,
-                "gradle/--version/1",
+                if cfg!(target_os = "macos") {
+                    "gradle/--version/2"
+                } else {
+                    "gradle/--version/1"
+                },
                 || permit.check(),
                 |v| version_components(v).is_some(),
                 |bin| {
@@ -181,24 +200,52 @@ impl InstallationProvider for GradleModule {
             .sort_by_cached_key(|row| std::cmp::Reverse(version_components(&row.version)));
         let mut verified = lock(&self.verified)?;
         permit.check()?;
-        *verified = report.items.iter().map(|row| row.bin.clone()).collect();
+        *verified = report
+            .items
+            .iter()
+            .map(|row| {
+                (
+                    row.bin.clone(),
+                    (row.version.clone(), row.install_dir.clone()),
+                )
+            })
+            .collect();
         Ok(report)
     }
 }
 
+#[cfg(not(windows))]
+impl GradleModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path).with_entries(
+            &self.verified,
+            |_, row| (&row.0, &row.1),
+            |a, b| a == b,
+        )
+    }
+}
+
+#[cfg(not(windows))]
 impl VersionPreferencesProvider for GradleModule {
+    fn versioned_notes(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
 
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.preferences_lock)?;
-        version_preferences::save(&self.owner.path, value, |bin| {
-            Ok(lock(&self.verified)?.contains(bin))
+        self.desktop_preferences().save(value, |bin| {
+            lock(&self.verified)?
+                .get(bin)
+                .cloned()
+                .ok_or_else(|| Error::new("selection", "Select a scanned executable"))
         })
     }
 }
 
+#[cfg(not(windows))]
 impl SoftwareModule for GradleModule {
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
@@ -237,3 +284,13 @@ impl SoftwareModule for GradleModule {
         })
     }
 }
+
+#[cfg(windows)]
+use flyenv_platform::discovery::version_components;
+#[cfg(windows)]
+use flyenv_shared::{Error, Result};
+#[cfg(windows)]
+use std::process::Output;
+
+#[cfg(any(windows, test))]
+pub mod windows;

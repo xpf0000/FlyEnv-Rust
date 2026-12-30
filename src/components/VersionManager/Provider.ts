@@ -51,12 +51,18 @@ export interface VersionManagerProvider {
     prepare?(): void
     run?(source: Manager, row: PackageRow): void
     updates?: BrewUpdates
-    ownBrewTerminal?(): boolean
+    portUpdates?: BrewUpdates
     brewBusy?(): boolean
+    portBusy?(): boolean
     upgrade?(row: PackageRow, snapshot: BrewFormulaSnapshot): void
     cleanup?(row: PackageRow, snapshot: BrewFormulaSnapshot): void
   }
   static?: StaticSource
+  insetLibrary?: boolean
+  insetBrewLibrary?: boolean
+  inlineProgress?: boolean
+  queryMessages?: { loading: string; empty: string }
+  copyMessage?: string
   brew?: { formula: string; run(action: PackageCommand): void }
   homepage?: { label: string; url: string }
 }

@@ -74,13 +74,20 @@ def workflow(base, mod, bins, versions, archive, shots):
     managers = base / "managers"
     (managers / "Cellar").mkdir(parents=True)
     (managers / "isolated-test").touch()
-    shutil.copyfile(root / "tests/fixtures/server-catalog/manager.py", managers / "brew")
+    shutil.copyfile(root / "tests/fixtures/deno-catalog/brew", managers / "brew")
     (managers / "brew").chmod(0o700)
-    env.update(PATH=str(managers) + os.pathsep + env["PATH"], DO_NOT_TRACK="1", DENO_NO_UPDATE_CHECK="1")
+    user = base / "user"
+    user.mkdir()
+    env.update(PATH=str(managers) + os.pathsep + env["PATH"], DO_NOT_TRACK="1", DENO_NO_UPDATE_CHECK="1",
+               HOME=str(user), CFFIXED_USER_HOME=str(user), ZDOTDIR=str(user),
+               HOMEBREW_CELLAR=str(managers / "Cellar"), HOMEBREW_CACHE=str(base / "cache"))
     assert shutil.which("brew", path=env["PATH"]) == str(managers / "brew")
     owner = home / mod
     (owner / "cache").mkdir(parents=True)
     (owner / "initialized").touch()
+    # The live catalog retains only one patch per series. Keep the selected
+    # archive versions available independently of newer patch releases.
+    (owner / "cache/versions-mac-arm64.json").write_text(json.dumps(versions))
     doc = owner / "projects.json"
     with socket.socket() as a, socket.socket() as b:
         for sock in (a, b):
@@ -179,7 +186,7 @@ def workflow(base, mod, bins, versions, archive, shots):
         for i in range(2):
             active.append(toggle(i, True))
         steps('await app.hover("id:project-add")\n' + shot("running") + press("project-logs-" + projects[0]["id"]) + wait("project-log-editor")
-              + shot("log") + press("project-file-close"))
+              + shot("log") + 'await app.keyboard.press("escape")\nawait app.waitUntil(()=>!app.count("id:project-file-tabs"))\n')
         assert f"Started {name} 0" in (owner / "project-logs" / (projects[0]["id"] + ".out.log")).read_text()
         restart = projects[0]["id"]
         steps(press("project-restart-" + restart) + action("project-run-" + restart, "Stop"))
@@ -221,7 +228,12 @@ def workflow(base, mod, bins, versions, archive, shots):
               + press("project-save") + label(note))
         assert first_env.read_bytes() == original  # Full edit repairs a missing file, even on a comment change.
         projects[0]["comment"] = note
-        assert ready(ports[0]) == active[0]
+        # The full editor restarts even for a comment-only save. The quick
+        # edit above must leave both the process and environment untouched.
+        previous = active[0]
+        active[0] = ready(ports[0])
+        assert active[0][0] != previous[0] and active[0][1:] == previous[1:]
+        assert ready(ports[1]) == active[1]
         steps(press("tab-versions") + wait("package-" + first)
               + 'expect(app.count("id:tab-port")).toBe(0)\n' + shot("static"))
         if mod == "deno":
@@ -245,9 +257,12 @@ def workflow(base, mod, bins, versions, archive, shots):
             steps(press("tab-versions") + press("tab-brew") + action(button, "Install"))
             for verb, after in [("install", "Uninstall"), ("uninstall", "Install")]:
                 command = f"{managers / 'brew'} {verb} --formula --verbose homebrew/core/deno"
-                steps('app.onDialog(()=>"Confirm")\n' + press(button) + wait("terminal-hide")
-                      + 'expect(app.dialogs().some(d=>Object.values(d).some(v=>typeof v==="string" && v.includes('
-                      + json.dumps(command) + ')))).toBe(true)\n' + press("terminal-hide") + action(button, after))
+                prompt = json.dumps("Run this package operation?\n" + command)
+                decision = (f'app.onDialog(d=>d.message==={prompt} ? "Confirm" : "Cancel")\n'
+                            if verb == "uninstall" else 'app.onDialog(()=>"Cancel")\n')
+                steps(decision + press(button) + wait("brew-task-terminal")
+                      + 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:23000})\n'
+                      + press("brew-task-end") + action(button, after))
                 assert (managers / "brew-deno").exists() == (verb == "install")
             steps(press("tab-static"))
         if archive:

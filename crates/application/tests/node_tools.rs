@@ -31,7 +31,12 @@ case "$cmd $*" in
         exit 0 ;;
 esac
 [ "$PWD" = "$HOME" ] && [ -z "${PREFIX+x}" ] || exit 70
-[ "$https_proxy" = http://127.0.0.1:3128 ] || exit 71
+# Only explicit installs and changes receive the app proxy. Default
+# switches, manager discovery and unrelated PTYs keep the parent value.
+case "$cmd $*" in
+    "fnm install "*|"fnm uninstall "*|"nvm-fixture install "*|"nvm-fixture uninstall "*|    "brew install "*|"port "*|"curl "*) [ "$https_proxy" = http://127.0.0.1:3999 ] || exit 71 ;;
+    *) [ "$https_proxy" = http://127.0.0.1:3128 ] || exit 71 ;;
+esac
 [ "$(command -v brew)" = "$HOMEBREW_PREFIX/bin/brew" ] || exit 75
 case "$cmd $*" in
     'fnm --version')
@@ -120,6 +125,7 @@ impl Fixture<'_> {
         let opened = self.call(OPEN, req);
         let batch = self.finish(&opened["id"]);
         assert_eq!(batch["code"], code, "{req}: {batch}");
+        assert!(!batch.to_string().contains("127.0.0.1:3999"));
     }
 
     fn installers(&self) {
@@ -491,7 +497,12 @@ fn node_manager_sessions() {
             .env("HOME", &home)
             .env("TMPDIR", &home)
             .env("ZDOTDIR", &home)
-            .env("PATH", home.join("tools"))
+            // A host installation can win over HOMEBREW_PREFIX if the
+            // private brew is not discoverable on the fixture PATH.
+            .env(
+                "PATH",
+                env::join_paths([home.join("tools"), home.join("Brew fixture/bin")]).unwrap(),
+            )
             .env("HOMEBREW_PREFIX", home.join("Brew fixture"))
             .env("NVM_DIR", home.join("nvm custom"))
             .env("PREFIX", "must be unset")
@@ -515,7 +526,10 @@ fn node_manager_sessions() {
     );
     assert_eq!(env::current_dir().unwrap(), root);
     assert_eq!(env::var_os("HOME").unwrap(), root.as_os_str());
-    assert_eq!(env::var_os("PATH").unwrap(), root.join("tools").as_os_str());
+    assert_eq!(
+        env::var_os("PATH").unwrap(),
+        env::join_paths([root.join("tools"), root.join("Brew fixture/bin")]).unwrap()
+    );
     assert_eq!(fs::read_dir(root).unwrap().count(), 0);
     executable(&root.join("Brew fixture/bin/brew"));
     for cmd in ["port", "curl", "nvm-fixture"] {
@@ -526,6 +540,7 @@ fn node_manager_sessions() {
         app: AppContext::open(root.join("data")).unwrap(),
         home: root,
     };
+    f.app.request("settings.patch", r#"{"proxy":{"on":true,"proxy":"export https_proxy=http://127.0.0.1:3999 PATH=/invalid"}}"#).unwrap();
     f.installers();
     f.first_install();
     f.discovered_root();

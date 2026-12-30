@@ -134,14 +134,50 @@ impl SqlModule {
         })
     }
 }
+impl SqlModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        let prefs = version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version);
+        match self.family {
+            Family::Mysql => prefs.with_paths(
+                |bin| {
+                    if bin.ends_with("mysqld_safe") {
+                        bin.with_file_name("mysqld")
+                    } else {
+                        bin.to_owned()
+                    }
+                },
+                |bin| bin.with_file_name("mysqld_safe"),
+            ),
+            Family::Mariadb => prefs.with_paths(
+                |bin| {
+                    if bin.ends_with("mariadbd-safe") || bin.ends_with("mysqld_safe") {
+                        bin.with_file_name("mariadbd")
+                    } else {
+                        bin.to_owned()
+                    }
+                },
+                |bin| bin.with_file_name("mariadbd-safe"),
+            ),
+        }
+    }
+}
+
 impl VersionPreferencesProvider for SqlModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |bin| {
-            Ok(lock(&self.verified)?.contains_key(bin))
+        self.desktop_preferences().save(value, |path| {
+            let rows = lock(&self.verified)?;
+            let row = rows.get(path).ok_or_else(|| {
+                flyenv_shared::Error::new("selection", "Select a scanned executable")
+            })?;
+            Ok((
+                row.version.clone(),
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -187,7 +223,7 @@ impl SoftwareModule for SqlModule {
             let series = v.split('.').take(2).collect::<Vec<_>>().join(".");
             let root = &self.owner.path;
             (
-                root.join(format!("my-{series}.cnf")),
+                self.series_paths(&series)?.1,
                 root.join(format!("error-{series}.log")),
                 root.join(format!("slow-{series}.log")),
             )

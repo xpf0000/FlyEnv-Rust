@@ -205,7 +205,7 @@ esac"#,
 }
 
 #[test]
-fn official_tap_only_queries_registered_family_and_keeps_trust_errors() {
+fn official_tap_only_queries_registered_family_and_marks_trust_rows() {
     let spec = CatalogSpec {
         package: "mongodb",
         port_package: None,
@@ -238,12 +238,15 @@ esac"#,
         "tapMissing"
     );
     let (_tmp, bin) = fake(
-        "case \"$1\" in tap) echo mongodb/brew;; search) echo mongodb/brew/mongodb-community;; info) echo 'untrusted tap mongodb/brew' >&2; exit 9;; esac",
+        "case \"$1\" in tap) echo mongodb/brew;; search) echo mongodb/brew/mongodb-community;; info) echo 'Error: Refusing to load formula mongodb/brew/mongodb-community from untrusted tap mongodb/brew.' >&2; exit 9;; esac",
     );
-    let result = brew::catalog(&spec, &reader(&bin)).unwrap();
-    assert!(result.warnings[0].contains("untrusted tap mongodb/brew"));
+    let custom_bin = bin.with_file_name("test (copy): brew");
+    fs::rename(&bin, &custom_bin).unwrap();
+    let result = brew::catalog(&spec, &reader(&custom_bin)).unwrap();
+    assert!(result.warnings.is_empty());
     assert_eq!(result.rows.len(), 1);
     assert!(!result.rows[0].installation_known);
+    assert!(result.rows[0].trust_required);
     assert!(result.rows[0].version.is_empty());
 
     let (_tmp, bin) = fake(
@@ -255,15 +258,16 @@ case "$1" in
   if [ "$#" = 4 ] && [ "$4" = mongodb/brew/mongodb-enterprise ]; then
    printf '[{"full_name":"%s","versions":{"stable":"8.2"},"installed":[]}]' "$4"
   else
-   echo 'untrusted tap mongodb/brew' >&2; exit 1
+   echo 'Error: Refusing to load formula mongodb/brew/mongodb-community from untrusted tap mongodb/brew.' >&2; exit 1
   fi;;
  *) exit 3;;
 esac"#,
     );
     let result = brew::catalog(&spec, &reader(&bin)).unwrap();
     assert_eq!(result.rows.len(), 2);
-    assert_eq!(result.warnings.len(), 1);
+    assert!(result.warnings.is_empty());
     assert!(!result.rows[0].installation_known);
+    assert!(result.rows[0].trust_required);
     assert_eq!(result.rows[1].version, "8.2");
     assert!(result.rows[1].installation_known);
 }
@@ -599,4 +603,104 @@ esac"#,
     let error = brew::catalog(&spec, &reader(&bin)).unwrap_err();
     assert_eq!(error.code, "catalogFormat");
     assert!(error.message.contains("Unexpected formula tap"));
+}
+
+#[test]
+fn versioned_families_validate_search_info_and_port_rows_independently() {
+    use flyenv_module_api::package_catalog::{BrewLookup, PortQuery};
+    let spec = CatalogSpec {
+        brew_lookup: BrewLookup::VersionedFamilies(&["sample", "other"]),
+        port_package: Some(PortQuery {
+            family: Some(("^(sample|other)[0-9.]*$", |name| {
+                matches!(name, "other" | "sample7.1")
+            })),
+            description: Some(|line| line.starts_with("Example ") || line.starts_with("Another ")),
+            installed: Some(|name| name == "other"),
+            .."sample".into()
+        }),
+        ..SPEC
+    };
+    for accepted in ["sample", "other", "other@7.1", "sample@11"] {
+        assert!(brew::allowed(accepted, &spec));
+    }
+    for rejected in [
+        "other@",
+        "unrelated",
+        "bad/tap/other@7",
+        "other@7..1",
+        "sample-x",
+    ] {
+        assert!(!brew::allowed(rejected, &spec));
+    }
+    let (_temp, bin) = fake(
+        r#"
+case "$1 $2" in
+    "search -q") test "$4" = '/^(sample|other)(@[0-9.]+)?$/' || exit 4; echo 'other@7.1';;
+    "info --json") echo '[{"full_name":"other@7.1","versions":{"stable":"7.1.1"},"installed":[]}]';;
+    "search --name")
+        test "$5" = '^(sample|other)[0-9.]*$' || exit 5
+        printf 'other\t7.1\tlang\tAnother port\nsample7.1\t7.1\tlang\tExample port\nsample7.1\t5\tlang\tWrong description\n';;
+    *) exit 6;;
+esac
+"#,
+    );
+    assert_eq!(
+        brew::catalog(&spec, &reader(&bin)).unwrap().rows[0].name,
+        "other@7.1"
+    );
+    let rows = port::catalog(&spec, &reader(&bin)).unwrap().rows;
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].installed, ["7.1"]);
+    assert!(rows[1].installed.is_empty());
+}
+
+#[test]
+fn tapped_versions_query_the_base_and_siblings_even_with_a_missing_tap() {
+    let spec = CatalogSpec {
+        package: "example/tap/sample",
+        brew_lookup: flyenv_module_api::package_catalog::BrewLookup::TappedVersions {
+            tap_command: "example/homebrew-tap",
+        },
+        official_brew: Some(OfficialBrew {
+            tap: "example/tap",
+            families: &["sample"],
+        }),
+        row_actions: true,
+        port_description: "",
+        ..SPEC
+    };
+    for missing in [true, false] {
+        let (_temp, bin) = fake(&format!(
+            r#"
+case "$1" in
+tap) echo '{}';;
+search) test "$4" = '/^(example\/tap\/sample)@[\d\.]+$/' || exit 30
+        echo other/tap/sample@3
+        echo example/tap/sample@2
+        echo example/tap/sample@bad;;
+info) [ "$4" = example/tap/sample ] && [ "$5" = example/tap/sample@2 ] && [ "$#" = 5 ] || exit 31
+      echo '[{{"full_name":"example/tap/sample","tap":"example/tap","versions":{{"stable":"3"}},"installed":[]}},{{"full_name":"example/tap/sample@2","tap":"example/tap","versions":{{"stable":"2"}},"installed":[]}}]';;
+*) exit 32;;
+esac
+"#,
+            if missing { "" } else { "example/tap" }
+        ));
+        let result = brew::catalog(&spec, &reader(&bin)).unwrap();
+        assert_eq!(result.rows.len(), 2, "{:?}", result.warnings);
+        assert_eq!(
+            result.missing_tap.as_deref(),
+            missing.then_some("example/tap")
+        );
+        assert_eq!(result.warnings.len(), 1);
+        assert!(result.warnings[0].contains("Unexpected Homebrew search result"));
+    }
+    for name in [
+        "other/tap/sample",
+        "sample",
+        "example/tap/sample@bad",
+        "sample@2",
+        "example/tap/not-sample",
+    ] {
+        assert!(!brew::allowed(name, &spec));
+    }
 }

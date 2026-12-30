@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-") as tmp:
     env = application_environment(home, home / "fnm", home / "nvm")
     env.update(HOME=str(home), ZDOTDIR=str(home), LC_ALL="en_US.UTF-8")
     env.pop("FLYENV_DATA_ROOT")
-    state = home / "Library/Application Support/FlyEnv-Native-PoC"
+    state = home / "Library/Application Support/FlyEnv"
     state.mkdir(parents=True)
     (state / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     legacy = home / "Library/PhpWebStudy"

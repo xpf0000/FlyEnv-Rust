@@ -63,7 +63,17 @@ impl Endpoint {
                 return Err(invalid());
             }
         }
-        let (pid, _) = self.0.health(&[50, 51]).map_err(|_| unavailable())?;
+        #[cfg(target_os = "linux")]
+        let versions = &[50, 51, flyenv_platform::helper::maintenance::VERSION];
+        #[cfg(not(target_os = "linux"))]
+        let versions = &[50, 51];
+        let pid = self.0.business_peer(versions).map_err(|e| {
+            if e.code == "helperUnavailable" {
+                unavailable(e)
+            } else {
+                e
+            }
+        })?;
         let err = match self.0.call("ftp", action.function(), args, Some(pid)) {
             Ok((_, value)) => return Ok(value),
             Err(err) => err,
@@ -72,7 +82,7 @@ impl Endpoint {
             return Err(invalid());
         }
         if err.code == "helperUnavailable" {
-            return Err(unavailable());
+            return Err(unavailable(err));
         }
         if err.code != "helperRejected" {
             return Err(uncertain());
@@ -81,7 +91,9 @@ impl Endpoint {
             // Both darwin_ftp.go conflicts precede creation of a new job.
             msg if action == Action::Start
                 && (msg == "FTP is already managed; stop before starting"
-                    || msg.starts_with("FTP job already exists;")) =>
+                    || msg.starts_with("FTP job already exists;")
+                    || msg == "FTP service is already active or changing state"
+                    || msg == "FTP systemd unit belongs to another service") =>
             {
                 Err(Error::new(
                     "helperConflict",
@@ -101,6 +113,8 @@ impl Endpoint {
                         | "expected pure-pw executable"
                         | "unexpected FTP executable target"
                         | "FTP executable must be bounded regular executable"
+                        | "FTP executable must be a bounded regular executable file"
+                        | "FTP root launcher requires an ELF binary, not a script"
                         | "FTP requires executable Mach-O"
                         | "FTP requires executable Mach-O, not script"
                 ) || msg.starts_with("duplicate FTP option: ")

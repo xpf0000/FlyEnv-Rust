@@ -6,14 +6,17 @@ pub mod service;
 pub mod files;
 
 pub mod package_manager;
+pub mod user_config;
 pub mod version_preferences;
 
 pub mod language_projects;
 pub mod node_package;
 pub mod web_panel;
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub mod service_output;
 
 #[cfg(unix)]
 pub mod release_claim;
+
+pub mod windows_installations;

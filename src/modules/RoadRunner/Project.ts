@@ -1,3 +1,4 @@
+import { projectFile, projectRelativePath } from "../../components/LanguageProjects/ProjectPaths"
 import type { LaunchPresets } from "../../components/LanguageProjects/ProjectEditor"
 import type { Installation } from "../../bridge"
 import type { ConfigState, ConfigChange, InspectProject, LanguageProject } from "./Wire"
@@ -21,16 +22,10 @@ export const shellQuote = (value: string) => {
 }
 
 export const defaultRoadRunnerConfigPath = (projectPath: string) => {
-  return projectPath ? projectPath.replace(/\/+$/, '') + '/' + roadRunnerConfigFile : ''
+  return projectPath ? projectFile(projectPath, roadRunnerConfigFile) : ''
 }
 
-export const projectRelativePath = (projectPath: string, filePath: string) => {
-  if (!projectPath || !filePath) {
-    return filePath
-  }
-  const prefix = `${projectPath.replace(/\/+$/, '')}/`
-  return filePath.startsWith(prefix) ? filePath.slice(prefix.length) : filePath
-}
+export { projectRelativePath }
 
 export const roadRunnerServeCommand = (projectPath: string, configPath: string) => {
   const config = projectRelativePath(
@@ -95,7 +90,7 @@ export function forSave(row: LanguageProject, fullEdit = true): LanguageProject 
   const next = generate(row)
   const path = next.launchScript
   if (path && usesConfig(next) && !next.configPath.some(c => c.path === path))
-    next.configPath = [{ name: roadRunnerConfigName, path }, ...next.configPath.filter(c => c.name !== roadRunnerConfigName)]
+    next.configPath = [{ name: roadRunnerConfigName, path }, ...next.configPath]
   return next
 }
 

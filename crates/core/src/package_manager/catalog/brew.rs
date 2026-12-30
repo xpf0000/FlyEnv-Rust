@@ -26,7 +26,9 @@ pub(super) fn allowed(name: &str, spec: &CatalogSpec) -> bool {
     }
     if matches!(
         spec.brew_lookup,
-        BrewLookup::IndependentVersions | BrewLookup::VersionedSearch
+        BrewLookup::IndependentVersions
+            | BrewLookup::VersionedSearch
+            | BrewLookup::VersionedFamilies(_)
     ) && parts.len() != 1
     {
         return false;
@@ -37,7 +39,9 @@ pub(super) fn allowed(name: &str, spec: &CatalogSpec) -> bool {
             || (matches!(
                 spec.brew_lookup,
                 BrewLookup::Versioned
+                    | BrewLookup::TappedVersions { .. }
                     | BrewLookup::VersionedSearch
+                    | BrewLookup::VersionedFamilies(_)
                     | BrewLookup::IndependentVersions
                     | BrewLookup::CoreAndTap
             ) && base
@@ -48,6 +52,9 @@ pub(super) fn allowed(name: &str, spec: &CatalogSpec) -> bool {
                         .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
                 }))
     };
+    if let BrewLookup::VersionedFamilies(families) = spec.brew_lookup {
+        return families.iter().any(|family| matches(family));
+    }
     if spec.brew_lookup == BrewLookup::CoreAndTap {
         return match name.rsplit_once('/') {
             None | Some(("homebrew/core", _)) => matches(spec.package),
@@ -65,6 +72,64 @@ pub(super) fn allowed(name: &str, spec: &CatalogSpec) -> bool {
     } else {
         matches(spec.package)
     }
+}
+
+pub(super) fn repairable(name: &str, spec: &CatalogSpec) -> bool {
+    spec.row_actions
+        && spec.official_brew.is_some_and(|official| {
+            name.rsplit_once('/')
+                .is_some_and(|(tap, _)| tap == official.tap)
+        })
+        && allowed(name, spec)
+}
+
+fn refused_formula<'a>(line: &'a str, spec: &CatalogSpec, requested: &[&str]) -> Option<&'a str> {
+    let (formula, refused_tap) = line
+        .strip_prefix("Error: Refusing to load formula ")?
+        .split_once(" from untrusted tap ")?;
+    let (tap, short) = formula.rsplit_once('/')?;
+    // Direct lookups retain their existing unqualified query. Homebrew must
+    // identify the exact qualified formula before we can offer a repair.
+    (refused_tap.strip_suffix('.') == Some(tap)
+        && (requested.contains(&formula)
+            || (spec.brew_lookup == BrewLookup::Direct && requested.contains(&short)))
+        && repairable(formula, spec))
+    .then_some(formula)
+}
+
+fn trust_refusal<'a>(
+    error: &'a Error,
+    reader: &Reader<'_>,
+    spec: &CatalogSpec,
+    requested: &[&str],
+    result: &mut PackageCatalog,
+) -> Option<&'a str> {
+    if error.code != "managerFailed" {
+        return None;
+    }
+    // Reader prefixes the first stderr line with the executed command and status.
+    let (_, stderr) = error
+        .message
+        .strip_prefix(reader.bin.to_str()?)?
+        .strip_prefix(" info (")?
+        .split_once("): ")?;
+    let formula = stderr
+        .lines()
+        .find_map(|line| refused_formula(line, spec, requested))?;
+    let tap = spec.official_brew?.tap;
+    let mut lines = stderr.lines().peekable();
+    while let Some(line) = lines.next() {
+        if let Some(refused) = refused_formula(line, spec, requested) {
+            let advice =
+                format!("Run `brew trust --formula {refused}` or `brew trust {tap}` to trust it.");
+            if lines.peek() == Some(&advice.as_str()) {
+                lines.next();
+            }
+        } else if !line.is_empty() && !result.warnings.iter().any(|warning| warning == line) {
+            result.warnings.push(line.to_owned());
+        }
+    }
+    Some(formula)
 }
 
 fn matches(requested: &str, canonical: &str, entry: &Value) -> bool {
@@ -92,7 +157,9 @@ fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
     if (spec.official_brew.is_some()
         || matches!(
             spec.brew_lookup,
-            BrewLookup::ExactSearch | BrewLookup::VersionedSearch
+            BrewLookup::ExactSearch
+                | BrewLookup::VersionedSearch
+                | BrewLookup::VersionedFamilies(_)
         ))
         && spec.brew_lookup != BrewLookup::Versioned
         && let Some(tap) = value["tap"].as_str()
@@ -130,6 +197,7 @@ fn parse_row(value: &Value, spec: &CatalogSpec) -> Result<PackageRow> {
         installed,
         active,
         installation_known: true,
+        trust_required: false,
         companions: Vec::new(),
         conflicting_formula: None,
         port_install_option: None,
@@ -190,16 +258,35 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
     if spec.brew_lookup == BrewLookup::CoreAndTap {
         return sources::catalog(spec, reader);
     }
+    let result = tap(spec, reader)?;
+    formulae(spec, reader, result)
+}
+
+pub(super) fn tap(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<PackageCatalog> {
     let mut result = PackageCatalog::default();
-    let mut names = BTreeSet::new();
-    if let Some(official) = spec.official_brew
-        && !reader
-            .read(&["tap"])?
-            .lines()
-            .any(|tap| tap.trim() == official.tap)
-    {
-        return Err(Error::new("tapMissing", official.tap));
+    if let Some(official) = spec.official_brew {
+        let tapped = reader.read(&["tap"]);
+        if matches!(spec.brew_lookup, BrewLookup::TappedVersions { .. }) {
+            match tapped {
+                Ok(taps) if !taps.lines().any(|s| s.trim() == official.tap) => {
+                    result.missing_tap = Some(official.tap.into());
+                }
+                Err(err) => partial(err, &mut result)?,
+                _ => {}
+            }
+        } else if !tapped?.lines().any(|tap| tap.trim() == official.tap) {
+            return Err(Error::new("tapMissing", official.tap));
+        }
     }
+    Ok(result)
+}
+
+pub(super) fn formulae(
+    spec: &CatalogSpec,
+    reader: &Reader<'_>,
+    mut result: PackageCatalog,
+) -> Result<PackageCatalog> {
+    let mut names = BTreeSet::new();
     if let Some(official) = spec
         .official_brew
         .filter(|_| spec.brew_lookup == BrewLookup::Versioned)
@@ -217,10 +304,12 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         }
     } else if matches!(
         spec.brew_lookup,
-        BrewLookup::ExactSearch | BrewLookup::VersionedSearch
+        BrewLookup::ExactSearch | BrewLookup::VersionedSearch | BrewLookup::VersionedFamilies(_)
     ) {
         let pattern = if spec.brew_lookup == BrewLookup::ExactSearch {
             format!("/^{}$/", spec.package)
+        } else if let BrewLookup::VersionedFamilies(families) = spec.brew_lookup {
+            format!("/^({})(@[0-9.]+)?$/", families.join("|"))
         } else {
             format!("/^{}(@[0-9.]+)?$/", spec.package)
         };
@@ -229,7 +318,7 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
             if spec.brew_lookup == BrewLookup::ExactSearch && name != spec.package {
                 return Err(malformed("Unexpected exact Homebrew search result"));
             }
-            if spec.brew_lookup == BrewLookup::VersionedSearch && !allowed(name, spec) {
+            if spec.brew_lookup != BrewLookup::ExactSearch && !allowed(name, spec) {
                 return Err(malformed("Unexpected Homebrew search result"));
             }
             names.insert(name.to_owned());
@@ -241,14 +330,27 @@ pub(super) fn catalog(spec: &CatalogSpec, reader: &Reader<'_>) -> Result<Package
         names.insert(spec.package.to_owned());
         if matches!(
             spec.brew_lookup,
-            BrewLookup::Versioned | BrewLookup::IndependentVersions
+            BrewLookup::Versioned
+                | BrewLookup::IndependentVersions
+                | BrewLookup::TappedVersions { .. }
         ) {
-            let pattern = format!("/^{}@[0-9.]+$/", spec.package);
+            let pattern = if matches!(spec.brew_lookup, BrewLookup::TappedVersions { .. }) {
+                format!(r"/^({})@[\d\.]+$/", spec.package.replace('/', r"\/"))
+            } else {
+                format!("/^{}@[0-9.]+$/", spec.package)
+            };
             match reader.read(&["search", "-q", "--formula", &pattern]) {
                 Ok(search) => {
                     for name in search.lines().map(str::trim).filter(|s| !s.is_empty()) {
                         if !allowed(name, spec) {
-                            return Err(malformed("Unexpected Homebrew search result"));
+                            let err = malformed("Unexpected Homebrew search result");
+                            if !matches!(spec.brew_lookup, BrewLookup::TappedVersions { .. }) {
+                                return Err(err);
+                            }
+                            // The base formula is independent of this optional
+                            // search. Never pass an unrelated tap to brew info.
+                            partial(err, &mut result)?;
+                            continue;
                         }
                         names.insert(name.to_owned());
                     }
@@ -274,25 +376,17 @@ fn populate(
     mut inspect: impl FnMut(&mut PackageRow, &Value) -> Result<()>,
 ) -> Result<()> {
     let mut supplied = BTreeSet::new();
-    let mut core_only = false;
-    // Only this lookup obtains every name from the declared tap's filtered search.
-    // A single untrusted formula can reject the batch even if siblings are trusted.
-    let searched_tap = spec.official_brew.is_some() && spec.brew_lookup == BrewLookup::Versioned;
-    let mut trust_warning = None;
+    let mut single_error = None;
     // A confirmed missing optional tap remains actionable even if all Core
     // metadata failed. Keep the diagnostics. Cancellation still goes through partial.
     let offer_tap = result.missing_tap.is_some();
     if let Err(e) = info(reader, names, spec, result, &mut supplied, &mut inspect) {
-        let untrusted = spec.official_brew.is_some() && e.message.contains("untrusted tap");
-        if searched_tap && untrusted && e.code == "managerFailed" {
-            trust_warning = Some(e);
+        if trust_refusal(&e, reader, spec, names, result).is_some() {
+            single_error = Some(e);
         } else {
-            if (names.len() == 1 && !offer_tap)
-                || (untrusted && spec.brew_lookup != BrewLookup::CoreAndTap)
-            {
+            if names.len() == 1 && !offer_tap {
                 return Err(e);
             }
-            core_only = untrusted;
             partial(e, result)?;
         }
     }
@@ -301,44 +395,32 @@ fn populate(
     let missing: Vec<_> = names
         .iter()
         .copied()
-        .filter(|name| {
-            !supplied.contains(name) && (!core_only || name.starts_with("homebrew/core/"))
-        })
+        .filter(|name| !supplied.contains(name))
         .collect();
     for name in missing {
-        let restricted = if names.len() == 1 {
-            trust_warning.is_some()
+        let error = if names.len() == 1 {
+            single_error.take()
         } else {
-            match info(reader, &[name], spec, result, &mut supplied, &mut inspect) {
-                Err(e)
-                    if searched_tap
-                        && e.code == "managerFailed"
-                        && e.message.contains("untrusted tap") =>
-                {
-                    trust_warning.get_or_insert(e);
-                    true
-                }
-                Err(e) => {
-                    partial(e, result)?;
-                    false
-                }
-                Ok(()) => false,
-            }
+            info(reader, &[name], spec, result, &mut supplied, &mut inspect).err()
         };
-        if restricted {
-            // Search proves the name only. No metadata means no install/uninstall
-            // even for a client that sends a forged request with an empty version.
-            result.rows.push(PackageRow {
-                name: name.into(),
-                version: String::new(),
-                installed: Vec::new(),
-                active: None,
-                installation_known: false,
-                companions: Vec::new(),
-                conflicting_formula: None,
-                port_install_option: None,
-            });
-            continue;
+        if let Some(error) = error {
+            if let Some(formula) = trust_refusal(&error, reader, spec, &[name], result) {
+                // Discovery proves only the name. An empty version cannot
+                // authorize installation or removal.
+                result.rows.push(PackageRow {
+                    name: formula.into(),
+                    version: String::new(),
+                    installed: Vec::new(),
+                    active: None,
+                    installation_known: false,
+                    trust_required: true,
+                    companions: Vec::new(),
+                    conflicting_formula: None,
+                    port_install_option: None,
+                });
+                continue;
+            }
+            partial(error, result)?;
         }
         if !supplied.contains(name) {
             partial(
@@ -349,9 +431,6 @@ fn populate(
                 result,
             )?;
         }
-    }
-    if let Some(error) = trust_warning {
-        partial(error, result)?;
     }
     if result.rows.is_empty() && !offer_tap {
         return Err(Error::new("catalogFormat", result.warnings.join("\n")));

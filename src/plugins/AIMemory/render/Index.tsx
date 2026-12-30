@@ -1,5 +1,5 @@
 // FlyEnv c39c72d plugins/ai-memory/render/Index.vue
-import { cleanup, computed, effect, Image, signal, Text, untracked, View } from "nsh"
+import { cleanup, computed, effect, Image, reduceMotion, signal, Text, untracked, View } from "nsh"
 import { Button, Checkbox, Input, Select } from "nsh/base"
 import { Segments } from "../../../components/UI"
 import { icon } from "../../../components/UI/icons"
@@ -213,12 +213,14 @@ export function MemoryPage() {
           testID="memory-refresh"
           accessibilityLabel={T("refresh")}
           class={plain + " " + field + " w-9"}
+          busy={manager.projectsBusy || manager.searchBusy}
           disabled={manager.projectsBusy || manager.searchBusy}
           onPress={refresh}
         >
           <Image
-            class="size-3.5 tint-memory-hint"
-            src={manager.searchBusy || manager.projectsBusy ? icon("Loading") : Refresh}
+            class={"size-3.5 tint-memory-hint" +
+              ((manager.searchBusy || manager.projectsBusy) && !reduceMotion() ? " animate-spin" : "")}
+            src={Refresh}
           />
         </Button>
         <Button

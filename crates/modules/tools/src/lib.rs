@@ -4,14 +4,18 @@ mod converters;
 mod encrypt_decrypt_text;
 mod file_info;
 mod image_compress;
+pub use image_compress::{PreviewDestination, RefusedPreview};
 mod json_converter;
 mod jwt;
 mod legacy;
 mod mime;
+mod port;
 mod qr;
 mod rsa;
 mod ssl;
 mod system_env;
+mod windows_env;
+pub use windows_env::WindowsPathAuthorization;
 
 use flyenv_core::files;
 use flyenv_module_api::module::{ModuleManifest, ModuleOperation, SoftwareModule};
@@ -111,6 +115,8 @@ struct CustomChange {
 }
 
 pub struct Tools {
+    windows_environment: windows_env::WindowsEnvironment,
+    ports: port::Ports,
     inspector: file_info::Inspector,
     rsa: rsa::Generator,
     capture: std::sync::Arc<capturer::Capture>,
@@ -124,6 +130,8 @@ impl Tools {
         let owner = ManagedDirectory::open(root, MANIFEST.type_flag)?;
         owner.mark_initialized()?;
         Ok(Self {
+            windows_environment: windows_env::WindowsEnvironment::default(),
+            ports: port::Ports::default(),
             inspector: file_info::Inspector::default(),
             rsa: rsa::Generator::default(),
             capture: capturer::Capture::new(&owner.path, || Ok(false)),
@@ -133,7 +141,29 @@ impl Tools {
         })
     }
 
-    pub fn with_image_entitlement(mut self, entitlement: impl Fn() -> Result<bool> + Send + Sync + 'static) -> Self {
+    #[cfg(windows)]
+    pub fn with_windows_path(mut self, writer: Option<WindowsPathAuthorization>) -> Self {
+        self.windows_environment.commit = writer;
+        self
+    }
+
+    pub fn with_terminals(
+        mut self,
+        terminals: std::sync::Arc<flyenv_terminal::TerminalManager>,
+    ) -> Self {
+        self.ports.terminal = Some(terminals);
+        self
+    }
+
+    pub fn with_preview_destination(mut self, destination: Option<PreviewDestination>) -> Self {
+        self.images.destination = destination;
+        self
+    }
+
+    pub fn with_image_entitlement(
+        mut self,
+        entitlement: impl Fn() -> Result<bool> + Send + Sync + 'static,
+    ) -> Self {
         let shared = std::sync::Arc::new(entitlement);
         let check = shared.clone();
         self.capture = capturer::Capture::new(&self.owner.path, move || check());
@@ -308,6 +338,17 @@ impl SoftwareModule for Tools {
 
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         vec![
+            ModuleOperation::new("getPortPids", |args| self.ports.query(args)),
+            ModuleOperation::new("portHistory", |args| self.history(args)),
+            ModuleOperation::new("stopPortProcesses", |args| self.ports.stop(args)),
+            ModuleOperation::new("portSudo", |args| self.ports.sudo(args)),
+            ModuleOperation::new("envPathList", |_: Empty| windows_env::list()),
+            ModuleOperation::new("envPathUpdate", |args| {
+                self.windows_environment.update(args)
+            }),
+            ModuleOperation::new("envPathCheck", windows_env::check),
+            ModuleOperation::new("envPathOpen", windows_env::open),
+            ModuleOperation::new("openSysdmCpl", |_: Empty| windows_env::properties()),
             ModuleOperation::new("systemEnvFiles", |_: Empty| system_env::list()),
             ModuleOperation::new("systemEnvRead", |args| {
                 system_env::with_profile_edit(|| system_env::read(args))
@@ -345,7 +386,9 @@ impl SoftwareModule for Tools {
             ModuleOperation::new("jsonSplit", |args| self.json_split(args)),
             ModuleOperation::new("capturer", |args| self.capture.request(args)),
             ModuleOperation::new("imageCompressSettings", |_: Empty| self.images.settings()),
-            ModuleOperation::new("imageCompressSaveSettings", |args| self.images.save_settings(args)),
+            ModuleOperation::new("imageCompressSaveSettings", |args| {
+                self.images.save_settings(args)
+            }),
             ModuleOperation::new("imageCompressList", image_compress::list),
             ModuleOperation::new("imageCompressProgress", |_: Empty| self.images.progress()),
             ModuleOperation::new("imageCompressScan", image_compress::scan),

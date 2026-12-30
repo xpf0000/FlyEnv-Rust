@@ -7,17 +7,19 @@ import { fail } from "../../core/Notification"
 import { button, Glyph, Action, ChoiceField, Empty, font, IconButton, confirm, Tip } from "../../components/UI"
 import { t } from "../../lang"
 import { MessageLayer } from "../../components/UI/MessageLayer"
-import { SiteCells, SiteLinks, siteRows, type SiteActions } from "./SiteRows"
-import { formGroup, formHeading as heading, Setting } from "./SiteForm"
+import { SiteCells, SiteLinks, minWebPort, siteRows, type SiteActions } from "./SiteRows"
+import { SitePath } from "./SiteForm"
+import { control, controlButton, formGroup, formHeading as heading, Setting, SiteLine, SiteDrawerHeader } from "../../components/SiteForm"
 import { siteText as text } from "./lang"
 import { SiteSslTips } from "./SiteSslTips"
 import type { CertificateActions } from "./SiteCertificates"
 import { SiteRewrite, type RewriteSource } from "./SiteRewrite"
-import { SiteHeader, SiteEmptyRow, SiteCard, SiteSpinner, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
+import { SiteHeader, SiteEmptyRow, SiteCard, siteRow, type SiteToolbarSlot } from "../../components/SiteTable"
 import type { RewriteTarget, Site, SiteDraft, SiteList, SiteProxy, SiteBinding, SiteEngine, SiteProtocol } from "./Wire"
 
 const supportsApache = platform.os !== "windows"
 const supportsCaddy = ["macos", "linux"].includes(platform.os)
+const supportsAutoSsl = supportsCaddy || platform.os === "windows"
 const frankenphpPort = (site: SiteDraft) => site.frankenphpPort ?? site.caddyPort ?? 0
 const frankenphpHttpsPort = (site: SiteDraft) => site.frankenphpHttpsPort ?? site.caddyHttpsPort ?? 0
 const webPort = (site: SiteDraft, engine: SiteEngine, protocol: SiteProtocol) => {
@@ -49,7 +51,7 @@ interface PageProps {
   snapshot?: SiteList
   draft?: Draft
   busy: boolean
-  loading?: boolean
+  loading: boolean
   runningPhp?: string[]
   nginxRunning: boolean
   apacheRunning: boolean
@@ -126,9 +128,9 @@ export function Page(p: PageProps) {
   }
   const apache = () => supportsApache && (p.snapshot?.items.some(site => !site.legacyReview && (site.apachePort || (site.useSsl && site.apacheHttpsPort))) || !!p.snapshot?.applyError?.includes("Apache:"))
   const caddy = () => supportsCaddy && !!p.snapshot?.items.some(site => !site.legacyReview &&
-    ((site.caddyPort ?? 0) >= 1024 || (site.useSsl && (site.caddyHttpsPort ?? 0) >= 1024)))
+    ((site.caddyPort ?? 0) >= minWebPort || (site.useSsl && (site.caddyHttpsPort ?? 0) >= minWebPort)))
   const frankenphp = () => supportsCaddy && !!p.snapshot?.items.some(site => !site.legacyReview &&
-    (frankenphpPort(site) >= 1024 || (site.useSsl && frankenphpHttpsPort(site) >= 1024)))
+    (frankenphpPort(site) >= minWebPort || (site.useSsl && frankenphpHttpsPort(site) >= minWebPort)))
   const multiple = () => apache() || caddy() || frankenphp()
   const bindings = signal<SiteBinding[]>([])
   let request = 0
@@ -190,14 +192,14 @@ export function Page(p: PageProps) {
       active: p.mapped && (p.nginxRunning || p.apacheRunning || p.caddyRunning || p.frankenphpRunning),
       prefix: scheme + "://",
       suffix: selected && selected !== (tls ? 443 : 80) ? ":" + selected : "",
-      enabled: managed ? !!binding(site, managed, scheme) : !!selected && (!apacheFirst || selected >= 1024),
+      enabled: managed ? !!binding(site, managed, scheme) : !!selected && (!apacheFirst || selected >= minWebPort),
       visit: () => managed ? void visitBound(site, managed, scheme) : visit(site, tls, selected),
     }
   }
   return <View class="min-w-0 min-h-0 flex-1">
     {p.selector({
       total: () => p.snapshot?.total ?? 0, disabled: () => p.busy || !p.snapshot,
-      add: () => p.edit(), refresh: p.refresh, loading: () => !!p.loading,
+      add: () => p.edit(), refresh: p.refresh, loading: () => p.loading,
     })}
     <SiteCard>
     <SiteHeader id="site-search" site={text("title")} php={text("phpVersion")} comment={text("mark")}
@@ -224,7 +226,7 @@ export function Page(p: PageProps) {
       }>
         <Each of={rows()} key={row => row.site.id}>{row => <View testID={"site-row-" + row().site.id}
           class={siteRow + (sort()?.id === row().site.id ? "bg-accent shadow-sm" : row().site.isTop ? "bg-muted" : "")}>
-          <SiteCells row={row()} runningPhp={p.runningPhp} config={p.config} log={p.log} cron={p.cron} sort={{preview, close:endSort}} actions={p.actions} primary={primary(row().site)} snapshot={p.snapshot!} busy={p.busy || !!p.loading}
+          <SiteCells row={row()} runningPhp={p.runningPhp} config={p.config} log={p.log} cron={p.cron} sort={{preview, close:endSort}} actions={p.actions} primary={primary(row().site)} snapshot={p.snapshot!} busy={p.busy || p.loading}
             folded={folded().has(row().site.id)} toggle={() => toggle(row().site.id)}
             versions={p.versions} lookup={p.lookup} save={p.quick} deleting={p.deleting === row().site.id}
             edit={() => p.edit(row().site)} park={() => p.park(row().site)} remove={() => p.remove(row().site)} links={() => linkId.set(row().site.id)} />
@@ -234,22 +236,22 @@ export function Page(p: PageProps) {
     </SiteCard>
     <If when={!!linked()}>
       <SiteLinks site={linked()!} apache={supportsApache} close={() => linkId.set("")}>
-        <If when={supportsCaddy && ((linked()!.caddyPort ?? 0) >= 1024 || frankenphpPort(linked()!) >= 1024 ||
-          (linked()!.useSsl && ((linked()!.caddyHttpsPort ?? 0) >= 1024 || frankenphpHttpsPort(linked()!) >= 1024)))}>
+        <If when={supportsCaddy && ((linked()!.caddyPort ?? 0) >= minWebPort || frankenphpPort(linked()!) >= minWebPort ||
+          (linked()!.useSsl && ((linked()!.caddyHttpsPort ?? 0) >= minWebPort || frankenphpHttpsPort(linked()!) >= minWebPort)))}>
           <View class="w-full flex-row flex-wrap items-center gap-2">
-            <If when={(linked()!.caddyPort ?? 0) >= 1024}>
+            <If when={(linked()!.caddyPort ?? 0) >= minWebPort}>
               <Action id={"site-caddy-http-" + linked()!.id} label={"Caddy HTTP " + linked()!.caddyPort}
                 disabled={!p.caddyRunning || !binding(linked()!, "caddy", "http")} onPress={() => void visitBound(linked()!, "caddy", "http")} />
             </If>
-            <If when={frankenphpPort(linked()!) >= 1024}>
+            <If when={frankenphpPort(linked()!) >= minWebPort}>
               <Action id={"site-frankenphp-http-" + linked()!.id} label={"FrankenPHP HTTP " + frankenphpPort(linked()!)}
                 disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "http")} onPress={() => void visitBound(linked()!, "frankenphp", "http")} />
             </If>
-            <If when={linked()!.useSsl && (linked()!.caddyHttpsPort ?? 0) >= 1024}>
+            <If when={linked()!.useSsl && (linked()!.caddyHttpsPort ?? 0) >= minWebPort}>
               <Action id={"site-caddy-https-" + linked()!.id} label={"Caddy HTTPS " + linked()!.caddyHttpsPort}
                 disabled={!p.caddyRunning || !binding(linked()!, "caddy", "https")} onPress={() => void visitBound(linked()!, "caddy", "https")} />
             </If>
-            <If when={linked()!.useSsl && frankenphpHttpsPort(linked()!) >= 1024}>
+            <If when={linked()!.useSsl && frankenphpHttpsPort(linked()!) >= minWebPort}>
               <Action id={"site-frankenphp-https-" + linked()!.id} label={"FrankenPHP HTTPS " + frankenphpHttpsPort(linked()!)}
                 disabled={!p.frankenphpRunning || !binding(linked()!, "frankenphp", "https")} onPress={() => void visitBound(linked()!, "frankenphp", "https")} />
             </If>
@@ -266,51 +268,8 @@ export function Page(p: PageProps) {
 }
 
 const group = formGroup + " p-5"
-const line = "h-[42px] min-w-0 text-base placeholder:text-muted-foreground dark:placeholder:text-form-line "
-const control = "rounded border-form-border bg-site-control"
-const controlButton = control + " h-8 border items-center justify-center hover:bg-accent active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-const proxyControl = control + " border px-[11px] focus:border-primary"
-const normal = "border-b border-form-line hover:border-b-2 focus:border-b-2 focus:border-success"
 const rewriteOptions = Object.entries(templates).flatMap(([title, template]) =>
   "rewrite" in template && template.rewrite ? [{ title, value: template.rewrite }] : [])
-
-function SiteLine(p: { id: string; value: string; placeholder: string; label?: string; disabled: boolean
-  invalid?: boolean; kind?: "path" | "port" | "proxy"; change(value: string): void }) {
-  // AppKit's native text layer can lag behind a scrolled row. Keep the idle
-  // value in the row, with the actual Input in charge of focus, edits and AX.
-  const focused = signal(false)
-  const proxy = p.kind === "proxy"
-  const preview = () => !!p.kind && !focused() && !!p.value
-  const border = () => proxy ? proxyControl : p.invalid ? "border-b-2 border-form-error" : normal
-  const input = proxy ? "h-8 min-w-0 text-sm placeholder:text-muted-foreground " : line
-  const color = proxy ? "text-foreground" : "text-foreground dark:text-white"
-  return <View class={proxy ? "min-w-0 flex-1" : "min-w-0"}>
-    <Input testID={p.id} accessibilityLabel={p.label ?? p.placeholder} value={p.value}
-      autoCapitalize="none" autoCorrect={false} readonly={p.disabled} placeholder={p.placeholder}
-      onFocus={() => focused.set(true)} onBlur={() => focused.set(false)}
-      class={input + border() + " " + (preview() ? "text-transparent" : color)} onChange={({value}) => p.change(value)} />
-    <If when={preview()}>
-      <View importantForAccessibility="no-hide-descendants"
-        class={"pointer-events-none absolute inset-0 justify-center" + (proxy ? " px-3" : "")}>
-        <Text class={proxy ? font : "text-base text-foreground dark:text-white"} style={{numberOfLines:1,textOverflow:"ellipsis"}}>{p.value}</Text>
-      </View>
-    </If>
-  </View>
-}
-
-function SitePath(p: { id: string; placeholder: string; value: string; disabled: boolean; invalid?: boolean
-  change(value: string): void; choose(): void }) {
-  return <View class="flex-row items-end">
-    <View class="min-w-0 flex-1">
-      <SiteLine kind="path" id={"site-"+p.id} placeholder={p.placeholder} disabled={p.disabled}
-        invalid={p.invalid} value={p.value} change={p.change} />
-    </View>
-    <Button class={button + " size-[18px] ml-[30px]"} testID={"site-choose-"+p.id}
-      accessibilityLabel={text(p.id === "root" ? "choose" : "chooseFile")} disabled={p.disabled} onPress={p.choose}>
-      <Glyph name="folder" size={18} success />
-    </Button>
-  </View>
-}
 
 function RewriteOpen(p: {target: RewriteTarget; disabled: boolean; open: NonNullable<PageProps["openTemplates"]>}) {
   const menu = signal(false)
@@ -418,9 +377,9 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
     }
     for (const key of ["apachePort","apacheHttpsPort"] as const) {
       const value = p.state[key], old = site()[key]
-      if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== old))) {
+      if (value && (!parse(value) || (Number(value) < minWebPort && Number(value) !== old))) {
         invalid.set(key)
-        message.set(text("apachePorts"))
+        message.set(text(minWebPort === 1 ? "linuxApachePorts" : "apachePorts"))
         return
       }
     }
@@ -428,12 +387,15 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
       ["caddyPort", p.state.caddyPort, site().caddyPort], ["frankenphpPort", inheritedFrankenPort(), frankenphpPort(site())],
       ["caddyHttpsPort", p.state.caddyHttpsPort, site().caddyHttpsPort], ["frankenphpHttpsPort", frankenphpHttpsInput(), frankenphpHttpsPort(site())],
     ] as const) {
-      if (value && (!parse(value) || (Number(value) < 1024 && Number(value) !== stored))) {
+      if (value && (!parse(value) || (Number(value) < minWebPort && Number(value) !== stored))) {
         invalid.set(key)
-        message.set(text("servicePorts"))
+        message.set(text(minWebPort === 1 ? "linuxServicePorts" : "servicePorts"))
         return
       }
     }
+    const manual = site().useSsl && (!supportsAutoSsl || !site().autoSsl)
+    const pair = {cert: site().cert.trim(), key: site().key.trim()}
+    if (manual && requiresPair() && (!pair.cert || !pair.key)) return
     const enginePorts = supportsCaddy ? {
       caddyPort: Number(p.state.caddyPort),
       caddyHttpsPort: Number(p.state.caddyHttpsPort),
@@ -442,13 +404,13 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
         ? Number(p.state.frankenphpPort) : site().frankenphpPort,
     } : {}
     p.save({
-      ...site(), ...enginePorts, name: host.hostname, alias: site().alias.trim(), root: site().root.trim(),
+      ...site(), ...enginePorts, ...(manual ? pair : {}), name: host.hostname, alias: site().alias.trim(), root: site().root.trim(),
       ...(site().details?.mark !== undefined ? {details:{...site().details, mark:site().details!.mark!.trim()}} : {}),
       ...(supportsApache ? {apachePort: Number(p.state.apachePort), apacheHttpsPort: Number(p.state.apacheHttpsPort)} : {}),
       httpPort: Number(httpPort()), httpsPort: parse(httpsPort()) ? Number(httpsPort()) : 0,
     }, park(), rewriteStamp)
   }
-  const requiresPair = () => submitted() && (Number(httpsPort()) > 0 || Number(p.state.apacheHttpsPort) > 0 || !!site().cert || !!site().key)
+  const requiresPair = () => submitted() && (Number(httpsPort()) > 0 || Number(p.state.apacheHttpsPort) > 0 || !!site().cert.trim() || !!site().key.trim())
   const title = () => text(p.state.id ? "formEdit" : "formAdd")
   const legacy = () => !site().phpBin && (site().phpVersion ?? 0) > 0 ? site().phpVersion : undefined
   const inheritedRuntime = () => "legacy:" + legacy()
@@ -506,18 +468,7 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
     }} accessibilityLabel={title()} backdropClass="bg-black/50" popupClass="bg-form-surface shadow-lg"
     popupStyle={{width:Math.min(500,windowSize().width)}}>
     <View class="min-h-0 flex-1">
-      <View class="h-[55px] shrink-0 flex-row items-center justify-between bg-form-nav pl-3 pr-5">
-        <Button testID="site-cancel" accessibilityLabel={t("close")} disabled={p.busy} onPress={p.close}
-          class="flex-row items-center gap-3 py-[6px] active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring">
-          <View class="size-6 items-center justify-center"><Glyph name="close" size={15} /></View>
-          <Text class="text-base text-black dark:text-foreground">{title()}</Text>
-        </Button>
-        <Button testID="site-save" onPress={save} disabled={p.busy}
-          class={controlButton+" flex-row gap-1 px-[15px]"}>
-          <If when={p.busy}><SiteSpinner size={14} /></If>
-          <Text class="text-sm font-medium text-foreground">{t("save")}</Text>
-        </Button>
-      </View>
+      <SiteDrawerHeader cancelId="site-cancel" saveId="site-save" busy={p.busy} title={title()} close={p.close} save={save} />
       <Scroll testID="site-edit-scroll" class="min-h-0 flex-1">
         <View class="p-3">
           <View class={group}>
@@ -561,15 +512,15 @@ export function Editor(p: Pick<PageProps, "busy" | "error" | "versions" | "versi
           <View class={group}>
             <Setting id="site-tls" label="SSL" checked={site().useSsl} disabled={p.busy} change={() => change({useSsl: !site().useSsl})} />
             <If when={site().useSsl}>
-              <If when={supportsCaddy}>
+              <If when={supportsAutoSsl}>
                 <View class="mt-3"><Setting id="site-auto-tls" label={text("formAutoSSL")} checked={!!site().autoSsl}
                   help={<SiteSslTips actions={p.certificates} disabled={p.busy} />}
                   disabled={p.busy} change={() => change({autoSsl: !site().autoSsl})} /></View>
               </If>
-              <If when={!supportsCaddy || !site().autoSsl}>
-                <View class="mt-5"><SitePath id="certificate" invalid={requiresPair() && !site().cert} placeholder="cert" value={site().cert} disabled={p.busy || choosing()}
+              <If when={!supportsAutoSsl || !site().autoSsl}>
+                <View class="mt-5"><SitePath id="certificate" invalid={requiresPair() && !site().cert.trim()} placeholder="cert" value={site().cert} disabled={p.busy || choosing()}
                   change={cert => change({cert})} choose={() => void choose("cert")} /></View>
-                <View class="my-5"><SitePath id="key" invalid={requiresPair() && !site().key} placeholder="cert key" value={site().key} disabled={p.busy || choosing()}
+                <View class="my-5"><SitePath id="key" invalid={requiresPair() && !site().key.trim()} placeholder="cert key" value={site().key} disabled={p.busy || choosing()}
                   change={key => change({key})} choose={() => void choose("key")} /></View>
                 <If when={supportsCaddy && !Number(httpsPort()) && !Number(p.state.apacheHttpsPort)
                   && (Number(p.state.caddyHttpsPort) > 0 || Number(frankenphpHttpsInput()) > 0)}>

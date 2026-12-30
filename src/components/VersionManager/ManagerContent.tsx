@@ -8,7 +8,11 @@ import { UpgradeDialog } from "./brew/UpgradeDialog"
 import type { BrewUpdates } from "./brew/Updates"
 
 export function ManagerContent(p: Parameters<typeof ManagerTable>[0]) {
-  const task = () => p.manager === "brew" && !p.operations?.updates?.relatedBin() ? p.operations?.updates : undefined
+  const task = () => {
+    const updates = p.manager === "port" ? p.operations?.portUpdates : p.operations?.updates
+    if (!updates || updates.relatedBin()) return undefined
+    return updates
+  }
   return <View class="flex-1 min-h-0">
     <If when={!!task()?.preview()}>
       <UpgradeDialog preview={task()!.preview()!} warnSeries={task()!.warnSeries()}
@@ -18,7 +22,8 @@ export function ManagerContent(p: Parameters<typeof ManagerTable>[0]) {
       <PackageTerminal task={task()!} />
     </If>
     <If when={!task()?.visible()}>
-      <ManagerTable spacious={p.spacious} manager={p.manager} catalog={p.catalog} operations={p.operations} />
+      <ManagerTable insetLibrary={p.insetLibrary} copyMessage={p.copyMessage} spacious={p.spacious}
+        loadingMessage={p.loadingMessage} manager={p.manager} catalog={p.catalog} operations={p.operations} />
     </If>
   </View>
 }
@@ -29,8 +34,10 @@ export function PackageTerminal(p: { task: BrewUpdates }) {
   let detach: (() => void) | undefined
   cleanup(() => detach?.())
   return <View class="flex-1 min-h-0 overflow-hidden">
-    <If when={(!task.port() && !task.installingBrew()) || !!task.diagnostic()}>
-      <TaskHeader task={task} />
+    <If when={!!task.diagnostic()}>
+      <Scroll class="mx-5 mt-4 max-h-24">
+        <Text class="select-text text-xs text-foreground">{task.diagnostic()}</Text>
+      </Scroll>
     </If>
     <View class={task.port() ? "flex-1 min-h-0 px-5 pt-5 pb-[22px]" : "flex-1 min-h-0 p-5"}>
       <Terminal testID="brew-task-terminal" accessibilityLabel={t("brewTask.logs")}
@@ -56,19 +63,5 @@ export function PackageTerminal(p: { task: BrewUpdates }) {
         </Text>
       </Button>
     </View>
-  </View>
-}
-
-function TaskHeader(p: { task: BrewUpdates }) {
-  const task = p.task
-  return <View class="px-5 pt-4">
-      <Text testID="brew-task-status" class="text-sm text-foreground" style={{lineHeight: 24.5}}>
-        {t(task.status())}
-      </Text>
-      <If when={!!task.diagnostic()}>
-        <Scroll class="mt-2 max-h-24">
-          <Text class="select-text text-xs text-foreground">{task.diagnostic()}</Text>
-        </Scroll>
-      </If>
   </View>
 }

@@ -11,3 +11,6 @@ serde = { version = "=1.0.229", features = ["derive"] }
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "=0.28.0", features = ["signal"] }
+
+[target.'cfg(windows)'.dependencies]
+flyenv-platform = { path = "../platform" }

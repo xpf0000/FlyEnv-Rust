@@ -17,6 +17,8 @@ pub(super) struct Project {
 }
 
 #[derive(Serialize, Deserialize, Default)]
+// The desktop stored compose projects and mirrors in independent records.
+#[serde(default)]
 pub(super) struct Library {
     projects: Vec<Project>,
     mirrors: Vec<String>,

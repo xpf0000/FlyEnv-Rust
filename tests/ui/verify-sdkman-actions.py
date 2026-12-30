@@ -10,6 +10,7 @@ import time
 from urllib.parse import quote
 
 from native_window import live_window
+from runtime_catalog import reveal_candidate
 from node_window import application_environment, show_node_navigation
 
 
@@ -44,8 +45,8 @@ def verify_java_uninstall(manager, selections, home, env, shot):
     retained = (Path(env['JAVA_HOME']) / 'bin/java').resolve(strict=True)
     retained_row = 'select-' + quote(str(retained), safe='')
     enter = wait('nav-java') + press('nav-java') + wait('java-tabs')
-    catalog = press('tab-sdkman') + wait('sdkman-java-search')
-    search = f'await app.type("id:sdkman-java-search","{identifier}")\n'
+    catalog = press('tab-versions') + wait('tab-sdkman') + press('tab-sdkman') + wait('sdkman-java-catalog')
+    search = reveal_candidate('java', identifier)
 
     with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
         steps(enter + press('tab-service') + wait(installed_row) + wait(retained_row) + catalog + search + wait(current_id) +
@@ -56,7 +57,9 @@ def verify_java_uninstall(manager, selections, home, env, shot):
               f'expect(app.count("id:{current_id}")).toBe(0)\n' + shot('sdkman-java-uninstalled'))
         assert not candidate.exists() and not current.is_symlink()
         assert (maven / 'current').readlink() == Path(selections['maven'])
-        steps(press('tab-service') + wait(retained_row) + f'expect(app.count("id:{installed_row}")).toBe(0)\n')
+        # The success notification temporarily overlaps the service tab.
+        steps('await app.waitUntil(()=>!app.texts().includes("Package command exited with code 0."))\n'
+              + press('tab-service') + wait(retained_row) + f'expect(app.count("id:{installed_row}")).toBe(0)\n')
 
     with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
         steps(enter + press('tab-service') + wait(retained_row) + f'expect(app.count("id:{installed_row}")).toBe(0)\n')
@@ -73,8 +76,8 @@ def verify_java_install(manager, selections, home, env, shot):
     current_id = 'sdkman-java-current-' + JAVA_INSTALL
     installed_row = 'select-' + quote(str(executable), safe='')
     enter = wait('nav-java') + press('nav-java') + wait('java-tabs')
-    catalog = press('tab-sdkman') + wait('sdkman-java-search')
-    search = f'await app.type("id:sdkman-java-search","{JAVA_INSTALL}")\n'
+    catalog = press('tab-versions') + wait('tab-sdkman') + press('tab-sdkman') + wait('sdkman-java-catalog')
+    search = reveal_candidate('java', JAVA_INSTALL)
 
     with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
         steps(enter + catalog + search + label('Install', button) +
@@ -98,7 +101,8 @@ def verify_java_install(manager, selections, home, env, shot):
         subprocess.run([compiler, proof.name], cwd=home, env=env, check=True, timeout=25)
         assert subprocess.check_output([executable, 'SDKMANTest'], cwd=home, env=env, text=True,
                                        timeout=15) == 'JDK installed'
-        steps(press('tab-service') + wait(installed_row))
+        steps('await app.waitUntil(()=>!app.texts().includes("Package command exited with code 0."))\n'
+              + press('tab-service') + wait(installed_row))
     with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
         steps(enter + press('tab-service') + wait(installed_row) + catalog + search + wait(current_id))
     print(f'SDKMAN downloaded {JAVA_INSTALL}; its actual javac and JVM worked and the UI recovered it on reopen.')

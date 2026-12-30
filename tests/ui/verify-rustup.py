@@ -6,6 +6,7 @@ from pathlib import Path
 import runpy
 import shlex
 import subprocess
+import time
 from tempfile import TemporaryDirectory
 
 from native_window import live_window
@@ -30,6 +31,7 @@ set -eu
 ''' + TOOLCHAIN + r'''
 case "$1 ${2:-}" in
   "toolchain list")
+    echo read >> "$RUSTUP_HOME/reads"
     read -r active < "$RUSTUP_HOME/default"
     for d in "$RUSTUP_HOME/toolchains/"*; do
       [ -d "$d" ] || continue
@@ -51,6 +53,11 @@ case "$1 ${2:-}" in
     echo 'x86_64-apple-darwin' ;;
   *)
     [ -t 0 ] && [ -t 1 ] || exit 71
+    if [ "$1" = default ]; then
+      [ "${https_proxy:-}" != http://127.0.0.1:3999 ] || exit 81
+    else
+      [ "${https_proxy:-}" = http://127.0.0.1:3999 ] || exit 82
+    fi
     echo "$*" >> "$RUSTUP_HOME/calls"
     if [ -f "$RUSTUP_HOME/hold" ]; then
       echo "$$" > "$RUSTUP_HOME/pid"
@@ -74,6 +81,7 @@ esac
 BOOTSTRAP = r'''#!/bin/sh
 set -eu
 [ -f "$RUSTUP_HOME/.fixture" ] || exit 79
+[ "${https_proxy:-}" = http://127.0.0.1:3999 ] || exit 83
 case "$*" in *"https://sh.rustup.rs") ;; *) exit 78 ;; esac
 /bin/cat <<'SH'
 set -eu
@@ -119,6 +127,7 @@ def verify(base, output):
     executable(tools/"curl", BOOTSTRAP)
 
     env = application_environment(base, base/"fnm", base/"nvm")
+    env.pop("https_proxy", None)
     actual_cargo = Path(subprocess.check_output(["rustup","which","cargo"],text=True).strip())
     assert actual_cargo.is_file() and actual_cargo.name == "cargo"
     build_cache = Path(os.environ.get("CARGO_HOME", str(Path.home()/".cargo")))
@@ -159,13 +168,23 @@ def verify(base, output):
                 + 'await app.keyboard.press("mod+a")\nawait app.keyboard.press("backspace")\n'
                 + wait(hidden))
 
-    (app/"settings.json").write_text(json.dumps(dict(locale="en",theme="light",accent="#409eff")))
+    (app/"settings.json").write_text(json.dumps(dict(proxy=dict(on=True, proxy="export https_proxy=http://127.0.0.1:3999"), locale="en",theme="light",accent="#409eff")))
     with live_window("App.tsx", app, env=env, startup_timeout=1200) as step:
         step(enter + wait("rustup-missing") + shot("en-rustup-missing"))
         assert not calls.exists()
         step(press("rustup-install-manager") + terminal + enable)
         helpers["waiting_pid"](manager/"prompt")
-        step('await app.keyboard.press("enter")\n' + ok + shot("en-rustup-bootstrap") + press(end) + current)
+        step('await app.keyboard.press("enter")\n' + ok + shot("en-rustup-bootstrap"))
+        # Rust/rustup.vue refreshes at exit and again on explicit confirmation.
+        reads = manager / "reads"
+        assert reads.is_file()
+        before_confirm = reads.stat().st_size
+        step(press(end) + current)
+        for _ in range(100):
+            if reads.stat().st_size > before_confirm:
+                break
+            time.sleep(0.03)
+        assert reads.stat().st_size > before_confirm, "confirmation must re-read Rustup"
         assert calls.read_text().splitlines() == ["bootstrap"]
         step(current + wait("rustup-version-row-1.84.0") + shot("en-rustup-versions"))
         step(search("rustup-version", " 1.84 ", "rustup-version-row-1.84.0", "rustup-version-row-1.85.0"))
@@ -174,9 +193,15 @@ def verify(base, output):
             assert not (manager/"toolchains/1.85.0-aarch64-apple-darwin").exists()
             assert (manager/"toolchains/stable-aarch64-apple-darwin").is_dir()
             assert (manager/"toolchains/1.85.0-x86_64-apple-darwin").is_dir()
+        # Changing the on-disk feed after selection must not issue another lookup
+        # or invalidate the version selected from the admitted Rust catalog.
+        cache = owner / "cache/versions-mac-arm64.json"
+        before = cache.read_bytes()
+        cache.write_text(json.dumps(["1.85.0","1.84.0"]))
         (manager/"hold").touch()
         step(press("rustup-version-action-1.83.0") + terminal + enable)
         pid = helpers["waiting_pid"](manager/"pid")
+        cache.write_bytes(before)
         step(press("tab-service") + press("tab-rustup") + terminal
              + 'expect(app.enabled("id:rustup-refresh")).toBe(false)\n' + shot("en-rustup-running")
              + press(end) + wait("rustup-versions"))
@@ -201,7 +226,7 @@ def verify(base, output):
         assert (manager/"wasm").is_file()
         step(execute(target) + press(end) + wait(target))
         assert not (manager/"wasm").exists()
-    (app/"settings.json").write_text(json.dumps(dict(locale="zh-CN",theme="dark",accent="#409eff")))
+    (app/"settings.json").write_text(json.dumps(dict(proxy=dict(on=True, proxy="export https_proxy=http://127.0.0.1:3999"), locale="zh-CN",theme="dark",accent="#409eff")))
     with live_window("App.tsx", app, env=env, startup_timeout=1200) as step:
         step('await app.setViewport(900,800)\n' + enter + wait("rustup-current-1.84.0")
              + shot("zh-rustup-versions") + press("tab-target") + wait("rustup-targets") + shot("zh-rustup-targets"))

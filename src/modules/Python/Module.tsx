@@ -17,6 +17,7 @@ export function createPythonModule(sessions: TerminalSessions, openLicense: () =
     moduleType: "language",
     label: { en: "Python", zh: "Python" },
     icon: "python",
+    asideIcon: { size: 19 },
     asideIndex: 20,
     isService: true,
     isTray: true,
@@ -27,5 +28,6 @@ export function createPythonModule(sessions: TerminalSessions, openLicense: () =
     editor: "PyCharm",
     runtimeLabel: () => t("pythonProjects.bind"),
     catalogSessions: sessions,
+    portPresenceOnly: true,
   })
 }

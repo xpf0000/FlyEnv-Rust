@@ -5,12 +5,24 @@
     "source": [
       "src/fork/module/Typesense/index.ts",
       "src/render/components/Typesense/Config.vue",
-      "src/render/components/Typesense/Logs.vue"
+      "src/render/components/Typesense/Logs.vue",
+      "src/fork/module/Base/index.ts"
     ],
     "implementation": [
       "crates/modules/typesense/src/service.rs",
       "crates/modules/typesense/src/document.rs",
-      "src/modules/Typesense/Module.tsx"
+      "src/modules/Typesense/Module.tsx",
+      "crates/modules/typesense/src/discovery.rs",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/version_order.rs",
+      "crates/platform/src/discovery_env.rs",
+      "crates/module-api/src/module.rs",
+      "crates/core/src/service.rs",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "crates/modules/typesense/src/lib.rs",
+      "crates/application/src/composition/mcp/services/lifecycle.rs",
+      "crates/modules/typesense/src/plan.rs"
     ],
     "acceptance": "docs/v1/modules/typesense.md",
     "depends": [
@@ -19,24 +31,383 @@
       "private directory ownership"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/typesense-service-pre.md",
-      "post": "docs/v1/reviews/typesense-service-post.md"
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-typesense-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/typesense-service.md"
+      "docs/v1/evidence/macos/typesense-service.md",
+      "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+      "docs/v1/evidence/macos/search-engines/typesense/checks.md",
+      "docs/v1/evidence/macos/search-engines/processes.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-typesense.py --typesense OLD NEW --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/typesense-service.md"
+        "artifact": "docs/v1/evidence/macos/search-engines/typesense/checks.md",
+        "command": "python3 -B tests/ui/verify-typesense.py --server \"$TS_NEW\" \"$TS_OLD\" --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.typesense",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "保留版本命令特例及 INI 优先级。日志目录先于数据目录准备，日志失败不创建数据目录。启动读取受保护配置快照，两秒后核实 API、peering 和版本。保留目录身份、认证、匿名输出文件句柄和回环限制。",
+      "open": [],
+      "proof": {
+        "typesense.installed-service.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "29.1 与 30.2 真实非零退出版本命令仍可识别。INI 先取 server 再取根，创建所需目录后通过 --config 和 --log-dir 启动，认证写入及重开搜索成功。停止使用 INT，超时后仍可对原 PID 重试。"
+        },
+        "typesense.installed-service.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "错误和空密钥均被拒绝，两个监听指向同一 PID。异版数据标记阻止接管，失败只撤回本次创建且仍为空的目录标记，旧标记和原索引保留。重试后收回进程，保留所选安装。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "typesense.installed-service.forward": "PASSED",
+      "typesense.installed-service.reverse": "PASSED",
+      "typesense.core.failure": "PASSED",
+      "typesense.service.direct": "PASSED",
+      "typesense.service.transition": "PASSED",
+      "typesense.service.consumers": "PASSED",
+      "typesense.messages.error": "PASSED",
+      "typesense.messages.lifetime": "PASSED",
+      "typesense.logs.rotate": "PASSED",
+      "typesense.cache.restart": "PASSED",
+      "typesense.wire.contract": "PASSED"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保留版本命令特例及 INI 优先级。日志目录先于数据目录准备，日志失败不创建数据目录。启动读取受保护配置快照，两秒后核实 API、peering 和版本。保留目录身份、认证、匿名输出文件句柄和回环限制。"
+      }
+    ]
+  },
+  {
+    "id": "TS-UI",
+    "owner": "Typesense 单份服务配置和共享日志",
+    "source": [
+      "src/fork/module/Typesense/index.ts",
+      "src/render/components/Typesense/Index.vue",
+      "src/render/components/Typesense/Module.ts",
+      "src/render/components/Typesense/aside.vue",
+      "src/render/components/Typesense/Config.vue",
+      "src/render/components/Typesense/Logs.vue",
+      "src/render/App.vue",
+      "src/render/core/ASide.ts",
+      "src/render/components/ServiceManager/VersionErrorTips.vue",
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/Aside/ServiceSwitch.vue",
+      "src/render/style/index.scss",
+      "src/render/style/light.scss",
+      "src/render/style/dark.scss",
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts",
+      "src/render/components/StartupGroup/class/StartupGroupCandidate.ts",
+      "src/render/components/StartupGroup/class/StartupGroupRunner.ts",
+      "src/fork/module/Base/index.ts",
+      "src/fork/util/Version.ts",
+      "src/shared/child-process.ts",
+      "src/lang/en/fork.json",
+      "src/lang/zh/fork.json",
+      "src/render/components/Conf/setup.ts",
+      "src/render/core/Module/ModuleInstalledItem.ts",
+      "src/render/components/Conf/index.vue",
+      "src/render/components/Log/index.vue",
+      "src/main/core/ConfigManager.ts"
+    ],
+    "implementation": [
+      "crates/core/src/user_config.rs",
+      "src/core/AppModules.ts",
+      "src/core/Module/LazyService.ts",
+      "src/modules/StartupGroup/Power.ts",
+      "src/components/UI/Popper.tsx",
+      "src/components/UI/ModuleCard.tsx",
+      "src/app/layout/Aside.tsx",
+      "src/app/layout/TitleBar.tsx",
+      "src/components/ModulePage/Index.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/components/Log/DocumentColors.ts",
+      "src/components/Log/Ini.ts",
+      "src/components/Log/VisibleIni.ts",
+      "src/components/Log/index.tsx",
+      "src/components/Conf/index.tsx",
+      "src/theme/tokens.json",
+      "src/theme/index.ts",
+      "src/components/VersionManager/ManagedService.tsx",
+      "src/components/VersionManager/Navigation.ts",
+      "crates/platform/src/discovery.rs",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/components/ServiceManager/InstallationPath.tsx",
+      "crates/platform/src/scan.rs",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/UI/Layout.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/core/Module/OwnedServiceControls.ts",
+      "src/core/Module/StartupTargets.ts",
+      "src/modules/StartupGroup/Model.ts",
+      "src/lang/common.ts",
+      "ext/flyenv-native/src/lib.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "crates/modules/typesense/src/discovery.rs",
+      "crates/platform/src/discovery/version_order.rs",
+      "crates/platform/src/discovery_env.rs",
+      "src/components/UI/Buttons.tsx",
+      "src/components/Conf/FileTools.ts",
+      "crates/core/src/files.rs",
+      "crates/core/src/files/editor.rs",
+      "src/core/Module/ConfigRestarts.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/modules/Typesense/Module.tsx",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/modules/typesense/src/document.rs",
+      "crates/core/src/user_config/server.rs"
+    ],
+    "acceptance": "docs/v1/modules/typesense.md",
+    "depends": [
+      "shared version cache",
+      "owned service lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+      "docs/v1/evidence/macos/search-engines/typesense/checks.md",
+      "docs/v1/evidence/macos/search-engines/display.md",
+      "docs/v1/evidence/macos/search-engines/sidebar.md"
+    ],
+    "acceptanceTarget": "module.typesense",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "DEFAULT",
+      "actual": "页面和初始化触发同原版。新文件保留既有随机 API 密钥、回环地址及默认关闭 CORS，原版 xyz 和任意来源访问不会写入新配置。探测失败时保留旧备注和安装身份检查。未验证路径不写环境或别名，不允许停掉正常实例去启动失效项。保留既有 A7.3 对运行进程的监管与按需扫描。原版显现会取安装列表，隐藏时尝试停止。新版显示偏好只改变入口，未以此停服或再次扫描。",
+      "open": [],
+      "proof": {
+        "TS-UI.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "四页只有一份 INI 和共享 typesense.log。新数据根访问状态不写配置，首次读取才写主文件和默认副本。有主文件再读不补缺失的默认副本。无版本行的提示、四项备注键、刷新、菜单和顺序实测通过。启动组可按路径保存和重开该行。每次写完等 800 毫秒，到期时合并停止或等待新代启动成功后再次停止。更晚提交的保存按编辑器跟进。在设置页开服务、隐藏单项、恢复和隐藏整类后核对 showItem、PID 和退出清理。配置与日志的着色依据原版编辑器参数。"
+        },
+        "TS-UI.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "服务页无地球，配置无常用或文档，启用访问日志后也未添加访问或启动日志页。现存服务的凭据经编辑与清空回执仍保持遮蔽。已保存的路径匹配失败版本时，默认阻断后续成员，勾选继续后依次执行。未覆盖有效选择，环境请求均拒绝。普通服务失败不自动重试，显式操作或换代不重放旧请求。隐藏保持原进程和监测，恢复时沿用同一 PID。仅 opensearch.yml 走 YAML，高亮使用可见文本标记。其他配置和全部日志使用 INI，文件内容未因显示而改写。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "TS-UI.forward": "PASSED",
+      "TS-UI.reverse": "PASSED",
+      "typesense.core.entry": "PASSED",
+      "typesense.core.scope": "PASSED",
+      "typesense.ui.frame": "PASSED",
+      "typesense.ui.controls": "PASSED",
+      "typesense.ui.extras": "PASSED",
+      "typesense.interaction.nested": "PASSED",
+      "typesense.files.write": "PASSED",
+      "typesense.files.collision": "PASSED",
+      "typesense.panels.native": "PASSED",
+      "typesense.installations.first": "PASSED",
+      "typesense.installations.coexist": "PASSED",
+      "typesense.installations.path": "PASSED",
+      "typesense.installations.rows": "PASSED",
+      "typesense.config.persist": "PASSED",
+      "typesense.config.effective": "PASSED"
+    },
+    "status": "VERIFIED",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-typesense-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "页面和初始化触发同原版。新文件保留既有随机 API 密钥、回环地址及默认关闭 CORS，原版 xyz 和任意来源访问不会写入新配置。探测失败时保留旧备注和安装身份检查。未验证路径不写环境或别名，不允许停掉正常实例去启动失效项。保留既有 A7.3 对运行进程的监管与按需扫描。原版显现会取安装列表，隐藏时尝试停止。新版显示偏好只改变入口，未以此停服或再次扫描。"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/typesense/checks.md",
+        "command": "python3 -B tests/ui/verify-search-engines.py --module typesense --full --interactions --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "TS-REL",
+    "owner": "Typesense 发行包、第三方 tap 与版本公式",
+    "source": [
+      "src/fork/module/Typesense/index.ts",
+      "src/render/components/Typesense/Index.vue",
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/render/components/VersionManager/static/setup.ts",
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "crates/modules/typesense/Cargo.toml",
+      "src/components/ModulePage/Index.tsx",
+      "src/components/UI/ModuleCard.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/components/VersionManager/Index.tsx",
+      "src/components/UI/Layout.tsx",
+      "src/components/VersionManager/Provider.ts",
+      "src/components/VersionManager/ManagerContent.tsx",
+      "src/bridge/Wire.ts",
+      "crates/modules/typesense/src/releases.rs",
+      "crates/modules/typesense/src/lib.rs",
+      "crates/modules/typesense/src/discovery.rs",
+      "src/modules/Typesense/Wire.ts",
+      "src/modules/Typesense/contract.json",
+      "src/components/VersionManager/ManagedService.tsx",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/managed_zip/flyenv.rs",
+      "crates/core/src/download/managed_zip/rows.rs",
+      "crates/core/src/download/managed_zip/catalog.rs",
+      "src/components/VersionManager/ParallelArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/components/VersionManager/Copy.ts",
+      "crates/application/src/composition/mcp/services/versions.rs",
+      "src/components/VersionManager/TransferWire.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/VersionManager/ManagerTable.tsx",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "src/components/VersionManager/PackageSources.ts",
+      "crates/module-api/src/package_catalog.rs",
+      "crates/core/src/package_manager/catalog/mod.rs",
+      "crates/core/src/package_manager/catalog/operation.rs",
+      "crates/application/src/routes.rs",
+      "src/bridge/ModuleClient.ts"
+    ],
+    "acceptance": "docs/v1/modules/typesense.md",
+    "depends": [
+      "shared version cache",
+      "owned service lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+      "docs/v1/evidence/macos/search-engines/typesense/checks.md"
+    ],
+    "acceptanceTarget": "module.typesense",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "首次独立发起 tap 和公式查询，单侧失败不丢失另一侧结果。保留系统变更确认，明确同意后执行 brew tap typesense/homebrew-tap，重读目录并保留尝试记录。安装使用规范命名空间 typesense/tap。",
+      "open": [],
+      "proof": {
+        "TS-REL.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "9 个原目录版本通过校验，官方 30.2 的 tar.gz 解包并找到真实 typesense-server。缺 tap 仍查询基础名和带 @ 的版本，确认添加后重读有效配方。"
+        },
+        "TS-REL.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/typesense/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "拒绝首次 tap 后未写系统，切源不再重复询问。外部同名配方不进命令，待信任、元数据失败与可安装项分别呈现。修复信任不执行安装。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "TS-REL.forward": "PASSED",
+      "TS-REL.reverse": "PASSED",
+      "typesense.versions.catalog": "PASSED",
+      "typesense.versions.change": "PASSED",
+      "typesense.static.initial": "PASSED",
+      "typesense.static.partial": "PASSED",
+      "typesense.static.cancel": "PASSED",
+      "typesense.packages.partial": "PASSED",
+      "typesense.packages.trust": "PASSED",
+      "typesense.upgrade.preview": "PASSED",
+      "typesense.tasks.owner": "PASSED",
+      "typesense.tasks.partial": "PASSED",
+      "typesense.terminal.session": "PASSED"
+    },
+    "status": "VERIFIED",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-typesense-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "首次独立发起 tap 和公式查询，单侧失败不丢失另一侧结果。保留系统变更确认，明确同意后执行 brew tap typesense/homebrew-tap，重读目录并保留尝试记录。安装使用规范命名空间 typesense/tap。"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/typesense/checks.md",
+        "command": "python3 -B tests/ui/verify-search-brew.py --module typesense --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
     }
   }

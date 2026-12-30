@@ -47,6 +47,7 @@ export default function Manage(p: {
   const settings = signal(false)
   const rows = signal<Row[]>([]), selected = signal<string[]>([]), directory = signal("")
   const error = signal(""), report = signal(""), busy = signal(false), loading = signal(false)
+  const retrying = signal(false)
   const editor = signal<Editor[]>([]), revision = signal(0)
   const service = p.list.service
   const running = () => service()?.bin === bin && service()?.state === "running"
@@ -165,10 +166,14 @@ export default function Manage(p: {
         <If when={!!report()}>
           <Scroll class="max-h-24"><Text class="select-text text-sm text-success m-2">{report()}</Text></Scroll>
         </If>
-        <If when={!!error()}>
+        <If when={!!error() || retrying()}>
           <View class="flex-row items-center m-2">
             <Scroll class="flex-1 max-h-24"><Text class="select-text text-sm text-destructive">{error()}</Text></Scroll>
-            <IconButton id="mysql-retry" name="icon_refresh" label={t("reload")} disabled={locked()} onPress={() => void reload()} />
+            <IconButton id="mysql-retry" name="icon_refresh" label={t("reload")}
+              loading={retrying()} disabled={locked() || retrying()} onPress={() => {
+                retrying.set(true)
+                void reload().finally(() => retrying.set(false))
+              }} />
           </View>
         </If>
         <If when={busy()}><Text class="text-center text-muted-foreground">{t("loading")}</Text></If>

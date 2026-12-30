@@ -9,7 +9,7 @@ pub use external::TerminalJob;
 mod output;
 mod session;
 
-pub use command::{CommandSpec, Program};
+pub use command::{CommandSpec, Program, display_command_argument};
 pub use output::TerminalBatch;
 use serde::Serialize;
 use session::{Lifetime, Session, lock};
@@ -20,7 +20,7 @@ use std::{
 
 /// Bounded local work owned by a managed command. It must not call back into
 /// the terminal manager, which waits for this work during shutdown.
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 pub type AfterSuccess = Box<dyn FnOnce() -> Result<(), String> + Send + 'static>;
 
 #[cfg(all(test, target_os = "macos"))]
@@ -120,13 +120,13 @@ pub struct TerminalManager {
 
 enum Launch {
     Command(CommandSpec),
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     Reserved(u64, Box<session::Prepared>),
 }
 
 /// Reserve a real PTY before a package operation stops any owned services.
 /// The lifecycle lock remains free for other shells while checks are running.
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 pub struct Reservation<'a> {
     claim: Claim<'a>,
     prepared: session::Prepared,
@@ -135,20 +135,20 @@ pub struct Reservation<'a> {
     lifetime: Lifetime,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 struct Claim<'a> {
     manager: &'a TerminalManager,
     id: u64,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 impl Drop for Claim<'_> {
     fn drop(&mut self) {
         lock(&self.manager.state).reserved.remove(&self.id);
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 impl Reservation<'_> {
     /// Bind the work before the child can exit. A resumed session always
     /// retains the original work, even with no display attached.
@@ -185,7 +185,7 @@ impl TerminalManager {
 
     /// Reserve a PTY for a foreground task. The session does not inspect
     /// descendant identities or signal them by PID.
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     pub fn reserve_interactive(
         &self,
         options: SessionOptions,
@@ -195,7 +195,7 @@ impl TerminalManager {
         self.reserve_with(options, owner, command, Lifetime::Interactive)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     fn reserve_with(
         &self,
         options: SessionOptions,
@@ -276,7 +276,7 @@ impl TerminalManager {
         let id = {
             let mut state = lock(&self.state);
             match &launch {
-                #[cfg(target_os = "macos")]
+                #[cfg(unix)]
                 Launch::Reserved(id, _) => {
                     state
                         .reserved
@@ -296,7 +296,7 @@ impl TerminalManager {
             }
         };
         let prepared = match launch {
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             Launch::Reserved(_, ready) => *ready,
             Launch::Command(spec) => session::Prepared::new(&options, spec)?,
         };

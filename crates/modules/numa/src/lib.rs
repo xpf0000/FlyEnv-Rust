@@ -1,5 +1,5 @@
-//! macOS Numa discovery, official releases and owned service.
-#![cfg(target_os = "macos")]
+//! Numa discovery, official releases and owned service.
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 mod discovery;
 mod document;

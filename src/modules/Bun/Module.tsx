@@ -17,10 +17,10 @@ export function createBunModule(openLicense: () => void) {
     asideIndex: 19,
     isService: true,
     isTray: true,
-    platforms: ["macOS"],
+    platforms: ["macOS", "Windows"],
     capabilities: ["installations", "versions", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, windowsInstalled: true,
     title: () => t("bun.title"),
     runtimeLabel: () => t("bun.bind"),
     archiveHomepage: "https://github.com/oven-sh/bun/releases/",

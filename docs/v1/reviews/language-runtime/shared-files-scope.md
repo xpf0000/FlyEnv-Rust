@@ -1,0 +1,24 @@
+# 语言项目文件及原生面板补充独立前审
+
+review_shared 于 2026-12-29 06:07–06:14 UTC 只查固定原版，先交 shared-files-original.md。06:14 UTC 后收到补审范围，才对照既有 docs/v1/reviews/language-runtime 的 shared、special、runtimes 记录，plans/final-plans.json 与 index.json 的 175 个计划、起点及正式实现。没有跑应用、构建、测试或使用新截图作结论。以下是增量适用范围与修复前审，有些共享实现和专项原已存在且正在并行调整，不追认其实施时点，不据已有实现或调整后的形态倒推原版要求。
+
+固定原版 c39c72dfa6bbfcd61c65fae29231b99460e8bc7c，Native 原始 HEAD a8715b64e8bbe9b2e6c9ee9defabbe160453200d。dirty.json 仍为原 1,523 条，文件 SHA-256 为 b721e9d3dc6d42d7115e799d59c21596db96d14edbd386b39570683c5554fc09。计划所列 44 个不同的起点脏路径逐一比对 base/ 起始文件字节摘要，干净依赖用原始 HEAD 对照。不能换成后续工作区摘要。补充 plans 和 index 按同一 ID 一一对应，20 项均为新增计划，reviewer 为 review_shared。临时汇总不是单份入库清单，写入正式前审时按 32 KiB 拆分。
+
+## 分工、处置和授权
+
+- 范围前审 PASS。支持本次为已有消费者补足真实入口正反断言，以及按原版明确行为、仅对本组入口修复所列差异。原模块专项前审继续负责版本发现、下载、模板执行、生成内容及运行等独立行为。review_shared 负责消费者的文件身份、调用参数、选择、取消、状态传递及相应偏好。Windows、Linux、PHP、PHP-FPM 不因此获得验收或改动范围。
+- 本审未获用户另批的产品行为或新增权限、网络、覆盖、额外操作与阻断条件。无 USER_APPROVED 或 PLATFORM_REQUIRED 结论。仅存在 NSH 默认值或 Reviewer 建议不能构成新增行为授权。既有保护遵守 AGENTS.md 原文“涉及既有安全保护、数据保护或强制平台约束的冲突，保留相关保护，明确记录差异及影响，单独处理。”须核实具体冲突再认定 PROJECT_REQUIRED。旧版疑似缺陷、无依据的存量差异及未实测效果仍须独立判定，本审不作 VERIFIED、后审或发布批准。
+- 14 个 <模块>.project-file-bindings 为 bun、deno、dotnet、erlang、golang、java、perl、python、ruby、rust、zig、roadrunner、swoole-cli、flutter 各一项，独立失败点是该模块从项目行到文件所有者及面板返回目标的绑定。共用抽屉布局、读写、监听分别沿用 node.project-config-files、node.project-environment-drawer、node.project-documents。每个消费者仍需定位本模块菜单、所选路径、配置改写、环境副本和日志操作的观察。公共探针或一份 Node 成功结果不能替代其余入口。没有配置时配置菜单不适用，不能据此跳过整项。
+- 其余六项分开核验两个偏好命名空间和四个共用的可独立失败效果。gradle.scan-directory-preferences 只验 Gradle 服务页选目录和持久化。java.maven-scan-directory-preferences 只验 Java 下 Maven 的标题面板、独立偏好和关窗刷新。language.project-env-picker 只验普通与专属的环境选择类型。language.project-save-panel 只验项目配置与 .flyenv 的建议名、筛选和导出。language.config-import-baseline 将三个 ConfSetup 消费者的比较基准、导入大小界限和立即保存效果单独列出。language.open-panel-visibility 观察 NSOpenPanel 初始隐藏项、创建目录、单选和取消。四个公共项挂 module.node，不将它们伪装成 Node 独有。
+- Node 的 NCM1 至 NCM4 已分别负责用户文件与模式、导入另存路由、镜像字段和延迟同步，无需重登。NCM2 应连同新增导入基准项核对，明确区分导入后未编辑、改后保存和另存。LPE3、LPE5 继续核运行文件和列表编辑，LCR 系列、FLT6、flutter.edit-project、flutter.project-files 等继续核模板和 SDK 业务。原始资料中的逐消费者清单补足面板样本，不能给 Gradle、Maven 或 Flutter SDK 行编辑强加普通项目字段。
+
+## 起点、正式路由与待验差异
+
+1. 各模块的 Module.tsx 经 src/components/LanguageProjects/Module.tsx 的 languageProjectModule，Flutter 直接 projectWorkspace。Projects.tsx → ProjectMenu、ProjectFileDrawer、ProjectDocuments → ModuleClient 的 projectFiles、configRead/configSave、logs 等 → crates/core/src/language_projects/documents.rs。普通编辑器覆盖 12 个模块的新增和完整编辑，Flutter 只用普通加号登记。RoadRunner、Swoole CLI 各有专属配置选择，不要求其编辑器出现通用日志或 PID 选择器。使用已有自定义日志记录，分别验配置入口实际条件、非服务环境和日志、按 ID 及 revision 作用于原目标、无默认恢复请求、关闭及迟到结果。外部替换或未授权不得写入。既有 ProjectFileEntries.tsx、ProjectEditor.tsx 与 documents.rs 48–68 要求已有项目根才能颁发外部配置/日志绑定，原版允许先选择后填根。保留原有保护，记录对录入顺序的影响。
+2. 共享偏好。ServiceManager/Directories.tsx → Installations、VersionPreferences → choose_scan_directory 和 selected_scan_directory。Gradle/Module.tsx 只挂服务和版本，Maven/Module.tsx 经 VersionManager/Combined.tsx 另有目录按钮。普通目录变更立即保存，已变更时关闭再刷新。新增后又删也核一次重扫。核重复目录、取消、保存冲突、外部偏好变更、关闭时在途写，以及 macOS 路径规范化对符号链接别名的影响。原版 ServiceManager/setup.ts 67–71 和 199–201 传 true，可请求数据目录重试。VersionManager/setupAll.ts 161–179 对 Maven 只刷新本地，不传 true，不切当前来源。AppKit 选文件夹不等于给 shell 授权。
+3. **原版宽度勘误。** shared-files-original.md 和原 language.runtime-directories 引用了 ServiceManager/customPath.vue 5 的 600px 声明。该元素还带 host-edit custom-path。固定原版 src/render/style/index.scss 586、768–785 的 .host-edit.custom-path 直接指定 width 500px、主体最小高度 105px。原项目 Element Plus use-dialog.mjs 32–40 将 width 属性交给 CSS 变量，dialog.scss 18 对 .el-dialog 使用该变量，双类选择器更具体。故核验目标应为可用空间足够时 500 逻辑像素，保留 600 的声明作为来源说明。当前 Directories.tsx 126 采用 min(500, 窗宽减 32)，不得依据先前判断扩大。沿用原 ID 和冻结起点，登记期望勘误，最终用同态实窗计算宽度核实。
+4. 项目选择与导出。起点 ProjectEditor.tsx 把 envFile 统一交给文件面板。原版通用 ProjectEdit.vue 210、482–505 实际开目录，两个专属为文件。起点 ProjectFiles.tsx 仅 Windows 环境传 apache.conf 和 ps1，macOS 仍套当前文件名。Conf/index.tsx 与 DocumentController 中只换草稿和替换比较基准的保存效果不同。原版 Conf/setup.ts 166–180、201–223、315–336 均应实测。补审期间在工作区已看到普通表单按 macOS 针对环境选目录、专属仍选文件，项目配置/环境已传 apache.conf 与独立过滤，项目与 .npmrc 已补 compareWithImported。这里只标明发现的调整，未验证控制链、最终路径或字节，不作为已通过。
+5. 原生结果。ext/flyenv-native/src/lib.rs 284、302、310、453、480、552、669 分别承载模板、项目根、启动文件、受管项目选择、扫描目录、导入和另存。原版面板明确传 showHiddenFiles。起点采用 NSH OpenDialog 和 SaveDialog。已查本机 nsh-platform-macos 0.8.1 的 src/file_requests.rs 107–138、248–260、292–303，按类型允许目录新建，未见显式设置 showsHiddenFiles。仍须在系统初始不显示隐藏文件的条件下验证。只按绝对路径跳到目标和修改系统偏好均不能证明默认可见。若适配原生面板，应限定本次消费者，保留现有公用接口对其他模块的行为。导出桥在 macOS 先形成 stem-custom 再用筛选扩展名，且只接受 ASCII 字母数字过滤。另测 .flyenv、不同后缀、无扩展和特殊扩展的建议名及落盘名，不能仅凭 TSX 传参认定等价。
+6. Node 的 .npmrc 要读真实但隔离的用户目录。crates/modules/node/src/npmrc.rs 在设置 FLYENV_POC_HOME 或用户根与默认数据根不匹配时拒绝访问，单独在隔离 HOME 及相符的默认数据根验正例，用替代数据根验拒绝。保留原有私有文件、版本冲突、外部替换及受管目录保护。Npmrc.tsx 传 apache.conf，文件扩展过滤为 conf。项目 .flyenv、用户 .npmrc、项目运行 envFile 和项目侧 npm 配置是四个不同身份，不能相互替代。导入换基准后应额外核旧 revision 冲突、未保存草稿与切页保护，不能让短路逻辑成为覆写或失去保护的途径。
+
+本轮没有对任何行为作后审签章。对应正反样本、实窗和系统证据尚需对最终 diff 单独复核，任何未决差异均不能借此关闭。

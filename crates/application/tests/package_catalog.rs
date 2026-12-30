@@ -83,6 +83,30 @@ installed) echo called > "$HOME/port-installed"; echo 'None of the specified por
 esac"#,
     );
     let app = AppContext::open(root.join("data")).unwrap();
+    // A sliced request belongs to a tapped Brew catalog. Reject it before
+    // probing the environment, even when the module normally returns no rows.
+    for part in ["tap", "formulae"] {
+        for (module, source) in [
+            ("dotnet", "port"),
+            ("erlang", "brew"),
+            ("typesense", "port"),
+        ] {
+            let body = json!({"source": source, "part": part});
+            assert_eq!(
+                app.request(&format!("{module}.packageCatalog"), &body.to_string())
+                    .unwrap_err()
+                    .code,
+                "unsupported_capability",
+                "{module} {body}"
+            );
+        }
+    }
+    let legacy: Value = serde_json::from_str(
+        &app.request("dotnet.packageCatalog", r#"{"source":"port"}"#)
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(legacy, json!({"rows": [], "warnings": []}));
     assert_eq!(
         app.request("nginx.packageCatalog", r#"{"source":"brew"}"#)
             .unwrap_err()

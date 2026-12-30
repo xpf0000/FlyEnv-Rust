@@ -15,10 +15,27 @@ pub(super) struct Settings {
     pub data: PathBuf,
     pub bind: SocketAddr,
     pub connect: SocketAddr,
+    host: String,
     pub tls: bool,
 }
 
 impl Settings {
+    // Re-read the renderer's two keys without resolving any newly edited
+    // hostname. Only use the endpoint verified at service start.
+    pub fn web_address(&self, text: &str) -> Option<SocketAddr> {
+        let mut values = parse(text);
+        default(&mut values, HOST, "127.0.0.1");
+        default(&mut values, PORT, "4080");
+        let host = values[HOST].as_str();
+        if values[PORT].parse::<u16>().ok()? != self.connect.port() || host != self.host {
+            return None;
+        }
+        if matches!(host, "0.0.0.0" | "::") {
+            return Some(SocketAddr::from((Ipv4Addr::LOCALHOST, self.connect.port())));
+        }
+        Some(self.connect)
+    }
+
     pub fn read(text: &str, root: &Path) -> Result<Self> {
         let mut environment = parse(text);
         default(&mut environment, "ZINC_FIRST_ADMIN_USER", "admin");
@@ -31,7 +48,8 @@ impl Settings {
             .ok()
             .filter(|&port| port != 0)
             .ok_or_else(|| Error::new("config", "Invalid ZincSearch listener port"))?;
-        let host = environment[HOST].as_str();
+        let source = environment[HOST].clone();
+        let host = source.as_str();
         let host = host
             .strip_prefix('[')
             .and_then(|name| name.strip_suffix(']'))
@@ -71,6 +89,7 @@ impl Settings {
             data,
             bind,
             connect,
+            host: source,
         })
     }
 }

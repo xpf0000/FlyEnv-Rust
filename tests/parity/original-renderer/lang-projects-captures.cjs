@@ -35,6 +35,29 @@ module.exports = async ({ root, w, js, until, wait }) => {
     await click(".el-drawer .nav .left")
     await until("!document.querySelector('.el-drawer')")
   }
+  if (process.env.FLYENV_CAPTURE_MODE === "files") {
+    for (const [kind, width, height, titles, target, body, buttons] of [
+      ["config", 1200, 800, ["First", "Second", "External"], 1, "active=1\n", 5],
+      ["log", 860, 640, ["Log", "Error Log", "Audit"], 2, "project 0 audit.log\n", 3],
+    ]) {
+      w.setContentSize(width, height)
+      await w.loadFile(path.join(root, "capture-build/index.html"), {
+        query: { module: "composer", language: "node", lang: "en", theme: "light", documents: "1" },
+      })
+      await until("document.querySelectorAll('.el-table__row').length===2")
+      await js("window.openProjectFile(" + JSON.stringify(kind) + ")")
+      const tabs = ".el-drawer .el-radio-group .el-radio-button"
+      await until("document.querySelectorAll('" + tabs + "').length===3")
+      assert.deepEqual(await labels(tabs), titles)
+      await js("document.querySelectorAll('" + tabs + "')[" + target + "].click()")
+      await until("window.visibleEditorValues()[0]===" + JSON.stringify(body))
+      assert.deepEqual(await js("[innerWidth,innerHeight]"), [width, height])
+      assert.equal(await js("document.querySelector('.el-drawer').offsetWidth"), width * 0.75)
+      assert.equal((await labels(".el-drawer .el-button")).length, buttons)
+      await shot("node-project-" + kind, ".el-drawer,.el-drawer .el-radio-group,.el-drawer .el-button,.el-drawer .monaco-editor")
+    }
+    return
+  }
   for (const [width, lang, theme] of [[1200, "en", "light"], [900, "zh", "dark"]]) {
     for (const language of ["node", "python", "golang"]) {
       const prefix = lang + "-" + language

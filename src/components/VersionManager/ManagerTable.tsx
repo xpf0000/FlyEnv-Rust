@@ -1,12 +1,13 @@
-import questionIcon from "../../../assets/icons/question.svg"
+import { CardAppearance } from "../UI/ModuleCard"
 import installedIcon from "../../../assets/icons/ok.svg"
-import { Clipboard, effect, Image, Scroll, signal, Text, untracked, View } from "nsh"
+import warningIcon from "../../../assets/icons/element-plus/Warning.svg"
+import { effect, Image, Scroll, signal, Text, untracked, View } from "nsh"
 import { Button, Link, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tooltip } from "nsh/base"
 import { locale, registerMessages, t } from "../../lang/index"
-import { fail, notify } from "../../core/Notification"
+import { copyCommand } from "./Copy"
 import type { VersionManagerProvider } from "./Provider"
 import { Action, button, Empty, faint, font, Tip } from "../UI/index"
-import { packageCommand, trustCommand, type Manager, type ManagerCatalog } from "./PackageSources"
+import { packageCommand, type Manager, type ManagerCatalog } from "./PackageSources"
 import { CleanupOldVersions } from "./brew/CleanupOldVersions"
 
 registerMessages("managerCatalog", {
@@ -18,8 +19,7 @@ registerMessages("managerCatalog", {
   library: ["Library", "库"],
   available: ["Available version", "可用版本"],
   exited: ["Package command exited with code {code}.", "包管理器命令已退出，返回码为 {code}。"],
-  unknown: ["Unknown", "未知"],
-  unavailable: ["Unavailable", "不可用"],
+  unknown: ["Could not determine whether this package is installed.", "无法确认此软件包是否已安装。"],
   inactive: ["Inactive", "未激活"],
   active: ["Active", "已激活"],
   missing: ["{manager} was not found.", "未找到 {manager}。"],
@@ -30,12 +30,11 @@ registerMessages("managerCatalog", {
   retained: ["Showing the last successful result.", "显示上次读取成功的结果。"],
   partialEmpty: ["No packages could be confirmed.", "未能确认软件包信息。"],
   tap: ["Add official tap {tap}", "添加官方 tap {tap}"],
-  trustHelp: [
-    "Homebrew does not trust some formulas from {tap}. Repair runs a command in the built-in terminal to trust only the selected formula.",
-    "Homebrew 尚未信任 {tap} 中的部分配方。点击“修复”并确认后，内置终端将只为当前配方添加信任。"
-  ],
   repair: ["Repair", "修复"],
-  trustRequired: ["Trust required", "待信任"],
+  trustRequired: [
+    "Homebrew has not trusted this formula. Click Repair to trust it in the built-in terminal.",
+    "Homebrew 尚未信任此配方。点击「修复」可在内置终端中信任此配方。",
+  ],
   tapMissing: ["The official Homebrew tap is missing.", "尚未添加官方 Homebrew tap。"],
   confirm: ["Run this package operation?\n{command}", "执行以下软件包操作？\n{command}"],
   empty: ["No available version", "无可用版本"],
@@ -47,30 +46,14 @@ registerMessages("managerCatalog", {
     "Some Homebrew update information could not be loaded. Refresh the list and try again.",
     "部分 Homebrew 更新信息加载失败，请刷新列表后重试。",
   ],
-  identity: ["Cannot verify installation source or architecture", "无法确认安装来源或架构"],
-  pinned: ["Pinned in Homebrew", "已在 Homebrew 中固定"],
-  disabled: ["Formula disabled", "配方已停用"],
-  latest: ["Up to date", "已是最新版本"],
 })
 
 const brewLink = "h-5 px-[3px] justify-center focus-visible:outline disabled:opacity-50"
 
-function PackageTip(p: { text: string; conflict?: boolean }) {
-  return <Tooltip delay={600} placement="top"
-    class={"rounded bg-foreground px-3 py-1.5 " + (p.conflict ? "w-[245px]" : "")}>
-    <Text class={p.conflict ? "text-xs text-card" : "font-mono text-base text-card"}
-      style={{ lineHeight: p.conflict ? 18 : 24 }}>{p.text}</Text>
+function PackageTip(p: { text: string }) {
+  return <Tooltip delay={600} placement="top" class="rounded bg-foreground px-3 py-1.5">
+    <Text class="font-mono text-base text-card" style={{ lineHeight: 24 }}>{p.text}</Text>
   </Tooltip>
-}
-
-async function copy(command: string) {
-  if (!command) return
-  try {
-    const status = await Clipboard.writeText(command)
-    notify(status === "failed" ? "clipboardError" : "copied", undefined, status === "failed")
-  } catch (error) {
-    fail(error)
-  }
 }
 
 const oldPortIndexNotice =
@@ -78,39 +61,45 @@ const oldPortIndexNotice =
 
 export function ManagerTable(p: {
   spacious?: boolean
+  insetLibrary?: boolean
+  copyMessage?: string
+  loadingMessage?: string
   manager: Manager
   catalog: ManagerCatalog
   operations?: VersionManagerProvider["operations"]
 }) {
   const width = signal(640)
   const port = () => p.manager === "port"
-  const visibleWarnings = () => {
-    const warnings = p.catalog.data()?.warnings ?? []
-    return port() ? warnings.filter(line => line !== oldPortIndexNotice) : warnings
-  }
   const formulaNames = () => !port() && !!p.operations?.showFormulaNames
-  const restricted = (row: Parameters<typeof trustCommand>[0]) =>
-    !port() && !!p.operations?.inlineBrew && !!trustCommand(row, p.operations.tap, p.catalog.data()?.program)
+  const taps = () => p.catalog.tap ?? p.catalog
+  const visibleWarnings = () => [...(p.catalog.data()?.warnings ?? []), ...(p.catalog.tap?.data()?.warnings ?? [])]
+    .filter(line => port() ? line !== oldPortIndexNotice : !line.startsWith("catalogFormat:"))
   const presence = () => port() && !!p.operations?.portPresenceOnly
   effect(() => {
-    if (port() || !p.catalog.data() || p.catalog.error() || p.catalog.loading()) return
+    if (port() || !taps().data() || taps().error() || taps().loading()) return
     let mounted = true
     untracked(() => p.operations?.checkTap?.(() => mounted))
     return () => { mounted = false }
   })
-  const inline = () => !port() && !!p.operations?.inlineBrew
+  const inline = () => (!p.insetLibrary && !!p.operations?.inlineBrew) || port()
   const versionWidth = () => formulaNames() ? Math.min(150, width() * 0.21) : Math.min(port() ? 200 : 150, width() * 0.24)
   const installedWidth = () => formulaNames() ? Math.min(130, width() * 0.16) : Math.min(port() ? 120 : 170, width() * 0.24)
   // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
-  const actionWidth = () => formulaNames() ? Math.min(190, width() * 0.28) : port() ? Math.min(120, width() * 0.23)
+  // Element Plus allocates the surplus to the two flexible cells, 80:210.
+  // Rounding goes to the first cell. Retain the compact fallback below 610 pt.
+  const actionWidth = () => p.insetLibrary && width() >= 610
+    ? Math.floor((width() - versionWidth() - installedWidth()) * 210 / 290)
+    : formulaNames() ? Math.min(190, width() * 0.28) : port() ? Math.min(120, width() * 0.23)
     : Math.min(width() * (inline() ? 0.52 : 0.46), (width() - versionWidth() - installedWidth()) * 210 / 290)
+  const appearance = CardAppearance()
   const heading = () => width() < 650 ? faint : p.spacious
-    ? "text-[13px] font-medium text-muted-foreground" : "text-sm font-semibold text-muted-foreground"
+    ? "text-[13px] font-medium text-muted-foreground" : appearance.heading
   const actionText = p.spacious ? "text-[13px] text-primary" : "text-sm text-primary"
   const rowHeight = () => p.spacious ? "min-h-[55.2px]" : inline() ? "min-h-[55px]" : "min-h-[49.2px]"
-  const library = () => "min-w-0 flex-1 pr-2 " + (width() < 650 ? "pl-3" : "pl-9")
+  const library = () => p.insetLibrary && width() >= 610
+    ? "min-w-0 flex-1 pl-9 pr-6" : "min-w-0 flex-1 pr-2 " + (width() < 650 ? "pl-3" : "pl-9")
   const name = () => (p.manager === "brew" ? "Homebrew" : "MacPorts")
-  const busy = () => !port() && !!p.operations?.brewBusy?.()
+  const busy = () => port() ? !!p.operations?.portBusy?.() : !!p.operations?.brewBusy?.()
   const failureKey = (code: string) =>
     (
       ({
@@ -166,28 +155,22 @@ export function ManagerTable(p: {
           </If>
         </View>
       </If>
-      <If when={!port() && !!p.catalog.data()?.missingTap && p.catalog.data()?.missingTap === p.operations?.tap && !p.catalog.error()}>
+      <If when={!port() && !!taps().data()?.missingTap && taps().data()?.missingTap === p.operations?.tap && !taps().error()}>
         <View class="flex-row items-center px-3 py-1">
           <Action id="catalog-add-tap" label={t("managerCatalog.tap", { tap: p.operations?.tap ?? "" })}
-            disabled={p.catalog.loading() || busy()} onPress={() => p.operations?.prepare?.()} />
+            disabled={taps().loading() || busy()} onPress={() => p.operations?.prepare?.()} />
         </View>
       </If>
       <If when={!port() && !!p.catalog.updates?.error()}>
         <UpdateWarning error={p.catalog.updates?.error() ?? ""} />
       </If>
       <Each of={visibleWarnings()}>
-        {(warning) => (
-          <If when={warning().includes("untrusted tap") && p.catalog.data()?.rows.some(restricted)}
-            else={<Text class="select-text px-3 py-1 text-sm text-muted-foreground">{warning()}</Text>}>
-            <Text testID="brew-trust-help" class="select-text px-3 py-2 text-sm text-muted-foreground"
-              tooltip={<Tip text={warning()} />}>{t("managerCatalog.trustHelp", {tap: p.operations?.tap ?? ""})}</Text>
-          </If>
-        )}
+        {warning => <Text class="select-text px-3 py-1 text-sm text-muted-foreground">{warning()}</Text>}
       </Each>
       <Scroll class={p.catalog.data()?.rows.length ? "flex-1 min-h-0" : p.spacious ? "h-[59px] shrink-0" : "h-[53px] shrink-0"}>
         <Table accessibilityLabel={name()}>
           <TableHeader>
-            <TableRow class={(p.spacious || inline() ? "h-[59px]" : "h-[53px]") + " items-center border-b border-border"}>
+            <TableRow class={(p.spacious || inline() ? "h-[59px]" : "h-[53px]") + " items-center border-b " + appearance.rowLine}>
               <TableHead class={library()}>
                 <Text class={heading()}>{t("managerCatalog.library")}</Text>
               </TableHead>
@@ -212,9 +195,10 @@ export function ManagerTable(p: {
               {(row) => {
                 // The library copies the original short command. Confirmation shows
                 // the pinned manager path and exact arguments used by the PTY.
-                const displayName = () => formulaNames() && row().name.startsWith(p.operations?.tap + "/")
+                const trust = () => !port() && !!row().trustRequired
+                const showTap = () => trust() && !formulaNames()
+                const displayName = () => trust() || (formulaNames() && row().name.startsWith(p.operations?.tap + "/"))
                   ? row().name.split("/").pop()! : row().name
-                const trust = () => inline() ? trustCommand(row(), p.operations?.tap, p.catalog.data()?.program) : ""
                 const actionLabel = () => t(trust() ? "managerCatalog.repair" : row().installed.length ? "uninstall" : "install")
                 const command = () => {
                   const program = p.catalog.data()?.program
@@ -234,6 +218,8 @@ export function ManagerTable(p: {
                   const source = !tap || tap === "homebrew/core" ? "Homebrew Core" : tap
                   return p.operations?.conflictTip?.(source) ?? source
                 }
+                const warningText = () => conflict() ? conflictText() : t(trust() && p.operations?.run
+                  ? "managerCatalog.trustRequired" : "managerCatalog.unknown")
                 const checkmark = () => (!port() || presence()) && row().installationKnown && !!row().installed.length && !versions()?.length
                 const reason = () => snapshot()?.reason
                 const blocked = () => !!conflict() || !row().installationKnown || !!p.catalog.error() || p.catalog.loading() || busy()
@@ -242,8 +228,7 @@ export function ManagerTable(p: {
                   if (!blocked() && value?.outdated && value.eligible) p.operations?.upgrade?.(row(), value)
                 }
                 return (
-                  <TableRow class={"items-center border-b border-border hover:bg-accent " +
-                    (reason() ? "min-h-[75px]" : rowHeight())}>
+                  <TableRow class={"items-center border-b " + appearance.rowLine + " " + appearance.rowHover + " " + rowHeight()}>
                     <TableCell class={library()}>
                       <Button
                         testID={
@@ -256,49 +241,44 @@ export function ManagerTable(p: {
                         }
                         accessibilityLabel={t("copy") + " · " + row().name}
                         disabled={!command() || !!p.catalog.error()}
-                        onPress={() => void copy(command())}
+                        onPress={() => void copyCommand(command(), p.copyMessage)}
                         tooltip={<PackageTip text={command() || row().name} />}
                         class="min-w-0 min-h-8 justify-center rounded focus-visible:outline"
                       >
-                        <Text class={font + " hover:text-warning"} style={{ numberOfLines: formulaNames() ? 3 : 1 }}>
+                        <Text class={appearance.body + " hover:text-warning"} style={{ numberOfLines: formulaNames() ? 3 : 1 }}>
                           {displayName()}
                         </Text>
+                        <If when={showTap()}>
+                          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+                            {row().name.slice(0, row().name.lastIndexOf("/"))}
+                          </Text>
+                        </If>
                       </Button>
                     </TableCell>
                     <TableCell style={{ width: versionWidth() }} class="px-3">
                       <Text
-                        class={font}
+                        class={appearance.body}
                         style={{ numberOfLines: 1 }}
-                        tooltip={<Tip text={trust() || available()} />}
+                        tooltip={available() ? <Tip text={available()} /> : undefined}
                       >
-                        {restricted(row()) ? t("managerCatalog.trustRequired") : available()}
+                        {available()}
                       </Text>
                     </TableCell>
                     <TableCell style={{ width: installedWidth() }} class={"items-center px-2 " + (port() ? "gap-1" : "")}>
-                      <If when={checkmark()}>
-                        <Image testID={p.manager + "-installed-" + encodeURIComponent(row().name)}
-                          accessibilityLabel={t("installed")} src={installedIcon} class="size-[18px] tint-success" />
-                      </If>
-                      <If when={!!conflict()}>
-                        <View testID={"brew-conflict-" + encodeURIComponent(row().name)}
-                          tooltip={<PackageTip conflict text={conflictText()} />} class="flex-row items-center gap-1">
-                          <Text class="text-sm text-[#eab308]">{t("managerCatalog.unavailable")}</Text>
-                          <Image src={questionIcon} accessibilityLabel={conflictText()} class="size-3 tint-[#eab308]" />
+                      <If when={!!conflict() || !row().installationKnown} else={
+                        <If when={checkmark()} else={
+                          <Text class={appearance.body + " text-center"} style={port() ? {} : { lineHeight: 25.76 }}>
+                            {(versions()?.length ? versions()! : row().installed).join(", ")}
+                          </Text>
+                        }>
+                          <Image testID={p.manager + "-installed-" + encodeURIComponent(row().name)}
+                            accessibilityLabel={t("installed")} src={installedIcon} class="size-[18px] tint-success" />
+                        </If>
+                      }>
+                        <View testID={(conflict() ? "brew-conflict-" : "catalog-warning-" + p.manager + "-") + encodeURIComponent(row().name)}
+                          accessibilityLabel={warningText()} tooltip={<Tip text={warningText()} />}>
+                          <Image src={warningIcon} class="size-[18px] tint-warning" />
                         </View>
-                      </If>
-                      <If when={!checkmark() && !conflict()}>
-                        <Text class={font + " text-center"} style={port() ? {} : { lineHeight: 25.76 }}>
-                          {!row().installationKnown
-                            ? t("managerCatalog.unknown")
-                            : (versions()?.length ? versions()! : row().installed).join(", ")}
-                        </Text>
-                      </If>
-                      <If when={!!reason()}>
-                        <Text class="text-[11.2px] text-muted-foreground text-center"
-                          style={{ numberOfLines: 1, lineHeight: 25.76, textOverflow: "ellipsis" }}
-                          tooltip={<Tip text={t("managerCatalog." + reason())} />}>
-                          {t("managerCatalog." + reason())}
-                        </Text>
                       </If>
                       <If
                         when={
@@ -334,7 +314,6 @@ export function ManagerTable(p: {
                         <Button
                           testID={(trust() ? "repair-trust-" : "change-" + p.manager + "-") + encodeURIComponent(row().name)}
                           accessibilityLabel={actionLabel() + (trust() ? " · " + row().name : "")}
-                          tooltip={trust() ? <PackageTip text={trust()} /> : undefined}
                           class={port() && !presence() ? button + " h-8 px-2" : brewLink}
                           disabled={trust() ? !!p.catalog.error() || p.catalog.loading() || busy() : blocked()}
                           onPress={() => p.operations?.run?.(p.manager, row())}
@@ -355,7 +334,7 @@ export function ManagerTable(p: {
           <Empty
             label={t(
               p.catalog.loading()
-                ? "loading"
+                ? p.loadingMessage ?? "loading"
                 : visibleWarnings().length
                   ? "managerCatalog.partialEmpty"
                   : "managerCatalog.empty",

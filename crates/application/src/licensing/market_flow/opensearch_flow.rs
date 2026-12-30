@@ -57,11 +57,44 @@ pub(super) fn child(base: &Path, file: &Path) -> Result<Command> {
     );
     fs::write(base.join("opensearch-package"), package)?;
     fs::create_dir(base.join("guard"))?;
+    // An isolated Dashboards keg can exercise the same use_node check when
+    // the system Node installation is unavailable. Never relink Homebrew.
+    if let Some(node) = env::var_os("FLYENV_TEST_OPENSEARCH_NODE22") {
+        let copy = base.join("Cellar/opensearch-dashboards/3.9.0");
+        fs::create_dir_all(copy.join("bin"))?;
+        for name in ["config", "data", "plugins"] {
+            fs::create_dir(copy.join(name))?;
+        }
+        fs::copy(dash.join("package.json"), copy.join("package.json"))?;
+        symlink(dash.join("node_modules"), copy.join("node_modules"))?;
+        assert!(
+            Command::new("/bin/cp")
+                .arg("-cR")
+                .arg(dash.join("src"))
+                .arg(copy.join("src"))
+                .status()?
+                .success()
+        );
+        let runtime = copy.join("bin/node");
+        fs::copy(node, &runtime)?;
+        fs::write(
+            copy.join("bin/use_node"),
+            format!("NODE=\"{}\"\n", runtime.display()),
+        )?;
+    }
     // catalog::locate selects PATH first. Fail closed even if the keg disappears
     // after preflight, before prepare/open revalidates the package.
+    // Discovery asks both questions. A partial manager snapshot expires
+    // after two seconds and invalidates an in-flight import on a cold JVM.
     script(
         &base.join("guard/brew"),
-        r#"[ "$#" = 1 ] && [ "$1" = --cellar ] || exit 64
+        r#"[ "$#" = 1 ] || exit 64
+if [ "$1" = --prefix ]; then
+  if [ -d "$PWD/Cellar" ]; then echo "$PWD"; else echo /opt/homebrew; fi
+  exit 0
+fi
+[ "$1" = --cellar ] || exit 64
+if [ -d "$PWD/Cellar" ]; then echo "$PWD/Cellar"; exit 0; fi
 exec /opt/homebrew/bin/brew --cellar"#,
     )?;
     let mut command = Command::new("/usr/bin/sandbox-exec");
@@ -125,6 +158,47 @@ rootLogger.appenderRef.file.ref = file
 "#,
     )?;
     Ok(bin)
+}
+
+#[cfg(test)]
+fn restore_preferences(app: &AppContext, base: &Path, dir: &Path, bin: &Path) -> Result<()> {
+    // The desktop reader and the explicit backup importer have independent
+    // directory policies. Exercise the latter through the enabled plugin.
+    let config = base.join("user.json");
+    let notes = base.join("notes.json");
+    let key = json!([KEY, "3.9.0", bin, dir]).to_string();
+    let data = json!({
+        "setup":{(KEY):{"dirs":[dir]}},
+        "server":{(KEY):{"current":{"bin":bin,"path":dir,"version":"3.9.0"}}}
+    });
+    fs::write(&config, data.to_string())?;
+    fs::write(
+        &notes,
+        json!({"format":"flyenv-installed-version-notes","version":1,
+               "notes":{(key.clone()):"Homebrew wrapper"}})
+        .to_string(),
+    )?;
+    let args = json!({"preferences":config,"notes":notes});
+    let preview = call(app, "settings.previewLegacyVersions", args)?;
+    let row = &preview["modules"][0];
+    assert_eq!(row["module"], KEY, "{preview}");
+    assert_eq!(row["directories"], json!([dir]));
+    assert_eq!(row["invalidEntries"], 0);
+    assert_eq!(row["notes"], 1);
+    let restored = call(
+        app,
+        "settings.applyLegacyVersions",
+        json!({"token":preview["token"]}),
+    )?;
+    assert_eq!(restored["modules"][0]["changed"], true, "{restored}");
+    assert!(restored["modules"][0]["error"].is_null(), "{restored}");
+    let saved = call(app, "opensearchPreferences.get", json!({}))?;
+    assert_eq!(saved["dirs"], json!([dir]));
+    assert_eq!(saved["selected"], json!(bin), "{restored}");
+    assert_eq!(saved["notes"][&key], "Homebrew wrapper", "{restored}");
+    assert_eq!(fs::read_to_string(config)?, data.to_string());
+    println!("OpenSearch settings import retained the wrapper, custom directory and exact note");
+    Ok(())
 }
 
 #[cfg(test)]
@@ -229,7 +303,19 @@ fn dashboards(app: &AppContext, root: &Path, bin: &Path, pid: &Value) -> Result<
     assert_eq!(info["pid"], node);
     assert_eq!(
         info["dashboard"]["nodeBin"],
-        json!(Path::new(NODE).canonicalize()?)
+        json!(
+            ({
+                let copy = root
+                    .parent()
+                    .unwrap()
+                    .join("Cellar/opensearch-dashboards/3.9.0/bin/node");
+                if copy.is_file() {
+                    copy
+                } else {
+                    Path::new(NODE).canonicalize()?
+                }
+            })
+        )
     );
     assert_eq!(info["dashboard"]["backendPid"], pid.to_string());
     assert_eq!(info["dashboard"]["port"], addr.port());
@@ -265,6 +351,46 @@ fn dashboards(app: &AppContext, root: &Path, bin: &Path, pid: &Value) -> Result<
     Ok(())
 }
 
+fn check_unrecognized_launcher(app: &AppContext, base: &Path) -> Result<()> {
+    let dir = base.join("unrecognized");
+    let bin = dir.join("bin/opensearch");
+    fs::create_dir_all(dir.join("bin"))?;
+    script(
+        &bin,
+        r#"test "$1" = "--version" && echo "missing library" >&2
+exit 7"#,
+    )?;
+    let rows = call(
+        app,
+        "application.installed",
+        json!({"targets":[{"module":KEY,"dirs":[dir]}],"mode":"refresh"}),
+    )?;
+    let command = format!("\"{}\" --version", bin.display());
+    let reason = format!(
+        "{command}\nmissing library\n\nError: Command failed: {command}\nmissing library\n"
+    );
+    assert!(rows[0]["issues"].as_array().is_some_and(|issues| {
+        issues
+            .iter()
+            .any(|row| row["bin"] == json!(bin) && row["error"]["message"] == reason)
+    }));
+    assert_eq!(app.installation_directory(KEY, &bin)?, dir);
+    let environment = || call(app, "application.commandEnvironment", json!({}));
+    let before = environment()?;
+    assert_eq!(before["isolated"], true);
+    for (route, field, value) in [
+        ("application.setCommandPath", "enabled", json!(true)),
+        ("application.changeAlias", "name", json!("unverified")),
+    ] {
+        let mut args =
+            json!({"module":KEY,"bin":bin,"revision":before["revision"],"confirmed":false});
+        args[field] = value;
+        assert!(matches!(call(app, route, args), Err(e) if e.code == "selection"));
+    }
+    assert_eq!(environment()?, before);
+    Ok(())
+}
+
 #[cfg(test)]
 pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
     let root = base.join("data");
@@ -287,6 +413,7 @@ pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
     );
     assert_eq!(call(&app, "plugins.install", request)?, true);
     assert_eq!(status()?["state"], "stopped");
+    check_unrecognized_launcher(&app, base)?;
     let http = TcpListener::bind(("127.0.0.1", 0))?;
     let transport = TcpListener::bind(("127.0.0.1", 0))?;
     let address = http.local_addr()?;
@@ -307,6 +434,7 @@ pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
             .any(|r| r["bin"] == json!(bin) && r["version"] == "3.9.0"),
         "{scan}"
     );
+    restore_preferences(&app, base, &dir, &bin)?;
     documents(&app, &dir, &bin)?;
     drop((http, transport));
     let running = call(&app, "opensearch.start", json!({"bin":bin}))?;

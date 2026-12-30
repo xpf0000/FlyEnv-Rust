@@ -30,6 +30,7 @@ pub(crate) struct Admission {
     state: Mutex<State>,
     drained: Condvar,
     cancel: Cancellation,
+    pub(crate) network: flyenv_core::download::NetworkProfile,
 }
 struct Permit<'a>(&'a Admission);
 impl Drop for Permit<'_> {
@@ -68,7 +69,7 @@ impl Admission {
         state.requests += 1;
         drop(state);
         let _permit = Permit(self);
-        action()
+        self.network.run(action)
     }
 
     pub(crate) fn shutdown(

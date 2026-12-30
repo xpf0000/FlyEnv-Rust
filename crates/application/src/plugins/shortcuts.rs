@@ -8,6 +8,7 @@ use std::{path::Path, sync::LazyLock};
 
 #[path = "../../../../plugins/command-shortcuts/fork/mod.rs"]
 mod backend;
+pub(crate) use backend::validate as validate_catalog;
 use backend::{Action, fault};
 
 pub(super) const ID: &str = "command-shortcuts";

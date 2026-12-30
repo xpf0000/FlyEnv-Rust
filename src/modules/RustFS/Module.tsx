@@ -26,7 +26,8 @@ export function createRustFSModule() {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("rustfs")
     const table = serviceInstallationTable("rustfs", "RustFS", client, current, {
-      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true, onError: messageError,
+      catalogSelection: true,
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true, onError: messageError,
     })
     const { list, provider } = table
     provider.keepColumns = true
@@ -110,6 +111,7 @@ export function createRustFSModule() {
     return {
       page: () => <ModulePage id="rustfs-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.installations().length ? "rustfs.installVersion"

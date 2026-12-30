@@ -1,11 +1,12 @@
 import { cleanup, signal, View, type JSX } from "nsh"
 import { Configuration } from "../Conf"
 import { LogView } from "../Log"
-import { Action, Empty, panel } from "../UI/index"
+import { CardAppearance } from "../UI/ModuleCard"
+import { Action, Empty } from "../UI/index"
 import type { ConfigFile, Installation, LogChunk, LogCursor } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { fail, notify } from "../../core/Notification"
+import { fail, messageError, messageSuccess, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 
 interface Target { kind: string; cacheKey?: string; bin?: string; logs?: Record<string, string> }
@@ -17,7 +18,11 @@ export interface FileOwner {
   read(target: string): Promise<ConfigFile>
   missingMessage?(error: unknown): string | undefined
   save(text: string, revision: string, target: Target): Promise<ConfigFile>
-  tools(target: string): ModuleClient["configTools"]
+  tools(target: string): ModuleClient["configTools"] & {
+    defaultAvailable?(): Promise<boolean>
+    compareWithImported?: boolean
+  }
+  logState?(kind: string): Promise<{stamp: string; empty?: boolean}>
   log(kind: string, cursor?: LogCursor): Promise<LogChunk>
   clear(kind: string): Promise<LogChunk>
   clearConfirmed?(kind: string, cursor?: LogCursor): Promise<LogChunk>
@@ -34,7 +39,10 @@ export class VersionDocuments {
     drawer?: boolean
     configId: string
     fileCard?: boolean
+    sourceOnly?: boolean
+    missingFile?(): string
     monacoLogLayout?: boolean
+    logOpenHint?(): string
     logId: string
     logLabel(): string
     logName?: string
@@ -56,8 +64,8 @@ export class VersionDocuments {
         missingMessage: this.owner.missingMessage,
         save: (text, revision) => this.owner.save(text, revision, target),
         discard: this.owner.discard,
-        saved: file => notify("saved", file.path),
-        fail,
+        saved: file => this.display.sourceOnly ? messageSuccess("success") : notify("saved", file.path),
+        fail: this.display.sourceOnly ? messageError : fail,
       })
       this.documents.set(key, document)
     }
@@ -73,7 +81,7 @@ export class VersionDocuments {
     const { logId, logLabel, logName, sharedLog } = this.display
     if (!sharedLog) return this.logPage(logId, logLabel, logName)
     const owner = this.owner
-    return <LogView monacoLayout={this.display.monacoLogLayout} editorId={logId} label={logLabel()}
+    return <LogView monacoLayout={this.display.monacoLogLayout} revealHint={this.display.logOpenHint} editorId={logId} label={logLabel()}
       read={cursor => owner.log(sharedLog, cursor)}
       reveal={() => owner.reveal(sharedLog)}
       clear={cursor => owner.clearConfirmed ? owner.clearConfirmed(sharedLog, cursor) : owner.clear(sharedLog)} fail={fail} />
@@ -92,7 +100,19 @@ function FilePage(p: PageProps) {
     const current = p.owner.current()
     return current ? [current] : []
   }
-  return <If when={rows().length} else={<View class={panel}><Empty label={t("notSelected")} /></View>}>
+  const NoSelection = () => {
+    const message = p.files.display.missingFile?.()
+    if (!message) return <View class={CardAppearance().panel}><Empty label={t("notSelected")} /></View>
+    if (p.log) return <LogView revealHint={p.files.display.logOpenHint} editorId={p.log.id} label={p.log.label()} presentation="file" fileCard missingFile
+      read={cursor => p.owner.log("", cursor)} reveal={() => p.owner.reveal("")}
+      clear={() => p.owner.clear("")} fail={fail} />
+    const { configId, language, fileCard, sourceOnly } = p.files.display
+    return <Configuration editorId={configId} language={language} fileCard={fileCard} monacoLayout={sourceOnly}
+      onError={sourceOnly ? messageError : undefined}
+      userFile={sourceOnly ? {reloadNeeded: () => false} : undefined} searchRefresh={!sourceOnly}
+      missingFile={message} document={p.files.document({ kind: "" })} tools={p.owner.tools("")} />
+  }
+  return <If when={rows().length} else={<NoSelection />}>
     <Each of={rows()} key={item => JSON.stringify([item.bin, item.version])}>
       {row => <TargetView files={p.files} owner={p.owner} log={p.log} bin={row().bin} />}
     </Each>
@@ -115,7 +135,7 @@ function TargetView(p: PageProps & { bin: string }) {
   cleanup(() => { active = false })
   void load()
   return <If when={!!target()} else={
-    <View class={panel}>
+    <View class={CardAppearance().panel}>
       <Empty label={error() || t("loading")} action={
         <If when={!!error()}><Action label={t("retry")} onPress={() => void load()} /></If>
       } />
@@ -129,16 +149,24 @@ function BoundFile(p: PageProps & {target: Target}) {
   const target = p.target
   if (p.log) {
     const kind = p.log.name ? target.logs?.[p.log.name] : target.kind
-    if (!kind) return <View class={panel}><Empty label={t("unavailable")} /></View>
-    return <LogView monacoLayout={p.files.display.monacoLogLayout} presentation={p.files.display.drawer ? "drawer" : undefined} editorId={p.log.id} label={p.log.label()}
+    if (!kind) return <View class={CardAppearance().panel}><Empty label={t("unavailable")} /></View>
+    return <LogView monacoLayout={p.files.display.monacoLogLayout} revealHint={p.files.display.logOpenHint}
+      presentation={p.files.display.drawer ? "drawer" : p.files.display.sourceOnly ? "file" : undefined}
+      editorId={p.log.id} label={p.log.label()}
       read={cursor => p.owner.log(kind, cursor)}
+      observe={p.owner.logState ? () => p.owner.logState!(kind) : undefined}
       reveal={() => p.owner.reveal(kind)}
-      clear={cursor => p.owner.clearConfirmed ? p.owner.clearConfirmed(kind, cursor) : p.owner.clear(kind)} fail={fail} />
+      clear={cursor => p.owner.clearConfirmed ? p.owner.clearConfirmed(kind, cursor) : p.owner.clear(kind)}
+      fail={p.files.display.sourceOnly ? messageError : fail} />
   }
   const document = p.files.document(target)
   if (p.owner.refreshOnOpen && document.file() && !document.dirty()) void document.load()
   const common = p.files.display.common
+  const sourceOnly = p.files.display.sourceOnly
   return <Configuration drawer={p.files.display.drawer} fileCard={p.files.display.fileCard}
+    onError={sourceOnly ? messageError : undefined}
+    onExported={sourceOnly ? () => messageSuccess("success") : undefined}
+    userFile={sourceOnly ? {reloadNeeded: document.dirty} : undefined} monacoLayout={sourceOnly} searchRefresh={!sourceOnly}
     reloadNeeded={p.files.display.fileCard ? document.dirty : undefined} tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
     document={document} check={p.owner.check} language={p.files.display.language} documentation={p.files.display.documentation}
     common={common ? setValid => common(document, setValid) : undefined} />

@@ -1,0 +1,73 @@
+# 站点系统 Hosts 读取反馈与 FlyEnv DNS 文件定位独立前审
+
+2026-12-28，macOS arm64。审查人 `host_ui_delta_pre`。本轮核准 `module.hosts` 的 `hosts.editor-helper` 和 `hosts.resolver-reveal` 两项方案，前审结果均为 **APPROVED**。本记录不替代实现后的双向验收。
+
+## 范围与起点
+
+- 先看用户给的三张英文浅色整窗图，独立查原版入口、样式、错误和授权路径，将首份清单发给实现方，再查 Rust 与拟定方案。图 2 `codex-clipboard-rwrqNx.png` 标记与安装确认同时出现的读取失败。图 3 `codex-clipboard-wdXbu7.png` 标记安装中的左上按钮和右上文字刷新。图 4 `codex-clipboard-ZGEQwj.png` 标记 Split DNS 标题，用户要求改为 FlyEnv DNS 并能直接定位解析配置文件。图 4 展示的是暂停监听、Helper 不可用、所需但未托管的 `test`，需要覆盖这种状态。
+- 两库都运行了 `git status --short --branch`、`git rev-parse HEAD`。原版 `../FlyEnv` 的 `master` 干净，提交 `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c`。Rust 的 `main` 比跟踪分支多 45 个提交，起点 `a8715b64e8bbe9b2e6c9ee9defabbe160453200d`。下文的“起点”包括该提交和当时工作区的已有修改。
+- 已有修改以 `/private/tmp/flyenv-site-helper.U0CccEMh/{status.txt,dirty.json,start/}` 为准。索引有 1297 项，`dirty.json` 的 SHA-256 为 `e641b623e23a56e7d9c8e8e87c02714bc3c5028320985e9fe319508984ce3d1c`。下方两行记录有关文件的初始摘要，均从该索引取值并与文本副本逐字节核对。原样未改的文件按 Git 起点读取。未把用户图片、系统配置或私有数据存入仓库。
+- 运行 `python3 -B scripts/check-migration.py --plan module.hosts`。整模块历史范围为 FULL，包括其他引擎和证书。这里仅审新增的两项，沿用 `hosts.system-file-preview`、`hosts.unix-writer`、`hosts.split-dns` 的存量保护和单独证据。界面、抽屉、操作顺序、通知、文件、原生定位、协议和长列表重排适用。无新增安装来源、下载、缓存、数据库、服务启停或编辑器持久化需求。
+
+## 独立原版清单
+
+1. `src/render/components/Host/Module.ts`、`aside.vue` → `Index.vue` 第 1–105、177–209、318–322 行。站点通过侧栏进入 `/hosts`。PHP、Tomcat 共用项目选择、添加及更多、打开系统 Hosts、启用及条件 IPv6。打开不以授权添加或启用同步为前提。更多菜单定位 `BaseDir/app.hosts.txt` 和复制别名是独立动作。
+2. `Host/Hosts.vue` 第 1–37 行的抽屉随关闭销毁，宽为窗口 75%。Element Plus 的 `drawer.mjs` 默认从右展开，`dialog.mjs` 默认有遮罩及 Esc 关闭。自定义左侧关闭图标和标题共用点击区域，顶部 `pl-3 pr-5` 高 55，中央编辑器占其余高度，底栏高 60、水平内距 20，依次是定位和保存，提示等待 600ms。依据 `src/render/style/index.scss` 第 527–585 行、`light.scss` 第 326–341 行和 `dark.scss` 第 114–129 行。原版此抽屉无刷新和安装按钮。同层 `Log/tool.vue` 第 7–12 行的刷新使用图标与本地化提示。
+3. `Host/Hosts.vue` 第 52–165 行 → `Host/UnixHosts.ts` → `src/main/core/AppNodeFn.ts` 第 682–728 行 → `src/fork/module/Host/UnixHosts.ts`。挂载、读成功皆就绪才创建编辑器。macOS、Linux 从固定受信任通道取内容和摘要，Windows 由主进程决定实际 Hosts 路径并严格读取。读取失败和真实空文件分开。失败使编辑器失效，存活时按 `base.hostsReadFailed` 报系统路径。保存与 Ctrl/Cmd+S 共用动作，Unix 防重复提交，写入失败保留草稿，成功先提示再重读。继续输入时按提交稿、盘面和旧摘要判断，不能接受用户未见的并发编辑作为新基线。
+4. `src/fork/Helper.ts` 第 223–251 行的安装通知与读失败返回走两条路径。`src/render/util/GlobalIPCOn.ts` 第 88–125 行、`src/shared/WindowsHelperState.ts` 第 209 行和 `src/render/store/helper.ts` 第 32–97、118–153 行合并重复请求，排除 `helper_binary_missing` 等情况，确认后才安装。安装中即时显示可关的常驻消息，终态撤下。取消不发安装。成功后的托管区同步独立进行，不能借安装重放手工提交。普通文件错误应继续可见。
+5. 定位由 `Host/Hosts.vue` 第 125–127 行和 `Conf/setup.ts` 第 274–279 行调用 `shell.showItemInFolder`，`src/main/core/AppNodeFn.ts` 第 459–462 行交给文件管理器选中实际文件。`src/fork/module/Host/index.ts` 第 395–438 行对主名与别名去重、跳过已有回环名并构造 IPv4 与可选 IPv6。固定原版站点未提供 Split DNS 抽屉或 macOS resolver 定位。`DNS/Config.vue` 第 32–37、112–119 行及 `src/fork/module/DNS/index.ts` 的 `dns/dns.json` 属于独立 DNS Server，不能在此处初始化或冒充 resolver 文件。
+
+### 历史修复及留存断言
+
+通过两仓的 `git log -- <路径>`、`git log --all -S <符号> -- <路径>`、`git show` 追查 `MessageError(config.value)`、`helperInstalling`、`dns/dns.json`、`hosts-refresh`、`hosts-install` 与 `Split DNS` 等来源。
+
+| 记录 | 需要保护的结果 |
+| --- | --- |
+| 原版 `f84aed13`、`1a276797` | 严格读取、失败清理并带真实路径，防止把报错或伪造的空文件写回。 |
+| 原版 `96a8f0bf`、`6fe1e4df` | Unix 读写和摘要统一，确认后即有安装反馈，不能等待系统授权结束才给提示。 |
+| 原版 `01179c6b`、`4d6bb6e0` | 独立 DNS Server 的配置初始化和日志刷新共用文案各自有来源。 |
+| 原版 `885e2c2b` 删除脚本，最后可查 `043533fa41973ca81e9bb3863a99314fb637bbe3` | `scripts/linux-helper-migration-test.ts` 第 230–246 行保留输入与摘要。`scripts/unix-hosts-dns-test.ts` 第 64–115 行断言缺摘要不补读、刷新失败不重写、写失败不刷新。`scripts/helper-install-hosts-retry-test.ts` 第 19–54 行限制成功后同步和待重试标记。仅阅读了这些断言。 |
+| Rust `0f5c09f9`、`e30b4e2f`、`c3ed971c` | 站点已有常驻 Helper、显式修复和 DNS 分组面板。授权分别见[站点 DNS](../approvals/module.hosts-dns.json)与[DNS 面板](../approvals/module.hosts-ssl-dns-split-dns.json)。本轮新名称和定位来自图 4 的要求。 |
+
+同尺寸对照已看历史[原版普通读失败](../evidence/macos/helper/manual-hosts/original-manual-hosts-1200-read.png)与[原生普通读失败](../evidence/macos/helper/manual-hosts/native-manual-hosts-1200-read.png)。两者都保留路径错误，原生另有文字刷新并禁用保存。该组为 1200 × 800 编辑器夹具，没有真实站点祖先和同时触发的帮助程序确认。图 2 才覆盖两种提示叠加。图 4 无同名原版页面，以已授权的原生分组面板和用户图为依据。
+
+## 交换后核对与处置
+
+### hosts.editor-helper
+
+起点 HEAD 的 `src/modules/Hosts/SystemHosts.tsx` 已有文字刷新、安装按钮、只读预览、确认与忙碌保护。现有修改将定位与保存调到底栏，加入 `invalid`、`unverifiedDraft`、消息层和快捷键。正式链路为 `Toolbar.tsx` → `Module.tsx` 第 505–522 行 → `systemHostsPreview({manual:true})`，同时请求 `systemHostsWriterStatus`。旧客户端空参数的系统预览保持独立。
+
+- `crates/modules/hosts/src/module.rs` 第 445–463 行、`writer/unix.rs` 第 104–127 行及 `split_dns.rs` 第 149–157 行。状态探测不可用时可直接回 `available:false`。手工读取才经 `business_health`，可用时按实际根取签名快照。可识别但绑定另一数据根的通道允许普通只读预览，签名读取失败不能转为普通读取。状态和读取结果不能互相推断。
+- `src/bridge/ModuleClient.ts` 的 `specific` 默认交互。原生失败经 `src/bridge/index.ts` 第 40–88 行，`helperUnavailable` 通知 `App.tsx` 第 16–18 行。全局 `src/components/FlyEnvHelper/Controller.ts` 第 194–246 行拥有确认、安装、超时和进度。`SystemHosts.tsx` 第 80–104 行丢弃读取异常，无条件调用 `readFailed` 报通用文件错误，造成图 2。第 226–236 行的 `hosts-install` 只看局部忙碌，未考虑全局安装状态，造成图 3。
+- `src/modules/Hosts/SiteNetwork.ts` 的 `enableWriter` 有独立的显式绑定与修复语义，按当前 revision 检查、确认后才调用 `installSiteHelper`。全局安装后的托管同步不能代替用户确认一次性的全文保存，也不能绕过根校验。
+
+| 行为 | 起点至拟交付的变化与依据 | 正反例 |
+| --- | --- | --- |
+| 读取失败与反馈 | 按图 2，仅在本次不可用错误已交安装确认或进度处理时收起通用读失败。保留读取失效和不能保存的保护。 | 一个确认、无同因红条。单独的 I/O 拒绝、文件不存在、ACL 错误、拒签或回执不确定仍保留相应错误。不能仅依赖状态不可写、消息文本或其他任务在忙。 |
+| 安装和恢复 | 按图 3 整理空态，居中呈现路径、状态和单一恢复动作，确认和安装期间避免重复触发。已能普通预览但未绑定时保留显式修复。 | 取消可回到可操作状态。确认只启动一次，保留即时进度和终态。不自动再次安装、不以修复覆盖新草稿。已失效草稿仅可复制，不能以旧基线保存。 |
+| 刷新和关闭 | 按图 3 复用 `src/components/SiteTable.tsx` 的 `SiteRefresh`，保留 `hosts-refresh`、原有读取、脏稿确认、忙碌禁用和关闭回收。 | 32 点按钮、18 点图标，中英提示及辅助名称，减少动态效果时静止。保存期间连按和取消丢稿均不读。关闭重开不接收旧结果。保存成功后重读失败不能变成保存失败。 |
+
+### hosts.resolver-reveal
+
+- 起点 `Toolbar.tsx` 第 175–195 行在 PHP 与 Tomcat 顶栏仅对 macOS 提供 DNS 入口，按钮短标签为 DNS。标题、提示、辅助名称和确认透过 `lang.ts` 的 `dns`，另有 `dnsEnable`、`dnsPending`。`SiteDns.tsx` 第 83–190 行宽度上限 480，55 点固定标题，下方纵向滚动。当前按冲突、已托管、所需但未托管、已托管但不再需要分组，域名合并为可选文本。与 HEAD 比，起点此文件仅更换了共享表单组件导入。
+- 规则来自 `crates/modules/hosts/src/split_dns.rs` 的 `suffixes`、`status_locked` 和 `helper-go/darwin_site_dns.go` 第 32、66–123 行。去掉通配前缀，排除 IP 和 localhost，多个 .test 共用 `test`，其余主域和别名各自映射。`darwin_site_dns_resolver.go` 第 179–237 行区分实际托管和冲突，冲突名有小写归一化。未托管不证明文件不存在，绑定缺失时本地仍能给出所需规则。
+- `status_locked` 的检查模式经 `helper-go/darwin_sites.go` 第 47–68 行在写入前返回，`darwin_site_dns.go` 的 inspect 分支在发布规则和启动监听之前返回。若重新核对当前规则需要查询状态，可沿此只读链核验。不得调用安装、配置、清理、刷新系统 DNS 或自动接管其他根。文件管理器调用可沿用 `crates/modules/hosts/src/links.rs` 第 132–144 行的 `/usr/bin/open -R`，宿主等待退出并处理失败。
+
+| 行为 | 起点至拟交付的变化与依据 | 正反例 |
+| --- | --- | --- |
+| 名称与入口 | 图 4 将原先显示 Split DNS 或分域 DNS 的站点文案统一为 FlyEnv DNS。保持紧凑入口、开关、状态、排序与既有偏好协议。 | 中英标题、开关文字、工具栏提示、辅助名称和待同步引导一致。不修改其他 DNS 模块、配置键、端口或默认开关。 |
+| 逐条定位 | 按图 4 将原版固定目标定位语义用于当前规则。仅用户点击后通过模块专属桥提交规则身份，由 Rust 验证当前规则和固定目录 `/private/etc/resolver` 下的目标，交给 Finder 选中。 | 已管理、冲突、过期和未托管均按当前显示规则处理。验证实际选中文件，拒绝任意路径、越界、重定向、目录及无关规则。文件消失或 Finder 失败时反馈，保留现有状态及其他错误，不能写入、创建、提权或转去定位备份。 |
+| 独立恢复 | 保留显示去重、名称可选、长域名换行与滚动。仅处理仍活跃的抽屉结果。 | 无规则时无假文件入口，多个后缀各有正确目标。失败后可选其他规则。关闭重开不回填上次错误，点击定位不会改变监听和三个开关。 |
+
+## 后审复验要点
+
+- `hosts.editor-helper.forward` 从正式侧栏打开系统 Hosts，分别记录普通失败、Helper 确认、取消、安装中和已读成功的消息数、控件状态与刷新结果。`hosts.editor-helper.reverse` 注入另一路文件失败、过期结果、读回失败、授权拒绝和输入中刷新，核对无重复安装、无误保存、无丢稿，保留普通错误。已有 `tests/ui/SystemHosts.test.tsx`、`LinuxSystemHosts.test.tsx`、`WindowsSystemHosts.test.tsx` 及 `verify-helper-manual-hosts.py` 覆盖部分分支，需补同因去重和全局进度叠加场景。
+- `hosts.resolver-reveal.forward` 在站点抽屉检查名称和每个规则的定位动作，核对 Finder 实际选择，含多个 .test 共用文件和其他别名。`hosts.resolver-reveal.reverse` 检查无文件、失效规则、非法参数、链接、重复点击、外来冲突与未知结果，记录文件不变及零安装、零设置变更。只有命令启动不足以证明 Finder 选中。逐行显示后，`tests/ui/verify-site-dns.py` 原第 70 行同一文本节点同时含两域的判断需改按域名逐条精确核对，`SiteDns.test.tsx` 的分组、长行及晚到结果仍适用。
+- 复拍完整站点页及抽屉，与用户英文浅色图同状态，补中文深色、800 宽、1200 常宽、宽屏和侧栏折叠。核对刷新与定位图形、提示、热区、键盘、滚动、消息层、关闭返回及焦点。共同外框、侧栏、站点更多菜单、编辑器字体及原有预览标签继续沿用。新增桥接同时检查真实序列化、旧客户端、非 macOS 不注册专属定位、受限路由及失败回收。
+- 本次只读查阅本地源码、历史、测试、已有截图与计划，唯一写入为本前审文档。未运行应用、构建、交互测试、安装、系统文件操作、网络变更或 Finder。实机观察、变更后测试和独立后审仍需另记。
+
+## 双向核对记录
+
+PARITY {"target":"module.hosts","behavior":"hosts.editor-helper","platform":"macos","reviewer":"host_ui_delta_pre","categories":["UI","WORKFLOW","FAILURE","PERMISSION","DEPENDENCY","FILESYSTEM","DATA","LIFECYCLE","PLATFORM"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/render/components/Host/Hosts.vue","expected":"站点打开固定系统 Hosts，读取成功后才允许编辑。读失败报告路径并禁止保存。帮助程序不可用时另行请求安装确认，确认后显示安装进度，取消不触发安装。","scope":"站点系统 Hosts 抽屉的读取提示、修复入口和刷新控件","forward":"hosts.editor-helper.forward","reverse":"hosts.editor-helper.reverse","start":"a8715b64e8bbe9b2e6c9ee9defabbe160453200d","dirty":{"App.tsx":"e5ce0c70677df353741bf80054920dbb9a8bee69e9bc24cadf51359dbcb02758","src/app/Composition.ts":"44268a4e2ad581a0655e401c9f041600a3089907da9e6e4a4df283b138310033","src/modules/Hosts/Module.tsx":"c678367f5b25bd52b51aab579f914cbb7dad52e388bdef53b7d4d8a0226c5732","src/modules/Hosts/Page.tsx":"9927f0d08135aefb8b9772dc98996387eb8e72f6afb57d2b4a65865cc9a91e9a","src/modules/Hosts/Toolbar.tsx":"ed06fbe84b957d6db86b1a8af5480004173f71addd67ec92cb6094012dd2d584","src/modules/Hosts/SystemHosts.tsx":"ecaa4ebcae4c64c183c77ca8b54cbf279c79f150df0c37e43410838ff9151a01","src/modules/Hosts/HostsConfirmation.tsx":"bfc8bcf53428cfd975cb1b66d88bf208c9528ad47c9716d47a84cc5c5fa1439e","src/modules/Hosts/SiteNetwork.ts":"9cd390be4236e44ff79e03bfd8bf244b249a6d5b9332338dace804d28db626d8","src/modules/Hosts/lang.ts":"ff6a721def0c1e295242400c9eef83fa77f13bacf755e22c76cb4de03ab19f33","src/modules/Hosts/Wire.ts":"7e58e7108f6aff51981c15fbddb9b901adf20b7c9b8064f6beb822f58f4eca10","src/modules/Hosts/contract.json":"cefaf19c5c0c884f9b77fa0dc102a7c3a6eb4d652ba5c8a387afd9e490c17b38","src/components/SiteTable.tsx":"9851900f3f2a3db654d9ad5102ed940989794f52feb0c009df40f6f6bd3e2ab3","src/components/UI/Buttons.tsx":"7f061556ceee1902020ba63edb64597f8cf851df0588c8e5c352e589d12b6cbe","src/components/UI/MessageLayer.tsx":"2f9e382b9dc29675b84e8afd159657e5ee6047fcd105eb7dffd6bed4a00035ca","src/components/FlyEnvHelper/Controller.ts":"9e498db1351f205bf876fea0d90df0ba1f8e0aa19287101fdefa1d3b27d28fdb","src/components/FlyEnvHelper/Index.tsx":"7f49458e87aa0d3216ac557b812031f7623de6ed56e2b7a2d39e54ac37a61655","src/components/FlyEnvHelper/lang.ts":"2cd9c8bcd8962409474e50be5c54219857e98cf65e15d561899940c390297b93","src/bridge/index.ts":"a2583d2d71af8f34e44dd8782c1a887246db9168727d2e002bec6bf1c61a433d","src/bridge/ModuleClient.ts":"55129d7c76cb305272ebcaeb57f345f04c5cdf6196055227db4213a6fa0f6c94","src/core/Notification.ts":"066f4051afc6c0c73710c5002b21ace344faf85bdecbaf11ae21cb046a3ceed4","crates/modules/hosts/src/module.rs":"03d560328cf9c863b86c8be04e4a9f425b62d8334817678d5b8c92ffd4a8b296","crates/modules/hosts/src/split_dns.rs":"90dbc73e6bf597dc1ac103b7ca22aa6684ac1152877ddcda133f683c0cd3c7df","crates/modules/hosts/src/system_hosts.rs":"5cc46ef8943f58667942350921436681c8e3ccddb88f4e5d095180865945a53a","crates/modules/hosts/src/writer/unix.rs":"127e82f026a72c493f2ed8a812c294b9741f99efd08edc1c2f6f92ae3c73ba8b","crates/modules/hosts/src/writer/transport.rs":"4a4276c5fc432dea178bb122e2c93dd5a19903f567bd139af7d997265977ce44","crates/platform/src/helper.rs":"9261c2a8bf7a6d6196f4c154a6b7160f5d24129087d3026b9a98b534a3c29256","tests/ui/SystemHosts.test.tsx":"ff81d53b0cbb81b051a89f14b9e79ec81421029895bd2cb6f4fabf24bd5285ef","tests/ui/ManualHostsProbe.tsx":"7927c233e2750e34de18078c17f591d0aafef4f762126b799742e7466df43920","tests/ui/ManualHostsCapture.tsx":"a1d6247d5c931d18757bcba568248bb241c31f3197fb4722e8e521296d300c28","tests/ui/HostsSaveRaceProbe.tsx":"059f77595e4973426bca5a19a6518b47bec3aefce700d0807580c49785b38fc5","tests/ui/verify-helper-manual-hosts.py":"ad1b9293f40d01bb62acbdde85faf2832ef4e3590063301ef3fbe40463a5d2eb"}}
+
+PARITY {"target":"module.hosts","behavior":"hosts.resolver-reveal","platform":"macos","reviewer":"host_ui_delta_pre","categories":["UI","WORKFLOW","FAILURE","PERMISSION","DEPENDENCY","FILESYSTEM","CONFIG","DATA","PLATFORM","PROCESS","LIFECYCLE"],"legacy":"c39c72dfa6bbfcd61c65fae29231b99460e8bc7c","source":"src/render/components/Host/Hosts.vue","expected":"原版站点系统 Hosts 通过文件管理器定位固定配置文件，不写文件。站点无分域 DNS 抽屉，独立 DNS Server 配置文件另有入口。","scope":"macOS 站点 FlyEnv DNS 名称及解析规则文件定位","forward":"hosts.resolver-reveal.forward","reverse":"hosts.resolver-reveal.reverse","start":"a8715b64e8bbe9b2e6c9ee9defabbe160453200d","dirty":{"src/modules/Hosts/Module.tsx":"c678367f5b25bd52b51aab579f914cbb7dad52e388bdef53b7d4d8a0226c5732","src/modules/Hosts/Page.tsx":"9927f0d08135aefb8b9772dc98996387eb8e72f6afb57d2b4a65865cc9a91e9a","src/modules/Hosts/Toolbar.tsx":"ed06fbe84b957d6db86b1a8af5480004173f71addd67ec92cb6094012dd2d584","src/modules/Hosts/SiteNetwork.ts":"9cd390be4236e44ff79e03bfd8bf244b249a6d5b9332338dace804d28db626d8","src/modules/Hosts/SiteDns.tsx":"44bf0388d0186e48a674fe657ad800e0d42e8ca4fe5b37eac8245272d6c31323","src/modules/Hosts/lang.ts":"ff6a721def0c1e295242400c9eef83fa77f13bacf755e22c76cb4de03ab19f33","src/modules/Hosts/Wire.ts":"7e58e7108f6aff51981c15fbddb9b901adf20b7c9b8064f6beb822f58f4eca10","src/modules/Hosts/contract.json":"cefaf19c5c0c884f9b77fa0dc102a7c3a6eb4d652ba5c8a387afd9e490c17b38","src/components/SiteForm.tsx":"db3ad3b650368249fdfbd7e8293ed1fba78dc7a704b8222dab9d9524342fcebc","src/components/SiteTable.tsx":"9851900f3f2a3db654d9ad5102ed940989794f52feb0c009df40f6f6bd3e2ab3","src/components/UI/Buttons.tsx":"7f061556ceee1902020ba63edb64597f8cf851df0588c8e5c352e589d12b6cbe","src/bridge/index.ts":"a2583d2d71af8f34e44dd8782c1a887246db9168727d2e002bec6bf1c61a433d","src/bridge/ModuleClient.ts":"55129d7c76cb305272ebcaeb57f345f04c5cdf6196055227db4213a6fa0f6c94","crates/modules/hosts/src/lib.rs":"39648b58aa509c0e24e9a81d118c73ff670541ee4e41490b1986e2e867afb3df","crates/modules/hosts/src/links.rs":"4cf8641fab6ac75d3ac6d3a06d3b958e3f40a5b422e1c57767a143e69cb9960e","crates/modules/hosts/src/module.rs":"03d560328cf9c863b86c8be04e4a9f425b62d8334817678d5b8c92ffd4a8b296","crates/modules/hosts/src/split_dns.rs":"90dbc73e6bf597dc1ac103b7ca22aa6684ac1152877ddcda133f683c0cd3c7df","crates/modules/hosts/src/store.rs":"816aa5c64f56838efb5a4adcf75c329330a6dae9d33589bdfe05044c662ed74d","crates/modules/hosts/src/store/catalog.rs":"e9b2a4e38b209be6f31369d2e09999e96e6bcf6e46fe171a33d05492ce766e7c","crates/modules/hosts/src/system_hosts.rs":"5cc46ef8943f58667942350921436681c8e3ccddb88f4e5d095180865945a53a","crates/platform/src/helper.rs":"9261c2a8bf7a6d6196f4c154a6b7160f5d24129087d3026b9a98b534a3c29256","helper-go/darwin_sites.go":"c8f6763c81eea4d1cbab99a915f836ee0c5d3d21dc55ffd3de42c82d95b0bbe0","crates/application/tests/wire/hosts.rs":"1330435542a58fa03fe7ac514cb28a6a4004f67aa3dd0a70c2775d4ebd9d3093","tests/architecture/site-state.mjs":"59b5a5a62dfb399a9b8e43ddd692857a3894ab4c27c88a5d0ed935c544cc0ba8","tests/ui/SiteToolbar.test.tsx":"d4e5491cd080d496fa9f4c0be5705cd312b4f956a6d2e990f9263773c22aa668"}}

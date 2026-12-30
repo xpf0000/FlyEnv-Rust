@@ -1,18 +1,41 @@
+import { checkAtStartup } from "./src/app/AutoUpdate"
+import { settings } from "./src/store/Preferences"
+import { floatingActionsVisible } from "./src/store/FloatingActions"
 import { mount, platform } from "nsh"
 import { Application, displays, Menu, Window } from "nsh/desktop"
 import AppShell from "./src/app/AppShell"
-import { modules, sessions, requestExit, closeSessions, groupPower } from "./src/app/Composition"
-import { installTray, supportsTray } from "./src/app/Tray"
+import { FloatingActions } from "./src/app/FloatingActions"
+import { modules, tools, sessions, requestExit, closeSessions, groupPower, desktopStartup } from "./src/app/Composition"
+import { applyStartupVisibility, installTray, showMain, supportsTray } from "./src/app/Tray"
+
+import { helper } from "./src/components/FlyEnvHelper/Controller"
+import { HelperDialog } from "./src/components/FlyEnvHelper/Index"
+import { WindowsChoice } from "./src/components/FlyEnvHelper/Windows"
+import { windowsPrivilege } from "./src/components/FlyEnvHelper/WindowsController"
+import { onHelperUnavailable } from "./src/bridge"
+import { onSelectedFileChoice } from "./src/bridge/SelectedFiles"
+
+if (platform.os === "windows") onSelectedFileChoice(windowsPrivilege.picked)
+
+onHelperUnavailable(reason => {
+  if (platform.os !== "windows" || windowsPrivilege.canRequestInstall()) void helper.need(reason)
+})
 
 Application.on("quitRequest", () => {
   if (supportsTray && Window.get("main")?.state()?.visible === false)
-    Window.get("main")?.focus()
+    showMain()
   void requestExit()
 })
 Application.on("quit", async () => {
+  windowsPrivilege.dispose()
   await closeSessions()
 })
 if (platform.os !== "macos") Menu.setMenuBar("autoHide")
+
+function settingsLoaded() {
+  applyStartupVisibility()
+  void checkAtStartup(settings().autoCheck)
+}
 
 mount(() => {
   installTray(modules, groupPower, requestExit)
@@ -33,7 +56,13 @@ mount(() => {
       }}
       restoreBounds
     >
-      <AppShell groupPower={groupPower} modules={modules} sessions={sessions} requestExit={requestExit} />
+      <AppShell groupPower={groupPower} modules={modules} sessions={sessions}
+        requestExit={requestExit} startup={{ ...desktopStartup, settingsLoaded }} />
+      <If when={modules.visibility?.state() === "ready" && !sessions.current() && floatingActionsVisible()}>
+        <FloatingActions tools={tools} />
+      </If>
+      <HelperDialog />
+      <If when={platform.os === "windows"}><WindowsChoice /></If>
     </Window>
   )
 })

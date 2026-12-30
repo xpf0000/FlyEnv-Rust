@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 import time
 
 from native_window import live_window
+from runtime_archive import installed_receipt
 from node_window import application_environment, show_node_navigation
 
 
@@ -61,7 +62,7 @@ def verify(base, output):
         archive = cache / ("zig-" + target + ".tar.xz")
         with archive.open("rb") as f:
             checksum = hashlib.file_digest(f, "sha256").hexdigest()
-        assert json.loads(receipt.read_text())["sha256"] == checksum
+        installed_receipt(receipt, binary, f"https://ziglang.org/download/{target}/zig-aarch64-macos-{target}.tar.xz")
         assert subprocess.check_output([binary, "version"], env=env, cwd=base, timeout=8, text=True).strip() == target
         steps(uninstall + shot("installed") + press("tab-service") + wait(key) + shot("managed"))
     with socket.socket() as closed:
@@ -76,7 +77,7 @@ def verify(base, output):
                   + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
                   + shot("confirmed") + press("version-delete-confirm") + install
                   + press("tab-service")
-                  + 'await app.waitUntil(()=>app.texts().includes("No installed Zig version found."))\n'
+                  + 'await app.waitUntil(()=>app.texts().includes("No Data"))\n'
                   + f'expect(app.count("id:{key}")).toBe(0)\n' + shot("removed"))
             assert not folder.exists() and archive.is_file()
     print("Zig", target, checksum, "installed and removed offline; developer release", dev, flush=True)

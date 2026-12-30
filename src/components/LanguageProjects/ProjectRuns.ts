@@ -1,6 +1,6 @@
 import { signal } from "nsh"
 import { ProcessRuns, type ProcessAction, type ProcessRunProvider } from "../../core/Module/ProcessRuns"
-import type { LanguageProject } from "./Wire"
+import type { LanguageProject, ProjectList } from "./Wire"
 
 export class ProjectRuns extends ProcessRuns {
   private readonly dispatching = signal<ReadonlySet<string>>(new Set())
@@ -12,6 +12,7 @@ export class ProjectRuns extends ProcessRuns {
     current: () => boolean,
     private report: (error: string) => void,
     private dispatch?: (id: string, revision: string) => Promise<boolean>,
+    private readonly deduplicateStoppedOnly = false,
   ) {
     const start: ProcessRunProvider["start"] = async (id, path) => {
       const result = await provider.start(id, path)
@@ -61,6 +62,22 @@ export class ProjectRuns extends ProcessRuns {
     }
   }
 
+  async terminalAfterSave(project: LanguageProject, saved: ProjectList) {
+    const id = saved.terminalRestart
+    if (!id || !saved.revision || !project.isSudo || !project.isService || id !== project.id ||
+      !saved.items.some(row => row.id === id && row.isService && row.isSudo) || !this.current()) return
+    // Commit stopped the previous owner. Discard any pre-save status read before
+    // the usual terminal dispatch revalidates the saved revision and project.
+    if (!await this.refreshAfterAction()) {
+      if (this.current()) throw new Error(this.error())
+      return
+    }
+    if (!this.current()) return
+    if (this.owned(id)) return this.state(id)?.state === "running" ? "running" : undefined
+    if (await this.terminal(id, saved.revision))
+      return this.owned(id) ? "running" : "dispatched"
+  }
+
   override run(id: string, action: ProcessAction, path?: string) {
     if (this.dispatching().has(id)) return Promise.resolve(false)
     return super.run(id, action, path)
@@ -81,10 +98,14 @@ export class ProjectRuns extends ProcessRuns {
     if (this.groupBusy() || this.anyDispatch() || !this.current()) return false
     const services = items.filter((item) => item.isService)
     const stopping = action === "stop"
-    const seen = new Set(services.filter(item => item.projectPort > 0 && this.owned(item.id)).map(item => item.projectPort))
+    // LanguageProjects/ASide.vue collects ports while dispatching stopped
+    // rows. Existing owners do not enter that set, even for an explicit start.
+    const seen = new Set(this.deduplicateStoppedOnly ? [] :
+      services.filter(item => item.projectPort > 0 && this.owned(item.id)).map(item => item.projectPort))
     const targets = services.filter((item) => {
       if (stopping) return this.owned(item.id)
       if (this.owned(item.id) || seen.has(item.projectPort)) return false
+      // Zero is the wire fallback for distinct unreadable legacy values.
       if (item.projectPort > 0) seen.add(item.projectPort)
       return true
     })

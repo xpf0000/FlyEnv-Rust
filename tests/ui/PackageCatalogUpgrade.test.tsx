@@ -52,7 +52,8 @@ test("single installed version updates by stable release and keeps revision in t
 test("multiple kegs allow confirmation only on the requested row, pinned cannot update", async () => {
   const { app, shot } = await launch("php")
   await app.waitFor(clean + "php")
-  await app.waitFor("text:Pinned in Homebrew")
+  await app.waitFor("text:8.4.22")
+  expect(app.texts().includes("Pinned in Homebrew")).toBe(false)
   expect(app.enabled(update + tap)).toBe(false)
   expect(app.count(clean + tap)).toBe(0)
   expect(app.enabled(change + tap)).toBe(true)
@@ -92,7 +93,8 @@ test("multiple kegs allow confirmation only on the requested row, pinned cannot 
 
 test("up-to-date multi-version formula can still clean and uninstall", async () => {
   const { app, shot } = await launch("kept")
-  await app.waitFor("text:Up to date")
+  await app.waitFor("text:2.8.7, 2.9.0")
+  expect(app.texts().includes("Up to date")).toBe(false)
   expect(app.count(update + "composer")).toBe(0)
   expect(app.enabled(clean + "composer")).toBe(true)
   expect(app.enabled(change + "composer")).toBe(true)
@@ -114,14 +116,16 @@ test("a background refresh closes the previous confirmation for the same formula
 
 test("disabled formula keeps cleanup available", async () => {
   const { app } = await launch("disabled")
-  await app.waitFor("text:Formula disabled")
+  await app.waitFor("text:8.4.1, 8.4.2")
+  expect(app.texts().includes("Formula disabled")).toBe(false)
   expect(app.enabled(update + "php")).toBe(false)
   expect(app.enabled(clean + "php")).toBe(true)
 })
 
 test("a provider without update or cleanup operations shows no dead links", async () => {
   const { app } = await launch("ordinary")
-  await app.waitFor("text:Pinned in Homebrew")
+  await app.waitFor("text:8.4.22")
+  expect(app.texts().includes("Pinned in Homebrew")).toBe(false)
   expect(app.count(update + "php")).toBe(0)
   expect(app.count(clean + "php")).toBe(0)
   expect(app.enabled(change + "php")).toBe(true)
@@ -131,7 +135,8 @@ test("identity uncertainty excludes cleanup and an unrelated lookup failure reta
   const { app, shot } = await launch("partial")
   await app.waitFor(warning)
   expect(Math.abs(app.layout(warning)!.height - 68.5)).toBeLessThanOrEqual(1)
-  await app.waitFor("text:Cannot verify installation source or architecture")
+  await app.waitFor("text:8.4.1, 8.4.2")
+  expect(app.texts().includes("Cannot verify installation source or architecture")).toBe(false)
   expect(app.enabled(update + "php")).toBe(false)
   expect(app.count(clean + "php")).toBe(0)
   expect(app.count(update + tap)).toBe(0)
@@ -154,7 +159,8 @@ test("metadata transport failure leaves installs and uninstalls usable", async (
 
 test("Chinese dark catalog and cleanup at 900 points", async () => {
   const { app, shot } = await launch("dark")
-  await app.waitFor("text:已在 Homebrew 中固定")
+  await app.waitFor("text:8.4.22")
+  expect(app.texts().includes("已在 Homebrew 中固定")).toBe(false)
   for (const prefix of [update, clean, change]) expect(app.layout(prefix + "php")?.clipped).toBe(false)
   await shot("php-outdated-zh-dark")
   await app.press(clean + "php")

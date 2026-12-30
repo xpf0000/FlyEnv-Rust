@@ -11,6 +11,14 @@ use std::{
 
 impl TypesenseModule {
     pub(super) fn stop(&self, action: ServiceAction) -> Result<ServiceStatus> {
+        self.stop_with_timeout(action, Duration::from_secs(10))
+    }
+
+    pub(super) fn stop_with_timeout(
+        &self,
+        action: ServiceAction,
+        timeout: Duration,
+    ) -> Result<ServiceStatus> {
         {
             let mut service = lock(&self.service)?;
             service.check_before_stop(action)?;
@@ -23,31 +31,31 @@ impl TypesenseModule {
                 })?;
             }
         }
-        let until = Instant::now() + Duration::from_secs(30);
+        let until = Instant::now() + timeout;
         loop {
             let status = self.status()?;
             if status.state != Phase::Stopping {
                 return Ok(status);
             }
             if Instant::now() >= until {
-                return Err(Error::new(
-                    "stopping",
-                    "Waiting for the Typesense server to exit",
-                ));
+                return Err(
+                    lock(&self.service)?.stop_timeout("Waiting for the Typesense server to exit")
+                );
             }
             thread::sleep(Duration::from_millis(35));
         }
     }
     fn record_start(&self, version: &str, stage: &str) -> Result<()> {
+        let root = self.files_root()?;
         flyenv_core::files::append_log_line(
-            &self.owner.path.join("log/startup.log"),
-            &self.owner.path,
+            &root.join("log/startup.log"),
+            &root,
             &format!("Typesense {version} · {stage}"),
         )
     }
     fn start(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
         self.verified_version(&plan.bin)?;
-        let claim = plan.paths(&self.owner, true)?;
+        let claim = plan.paths(self, true)?;
         let result = self.launch(plan, action);
         if result.is_err() {
             if lock(&self.service)?.has_child() {
@@ -68,15 +76,16 @@ impl TypesenseModule {
         }
         let mut cmd = Command::new(&plan.bin);
         cmd.env_clear()
-            .current_dir(&self.owner.path)
+            .current_dir(
+                plan.bin
+                    .parent()
+                    .ok_or_else(|| Error::new("selection", "Missing Typesense directory"))?,
+            )
             .env("HOME", home)
             .env("TMPDIR", work)
             .env("PATH", "/usr/bin:/bin")
             .arg(format!("--config={}", work.join("typesense.ini").display()))
-            .arg(format!(
-                "--log-dir={}",
-                self.owner.path.join("log").display()
-            ));
+            .arg(format!("--log-dir={}", plan.root.join("log").display()));
         // A failing executable may print its entire INI. Child output stays on an
         // unlinked private handle; expose only stable lifecycle diagnostics.
         let diag = tempfile::tempfile_in(work)?;
@@ -93,7 +102,10 @@ impl TypesenseModule {
             service.attach(child);
             *lock(&self.runtime)? = Some(plan.clone());
         }
-        let until = Instant::now() + Duration::from_secs(30);
+        // ServiceStart keeps early exits in the current launch attempt for two
+        // seconds, including a process that briefly opens a listening socket.
+        let launched = Instant::now();
+        let until = launched + Duration::from_secs(30);
         loop {
             check_active()?;
             lock(&self.service)?.require_intent(*action)?;
@@ -106,7 +118,8 @@ impl TypesenseModule {
                         .unwrap_or_else(|| "Typesense exited during startup; see its log".into()),
                 ));
             }
-            if let Ok(raw) = fs::read_to_string(&receipt)
+            if launched.elapsed() >= Duration::from_secs(2)
+                && let Ok(raw) = fs::read_to_string(&receipt)
                 && let Ok(pid) = raw.trim().parse::<u32>()
                 && pid > 1
                 && lock(&self.service)?.owns_group_member(pid)

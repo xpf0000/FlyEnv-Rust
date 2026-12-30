@@ -2,7 +2,41 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 module.exports = async ({ root, w, js, until, wait }) => {
-  const {before, saved: rows, main, aside, drawer, states, vhosts, locale, stopped, sslHelp} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  const {before, saved: rows, main, aside, drawer, states, vhosts, locale, stopped, sslHelp, tomcatHelper} = JSON.parse(fs.readFileSync(path.join(root, "host-rows.json"), "utf8"))
+  if (tomcatHelper) {
+    // Real Tomcat/Edit.vue, no filesystem calls, no save. Capture the
+    // editable fields as well as the automatic pair and disabled states.
+    for (const [lang,theme,width] of [["en","light",1200], ["zh","dark",800]]) {
+      w.setContentSize(width,800)
+      const query = { lang, theme, tomcatHelper:"1", aside:"1", ...(width < 960 ? {narrow:"1"} : {}) }
+      await w.loadFile(path.join(root,"capture-build","index.html"), {query})
+      await until("document.querySelectorAll('.host-edit .ssl-switch').length === 2")
+      await wait(550)
+      for (const [state,index] of [["off",-1],["manual",1],["auto",2]]) {
+        if (index >= 0) await js(`document.querySelectorAll(".host-edit .ssl-switch .el-switch")[${index}].click()`)
+        await wait(420)
+        await js(`(() => {
+          const scroller = document.querySelector(".host-edit .main-wapper").parentElement.parentElement
+          scroller.scrollTop = scroller.scrollHeight
+        })()`)
+        await wait(400)
+        const info = await js(`(() => {
+          const edit = document.querySelector(".host-edit")
+          const box = e => {
+            const {x,y,width,height} = e.getBoundingClientRect()
+            return [x,y,width,height]
+          }
+          return {label:edit.querySelector(".nav").innerText, boxes:[
+            ...Array.from(edit.querySelectorAll(".nav button, .port-set input, .ssl-switch .el-switch__core, .main:last-child .path-choose input"), box)
+          ]}
+        })()`)
+        console.log("tomcat-helper", lang, state, JSON.stringify(info))
+        fs.writeFileSync(path.join(root,"original-tomcat-"+lang+"-"+state+".png"),
+          (await w.webContents.capturePage()).toPNG())
+      }
+    }
+    return
+  }
   if (sslHelp) {
     for (const [lang,theme,width] of [["en","light",1200], ["zh","dark",800]]) {
       w.setContentSize(width,800)

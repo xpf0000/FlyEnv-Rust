@@ -263,7 +263,7 @@
       "helper-go/darwin.go",
       "helper-go/darwin_ca.go",
       "helper-go/unix_ca.go",
-      "helper-go/darwin_site_ca.go"
+      "helper-go/unix_site_ca.go"
     ],
     "acceptance": "docs/v1/modules/site-certificates.md",
     "depends": [
@@ -310,7 +310,7 @@
       },
       {
         "stage": "post",
-        "resolution": "S2、S5 在系统守护进程无法交互时，仅对确认已导入的同一未受信根完成一次授权。拒绝、已有规则和不确定结果不重放，最终复验实际系统信任。同步的 helper-go/contract/helper-contract.json 记录 host.trustSiteAuthority 与 siteCARevision，运行实现见 helper-go/darwin.go 和 darwin_site_ca.go。",
+        "resolution": "S2、S5 在系统守护进程无法交互时，仅对确认已导入的同一未受信根完成一次授权。拒绝、已有规则和不确定结果不重放，最终复验实际系统信任。同步的 helper-go/contract/helper-contract.json 记录 host.trustSiteAuthority 与 siteCARevision，运行实现见 helper-go/darwin.go 和 unix_site_ca.go。",
         "status": "RESOLVED"
       }
     ],

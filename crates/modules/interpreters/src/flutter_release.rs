@@ -147,6 +147,7 @@ fn initialize_git(root: &Path, check: impl Fn() -> io::Result<()>) -> Result<()>
 }
 
 impl Publisher for Flutter {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const BIN: &'static str = "flutter";
     const EXECUTABLE: &'static str = "bin/flutter";
     const INSTALL_MARKER: Option<&'static str> = Some(DART);

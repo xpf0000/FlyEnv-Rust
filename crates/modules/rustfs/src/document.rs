@@ -16,9 +16,11 @@ pub(super) const CONFIG: &str = "rustfs.conf";
 impl RustFsModule {
     pub(super) fn config_document(&self) -> Result<ConfigFile> {
         let root = &self.owner.path;
-        let file = root.join(CONFIG);
-        initialize(&file, root, "")?;
-        files::read_config(&file, root)
+        let file = flyenv_core::user_config::server_config_path(root, CONFIG)?;
+        if file.parent() == Some(root) {
+            initialize(&file, root, "")?;
+        }
+        flyenv_core::user_config::read_server_config(root, CONFIG)
     }
 
     fn log_path(&self, kind: &str) -> Result<Option<PathBuf>> {
@@ -81,12 +83,9 @@ impl ConfigProvider for RustFsModule {
 
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
         let _files = lock(&self.files)?;
-        files::save_private_config(
-            &self.owner.path.join(CONFIG),
-            &self.owner.path,
-            text,
-            revision,
-        )
+        let root = &self.owner.path;
+        let file = flyenv_core::user_config::server_config_path(root, CONFIG)?;
+        flyenv_core::user_config::save_server_config(root, &file, text, revision)
     }
 }
 

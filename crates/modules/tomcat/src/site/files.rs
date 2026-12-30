@@ -29,7 +29,7 @@ fn desired(hosts: &BTreeMap<String, &Site>) -> Result<BTreeMap<PathBuf, String>>
             }
             files.insert(Path::new(name).join(descriptor(&context.path)?),format!(
                 "<!-- FlyEnv Tomcat Context site={} context={} -->\n<Context docBase=\"{}\" />\n",
-                site.id,context.id,escape(&context.doc_base.to_string_lossy())));
+                site.id,context.id,xml_path(&context.doc_base)));
         }
         if site.tomcat.rewrite.enabled {
             let content = site.tomcat.rewrite.content.replace("\r\n", "\n");

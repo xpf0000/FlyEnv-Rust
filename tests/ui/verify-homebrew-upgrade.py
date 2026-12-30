@@ -53,6 +53,8 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-upgrade-ui-") as tmp
     cleanup = "cleanup-brew-composer"
     confirm = "brew-upgrade-confirm"
     end = "brew-task-end"
+    done = ('await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:30000})\n'
+            'expect(app.count("id:brew-task-status")).toBe(0)\n')
     cleanup_open = press(cleanup) + wait("brew-cleanup-confirm")
     with live_window("App.tsx", home, env=env, startup_timeout=1200) as steps:
         try:
@@ -77,11 +79,11 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-upgrade-ui-") as tmp
             assert not linked.exists() and keg.is_dir()
             steps(shot("terminal") + press("tab-local") + gone("brew-task-terminal")
                   + press("tab-brew") + wait("brew-task-terminal") + shot("reattached")
-                  + 'await app.keyboard.press("y")\nawait app.keyboard.press("enter")\n' + status("Refreshing installed versions…")
+                  + 'await app.keyboard.press("y")\nawait app.keyboard.press("enter")\n' + 'await app.waitUntil(()=>!app.enabled("id:brew-task-end"))\n'
                   + 'expect(app.enabled("id:brew-task-end")).toBe(false)\n' + shot("refreshing"))
             marker(managers / "answer")
             assert (managers / "answer").read_text() == "y"
-            steps(status("Update succeeded. Complete related configuration and start services manually.")
+            steps(done
                   + shot("success") + press("nav-nginx") + wait("nginx-tabs") + press("tab-versions")
                   + press("tab-brew") + wait(end) + press(end) + wait("change-brew-nginx") + shot("nginx-first"))
             calls = (managers / "calls").read_text().splitlines()
@@ -95,10 +97,10 @@ with tempfile.TemporaryDirectory(dir="/tmp", prefix="flyenv-upgrade-ui-") as tmp
             marker(managers / "waiting")
             steps(press(end) + gone("brew-task-terminal") + wait(cleanup))
             mode.write_text("fail")
-            steps(cleanup_open + press("brew-cleanup-confirm") + status("Exited (7)") + shot("failed")
+            steps(cleanup_open + press("brew-cleanup-confirm") + done + status("Homebrew operation failed") + shot("failed")
                   + press(end) + wait(cleanup))
             mode.write_text("success")
-            steps(cleanup_open + press("brew-cleanup-confirm") + status("Homebrew operation succeeded.")
+            steps(cleanup_open + press("brew-cleanup-confirm") + done
                   + press(end) + gone(cleanup) + wait("change-brew-composer") + shot("cleaned"))
             assert mutations.read_text().splitlines()[1:] == ["cleanup --verbose homebrew/core/composer 1"] * 3
             assert [item.name for item in (managers / "Cellar/composer").iterdir()] == ["2.8.7"]

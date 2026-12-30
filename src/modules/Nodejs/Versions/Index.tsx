@@ -1,4 +1,5 @@
-import { Clipboard, cleanup, computed, effect, Image, List, openUrl, reduceMotion, signal, Text, untracked, View } from "nsh"
+import type { NoteIdentity } from "../../../core/Module/VersionPreferences"
+import { Clipboard, cleanup, computed, effect, Image, List, openUrl, platform, reduceMotion, signal, Text, untracked, View } from "nsh"
 import { Button, Progress, Terminal, Tooltip, type TerminalRef } from "nsh/base"
 import { commands, loadCommands, managed, profileProblem, repairProfiles } from "../../../components/ServiceManager/Commands"
 import { Action, button, Empty, Header, panel, Segments, Tip } from "../../../components/UI"
@@ -96,10 +97,10 @@ function VersionRow(p: { row: Row; state: Versions; manager?: Manager }) {
   const id = (name: string) => prefix + name + "-" + version()
   const installed = () => !!p.row.local || !!p.manager?.status()?.versions.includes(version())
   const current = () => p.manager ? p.manager.status()?.current === version() : !!p.row.local && p.row.local.bin === state.current()
-  const external = () => !!p.row.local && current() && !managed(p.row.local.bin)
+  const external = () => platform.os !== "windows" && !!p.row.local && current() && !managed(p.row.local.bin)
   const switching = () => !p.manager && state.switching() === version()
   const progress = () => p.manager ? undefined : state.tasks()[version()]
-  const command = () => copyCommand(p.manager?.tool ?? "default", version(), state.local()?.root ?? "", p.row.local)
+  const command = () => copyCommand(p.manager?.tool ?? "default", version(), state.local()?.root ?? "", p.row.local, platform.os === "windows")
   const unavailable = () => !!p.row.local && !p.row.local.removalIdentity
   const activate = () => {
     if (p.manager) void p.manager.run("default", version())
@@ -210,18 +211,20 @@ function Segment(p: { state: Versions; manager?: Manager }) {
   </View>
 }
 
-export function versionsTab(installed: () => Promise<boolean>, forget: (bin: string) => Promise<void>) {
+export function versionsTab(installed: () => Promise<boolean>, forget: (bin: string, row?: NoteIdentity) => Promise<void>) {
   const state = new Versions(installed, forget)
   const busy = () => state.manager()?.busy() ?? state.loading()
+  const loading = () => state.manager()?.loading() ?? state.loading()
   const page = () => {
     effect(() => untracked(state.enter))
     return <View class={panel}>
       <Header right={<Button testID={prefix + "refresh"} accessibilityLabel={t("refresh")} class={button + " size-8"}
-        disabled={busy()} onPress={state.refresh}>
-        <Image src={icon("icon_refresh")} class={"size-6 tint-foreground" + (busy() ? spin() : "")} />
+        busy={loading()} disabled={busy()} onPress={state.refresh}>
+        <Image src={icon("icon_refresh")} class={"size-6 tint-foreground" + (loading() ? spin() : "")} />
       </Button>}>
         <Segments onCard id={prefix + "tools"} joined="small" value={state.selected()} onChange={state.choose}
-          items={[{value:"default",title:"FlyEnv"},{value:"fnm",title:"fnm"},{value:"nvm",title:"nvm"}]} />
+          items={platform.os === "windows" ? [{value:"default",title:"FlyEnv"}]
+            : [{value:"default",title:"FlyEnv"},{value:"fnm",title:"fnm"},{value:"nvm",title:"nvm"}]} />
       </Header>
       <Each of={[state.selected()]} key={tool => tool}>
         {tool => <Segment state={state} manager={tool() === "default" ? undefined : tool() === "fnm" ? state.fnm : state.nvm} />}

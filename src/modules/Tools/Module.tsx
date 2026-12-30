@@ -1,5 +1,7 @@
+import { createPortTool } from "./PortKill/Index"
 import { createFileInfoTool } from "./FileInfo"
 import { createSslTool } from "./SSLMake"
+import { createWindowsEnvironment, type PathWrite } from "./WindowsEnv/Index"
 import { createSystemEnvTool } from "./SystemEnv"
 import { base64FileTool } from "./Base64FileConverter"
 import { Image, LayoutAnimation, openUrl, platform, reduceMotion, Scroll, signal, Text, View, windowSize, type JSX, type KeyEvent } from "nsh"
@@ -35,15 +37,24 @@ import { createTokenGeneratorTool } from "./TokenGenerator"
 import { toolText as tr } from "./lang"
 import type { CustomTool, CustomTools, Operations } from "./Wire"
 
-export function createToolsModule(): ModuleDefinition {
+interface Providers {
+  port?: ReturnType<typeof createPortTool>
+  environment?: ReturnType<typeof createWindowsEnvironment>
+  machinePath?: PathWrite
+}
+export function createToolsModule(providers: Providers = {}): ModuleDefinition {
   const client = new ModuleClient<Installation, Operations>("tools")
   const ssl = createSslTool(client)
+  const port = providers.port ?? createPortTool(client)
+  const environment = providers.environment ?? (platform.os === "windows" && providers.machinePath
+    ? createWindowsEnvironment(client, providers.machinePath) : undefined)
   const definitions = [
     createHashTextTool(client), createEncryptDecryptTextTool(client),
     ...(platform.os === "macos" ? [createRsaTool(client)] : []), timestampTool,
     createUrlTool(client), createBase64Tool(client), base64FileTool, createUriTool(client),
-    createJsonConverterTool(client), ...(platform.os === "macos" ? [createSystemEnvTool(client), ssl] : []),
-    createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool, createRegexTester(), createFileInfoTool(client),
+    createJsonConverterTool(client), ...(environment ? [environment] :
+      platform.os === "macos" ? [createSystemEnvTool(client), ssl] : []),
+    createMimeTypesTool(client), createKeycodeInfoTool(), httpStatusCodesTool, gitCheatsheetTool, regexCheatsheetTool, createRegexTester(), createFileInfoTool(client), port,
     createEscapeHtmlTool(), chmodCalculatorTool, createTokenGeneratorTool(), createJwtTool(client),
     createQrTool(client),
     createWifiQrTool(client),
@@ -355,11 +366,12 @@ export function createToolsModule(): ModuleDefinition {
         </If>
       </View>
       {ssl.prompt()}
+      {port.dialog()}
       <If when={!!editor()}><CustomDialog /></If>
     </View>
   }
   return { typeFlag: "tools", moduleType: "other", label: { en: "Tools", zh: "工具箱" }, icon: "tool",
     asideIndex: 21, isService: false, isTray: false, capabilities: [], initialize: () => custom() ? Promise.resolve(true) : loadAll(),
     prewarm: () => { if (platform.os === "macos") void captureRequest("load").catch(fail) },
-    page: () => <Page />, inUse: () => busy() || ssl.running(), dispose: () => { alive = false } }
+    page: () => <Page />, inUse: () => busy() || ssl.running() || port.running() || !!environment?.running(), dispose: () => { alive = false; port.dispose(); environment?.dispose() } }
 }

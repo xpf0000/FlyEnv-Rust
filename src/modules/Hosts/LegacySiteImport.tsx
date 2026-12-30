@@ -14,9 +14,10 @@ export interface LegacySiteActions {
   apply(token: string): Promise<void>
 }
 
-export function LegacySiteImport(p: { actions: LegacySiteActions; close(): void }) {
+export function LegacySiteImport(p: { actions: LegacySiteActions; initial?: LegacySitesPreview; close(): void }) {
   const source = signal("")
-  const plan = signal<LegacySitesPreview | undefined>(undefined)
+  const initial = p.initial
+  const plan = signal<LegacySitesPreview | undefined>(initial)
   const busy = signal(false)
   const error = signal("")
   const imported = signal<number | undefined>(undefined)
@@ -51,6 +52,9 @@ export function LegacySiteImport(p: { actions: LegacySiteActions; close(): void 
   })
   const close = () => run(async () => {
     const token = plan()?.token
+    // A Windows cancellation may have committed before its reply was lost.
+    // There must be no confirmation action for that token after dispatch.
+    if (initial) plan.set(undefined)
     if (token) await p.actions.cancel(token)
     if (active) {
       plan.set(undefined)
@@ -73,7 +77,7 @@ export function LegacySiteImport(p: { actions: LegacySiteActions; close(): void 
     style={{ width: Math.min(620, windowSize().width - 36) }}>
     <View class="gap-4">
       <Text class="text-lg font-semibold text-foreground">{text("importBackup")}</Text>
-      <If when={!plan() && imported() === undefined}>
+      <If when={!initial && !plan() && imported() === undefined}>
         <Text class="text-sm text-muted-foreground">{text("chooseBackupHint")}</Text>
         <View class="flex-row"><Action id="site-import-choose" label={text("chooseBackup")} disabled={busy()} onPress={() => void choose()} /></View>
         <If when={!!source()}><Text testID="site-import-source" class="text-sm text-foreground">{source()}</Text></If>
@@ -108,7 +112,7 @@ export function LegacySiteImport(p: { actions: LegacySiteActions; close(): void 
       <View class="flex-row justify-end gap-2">
         <Action id="site-import-cancel" label={t(imported() === undefined ? "cancel" : "close")}
           disabled={busy()} onPress={() => void close()} />
-        <If when={!plan() && imported() === undefined}>
+        <If when={!initial && !plan() && imported() === undefined}>
           <Action id="site-import-prepare" label={text("previewBackup")} primary disabled={busy() || !source()}
             onPress={() => void preview()} />
         </If>

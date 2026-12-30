@@ -1,4 +1,4 @@
-//! PHP readiness receipt. The launch identity owns stop rights independently of this file.
+//! Project readiness receipt. The launch identity owns stop rights independently of this file.
 use super::{LanguageProject, LanguageProjects};
 use flyenv_platform::process::OwnedProcess;
 use flyenv_shared::{Error, Result, lock};

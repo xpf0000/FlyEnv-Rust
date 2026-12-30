@@ -3,7 +3,7 @@ import {
   BackendError, request, type CatalogOpen, type BrewCancel, type BrewSetupRequest, type BrewCleanupRequest, type BrewFormulaSnapshot,
   type BrewSelection, type BrewUpgradePreview, type BrewUpgradeRequest, type PackageRow, type RelatedInstall,
 } from "../../../bridge"
-import { fail, notice, notify, type Notice } from "../../../core/Notification"
+import { fail, notice, notify, recordNotice, type Notice } from "../../../core/Notification"
 import { registerMessages, t } from "../../../lang"
 import { nativeTerminalChannel, type TerminalOpened, type TerminalRequest } from "../../Terminal/Provider"
 import { TerminalSession } from "../../Terminal/Session"
@@ -16,6 +16,7 @@ registerMessages("brewTask", {
   fail: ["Fail", "操作失败"],
   logs: ["Logs", "查看日志"],
   checking: ["Checking Homebrew…", "正在检查 Homebrew…"],
+  repairing: ["Repairing Homebrew formula…", "正在修复 Homebrew 配方…"],
   stopping: ["Stopping related services…", "正在停止相关服务…"],
   running: ["Running Homebrew…", "正在执行 Homebrew…"],
   refreshing: ["Refreshing installed versions…", "正在刷新安装清单…"],
@@ -36,7 +37,6 @@ type Phase = "idle" | "checking" | "stopping" | "running" | "refreshing" |
 
 interface Owner {
   module: string
-  source?: "brew" | "port"
   relatedBin?: string
   related?(): Promise<boolean>
   warnSeries?: boolean
@@ -60,25 +60,31 @@ export function selection(row: PackageRow, snapshot: BrewFormulaSnapshot): BrewS
   return { managerPath: snapshot.identity.bin, name: row.name, version: row.version, fingerprint: snapshot.fingerprint }
 }
 
-const controllers = new WeakMap<TerminalSessions, BrewUpdates>()
-export function brewUpdates(sessions: TerminalSessions) {
-  let updates = controllers.get(sessions)
-  if (!updates) {
-    updates = new BrewUpdates()
-    controllers.set(sessions, updates)
+const controllers = new WeakMap<TerminalSessions, { brew: BrewUpdates; port: BrewUpdates }>()
+export function packageUpdates(sessions: TerminalSessions) {
+  let tasks = controllers.get(sessions)
+  if (!tasks) {
+    tasks = { brew: new BrewUpdates("brew"), port: new BrewUpdates("port") }
+    controllers.set(sessions, tasks)
   }
-  return updates
+  return tasks
 }
 
 // Shared by the version pages. A page attaches only the display. The PTY,
 // log tail, input queue and independent refreshes stay with the operation.
 export class BrewUpdates {
+  constructor(private readonly source: "brew" | "port") {}
+
   readonly phase = signal<Phase>("idle")
   readonly preview = signal<BrewUpgradePreview | null>(null)
   readonly visible = signal(false)
   readonly relatedBin = signal("")
   readonly cancelRequested = signal(false)
-  readonly error = signal("")
+  // The terminal already shows the command result. Keep exit codes in notices
+  // and list warnings, separate from diagnostics produced outside the PTY.
+  private readonly exitMessage = signal("")
+  private readonly issue = signal("")
+  readonly error = () => [this.exitMessage(), this.issue()].filter(Boolean).join("\n")
   private owner?: Owner
   private key = ""
   private terminal?: TerminalSession
@@ -108,8 +114,9 @@ export class BrewUpdates {
   finished() {
     return ["succeeded", "cleaned", "failed", "postprocessFailed", "refreshFailed", "unknown"].includes(this.phase())
   }
-  port() { return this.owner?.source === "port" }
+  port() { return this.source === "port" }
   status() {
+    if (this.catalogAction === "trust" && ["checking", "running"].includes(this.phase())) return "brewTask.repairing"
     if (this.port() && this.phase() === "cleaned") return "brewTask.portSuccess"
     if (this.port() && this.phase() === "postprocessFailed") return "brewTask.portPartial"
     return this.phase() === "failed" && !this.upgrade ? "brewTask.fail" : "brewTask." + this.phase()
@@ -128,7 +135,7 @@ export class BrewUpdates {
   }
   write(data: string) { this.terminal?.write(data) }
   resize(cols: number, rows: number) { this.terminal?.resize({ cols, rows }) }
-  diagnostic() { return this.error() || this.terminal?.error() || "" }
+  diagnostic() { return this.issue() || this.terminal?.error() || "" }
 
   async prepare(owner: Owner, row: BrewSelection) {
     if (this.busy()) return
@@ -188,7 +195,7 @@ export class BrewUpdates {
     if (!this.busy() && owner.relatedBin) this.launch(owner, { managerPath, name, bin: owner.relatedBin })
   }
   private lastResult?: Notice | null
-  private catalogChange = false
+  private catalogAction?: CatalogOpen["target"]["action"]
   change(owner: Owner, target: CatalogOpen["target"]) {
     if (!this.busy()) this.launch(owner, { target })
   }
@@ -198,19 +205,20 @@ export class BrewUpdates {
     this.owner = owner
     this.relatedBin.set(owner.relatedBin ?? "")
     const token = ++this.sequence
-    const key = this.key = "brew:update:" + Date.now() + ":" + token
+    const key = this.key = this.source + ":update:" + Date.now() + ":" + token
     // Retrying must not leave the last task's error over the new terminal.
     if (this.lastResult && notice() === this.lastResult) notice.set(null)
     this.lastResult = undefined
-    this.catalogChange = "target" in action
+    this.catalogAction = "target" in action ? action.target.action : undefined
     this.upgrade = "previewId" in action
     this.installingBrew.set("chinese" in action)
-    this.phase.set("checking")
-    this.error.set("")
+    this.phase.set("target" in action ? "running" : "checking")
+    this.exitMessage.set("")
+    this.issue.set("")
     this.logs = ""
     this.cancelRequested.set(false)
     const target: TerminalRequest = {
-      namespace: owner.module, key, title: () => owner.source === "port" ? "MacPorts" : "Homebrew", channel: nativeTerminalChannel,
+      namespace: owner.module, key, title: () => this.port() ? "MacPorts" : "Homebrew", channel: nativeTerminalChannel,
       open: size => {
         const session = { ...size, key, confirmed: !size.resumeOnly }
         if ("target" in action)
@@ -219,7 +227,7 @@ export class BrewUpdates {
           return request<TerminalOpened>(owner.module + ".brewSetup", { session, ...action } satisfies BrewSetupRequest)
         if ("bin" in action)
           return request<TerminalOpened>(owner.module + ".relatedInstall", {
-            session, source: owner.source ?? "brew", ...action,
+            session, source: this.source, ...action,
           } satisfies RelatedInstall)
         return "previewId" in action
           ? request<TerminalOpened>(owner.module + ".brewUpgrade", { session, ...action } satisfies BrewUpgradeRequest)
@@ -251,7 +259,7 @@ export class BrewUpdates {
       disconnected: (error, stage) => {
         if (token !== this.sequence || (this.installingBrew() && this.phase() === "refreshing")) return
         const unknown = stage === "read" || !(error instanceof BackendError) || ["native_error", "worker"].includes(error.code)
-        this.error.set(detail(error))
+        this.issue.set(detail(error))
         this.phase.set(unknown ? "unknown" : "failed")
         if (this.cancelRequested() && !unknown && error instanceof BackendError && error.code === "canceled")
           this.dismiss()
@@ -266,7 +274,7 @@ export class BrewUpdates {
     if (this.sequence !== token || (this.installingBrew() && this.phase() === "refreshing")) return
     if (this.installingBrew()) {
       // Exit zero can also mean refusal. Leave output open until confirmation.
-      if (code !== 0) this.error.set(t("terminalExit", { code }))
+      if (code !== 0) this.exitMessage.set(t("terminalExit", { code }))
       await this.closeSetup(canceled || this.cancelRequested())
       return
     }
@@ -279,20 +287,22 @@ export class BrewUpdates {
     ])
     if (this.sequence !== token) return
     const failed = [catalog, installed, related].flatMap((result, index) => {
-      const name = [owner.source === "port" ? "MacPorts" : "Homebrew", t("installed"), t("brewTask.related")][index]
+      const name = [this.port() ? "MacPorts" : "Homebrew", t("installed"), t("brewTask.related")][index]
       if (result.status === "rejected") return [name + " · " + detail(result.reason)]
       return result.value ? [] : [name]
     })
     const messages = []
-    if (code !== 0) messages.push(t("terminalExit", { code }))
+    if (code !== 0) this.exitMessage.set(t("terminalExit", { code }))
     if (postprocess) messages.push(postprocess)
     if (failed.length) messages.push(t("packageRefreshFailed", {sources: failed.join(", ")}))
     if (closed.status === "rejected") messages.push(detail(closed.reason))
-    this.error.set(messages.join("\n"))
+    this.issue.set(messages.join("\n"))
     this.phase.set(code !== 0 || canceled ? "failed" : postprocess ? "postprocessFailed" : failed.length ? "refreshFailed" : this.upgrade ? "succeeded" : "cleaned")
     if (canceled && !failed.length && closed.status === "fulfilled") this.dismiss()
-    else {
-      notify(this.status(), this.error(), messages.length > 0)
+    else if (this.display && !this.issue()) {
+      recordNotice(this.status(), this.error(), !!this.error())
+    } else {
+      notify(this.status(), this.error(), !!this.error())
       this.lastResult = notice()
     }
   }
@@ -307,7 +317,7 @@ export class BrewUpdates {
     } catch (error) {
       if (token !== this.sequence) return
       if (!(error instanceof BackendError && error.message === "terminal.session_missing")) {
-        this.error.set(detail(error))
+        this.issue.set(detail(error))
         this.phase.set("unknown")
         return
       }
@@ -319,7 +329,7 @@ export class BrewUpdates {
     if (dismiss) this.dismiss()
   }
   waitingForPackage() {
-    return this.catalogChange && this.phase() === "checking"
+    return !!this.catalogAction && this.phase() === "checking"
   }
   cancel() {
     if (this.waitingForPackage() || this.cancelRequested() || !this.owner || this.finished() || !this.visible() || this.phase() === "refreshing") return
@@ -328,7 +338,7 @@ export class BrewUpdates {
       if (this.installingBrew()) void this.closeSetup(true)
       else this.write("\x03")
     }
-    else if (!this.installingBrew() && !this.catalogChange) void request<boolean>(this.owner.module + ".brewCancel", {key:this.key} satisfies BrewCancel).catch(fail)
+    else if (!this.port() && !this.installingBrew() && !this.catalogAction) void request<boolean>(this.owner.module + ".brewCancel", {key:this.key} satisfies BrewCancel).catch(fail)
   }
   private async recheckAfterSetup() {
     const token = this.sequence

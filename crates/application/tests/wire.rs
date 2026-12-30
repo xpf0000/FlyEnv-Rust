@@ -133,21 +133,93 @@ fn serialize_bridge_contracts() {
             flyenv_application::LicenseStatus::IdentityUnavailable,
         ]),
     );
+    {
+        use flyenv_application::{
+            WindowsElevationMethod::{Helper, Uac},
+            WindowsPrivilegeSnapshot,
+        };
+        common.insert("WindowsElevationMethod", json!([Helper, Uac]));
+        common.insert(
+            "WindowsPrivilegeSnapshot",
+            json!([
+                WindowsPrivilegeSnapshot {
+                    method: None,
+                    choice_version: 0,
+                    revision: 0,
+                    elevated: false,
+                    recovery: Some("data".into()),
+                    choice_id: Some("data-0-1".into())
+                },
+                WindowsPrivilegeSnapshot {
+                    method: Some(Uac),
+                    choice_version: 1,
+                    revision: 1,
+                    elevated: true,
+                    recovery: None,
+                    choice_id: None
+                },
+            ]),
+        );
+    }
     let app_preferences = [
         call("settings.get", json!({})),
         call(
             "settings.save",
-            json!({"locale":"zh-CN","theme":"light","accent":"#409eff","trayStyle":"classic"}),
+            json!({"locale":"zh-CN","theme":"light","accent":"#409eff","trayStyle":"classic","autoStartService":true,"autoLaunch":false}),
         ),
         call(
             "settings.save",
-            json!({"locale":"en","theme":"dark","accent":"#409eff","trayStyle":"modern"}),
+            json!({"locale":"en","theme":"dark","accent":"#409eff","trayStyle":"modern","autoStartService":false,"autoLaunch":true}),
         ),
     ];
+    let mirror = json!({"url":"rsync://mirror/ports.tar","key":"common.value.default"});
+    let config = json!({"path":"/opt/local/etc/macports/sources.conf","content":"# local"});
+    let outcomes = json!([{"path":config["path"],"status":"completed"},{"path":"macports.conf","status":"unknown"}]);
+    common.insert("SourceSelection", json!([{"source":"default"}]));
+    common.insert("BrewSource", json!([{"available":false,"current":""}]));
     common.insert(
-        "AppLocale",
-        json!([app_preferences[0]["locale"], app_preferences[1]["locale"]]),
+        "MacPortsSelection",
+        json!([{"source":"default"},{"source":"other","previousToken":"example"}]),
     );
+    common.insert("MacPortsMirror", json!([mirror]));
+    common.insert(
+        "MacPortsSource",
+        json!([{"available":true,"current":mirror["url"],"items":[mirror]}]),
+    );
+    common.insert("MacPortsConfig", json!([config]));
+    common.insert(
+        "MacPortsPreview",
+        json!([{"token":"preview","files":[config]}]),
+    );
+    common.insert(
+        "MacPortsApply",
+        json!([{"token":"preview","cols":90,"rows":24,"resumeOnly":false}]),
+    );
+    common.insert(
+        "MacPortsReceipt",
+        json!([{"token":"preview","interrupted":false}]),
+    );
+    common.insert("MacPortsResult", json!(["completed", "failed", "unknown"]));
+    common.insert("MacPortsOutcome", outcomes.clone());
+    common.insert(
+        "MacPortsReport",
+        json!([{"completed":false,"outcomes":outcomes}]),
+    );
+    let read = json!({"systemLocale":"pt-BR"});
+    common.insert("SettingsReadOptions", json!([read]));
+    let languages = call("settings.languages", json!({}));
+    common.insert("LanguageChoice", languages["builtIn"].clone());
+    common.insert("Languages", json!([languages]));
+    let query = json!({"locale":"fr"});
+    let alias = json!({"locale":"zh_TW"});
+    common.insert(
+        "LanguagePack",
+        json!([
+            call("settings.language", query.clone()),
+            call("settings.language", alias.clone())
+        ]),
+    );
+    common.insert("LanguageQuery", json!([query, alias]));
     common.insert(
         "AppTheme",
         json!([
@@ -231,6 +303,9 @@ fn serialize_bridge_contracts() {
             path: root.path().join("command-env/alias/project"),
             interpreter: Some(interpreter),
         });
+        receipt
+            .desktop_paths
+            .push(root.path().join("desktop-runtime"));
         receipt.refresh_error = Some("fixture".to_string());
         common.insert("CommandAlias", json!(receipt.aliases));
         common.insert("CommandEnvironment", json!([initial, receipt]));
@@ -327,13 +402,24 @@ fn serialize_bridge_contracts() {
         )]),
     );
     common.insert("VisibilityItem", visibility);
-    let patch = json!({"accent":"#2468ac","editorConfig":{"fontSize":14}});
+    let general = json!({"forceStart":true, "showAIRobot":false, "showTool":true,
+        "autoCheck":false, "autoHide":true, "proxy":{"on":true,"fastProxy":"a","proxy":"b"}});
+    let general_settings = call("settings.patch", general.clone());
+    common.insert("ProxySettings", json!([general_settings["proxy"]]));
+    common.insert("ProxyPatch", json!([general["proxy"]]));
+    common
+        .get_mut("AppPreferences")
+        .unwrap()
+        .as_array_mut()
+        .unwrap()
+        .push(general_settings);
+    let patch = json!({"accent":"#2468ac","autoStartService":true,"autoLaunch":false,"editorConfig":{"fontSize":14}});
     assert_eq!(
         call("settings.patch", patch.clone())["editorConfig"]["fontSize"],
         14.0
     );
     common.insert("EditorPreferencePatch", json!([patch["editorConfig"]]));
-    common.insert("AppPreferencePatch", json!([patch]));
+    common.insert("AppPreferencePatch", json!([patch, general]));
     let profile = call("nginxPreferences.get", Value::Null);
     let checked = json!({"expected":profile, "value":profile});
     let saved = call("nginxPreferences.saveChecked", checked.clone());
@@ -383,6 +469,28 @@ fn serialize_bridge_contracts() {
     common.insert(
         "PackageSource",
         json!([PackageSource::Brew, PackageSource::Port]),
+    );
+    use flyenv_module_api::package_catalog::{CatalogPart, CatalogQuery};
+    common.insert(
+        "CatalogPart",
+        json!([CatalogPart::Tap, CatalogPart::Formulae]),
+    );
+    common.insert(
+        "CatalogQuery",
+        json!([
+            CatalogQuery {
+                source: PackageSource::Port,
+                part: None
+            },
+            CatalogQuery {
+                source: PackageSource::Brew,
+                part: Some(CatalogPart::Tap)
+            },
+            CatalogQuery {
+                source: PackageSource::Brew,
+                part: Some(CatalogPart::Formulae)
+            }
+        ]),
     );
     common.insert(
         "CatalogChange",
@@ -435,10 +543,22 @@ fn serialize_bridge_contracts() {
         },
         active,
         installation_known: true,
+        trust_required: false,
     };
     common.insert(
         "PackageRow",
-        json!([package(None), package(Some("1".into()))]),
+        json!([
+            package(None),
+            package(Some("1".into())),
+            PackageRow {
+                name: "example/tap/fixture".into(),
+                version: String::new(),
+                installed: vec![],
+                installation_known: false,
+                trust_required: true,
+                ..package(None)
+            }
+        ]),
     );
     common.insert(
         "PackageCatalog",
@@ -513,7 +633,14 @@ fn serialize_bridge_contracts() {
     common.insert("ModuleManifest", manifests);
     common.insert(
         "WireError",
-        json!([app.request("nginx.ext.logPath", "{}").unwrap_err()]),
+        json!([
+            app.request("nginx.ext.logPath", "{}").unwrap_err(),
+            flyenv_shared::Error::new(
+                "helperUnavailable",
+                "FlyEnv Helper authorization or connection unavailable"
+            )
+            .with_cause_code("helper_key_missing")
+        ]),
     );
     let bin_prefix = call("nginx.ext.prefix", json!({}));
     let log = call("nginx.ext.logPath", json!({"kind":"access"}));
@@ -640,6 +767,35 @@ fn serialize_bridge_contracts() {
         samples["modules"]["caddy"] = json!({"reloadChanged":{"args":{},"result":changed},
             "firstSiteReady":{"args":site,"result":ready}});
 
+        #[cfg(unix)]
+        {
+            let query = json!({"attempted":false});
+            let initiated = |args: &Value| -> bool {
+                serde_json::from_str(
+                    &app.request("typesense.ext.brewInitiated", &args.to_string())
+                        .unwrap(),
+                )
+                .unwrap()
+            };
+            assert!(!initiated(&query));
+            assert!(initiated(&json!({"attempted":true})));
+            let saved = initiated(&query);
+            assert!(saved);
+            assert!(
+                app.request(
+                    "typesense.ext.brewInitiated",
+                    r#"{"attempted":false,"tap":"other/tap"}"#
+                )
+                .is_err()
+            );
+            samples["modules"]["typesense"] =
+                json!({"brewInitiated":{"args":query,"result":saved}});
+        }
+        #[cfg(not(unix))]
+        {
+            samples["modules"]["typesense"] =
+                json!({"brewInitiated":{"args":{"attempted":false},"result":false}});
+        }
         samples["modules"]["flutter"] = language_projects::samples(&app, root.path(), "flutter");
         samples["modules"]["roadrunner"] =
             language_projects::samples(&app, root.path(), "roadrunner");
@@ -824,6 +980,30 @@ fn serialize_bridge_contracts() {
             version: "0.0.3".into(),
             ..Default::default()
         };
+        for flag in ["elasticsearch", "meilisearch", "typesense", "zincsearch"] {
+            let local = format!("{flag}.ext.localReleases");
+            assert_eq!(app.request(&local, "{}").unwrap(), "[]");
+            assert!(
+                app.request(&local, r#"{"url":"file:///unlisted"}"#)
+                    .is_err()
+            );
+            samples["modules"][flag]["localReleases"] = json!({"args":{},"result":[
+                {"version":"1.24.0","url":"https://example.com/asset","installed":false,"managed":false},
+                {"version":"1.24.1","url":"https://example.com/other","installed":true,"managed":true,"removalIdentity":"snapshot"}
+            ]});
+            let route = format!("{flag}.ext.transfers");
+            let cancel = format!("{flag}.ext.cancelTransfer");
+            assert_eq!(app.request(&route, "{}").unwrap(), "[]");
+            assert!(app.request(&route, r#"{"unknown":true}"#).is_err());
+            assert!(
+                app.request(&cancel, r#"{"version":"1.0","unknown":true}"#)
+                    .is_err()
+            );
+            assert!(app.request(&cancel, r#"{"version":"1.0"}"#).is_err());
+            samples["modules"][flag]["transfers"] = json!({"args":{},"result":[stopped]});
+            samples["modules"][flag]["cancelTransfer"] =
+                json!({"args":{"version":"0.0.3"},"result":stopped});
+        }
         let task = json!({
             "transfers":{"args":{},"result":[stopped]},
             "cancelTransfer":{"args":{"version":"0.0.3"},"result":stopped},
@@ -851,7 +1031,7 @@ fn serialize_bridge_contracts() {
             .unwrap()
             .extend(task.as_object().unwrap().clone());
         samples["modules"]["opensearch"] = json!({
-            "documentTarget":{"args":{"bin":"/engine"},"result":{"id":"engine","log":"example.log","caCert":"/ca.crt","caKey":"/ca.key"}},
+            "documentTarget":{"args":{"bin":"/engine"},"result":{"id":"engine","log":"example.log","caCert":"/ca.crt","caKey":"/ca.key","cachedDevMode":false}},
             "fetchDevModeState":{"args":{"bin":"/engine"},"result":true},
             "applyDevMode":{"args":{"bin":"/engine","enable":false},"result":false},
             "configureLocalTLS":{"args":{"bin":"/engine","caCert":"/ca.crt","caKey":"/ca.key"},"result":{"backup":"/backup","directory":"/generated","caCert":"/ca.crt"}},

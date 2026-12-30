@@ -44,7 +44,7 @@ fn literal(value: &Value) -> bool {
     text(value) && !value.as_str().unwrap_or_default().contains('\0')
 }
 
-fn validate(value: &Value) -> Result<()> {
+pub(crate) fn validate(value: &Value) -> Result<()> {
     let mut ids = HashSet::new();
     let mut unique = |v: &Value| {
         v["id"]

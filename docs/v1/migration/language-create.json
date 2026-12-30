@@ -6,33 +6,37 @@
       "src/render/components/Host/CreateProject/new.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/app/Composition.ts",
       "src/components/LanguageProjects/Module.tsx",
       "src/modules/Hosts/Module.tsx",
       "src/modules/PHP/Create/Page.tsx",
-      "src/components/ProjectCreation/SitePicker.tsx"
+      "src/components/ProjectCreation/SitePicker.tsx",
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/node/src/lib.rs",
+      "crates/core/src/language_projects/scaffold.rs"
     ],
     "acceptance": "docs/v1/modules/language-create.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-create-pre.md",
-      "post": "docs/v1/reviews/language-create-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "host_create_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lcr_ui_review, host_create_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -43,16 +47,47 @@
       {
         "stage": "post",
         "resolution": "LCR1 的通过范围与待验见 language-create-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 LCR1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-create.md"
+      "docs/v1/evidence/macos/language-create.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-create.md",
-        "command": "nsh test tests/ui/LanguageCreate.test.tsx --target macos",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LCR1.mac.forward": "PASSED",
+      "LCR1.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "NodeJS、Go、Python 独立页与站点创建入口复用对应语言的搜索、表单和运行态。",
+      "open": [],
+      "proof": {
+        "LCR1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "独立 Node、Go、Python 创建页和站点创建菜单的搜索与分段选择回放通过，返回语言页保留同一查询。",
+          "result": "PASSED"
+        },
+        "LCR1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "只切换入口和取消表单不产生站点或项目记录。不同语言不共用创建命令和终端所有权。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -63,32 +98,35 @@
       "src/render/components/Host/CreateProject/nodejs.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/ProjectCreation/Gallery.tsx",
-      "src/components/ProjectCreation/Language.tsx"
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/node/src/lib.rs",
+      "crates/core/src/language_projects/scaffold.rs"
     ],
     "acceptance": "docs/v1/modules/language-create.md",
     "depends": [
       "LCR1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-create-pre.md",
-      "post": "docs/v1/reviews/language-create-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "host_create_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lcr_ui_review, host_create_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -99,16 +137,47 @@
       {
         "stage": "post",
         "resolution": "LCR2 的通过范围与待验见 language-create-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 LCR2。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-create.md"
+      "docs/v1/evidence/macos/language-create.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-create.md",
-        "command": "nsh test tests/ui/LanguageCreate.test.tsx --target macos",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LCR2.mac.forward": "PASSED",
+      "LCR2.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "NodeJS、Go、Python 模板分别 13、10、13 项，首字母分组排序、默认展开、两列，输入双向忽略大小写匹配。",
+      "open": [],
+      "proof": {
+        "LCR2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "language-templates 比较原版分组和顺序，Node 13、Go 10、Python 13，默认版本 * 显示 latest，窗口使用两列模板卡片。",
+          "result": "PASSED"
+        },
+        "LCR2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "大小写和反向子串筛选后清除能找回模板。不是该语言的命令或版本不会混入返回列表。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -119,32 +188,35 @@
       "src/render/components/Host/CreateProject/nodejsCreate.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/ProjectCreation/Dialog.tsx",
-      "src/components/ProjectCreation/Language.tsx"
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/node/src/lib.rs",
+      "crates/core/src/language_projects/scaffold.rs"
     ],
     "acceptance": "docs/v1/modules/language-create.md",
     "depends": [
       "LCR2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-create-pre.md",
-      "post": "docs/v1/reviews/language-create-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "host_create_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lcr_ui_review, host_create_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -155,16 +227,51 @@
       {
         "stage": "post",
         "resolution": "LCR3 的通过范围与待验见 language-create-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 LCR3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-create.md"
+      "docs/v1/evidence/macos/language-create.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-create.md",
-        "command": "nsh test tests/ui/LanguageCreate.test.tsx --target macos",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LCR3.mac.forward": "PASSED",
+      "LCR3.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "三个入口的创建表单都从真实安装表取得默认运行时和 latest。可选择系统命令，目录操作使用显示隐藏项且允许创建的原生面板。保留选定创建目录的身份校验，拒绝路径替换和越界写入。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "LCR3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "三个入口的创建表单都从真实安装表取得默认运行时和 latest。可选择系统命令，目录操作使用显示隐藏项且允许创建的原生面板。",
+          "result": "PASSED"
+        },
+        "LCR3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "默认选择不变更全局软件路径。模板中止不增加登记，控制终端检查指定路径和系统 PATH 两种传参。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -175,33 +282,36 @@
       "src/render/components/Host/CreateProject/project.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/ProjectCreation/Task.ts",
       "crates/core/src/language_projects/scaffold.rs",
-      "crates/application/src/composition.rs"
+      "crates/application/src/composition.rs",
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/language-create.md",
     "depends": [
       "LCR3"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-create-pre.md",
-      "post": "docs/v1/reviews/language-create-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "host_create_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lcr_ui_review, host_create_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -212,16 +322,47 @@
       {
         "stage": "post",
         "resolution": "LCR4 的通过范围与待验见 language-create-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 LCR4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-create.md"
+      "docs/v1/evidence/macos/language-create.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-create.md",
-        "command": "cargo test --locked --offline -p flyenv-application --test language_create -- --nocapture",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LCR4.mac.forward": "PASSED",
+      "LCR4.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按语言持有新建终端，跨入口可重挂，终态确认后打开所选目录。",
+      "open": [],
+      "proof": {
+        "LCR4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "language_create 用真实 PTY 与可计数的本地命令验证各模板，活动会话可按语言重新取得，结束后才有目标目录的打开授权。",
+          "result": "PASSED"
+        },
+        "LCR4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未完成、不属于本次命令的目录和过期会话不能直接打开。相同语言重入不重复生成，无关终端不随该会话一起回收。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -232,32 +373,34 @@
       "src/render/components/Host/CreateProject/version_nodejs.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/lib.rs",
-      "crates/core/src/language_projects/scaffold.rs"
+      "crates/core/src/language_projects/scaffold.rs",
+      "src/components/ProjectCreation/Language.tsx"
     ],
     "acceptance": "docs/v1/modules/language-create.md",
     "depends": [
       "LCR4"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-create-pre.md",
-      "post": "docs/v1/reviews/language-create-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "host_create_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lcr_ui_review, host_create_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -268,16 +411,47 @@
       {
         "stage": "post",
         "resolution": "LCR5 的通过范围与待验见 language-create-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 LCR5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-create.md"
+      "docs/v1/evidence/macos/language-create.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-create.md",
-        "command": "cargo test --locked --offline -p flyenv-application --test language_create -- --nocapture",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "LCR5.mac.forward": "PASSED",
+      "LCR5.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "NodeJS 模板按原版 npm 或 npx 命令执行，指定运行时时前置 PATH、npm_config_prefix 和 npm_config_cache。",
+      "open": [],
+      "proof": {
+        "LCR5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 的 13 个模板用受控 npm 与 npx 核对调用顺序。选定 node pack 时 PATH、npm_config_prefix 和 npm_config_cache 指向隔离目录。",
+          "result": "PASSED"
+        },
+        "LCR5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "系统分支保留原有 prefix/cache，创建任务使用应用代理 3999，不采用父环境 3128。未向真实项目下载模板依赖。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -288,32 +462,34 @@
       "src/render/components/Host/CreateProject/python/version.ts"
     ],
     "implementation": [
+      "src/modules/Python/Module.tsx",
       "crates/modules/python/src/lib.rs",
-      "crates/core/src/language_projects/scaffold.rs"
+      "crates/core/src/language_projects/scaffold.rs",
+      "src/components/ProjectCreation/Language.tsx"
     ],
     "acceptance": "docs/v1/modules/language-create.md",
     "depends": [
       "LCR4"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-create-pre.md",
-      "post": "docs/v1/reviews/language-create-post.md"
+      "pre": "docs/v1/reviews/language-runtime/python-pre.md",
+      "post": "docs/v1/reviews/language-runtime/python-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "host_create_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lcr_ui_review, host_create_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -324,16 +500,51 @@
       {
         "stage": "post",
         "resolution": "LCR6 的通过范围与待验见 language-create-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/python/parity.md 的 LCR6。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-create.md"
+      "docs/v1/evidence/macos/language-create.md",
+      "docs/v1/evidence/macos/language-runtime/python/parity.md",
+      "docs/v1/evidence/macos/language-runtime/python/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-create.md",
-        "command": "cargo test --locked --offline -p flyenv-application --test language_create -- --nocapture",
+        "artifact": "docs/v1/evidence/macos/language-runtime/python/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module python --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.python",
+    "assertions": {
+      "LCR6.mac.forward": "PASSED",
+      "LCR6.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "逐项比较 13 个模板，隔离终端验证 FastAPI、Flask、Streamlit、uv 等模板对应的程序与执行次序。指定解释器时前置该目录。保留安装 uv 的明确确认和命令失败保护，不在后续补跑已失败的安装。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "LCR6.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "逐项比较 13 个模板，隔离终端验证 FastAPI、Flask、Streamlit、uv 等模板对应的程序与执行次序。指定解释器时前置该目录。",
+          "result": "PASSED"
+        },
+        "LCR6.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "系统选项保留原 PATH，工具不在路径上时返回可识别的失败。创建命令的代理不替换其他独立进程环境。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -344,32 +555,34 @@
       "src/render/components/Host/CreateProject/go/version.ts"
     ],
     "implementation": [
+      "src/modules/Go/Module.tsx",
       "crates/modules/golang/src/lib.rs",
-      "crates/core/src/language_projects/scaffold.rs"
+      "crates/core/src/language_projects/scaffold.rs",
+      "src/components/ProjectCreation/Language.tsx"
     ],
     "acceptance": "docs/v1/modules/language-create.md",
     "depends": [
       "LCR4"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/language-create-pre.md",
-      "post": "docs/v1/reviews/language-create-post.md"
+      "pre": "docs/v1/reviews/language-runtime/golang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/golang-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "host_create_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "lcr_ui_review, host_create_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -380,16 +593,47 @@
       {
         "stage": "post",
         "resolution": "LCR7 的通过范围与待验见 language-create-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 LCR7。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/language-create.md"
+      "docs/v1/evidence/macos/language-create.md",
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/language-create.md",
-        "command": "cargo test --locked --offline -p flyenv-application --test language_create -- --nocapture",
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.golang",
+    "assertions": {
+      "LCR7.mac.forward": "PASSED",
+      "LCR7.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Go 模板按版本文件执行，指定工具链才前置 PATH，生成器读取 go env GOPATH。",
+      "open": [],
+      "proof": {
+        "LCR7.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "language_create 逐项验证 10 个模板，工具链目录仅在显式绑定时前置，脚手架的生成器路径取自 go env GOPATH。",
+          "result": "PASSED"
+        },
+        "LCR7.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "系统分支不强塞工具链，受控命令中父进程代理与应用代理不同。GOPATH 查询失败不能将下一步误算作成功。",
+          "result": "PASSED"
+        }
       }
     }
   }

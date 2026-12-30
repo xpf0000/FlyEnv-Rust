@@ -3,13 +3,15 @@ import { StaticTable } from "./StaticTable"
 import { ManagerContent } from "./ManagerContent"
 import { t } from "../../lang/index"
 import { fail } from "../../core/Notification"
-import { Action, Empty, faint, Header, IconButton, panel, Segments } from "../UI/index"
+import { CardAppearance } from "../UI/ModuleCard"
+import { Action, Empty, faint, Header, IconButton, Segments } from "../UI/index"
 import type { VersionManagerProvider } from "./Provider"
-import type { Manager, Source } from "./PackageSources"
+import type { Source } from "./PackageSources"
 
 const titles = { static: "Static", brew: "Homebrew", port: "MacPorts" }
+export const versionQueryMessages = { loading: "versionTable.gettingVersion", empty: "managerCatalog.empty" }
 
-export default function VersionManager(p: { provider: VersionManagerProvider }) {
+export default function VersionManager(p: { provider: VersionManagerProvider; headerHeight?: number }) {
   const previous = signal<Source>(p.provider.static ? "static" : "brew")
   const options = (): Source[] =>
     p.provider.catalogs?.options ?? [
@@ -58,9 +60,12 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
     else if (value) void p.provider.catalogs?.load(value, true)
   }
   const showSources = () => !p.provider.title || options().length > 1 || !!p.provider.extra
+  const loading = () => extra() ? !!p.provider.extra?.loading() : source() === "static"
+    ? !!p.provider.static?.loading() : !!catalog()?.loading()
   return (
-    <View class={panel}>
+    <View class={CardAppearance().panel}>
       <Header
+        minHeight={p.headerHeight}
         label={p.provider.title}
         right={
           <IconButton
@@ -68,11 +73,10 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
             name="icon_refresh"
             size={24}
             label={t("refresh")}
-            disabled={
-              extra() ? !!p.provider.extra?.loading() : source() === "static"
-                ? !p.provider.static || p.provider.static.loading()
-                : !catalog() || catalog()!.loading() || (source() === "brew" && !!p.provider.operations?.brewBusy?.())
-            }
+            loading={catalog()?.fetching() ?? loading()}
+            disabled={loading() || (!extra() && (source() === "static"
+              ? !p.provider.static : !catalog() || (source() === "brew"
+                ? !!p.provider.operations?.brewBusy?.() : !!p.provider.operations?.portBusy?.())))}
             onPress={refresh}
           />
         }
@@ -105,11 +109,16 @@ export default function VersionManager(p: { provider: VersionManagerProvider }) 
         <Text class={"select-text p-2 " + faint}>{p.provider.catalogs?.discoveryError()}</Text>
       </If>
       <If when={source() === "static" && !!p.provider.static}>
-        <StaticTable source={p.provider.static!} />
+        <StaticTable source={p.provider.static!} insetLibrary={p.provider.insetLibrary} copyMessage={p.provider.copyMessage}
+          queryMessages={p.provider.queryMessages} inlineProgress={p.provider.inlineProgress} />
       </If>
       <If when={extra()}>{p.provider.extra?.page()}</If>
-      <If when={!!catalog()}>
-        <ManagerContent spacious={p.provider.spacious} manager={source() as Manager} catalog={catalog()!} operations={p.provider.operations} />
+      <If when={source() === "brew" && !!p.provider.catalogs}>
+        <ManagerContent insetLibrary={p.provider.insetBrewLibrary} copyMessage={p.provider.copyMessage} spacious={p.provider.spacious}
+          loadingMessage={p.provider.queryMessages?.loading} manager="brew" catalog={p.provider.catalogs!.brew} operations={p.provider.operations} />
+      </If>
+      <If when={source() === "port" && !!p.provider.catalogs}>
+        <ManagerContent spacious={p.provider.spacious} manager="port" catalog={p.provider.catalogs!.port} operations={p.provider.operations} />
       </If>
       <If when={!source() && !extra()}>
         <Empty label={t(options().length ? "loading" : "unavailable")} />

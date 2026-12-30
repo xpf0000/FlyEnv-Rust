@@ -5,12 +5,25 @@
     "source": [
       "src/fork/module/MeiliSearch/index.ts",
       "src/render/components/MeiliSearch/Config.vue",
-      "src/render/components/MeiliSearch/Logs.vue"
+      "src/render/components/MeiliSearch/Logs.vue",
+      "src/fork/module/Base/index.ts"
     ],
     "implementation": [
       "crates/modules/meilisearch/src/service.rs",
       "crates/modules/meilisearch/src/document.rs",
-      "src/modules/MeiliSearch/Module.tsx"
+      "src/modules/MeiliSearch/Module.tsx",
+      "crates/modules/meilisearch/src/discovery.rs",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/version_order.rs",
+      "crates/platform/src/discovery_env.rs",
+      "crates/module-api/src/module.rs",
+      "crates/core/src/service.rs",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "crates/modules/meilisearch/src/lib.rs",
+      "crates/application/src/composition/mcp/services/lifecycle.rs",
+      "crates/modules/meilisearch/src/storage.rs",
+      "crates/modules/meilisearch/src/settings.rs"
     ],
     "acceptance": "docs/v1/modules/meilisearch.md",
     "depends": [
@@ -20,24 +33,386 @@
       "redacted configuration and log output"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/meilisearch-service-pre.md",
-      "post": "docs/v1/reviews/meilisearch-service-post.md"
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-meilisearch-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/meilisearch-service.md"
+      "docs/v1/evidence/macos/meilisearch-service.md",
+      "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/meilisearch/checks.md",
+      "docs/v1/evidence/macos/search-engines/processes.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-meilisearch.py --meilisearch NEW OLD --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/meilisearch-service.md"
+        "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/checks.md",
+        "command": "python3 -B tests/ui/verify-meilisearch.py --meilisearch \"$MEILI_NEW\" \"$MEILI_OLD\" --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.meilisearch",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "按 bin 决定工作目录，保存选择时不预建数据库。共享配置初始化失败不创建工作目录。启动传共享配置的受保护快照。两秒后核进程，HTTP 核版本和认证，TLS 以回环监听、PID 和真实程序确认归属，不代用户登录。TLS 外开使用 HTTPS。保留密钥遮蔽、回环、证书和数据归属约束，运行进程沿用禁用遥测保护。",
+      "open": [],
+      "proof": {
+        "meilisearch.installed-service.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实测 1.51.0 与 1.24.0 按目标可执行文件分别落在 1.51 和 1.24 工作目录，使用共享 TOML，切换及重开能读取各自标记。两个日志按版本分开。两版配置 TLS 以后都能读到 HTTPS 根地址，要求客户端证书时拒绝匿名请求，有效的独立客户端可读健康状态。停止使用 INT，超时后仍可对原 PID 重试。"
+        },
+        "meilisearch.installed-service.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "MCP 显式指定旧版时使用 fork 默认目录，页面选中项和已存外部目录未变。无效密钥、被替换的目录和不兼容索引不转交候选进程。重试后收回进程，保留所选安装。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "meilisearch.installed-service.forward": "PASSED",
+      "meilisearch.installed-service.reverse": "PASSED",
+      "meilisearch.core.failure": "PASSED",
+      "meilisearch.service.direct": "PASSED",
+      "meilisearch.service.transition": "PASSED",
+      "meilisearch.service.consumers": "PASSED",
+      "meilisearch.messages.error": "PASSED",
+      "meilisearch.messages.lifetime": "PASSED",
+      "meilisearch.logs.rotate": "PASSED",
+      "meilisearch.cache.restart": "PASSED",
+      "meilisearch.wire.contract": "PASSED"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按 bin 决定工作目录，保存选择时不预建数据库。共享配置初始化失败不创建工作目录。启动传共享配置的受保护快照。两秒后核进程，HTTP 核版本和认证，TLS 以回环监听、PID 和真实程序确认归属，不代用户登录。TLS 外开使用 HTTPS。保留密钥遮蔽、回环、证书和数据归属约束，运行进程沿用禁用遥测保护。"
+      }
+    ]
+  },
+  {
+    "id": "ME-UI",
+    "owner": "Meilisearch 常用配置、工作目录、运行入口和错误日志",
+    "source": [
+      "src/fork/module/MeiliSearch/index.ts",
+      "src/render/components/MeiliSearch/Index.vue",
+      "src/render/components/MeiliSearch/Module.ts",
+      "src/render/components/MeiliSearch/aside.vue",
+      "src/render/components/MeiliSearch/Config.vue",
+      "src/render/components/MeiliSearch/Logs.vue",
+      "src/render/components/MeiliSearch/setup.ts",
+      "src/render/components/Conf/common.vue",
+      "src/render/components/Conf/commonItem.vue",
+      "src/render/App.vue",
+      "src/render/core/ASide.ts",
+      "src/render/components/ServiceManager/VersionErrorTips.vue",
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/Aside/ServiceSwitch.vue",
+      "src/render/style/index.scss",
+      "src/render/style/light.scss",
+      "src/render/style/dark.scss",
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts",
+      "src/render/components/StartupGroup/class/StartupGroupCandidate.ts",
+      "src/render/components/StartupGroup/class/StartupGroupRunner.ts",
+      "src/fork/module/Base/index.ts",
+      "src/fork/util/Version.ts",
+      "src/shared/child-process.ts",
+      "src/lang/en/fork.json",
+      "src/lang/zh/fork.json",
+      "src/render/style/theme/light-tokens.scss",
+      "src/render/components/Conf/setup.ts",
+      "src/render/core/Module/ModuleInstalledItem.ts",
+      "src/render/components/Conf/index.vue",
+      "src/render/components/Log/index.vue",
+      "src/main/core/ConfigManager.ts"
+    ],
+    "implementation": [
+      "crates/core/src/user_config.rs",
+      "assets/icons/element-plus/Folder.svg",
+      "src/core/AppModules.ts",
+      "src/core/Module/LazyService.ts",
+      "src/modules/StartupGroup/Power.ts",
+      "src/components/UI/Popper.tsx",
+      "src/components/UI/ModuleCard.tsx",
+      "src/app/layout/Aside.tsx",
+      "src/app/layout/TitleBar.tsx",
+      "src/components/ModulePage/Index.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/components/Log/DocumentColors.ts",
+      "src/components/Log/Ini.ts",
+      "src/components/Log/VisibleIni.ts",
+      "src/components/Log/index.tsx",
+      "src/components/Conf/index.tsx",
+      "src/theme/tokens.json",
+      "src/theme/index.ts",
+      "src/components/VersionManager/ManagedService.tsx",
+      "src/components/VersionManager/Navigation.ts",
+      "crates/platform/src/discovery.rs",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/components/ServiceManager/InstallationPath.tsx",
+      "crates/platform/src/scan.rs",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/UI/Layout.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/core/Module/OwnedServiceControls.ts",
+      "src/core/Module/StartupTargets.ts",
+      "src/modules/StartupGroup/Model.ts",
+      "src/lang/common.ts",
+      "ext/flyenv-native/src/lib.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "crates/modules/meilisearch/src/discovery.rs",
+      "crates/platform/src/discovery/version_order.rs",
+      "crates/platform/src/discovery_env.rs",
+      "src/components/UI/Buttons.tsx",
+      "src/components/Conf/FileTools.ts",
+      "crates/core/src/files.rs",
+      "crates/core/src/files/editor.rs",
+      "src/core/Module/ConfigRestarts.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/modules/MeiliSearch/Module.tsx",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/modules/meilisearch/src/document.rs",
+      "crates/core/src/user_config/server.rs",
+      "src/modules/MeiliSearch/Common.tsx",
+      "src/modules/MeiliSearch/Directives.ts",
+      "src/modules/MeiliSearch/Fields.ts",
+      "src/modules/MeiliSearch/Hints.ts",
+      "src/components/Conf/CommonFields.tsx",
+      "crates/modules/meilisearch/src/settings.rs"
+    ],
+    "acceptance": "docs/v1/modules/meilisearch.md",
+    "depends": [
+      "shared version cache",
+      "owned service lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/meilisearch/checks.md",
+      "docs/v1/evidence/macos/search-engines/display.md",
+      "docs/v1/evidence/macos/search-engines/sidebar.md"
+    ],
+    "acceptanceTarget": "module.meilisearch",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "完整分组、源码和文件操作，保留秘密值遮蔽及外开地址的回环和进程校验。常用页编辑只改动目标键，保留含等号的文本、注释和同前缀其他键。Rust 沿用已有字段限制，含未知标量的文本能读入但不允许覆盖，嵌套表读取和过期草稿写入均被拒绝。探测失败时保留旧备注和安装身份检查。未验证路径不写环境或别名，不允许停掉正常实例去启动失效项。保留既有 A7.3 对运行进程的监管与按需扫描。原版显现会取安装列表，隐藏时尝试停止。新版显示偏好只改变入口，未以此停服或再次扫描。",
+      "open": [],
+      "proof": {
+        "ME-UI.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "四页及工作目录工具栏同态复拍。原版六组 28 项和中英文 56 条说明逐项比对。勾选字段后保存、另存和切换源码都能取得最后一次编辑，选版仅展示错误流。无版本时目录铅笔可以打开，取消和选中均不新增绑定。无日志页保留三个禁用工具。无版本行的提示、四项备注键、刷新、菜单和顺序实测通过。启动组可按路径保存和重开该行。每次写完等 800 毫秒，到期时合并停止或等待新代启动成功后再次停止。更晚提交的保存按编辑器跟进。在设置页开服务、隐藏单项、恢复和隐藏整类后核对 showItem、PID 和退出清理。配置与日志的着色依据原版编辑器参数。"
+        },
+        "ME-UI.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "原版和新版均能逐键输入 100、空格，停顿超过 500 ms 后再输入 MB，配置保留中间的空格。手工输入裁掉两端空白，不改变选框返回的路径。关闭再开保留输入，新会话不会被旧的 500 ms 编辑覆盖。立即保存导入稿不写盘。访问入口只出现在运行状态，读取配置后校验归属。已保存的路径匹配失败版本时，默认阻断后续成员，勾选继续后依次执行。未覆盖有效选择，环境请求均拒绝。普通服务失败不自动重试，显式操作或换代不重放旧请求。隐藏保持原进程和监测，恢复时沿用同一 PID。仅 opensearch.yml 走 YAML，高亮使用可见文本标记。其他配置和全部日志使用 INI，文件内容未因显示而改写。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "ME-UI.forward": "PASSED",
+      "ME-UI.reverse": "PASSED",
+      "meilisearch.core.entry": "PASSED",
+      "meilisearch.core.scope": "PASSED",
+      "meilisearch.ui.frame": "PASSED",
+      "meilisearch.ui.controls": "PASSED",
+      "meilisearch.ui.extras": "PASSED",
+      "meilisearch.interaction.nested": "PASSED",
+      "meilisearch.files.write": "PASSED",
+      "meilisearch.files.collision": "PASSED",
+      "meilisearch.panels.native": "PASSED",
+      "meilisearch.installations.first": "PASSED",
+      "meilisearch.installations.coexist": "PASSED",
+      "meilisearch.installations.path": "PASSED",
+      "meilisearch.installations.rows": "PASSED",
+      "meilisearch.config.persist": "PASSED",
+      "meilisearch.config.effective": "PASSED"
+    },
+    "status": "VERIFIED",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-meilisearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "完整分组、源码和文件操作，保留秘密值遮蔽及外开地址的回环和进程校验。常用页编辑只改动目标键，保留含等号的文本、注释和同前缀其他键。Rust 沿用已有字段限制，含未知标量的文本能读入但不允许覆盖，嵌套表读取和过期草稿写入均被拒绝。探测失败时保留旧备注和安装身份检查。未验证路径不写环境或别名，不允许停掉正常实例去启动失效项。保留既有 A7.3 对运行进程的监管与按需扫描。原版显现会取安装列表，隐藏时尝试停止。新版显示偏好只改变入口，未以此停服或再次扫描。"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/checks.md",
+        "command": "python3 -B tests/ui/verify-search-engines.py --module meilisearch --full --interactions --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    }
+  },
+  {
+    "id": "ME-REL",
+    "owner": "Meilisearch 单文件发行版与 Homebrew",
+    "source": [
+      "src/fork/module/MeiliSearch/index.ts",
+      "src/render/components/MeiliSearch/Index.vue",
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/render/components/VersionManager/static/setup.ts",
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "src/app/Composition.ts",
+      "src/components/ModulePage/Index.tsx",
+      "src/components/UI/ModuleCard.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/components/VersionManager/Index.tsx",
+      "src/components/UI/Layout.tsx",
+      "src/components/VersionManager/Provider.ts",
+      "src/components/VersionManager/ManagerContent.tsx",
+      "crates/modules/meilisearch/src/releases.rs",
+      "crates/modules/meilisearch/src/lib.rs",
+      "crates/modules/meilisearch/src/discovery.rs",
+      "src/modules/MeiliSearch/Wire.ts",
+      "src/modules/MeiliSearch/contract.json",
+      "src/components/VersionManager/ManagedService.tsx",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/managed_zip/flyenv.rs",
+      "crates/core/src/download/managed_zip/rows.rs",
+      "crates/core/src/download/managed_zip/catalog.rs",
+      "src/components/VersionManager/ParallelArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/components/VersionManager/Copy.ts",
+      "crates/application/src/composition/mcp/services/versions.rs",
+      "src/components/VersionManager/TransferWire.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/VersionManager/ManagerTable.tsx",
+      "crates/core/src/package_manager/catalog/brew.rs"
+    ],
+    "acceptance": "docs/v1/modules/meilisearch.md",
+    "depends": [
+      "shared version cache",
+      "owned service lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/meilisearch/checks.md"
+    ],
+    "acceptanceTarget": "module.meilisearch",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "原单文件和 Homebrew 两源。保留私有可执行权限、受管发布及删除归属检查，不把程序设为所有人可写。",
+      "open": [],
+      "proof": {
+        "ME-REL.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "46 条正式目录记录验证并复用。官方 1.24.0 单文件安装后有执行权限，服务行及缓存匹配。隔离 Homebrew 只查询 meilisearch，实际终端跨页返回后可继续显示和刷新。"
+        },
+        "ME-REL.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "远端列表拉取暂停时仍能核对旧行，返回后再公布新版本。并发两行时拒绝同版重复下载。取消慢行不移除已完成行，换包重试后两版均安装。卸载取消零执行，确认后只变更目标。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "ME-REL.forward": "PASSED",
+      "ME-REL.reverse": "PASSED",
+      "meilisearch.versions.catalog": "PASSED",
+      "meilisearch.versions.change": "PASSED",
+      "meilisearch.static.initial": "PASSED",
+      "meilisearch.static.partial": "PASSED",
+      "meilisearch.static.cancel": "PASSED",
+      "meilisearch.packages.partial": "PASSED",
+      "meilisearch.packages.trust": "PASSED",
+      "meilisearch.upgrade.preview": "PASSED",
+      "meilisearch.tasks.owner": "PASSED",
+      "meilisearch.tasks.partial": "PASSED",
+      "meilisearch.terminal.session": "PASSED"
+    },
+    "status": "VERIFIED",
+    "reviews": {
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-meilisearch-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原单文件和 Homebrew 两源。保留私有可执行权限、受管发布及删除归属检查，不把程序设为所有人可写。"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/meilisearch/checks.md",
+        "command": "python3 -B tests/ui/verify-search-brew.py --module meilisearch --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
     }
   }

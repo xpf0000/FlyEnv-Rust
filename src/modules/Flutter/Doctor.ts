@@ -6,10 +6,15 @@ import type { Doctor, Operations } from "./Wire"
 // report between General and Android, never cache it across refreshes.
 type Client = ModuleClient<Installation, Operations>
 const running = new WeakMap<Client, Promise<Doctor>>()
+export function releaseDoctorReport(client: Client, request: Promise<Doctor>) {
+  // A timed-out request can settle after a user has already started another.
+  if (running.get(client) === request) running.delete(client)
+}
+
 export function doctorReport(client: Client) {
   const current = running.get(client)
   if (current) return current
-  const request = client.specific("doctor", {}).finally(() => { running.delete(client) })
+  const request: Promise<Doctor> = client.specific("doctor", {}).finally(() => releaseDoctorReport(client, request))
   running.set(client, request)
   return request
 }

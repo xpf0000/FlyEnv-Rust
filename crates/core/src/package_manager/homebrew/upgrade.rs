@@ -4,7 +4,7 @@ mod services;
 
 use super::{HomebrewCoordinator, Installation};
 use crate::package_manager::catalog::{
-    installation::{formula_command, identify},
+    installation::{formula_command, identify, trust_before_install},
     upgrade::{Preview, Selection, ServiceTarget, Snapshot, require_multiple, with_impact},
 };
 use flyenv_module_api::package_catalog::{CatalogSpec, PackageSource, related};
@@ -211,75 +211,82 @@ impl HomebrewCoordinator {
             "upgrade:{}:{}:{}",
             request.preview_id, request.keep_old_versions, request.unlink_conflicts
         );
-        self.submit(terminals, module, request.session, &owner, |options| {
-            let PreparedUpgrade {
-                preview,
-                selection,
-                related,
-            } = {
-                let mut previews = lock(&self.upgrades.previews)?;
-                let index = previews
-                    .iter()
-                    .position(|p| {
-                        p.preview.preview_id == request.preview_id && p.preview.module == module
-                    })
-                    .ok_or_else(changed)?;
-                previews.remove(index).ok_or_else(changed)?
-            };
-            if request.unlink_conflicts == preview.snapshot.conflicts.is_empty() {
-                return Err(Error::new(
-                    "confirmation",
-                    "Confirm the Homebrew link changes first",
-                ));
-            }
-            let mut scope = preview.snapshot.installation();
-            if !request.keep_old_versions {
-                scope.racks = None;
-            }
-            self.guarded(scope, |scope| {
-                let verify = || {
-                    self.check_pending()?;
-                    let current = with_impact(selection.verify(spec, related.as_ref())?)?;
-                    if current != preview.snapshot {
-                        return Err(changed());
-                    }
-                    self.check_pending()
+        self.submit(
+            terminals,
+            module,
+            request.session,
+            &owner,
+            PackageSource::Brew,
+            |options| {
+                let PreparedUpgrade {
+                    preview,
+                    selection,
+                    related,
+                } = {
+                    let mut previews = lock(&self.upgrades.previews)?;
+                    let index = previews
+                        .iter()
+                        .position(|p| {
+                            p.preview.preview_id == request.preview_id && p.preview.module == module
+                        })
+                        .ok_or_else(changed)?;
+                    previews.remove(index).ok_or_else(changed)?
                 };
-                verify()?;
-                if self.targets(&preview.snapshot.installation(), StopMode::ConfirmedOwners)?
-                    != preview.targets
-                {
-                    return Err(changed());
-                }
-                if !request.keep_old_versions
-                    && self.targets(scope, StopMode::ConfirmedOwners)? != preview.targets
-                {
+                if request.unlink_conflicts == preview.snapshot.conflicts.is_empty() {
                     return Err(Error::new(
-                        "otherServices",
-                        "Stop other Homebrew services before automatic cleanup",
+                        "confirmation",
+                        "Confirm the Homebrew link changes first",
                     ));
                 }
-                let action = if request.keep_old_versions {
-                    Action::Upgrade
-                } else {
-                    Action::AutomaticCleanup
-                };
-                let snapshot = &preview.snapshot;
-                let pty = terminals
-                    .reserve_managed(options, &owner, command(snapshot, action))
-                    .map_err(terminal)?;
-                self.check_pending()?;
-                lock(&self.upgrades.pending)?.stopping = !preview.targets.is_empty();
-                stop_all(&preview.targets, &stop)?;
-                lock(&self.upgrades.pending)?.stopping = false;
-                verify()?;
-                self.targets(scope, StopMode::Manual)?;
+                let mut scope = preview.snapshot.installation();
                 if !request.keep_old_versions {
-                    verify_cellar(snapshot)?;
+                    scope.racks = None;
                 }
-                self.launch(attach(pty, related, scope))
-            })
-        })
+                self.guarded(scope, |scope| {
+                    let verify = || {
+                        self.check_pending()?;
+                        let current = with_impact(selection.verify(spec, related.as_ref())?)?;
+                        if current != preview.snapshot {
+                            return Err(changed());
+                        }
+                        self.check_pending()
+                    };
+                    verify()?;
+                    if self.targets(&preview.snapshot.installation(), StopMode::ConfirmedOwners)?
+                        != preview.targets
+                    {
+                        return Err(changed());
+                    }
+                    if !request.keep_old_versions
+                        && self.targets(scope, StopMode::ConfirmedOwners)? != preview.targets
+                    {
+                        return Err(Error::new(
+                            "otherServices",
+                            "Stop other Homebrew services before automatic cleanup",
+                        ));
+                    }
+                    let action = if request.keep_old_versions {
+                        Action::Upgrade
+                    } else {
+                        Action::AutomaticCleanup
+                    };
+                    let snapshot = &preview.snapshot;
+                    let pty = terminals
+                        .reserve_managed(options, &owner, command(snapshot, action))
+                        .map_err(terminal)?;
+                    self.check_pending()?;
+                    lock(&self.upgrades.pending)?.stopping = !preview.targets.is_empty();
+                    stop_all(&preview.targets, &stop)?;
+                    lock(&self.upgrades.pending)?.stopping = false;
+                    verify()?;
+                    self.targets(scope, StopMode::Manual)?;
+                    if !request.keep_old_versions {
+                        verify_cellar(snapshot)?;
+                    }
+                    self.launch(attach(pty, related, scope))
+                })
+            },
+        )
     }
 
     // A local library deletion cannot overlap an installation or its file effects.
@@ -292,7 +299,10 @@ impl HomebrewCoordinator {
         if !request.confirmed {
             return Err(terminal("terminal.confirmation_required".into()));
         }
-        let active = lock(&self.active_mutation)?;
+        let active = lock(match request.source {
+            PackageSource::Brew => &self.active_mutation,
+            PackageSource::Port => &self.active_port_mutation,
+        })?;
         if let Some(id) = *active
             && terminals.running(id).map_err(terminal)? == Some(true)
         {
@@ -315,46 +325,58 @@ impl HomebrewCoordinator {
             request.bin.display(),
             request.name
         );
-        self.submit(terminals, module, request.session, &owner, |options| {
-            let change = provider.authorize(
-                &request.bin,
-                &request.manager_path,
-                request.source,
-                &request.name,
-                related::Action::Install,
-            )?;
-            self.check_pending()?;
-            if request.source == PackageSource::Port {
-                let command = crate::package_manager::catalog::operation::port_command(
+        self.submit(
+            terminals,
+            module,
+            request.session,
+            &owner,
+            request.source,
+            |options| {
+                let change = provider.authorize(
+                    &request.bin,
                     &request.manager_path,
-                    "install",
+                    request.source,
                     &request.name,
-                    None,
-                    &[],
+                    related::Action::Install,
                 )?;
-                (change.check)()?;
-                let pty = terminals
-                    .reserve_managed(options, &owner, command)
-                    .map_err(terminal)?;
-                let pty = match change.after_success {
-                    Some(work) => pty.after_success(Box::new(move || {
-                        work(related::Completed::MacPorts).map_err(|e| e.message)
-                    })),
-                    None => pty,
-                };
-                return self.launch(pty);
-            }
-            let (command, scope) =
-                formula_command(Some(&request.manager_path), "install", &request.name, None)?;
-            self.guarded(scope.ok_or_else(changed)?, |scope| {
-                self.targets(scope, StopMode::Manual)?;
-                (change.check)()?;
-                let pty = terminals
-                    .reserve_managed(options, &owner, command)
-                    .map_err(terminal)?;
-                self.launch(attach(pty, Some(change), scope))
-            })
-        })
+                if request.source == PackageSource::Port {
+                    let command = crate::package_manager::catalog::operation::port_command(
+                        &request.manager_path,
+                        "install",
+                        &request.name,
+                        None,
+                        &[],
+                    )?;
+                    (change.check)()?;
+                    let pty = terminals
+                        .reserve_interactive(options, &owner, command)
+                        .map_err(terminal)?;
+                    let pty = match change.after_success {
+                        Some(work) => pty.after_success(Box::new(move || {
+                            work(related::Completed::MacPorts).map_err(|e| e.message)
+                        })),
+                        None => pty,
+                    };
+                    return pty
+                        .launch(|| check_active().map_err(|e| e.to_string()))
+                        .map_err(terminal);
+                }
+                self.check_pending()?;
+                let (mut command, scope) =
+                    formula_command(Some(&request.manager_path), "install", &request.name, None)?;
+                if let Some(tap) = change.brew_install_trust {
+                    trust_before_install(&mut command, tap)?;
+                }
+                self.guarded(scope.ok_or_else(changed)?, |scope| {
+                    self.targets(scope, StopMode::Manual)?;
+                    (change.check)()?;
+                    let pty = terminals
+                        .reserve_managed(options, &owner, command)
+                        .map_err(terminal)?;
+                    self.launch(attach(pty, Some(change), scope))
+                })
+            },
+        )
     }
 
     pub fn open_cleanup(
@@ -369,21 +391,28 @@ impl HomebrewCoordinator {
             "cleanup:{}:{}",
             request.selection.name, request.selection.fingerprint
         );
-        self.submit(terminals, module, request.session, &owner, |options| {
-            let approved = request
-                .selection
-                .authorize(provider, related::Action::Cleanup)?;
-            let row = require_multiple(request.selection.verify(spec, approved.as_ref())?)?;
-            self.guarded(row.installation(), |scope| {
-                self.targets(scope, StopMode::Manual)?;
-                self.check_pending()?;
-                let pty = terminals
-                    .reserve_managed(options, &owner, command(&row, Action::Cleanup))
-                    .map_err(terminal)?;
-                verify_cellar(&row)?;
-                self.launch(pty)
-            })
-        })
+        self.submit(
+            terminals,
+            module,
+            request.session,
+            &owner,
+            PackageSource::Brew,
+            |options| {
+                let approved = request
+                    .selection
+                    .authorize(provider, related::Action::Cleanup)?;
+                let row = require_multiple(request.selection.verify(spec, approved.as_ref())?)?;
+                self.guarded(row.installation(), |scope| {
+                    self.targets(scope, StopMode::Manual)?;
+                    self.check_pending()?;
+                    let pty = terminals
+                        .reserve_managed(options, &owner, command(&row, Action::Cleanup))
+                        .map_err(terminal)?;
+                    verify_cellar(&row)?;
+                    self.launch(pty)
+                })
+            },
+        )
     }
 
     fn launch(&self, pty: flyenv_terminal::Reservation<'_>) -> Result<Opened> {
@@ -406,10 +435,14 @@ impl HomebrewCoordinator {
         module: &str,
         session: Session,
         owner: &str,
+        source: PackageSource,
         begin: impl FnOnce(SessionOptions) -> Result<Opened>,
     ) -> Result<Opened> {
         let options = session.options(module)?;
-        let mut active = lock(&self.active_mutation)?;
+        let mut active = lock(match source {
+            PackageSource::Brew => &self.active_mutation,
+            PackageSource::Port => &self.active_port_mutation,
+        })?;
         if let Some(opened) = terminals.existing(&options, owner).map_err(terminal)? {
             return Ok(opened);
         }
@@ -425,6 +458,11 @@ impl HomebrewCoordinator {
             return Err(terminal("terminal.brew_busy".into()));
         }
         check_active()?;
+        if source == PackageSource::Port {
+            let opened = begin(options)?;
+            *active = Some(opened.id);
+            return Ok(opened);
+        }
         lock(&self.upgrades.pending)?.current = Some((module.into(), session.key));
         let result = self.check_pending().and_then(|()| begin(options));
         {
@@ -524,6 +562,7 @@ fn command(row: &Snapshot, action: Action) -> CommandSpec {
     };
     let mut spec = CommandSpec {
         program,
+        env: crate::download::package_environment(PackageSource::Brew),
         ..CommandSpec::default()
     };
     for key in ["HOMEBREW_NO_AUTO_UPDATE", "HOMEBREW_NO_ANALYTICS"] {

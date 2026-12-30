@@ -36,7 +36,7 @@ export function createKafkaModule(openJava: () => void) {
       restartSaved: (bin: string, generation: number) => localized(client.restartSaved(bin, generation)),
     }
     const table = serviceInstallationTable("kafka", "Kafka", service, current, {
-      switchVersion: bin => service.control("start", bin), bindRowStop: true, selectFirst: true,
+      switchVersion: (bin, interactive) => service.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
     const navigation = versionTabs(true)
@@ -123,6 +123,7 @@ export function createKafkaModule(openJava: () => void) {
     return {
       page: () => <Page />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && (!list.selected() || java.busy())),
         disabledReason: () => list.serviceBusy() || java.busy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

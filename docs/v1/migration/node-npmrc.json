@@ -3,35 +3,44 @@
     "id": "NCM1",
     "owner": "Node user configuration identity and availability",
     "source": [
-      "src/render/components/Nodejs/Index.vue"
+      "src/render/components/Nodejs/Index.vue",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/render/components/Nodejs/Config.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/lib.rs",
       "crates/modules/node/src/npmrc.rs",
-      "src/modules/Nodejs/Module.tsx",
-      "src/components/LanguageProjects/Module.tsx"
+      "src/components/LanguageProjects/Module.tsx",
+      "src/modules/Nodejs/Npmrc.tsx",
+      "src/components/Conf/index.tsx",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs",
+      "crates/platform/src/paths.rs",
+      "crates/application/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-npmrc.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-npmrc-pre.md",
-      "post": "docs/v1/reviews/node-npmrc-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "npmrc_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "npmrc_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -42,16 +51,56 @@
       {
         "stage": "post",
         "resolution": "NCM1 的通过范围与待验见 node-npmrc-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NCM1。"
+      },
+      {
+        "stage": "post",
+        "resolution": "按 HOME 而非版本取全局 .npmrc。用正常桌面根和隔离根分别复测，旧版直接读取，调试替身不能误读登录用户文件。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-npmrc.md"
+      "docs/v1/evidence/macos/node-npmrc.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
-        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NCM1.mac.forward": "PASSED",
+      "NCM1.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "中英文实窗在一次性用户家目录的 .npmrc 往返原文和常用设置，原样保存前后文件 inode 和修改时间保持不变。仅在校验后的用户目录读取 .npmrc，拒绝外部链接与不可信的同名文件。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "NCM1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "中英文实窗在一次性用户家目录的 .npmrc 往返原文和常用设置，原样保存前后文件 inode 和修改时间保持不变。",
+          "result": "PASSED"
+        },
+        "NCM1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缺失与空文件单独进入，不读取其他账户配置。没有恢复默认模板操作，旧修订不能替换后来写入的文件。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -62,33 +111,37 @@
       "src/render/components/Conf/setup.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/Npmrc.tsx",
       "src/components/Conf/index.tsx",
-      "src/app/layout/Notifications.tsx"
+      "src/app/layout/Notifications.tsx",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-npmrc.md",
     "depends": [
       "NCM1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-npmrc-pre.md",
-      "post": "docs/v1/reviews/node-npmrc-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "npmrc_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "npmrc_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -99,16 +152,51 @@
       {
         "stage": "post",
         "resolution": "NCM2 的通过范围与待验见 node-npmrc-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NCM2。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-npmrc.md"
+      "docs/v1/evidence/macos/node-npmrc.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
-        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NCM2.mac.forward": "PASSED",
+      "NCM2.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "原文工具栏直接保存及 Cmd+S 均回读磁盘。真实 AppKit 打开导入后用另存生成 apache-custom.conf，比较相同及不同目录内容。防止并发改写、越界覆盖和符号链接写入。原文件与导出目标独立检查。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "NCM2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "原文工具栏直接保存及 Cmd+S 均回读磁盘。真实 AppKit 打开导入后用另存生成 apache-custom.conf，比较相同及不同目录内容。",
+          "result": "PASSED"
+        },
+        "NCM2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "导入和另存取消都不改源。覆盖请求拒绝时保留同名内容，明确接受后才替换。磁盘已更新时表单草稿不会静默覆盖。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -119,33 +207,39 @@
       "src/render/components/Nodejs/Config.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/components/Conf/CommonFields.tsx",
       "src/components/UI/Fields.tsx",
-      "src/modules/Nodejs/NpmMirrors.ts"
+      "src/modules/Nodejs/NpmMirrors.ts",
+      "src/modules/Nodejs/Npmrc.tsx",
+      "src/components/Conf/index.tsx",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-npmrc.md",
     "depends": [
       "NCM2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-npmrc-pre.md",
-      "post": "docs/v1/reviews/node-npmrc-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "npmrc_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "npmrc_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -156,16 +250,47 @@
       {
         "stage": "post",
         "resolution": "NCM3 的通过范围与待验见 node-npmrc-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NCM3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-npmrc.md"
+      "docs/v1/evidence/macos/node-npmrc.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
-        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NCM3.mac.forward": "PASSED",
+      "NCM3.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "registry、disturl、sass、phantomjs、chromedriver、operadriver、electron 和 builder 镜像共八项，提供原版预置源。",
+      "open": [],
+      "proof": {
+        "NCM3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "node-npmrc 逐项遍历八类注册表及镜像的 56 个组合，实窗检查常用设置每个复选框、名称、开关和下拉可用性。",
+          "result": "PASSED"
+        },
+        "NCM3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未启用的配置不跟随改写，注释掉的 phantomjs 保留原文。重复键、未知行、行尾空白与行尾注释分别有断言。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -176,32 +301,37 @@
       "src/render/components/Nodejs/Config.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/NpmMirrors.ts",
-      "src/modules/Nodejs/Npmrc.tsx"
+      "src/modules/Nodejs/Npmrc.tsx",
+      "src/components/Conf/index.tsx",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-npmrc.md",
     "depends": [
       "NCM3"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-npmrc-pre.md",
-      "post": "docs/v1/reviews/node-npmrc-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "npmrc_pre",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "npmrc_pre, phpn_gallery",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -212,16 +342,47 @@
       {
         "stage": "post",
         "resolution": "NCM4 的通过范围与待验见 node-npmrc-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NCM4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-npmrc.md"
+      "docs/v1/evidence/macos/node-npmrc.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-npmrc.md",
-        "command": "python3 -B tests/ui/verify-node-npmrc.py",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NCM4.mac.forward": "PASSED",
+      "NCM4.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "500ms 合并编辑，registry 变更联动已启用已知镜像，关项删除对应配置，保存前仅动缓冲。",
+      "open": [],
+      "proof": {
+        "NCM4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "registry 选择 taobao 后相应五项显示一致，切回原文看到更新，显式保存前磁盘仍是最初内容。",
+          "result": "PASSED"
+        },
+        "NCM4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "开关变更后立即保存不等待 500ms 仍正确删除 electron_mirror，重启用能恢复之前选择，不重写其它配置。",
+          "result": "PASSED"
+        }
       }
     }
   }

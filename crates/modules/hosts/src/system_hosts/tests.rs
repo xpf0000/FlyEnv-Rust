@@ -11,6 +11,22 @@ fn path(dir: &TempDir) -> std::path::PathBuf {
     dir.path().canonicalize().unwrap().join("hosts")
 }
 
+#[test]
+fn manual_preview_never_creates_a_registration_or_hides_a_readable_document() {
+    let root = tempfile::tempdir().unwrap();
+    let sites = Sites::open(root.path()).unwrap();
+    let registry = root.path().join("hosts/host.json");
+    let preview = || preview_from(&sites, Path::new("hosts"), "127.0.0.1 localhost\n".into());
+    let empty = preview();
+    assert_eq!(empty.entries.as_deref(), Some(""));
+    assert!(!registry.exists());
+    fs::write(&registry, "broken").unwrap();
+    let broken = preview();
+    assert!(broken.error.is_some() && broken.merged.is_none());
+    assert_eq!(broken.content, empty.content);
+    assert_eq!(fs::read(&registry).unwrap(), b"broken");
+}
+
 // This publisher only accepts a test-owned temporary directory. System publication
 // belongs to the signed Helper, including its platform ACL and ownership policy.
 fn publish(dir: &TempDir, expected: &str, entries: &str) -> Result<bool> {

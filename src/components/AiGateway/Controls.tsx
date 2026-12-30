@@ -11,7 +11,7 @@ export const secondary = button + " h-8 px-[15px] rounded border border-form-bor
 export const header = "shrink-0 flex-row items-center justify-between px-3 py-3.5 border-b border-border"
 export function Refresh(p: { id: string; busy: boolean; disabled?: boolean; refresh(): void }) {
   return <Button testID={p.id} accessibilityLabel={t("refresh")} tooltip={<Tip text={t("refresh")} />}
-    class={link + " size-[30px]"} disabled={p.disabled || p.busy} onPress={p.refresh}>
+    class={link + " size-[30px]"} busy={p.busy} disabled={p.disabled || p.busy} onPress={p.refresh}>
     <Image src={icon("icon_refresh")} class={"size-6 tint-dialog-foreground group-hover:tint-primary" +
       (p.busy && !reduceMotion() ? " animate-spin" : "")} />
   </Button>

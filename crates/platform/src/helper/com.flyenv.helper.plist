@@ -23,7 +23,7 @@
 
     <key>AssociatedBundleIdentifiers</key>
     <array>
-      <string>phpstudy.xpfme.com</string>
+      <string>com.flyenv.native.poc</string>
     </array>
 </dict>
 </plist>

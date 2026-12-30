@@ -1,0 +1,112 @@
+[
+  {
+    "id": "language.runtime-path",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Tool/path.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/render/components/ServiceManager/EXT/store.ts",
+      "src/render/components/ServiceManager/base.vue",
+      "src/render/components/VersionManager/local/index.vue",
+      "src/render/components/VersionManager/local/setup.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/shared/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 language.runtime-path。"
+      },
+      {
+        "stage": "post",
+        "resolution": "只读原版 env 的真实目录和 Python 两个 shim，受管绑定优先。17 个入口逐个核对原链接、绑定切换、别名、重启及解绑。Bun 单独核对继承 PATH 与当前选择。旧链接不授予写权限。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/CommandEnvironment.ts",
+      "src/components/ServiceManager/AliasDialogs.tsx",
+      "src/components/ServiceManager/Commands.ts",
+      "crates/platform/src/paths.rs",
+      "crates/core/src/command_env/mod.rs",
+      "crates/application/src/composition/desktop_environment.rs",
+      "crates/application/src/command_env.rs",
+      "crates/application/src/composition.rs",
+      "crates/modules/python/src/lib.rs",
+      "src/components/LanguageProjects/RuntimeEnvironment.ts",
+      "src/bridge/Wire.ts"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-runtime-bindings.py --desktop-path",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.runtime-path.mac.forward": "PASSED",
+      "language.runtime-path.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "隔离 Ruby 窗口经菜单切换受管 PATH 并移除。profiles 复核 Java、Gradle 的 HOME 和路径顺序，Python 另验私有启动器。删除受管环境时校验创建者与目标文件，同目录不同工具不互相撤销。写入默认数据根仍受现行授权约束。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.runtime-path.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "隔离 Ruby 窗口经菜单切换受管 PATH 并移除。profiles 复核 Java、Gradle 的 HOME 和路径顺序，Python 另验私有启动器。",
+          "result": "PASSED"
+        },
+        "language.runtime-path.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "同目录不同程序不能互相撤销。默认数据根需要同意，替换文件后凭据失效，失败重试保留用户导出及既有提交。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

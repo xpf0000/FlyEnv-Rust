@@ -1,0 +1,349 @@
+[
+  {
+    "id": "rust.runtime-installations",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/base.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 rust.runtime-installations。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Rust/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs"
+    ],
+    "acceptanceTarget": "module.rust",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "rust.runtime-installations.mac.forward": "PASSED",
+      "rust.runtime-installations.mac.reverse": "PASSED",
+      "rust.mac.core.failure": "PASSED",
+      "rust.mac.ui.controls": "PASSED",
+      "rust.mac.interaction.nested": "PASSED",
+      "rust.mac.messages.error": "PASSED",
+      "rust.mac.messages.lifetime": "PASSED",
+      "rust.mac.installations.first": "PASSED",
+      "rust.mac.installations.path": "PASSED",
+      "rust.mac.installations.rows": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "首次进入已装页扫描，版本为文本，路径可开，应用环境高亮，备注、环境、别名和菜单随行工作。",
+      "open": [],
+      "proof": {
+        "rust.runtime-installations.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在服务表选择两个不同目录的 rustc，实窗确认 PATH 指向第一个工具链根，运行 rustctest 别名读回同一版本。",
+          "result": "PASSED"
+        },
+        "rust.runtime-installations.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未识别的候选只显示为诊断行。修改其中一份后重新打开，仅这一份重新探测。相邻目录没有随同别名改变。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "rust.brew-package-source",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Rust/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 rust.brew-package-source。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Rust/Module.tsx",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/core/src/package_manager/catalog/port.rs",
+      "crates/modules/interpreters/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.rust",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "rust.brew-package-source.mac.forward": "PASSED",
+      "rust.brew-package-source.mac.reverse": "PASSED",
+      "rust.mac.packages.partial": "PASSED",
+      "rust.mac.packages.trust": "PASSED",
+      "rust.mac.upgrade.preview": "PASSED",
+      "rust.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "普通版本管理除 Static 仅 Homebrew rust，官网指向 Rust standalone installers。",
+      "open": [],
+      "proof": {
+        "rust.brew-package-source.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "正式窗口从 Static 进入 Homebrew。受控 brew 调用日志包含 info rust，版本页提供原版独立安装包链接，Rustup 另页处理。",
+          "result": "PASSED"
+        },
+        "rust.brew-package-source.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有为该页调用 search、install、uninstall 或 upgrade，未渲染 MacPorts 和 SDKMAN 的额外选项。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "rust.rustup-bootstrap",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Rust/setup.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 rust.rustup-bootstrap。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Rust/Module.tsx",
+      "src/modules/Rust/RustupActions.tsx",
+      "src/modules/Rust/RustupRows.ts",
+      "src/modules/Rust/RustupPage.tsx",
+      "crates/modules/interpreters/src/rustup_actions.rs"
+    ],
+    "acceptanceTarget": "module.rust",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/rust-pre.md",
+      "post": "docs/v1/reviews/language-runtime/rust-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "rust.rustup-bootstrap.mac.forward": "PASSED",
+      "rust.rustup-bootstrap.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "无 rustup 时提供官方脚本安装，代理后运行交互终端，完成再查有无安装。",
+      "open": [],
+      "proof": {
+        "rust.rustup-bootstrap.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "空工具根中用受控命令记录脚本安装，代理为 127.0.0.1:3999。终端结束并确认后再次读取 Rustup，日志只有一次 bootstrap。",
+          "result": "PASSED"
+        },
+        "rust.rustup-bootstrap.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有主动操作时不创建管理器。取消不登记成功，确认时检查实际文件，非空工具根重开未再次执行引导。未运行会改动用户目录的安装器。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "rust.project-file-bindings",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Rust/Index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+      "docs/v1/evidence/macos/language-runtime/rust/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/rust/parity.md 的 rust.project-file-bindings。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Rust/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.rust",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/rust/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module rust --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "rust.project-file-bindings.mac.forward": "PASSED",
+      "rust.project-file-bindings.mac.reverse": "PASSED",
+      "rust.mac.files.write": "PASSED",
+      "rust.mac.files.collision": "PASSED",
+      "rust.mac.panels.native": "PASSED",
+      "rust.mac.drawer.overlay": "PASSED",
+      "rust.mac.config.persist": "PASSED",
+      "rust.mac.config.effective": "PASSED",
+      "rust.mac.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Rust 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。原文件和外部目标各自核验。授权、目录、修订和链接检查仅影响当前文件，不扩大到另一项目。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "rust.project-file-bindings.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Rust 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。",
+          "result": "PASSED"
+        },
+        "rust.project-file-bindings.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/rust/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Rust 取消清空时仍读到 project 0 audit.log。另一项目的配置和日志、当前 stderr、外部文件及登记列表均未变化。外改冲突未被覆盖，轮转后的旧文件保留截断后追加的行。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

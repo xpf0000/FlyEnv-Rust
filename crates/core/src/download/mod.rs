@@ -1,5 +1,7 @@
 //! Download, verification and atomic installation under module-supplied policy.
 mod http;
+mod network;
+pub use network::{NetworkProfile, client_builder, package_environment, proxy_environment};
 mod task;
 
 pub use flyenv_module_api::download::{Progress, TransferState};
@@ -9,8 +11,10 @@ pub use http::{
 };
 pub use task::{InstallContext, Transfer};
 
-#[cfg(target_os = "macos")]
+// Unix service modules also use these receipt types during discovery.
+// The macOS release catalog itself remains unavailable on other systems.
+#[cfg(unix)]
 pub mod managed_zip;
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 pub mod github_release;

@@ -9,28 +9,29 @@
     ],
     "implementation": [
       "src/modules/SwooleCli/Module.tsx",
-      "src/components/LanguageProjects/Module.tsx"
+      "src/components/LanguageProjects/Module.tsx",
+      "src/app/Composition.ts"
     ],
     "acceptance": "docs/v1/modules/swoole-cli.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/swoole-cli-pre.md",
-      "post": "docs/v1/reviews/swoole-cli-post.md"
+      "pre": "docs/v1/reviews/language-runtime/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/language-runtime/swoole-cli-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "swoole_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "swoole_project_review",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -42,17 +43,53 @@
       {
         "stage": "post",
         "resolution": "三段均已验证，Service 只有安装表。独立复拍原版 14 图。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md 的 SWC1。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/swoole-cli/README.md",
-      "docs/v1/evidence/macos/swoole-cli.md"
+      "docs/v1/evidence/macos/swoole-cli.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-swoole-cli.py --binary BINARY --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module swoole-cli --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.swoole-cli",
+    "assertions": {
+      "SWC1-F": "PASSED",
+      "SWC1-R": "PASSED",
+      "swoole-cli.mac.core.entry": "PASSED",
+      "swoole-cli.mac.core.scope": "PASSED",
+      "swoole-cli.mac.ui.frame": "PASSED",
+      "swoole-cli.mac.ui.extras": "PASSED",
+      "swoole-cli.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "语言侧栏控制服务型项目，首屏项目，依次服务和版本管理。Swoole CLI Project，服务页无 FPM 开关。图标有效尺寸 26。",
+      "open": [],
+      "proof": {
+        "SWC1-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Swoole CLI Project、服务、版本按原顺序进入。图标实际宽 26，服务页只有运行时行操作。",
+          "result": "PASSED"
+        },
+        "SWC1-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有 FPM 开关。MCP 未取得独立服务 provider，项目启动和版本文件查询各走独立入口。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -60,33 +97,48 @@
     "id": "SWC2",
     "owner": "Swoole CLI 发现和版本",
     "source": [
-      "src/fork/module/SwooleCli/index.ts"
+      "src/fork/module/SwooleCli/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/SwooleCli/Module.tsx",
       "crates/modules/interpreters/src/discovery.rs",
-      "crates/modules/interpreters/src/swoole_probe.rs"
+      "crates/modules/interpreters/src/swoole_probe.rs",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/swoole-cli.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/swoole-cli-pre.md",
-      "post": "docs/v1/reviews/swoole-cli-post.md"
+      "pre": "docs/v1/reviews/language-runtime/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/language-runtime/swoole-cli-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "swoole_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "swoole_install_review",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -97,17 +149,67 @@
       {
         "stage": "post",
         "resolution": "按原版调整同根优先级，根目录与嵌套同时存在的断言通过。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md 的 SWC2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/swoole-cli/README.md",
-      "docs/v1/evidence/macos/swoole-cli.md"
+      "docs/v1/evidence/macos/swoole-cli.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "FLYENV_SWOOLE_DIR=\"$RUNTIME\" FLYENV_SWOOLE_VERSION=5.1.8 cargo test --offline --locked -p flyenv-interpreters --lib swoole_probe -- --include-ignored",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module swoole-cli --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.swoole-cli",
+    "assertions": {
+      "SWC2-F": "PASSED",
+      "SWC2-R": "PASSED",
+      "swoole-cli.mac.core.failure": "PASSED",
+      "swoole-cli.mac.ui.controls": "PASSED",
+      "swoole-cli.mac.interaction.nested": "PASSED",
+      "swoole-cli.mac.messages.error": "PASSED",
+      "swoole-cli.mac.messages.lifetime": "PASSED",
+      "swoole-cli.mac.installations.first": "PASSED",
+      "swoole-cli.mac.installations.coexist": "PASSED",
+      "swoole-cli.mac.installations.path": "PASSED",
+      "swoole-cli.mac.installations.rows": "PASSED",
+      "swoole-cli.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "5.1.8 真实探测以及相邻 php.ini 改写失效复测通过。没有 ini 时按原调用次序重试两轮 --ri swoole 和 -v，最后才查 --version。受管初始化仅补缺失项，重扫不覆盖已有 php.ini 或其他文件，外部安装没有写权限。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "SWC2-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "5.1.8 真实探测以及相邻 php.ini 改写失效复测通过。没有 ini 时按原调用次序重试两轮 --ri swoole 和 -v，最后才查 --version。",
+          "result": "PASSED"
+        },
+        "SWC2-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "损坏的项目列表不阻止版本页。失败探测重试，不向外部安装写入运行文件。已完成的受管修复可留存，取消的临时副本不会发布。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -118,30 +220,39 @@
       "src/fork/module/SwooleCli/index.ts"
     ],
     "implementation": [
+      "src/modules/SwooleCli/Module.tsx",
       "crates/modules/interpreters/src/swoole_release.rs",
-      "crates/modules/interpreters/src/lib.rs"
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/interpreters/src/toolchain.rs",
+      "crates/core/src/files/create_private.rs"
     ],
     "acceptance": "docs/v1/modules/swoole-cli.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IMPLEMENTED",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/swoole-cli-pre.md",
-      "post": "docs/v1/reviews/swoole-cli-post.md"
+      "pre": "docs/v1/reviews/language-runtime/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/language-runtime/swoole-cli-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "swoole_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "swoole_install_review",
-        "result": "RECHECK_PENDING"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -152,17 +263,58 @@
       {
         "stage": "post",
         "resolution": "5.1.8 缓存、冷下载和精确删除通过。补嵌套文件、重复候选与强退回收断言。部分旧包无上游摘要。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md 的 SWC3。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/swoole-cli/README.md",
-      "docs/v1/evidence/macos/swoole-cli.md"
+      "docs/v1/evidence/macos/swoole-cli.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --offline --locked -p flyenv-interpreters --lib swoole_release::tests::official_install_and_uninstall -- --ignored --nocapture",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module swoole-cli --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.swoole-cli",
+    "assertions": {
+      "SWC3-F": "PASSED",
+      "SWC3-R": "PASSED",
+      "swoole-cli.mac.versions.catalog": "PASSED",
+      "swoole-cli.mac.versions.change": "PASSED",
+      "swoole-cli.mac.static.initial": "PASSED",
+      "swoole-cli.mac.static.partial": "PASSED",
+      "swoole-cli.mac.static.cancel": "PASSED",
+      "swoole-cli.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "官方包安装、探测和卸载完整通过，嵌套可执行文件必须唯一。已存在的受管 Composer 修复为 0755，存在的附属文件不重新下载。仅对本次私有解包树或绑定的受管目录补文件。已有 Composer 只在私有解包树内修复权限。用户文件、链接和外部目录不被替换。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "SWC3-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "官方包安装、探测和卸载完整通过，嵌套可执行文件必须唯一。已存在的受管 Composer 修复为 0755，存在的附属文件不重新下载。",
+          "result": "PASSED"
+        },
+        "SWC3-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缺失修复拒绝软链、外部硬链及换目录，未完成下载只回收私有暂存。校验失败不写入替换目录。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -174,6 +326,7 @@
       "src/render/components/SwooleCli/project.ts"
     ],
     "implementation": [
+      "src/modules/SwooleCli/Module.tsx",
       "src/modules/SwooleCli/Project.ts",
       "src/components/LanguageProjects/ProjectEditor.tsx",
       "crates/modules/interpreters/src/swoole_project.rs"
@@ -181,23 +334,23 @@
     "acceptance": "docs/v1/modules/swoole-cli.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/swoole-cli-pre.md",
-      "post": "docs/v1/reviews/swoole-cli-post.md"
+      "pre": "docs/v1/reviews/language-runtime/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/language-runtime/swoole-cli-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "swoole_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "swoole_project_review",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -209,17 +362,48 @@
       {
         "stage": "post",
         "resolution": "独立复审通过旧键内存准备、浮点整数端口、坏项目隔离和选择合并。系统回执竞态与交互授权待实测。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md 的 SWC4。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/swoole-cli/README.md",
-      "docs/v1/evidence/macos/swoole-cli.md"
+      "docs/v1/evidence/macos/swoole-cli.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-swoole-cli.py --binary BINARY --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module swoole-cli --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.swoole-cli",
+    "assertions": {
+      "SWC4-F": "PASSED",
+      "SWC4-R": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "600px 抽屉，Native 默认，另有 Hyperf、EasySwoole、Laravel Octane、PHP Script 和 Custom。新建按预设文件推断，编辑保留。打开即追加现存配置，专属快编同版本也更新 .flyenv。",
+      "open": [],
+      "proof": {
+        "SWC4-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "SwoolePresets 三例验证六种命令、旧命令推断和编辑保留。正式项目从 Hyperf 切回 Native 后执行 server.php 并返回 5.1.8。",
+          "result": "PASSED"
+        },
+        "SWC4-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "已保存的预设不被新发现文件覆盖，隐藏端口保持原值。快编同一版本重建环境，取消不改变旧记录。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -231,30 +415,35 @@
       "src/fork/module/SwooleCli/index.ts"
     ],
     "implementation": [
+      "src/modules/SwooleCli/Module.tsx",
       "crates/core/src/language_projects/run/variables.rs",
       "crates/core/src/language_projects/run/terminal.rs",
-      "crates/modules/interpreters/src/swoole_project.rs"
+      "crates/modules/interpreters/src/swoole_project.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs"
     ],
     "acceptance": "docs/v1/modules/swoole-cli.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/swoole-cli-pre.md",
-      "post": "docs/v1/reviews/swoole-cli-post.md"
+      "pre": "docs/v1/reviews/language-runtime/swoole-cli-pre.md",
+      "post": "docs/v1/reviews/language-runtime/swoole-cli-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "swoole_pre",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "swoole_project_review",
+        "reviewer": "runtime_scan_review",
         "result": "APPROVED"
       }
     },
@@ -266,17 +455,54 @@
       {
         "stage": "post",
         "resolution": "HTTP 响应确认三个环境变量。实际系统终端、托盘和通用 MCP 消费继续验收。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md 的 SWC5。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/swoole-cli/README.md",
-      "docs/v1/evidence/macos/swoole-cli.md"
+      "docs/v1/evidence/macos/swoole-cli.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+      "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 -B tests/ui/verify-swoole-cli.py --binary BINARY --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/swoole-cli.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module swoole-cli --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.swoole-cli",
+    "assertions": {
+      "SWC5-F": "PASSED",
+      "SWC5-R": "PASSED",
+      "swoole-cli.mac.service.direct": "PASSED",
+      "swoole-cli.mac.service.transition": "PASSED",
+      "swoole-cli.mac.service.consumers": "PASSED",
+      "swoole-cli.mac.project.runtime": "PASSED",
+      "swoole-cli.mac.tasks.owner": "PASSED",
+      "swoole-cli.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "版本文件为 php.ini、php-fpm.conf、log/php-fpm.log、log/www.log.slow。启动有已选 bin 时按邻近 ini 和 cacert.pem 独立补 PHPRC、CURL_CA_BUNDLE、SSL_CERT_FILE，用户显式环境优先。",
+      "open": [],
+      "proof": {
+        "SWC5-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗启动的 5.1.8 回传项目目录、邻近 ini 目录和两处证书路径。版本文件清单与普通项目配置分开获取。",
+          "result": "PASSED"
+        },
+        "SWC5-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/swoole-cli/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "环境按单个变量补齐，用户显式值保留，缺失文件不指向其他版本。版本日志查询没有附带启动 FPM 的副作用。",
+          "result": "PASSED"
+        }
       }
     }
   }

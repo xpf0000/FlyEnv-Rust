@@ -26,6 +26,8 @@ def main():
     parser.add_argument('--maven', type=Path, nargs=2, required=True)
     parser.add_argument('--java-home', type=Path, required=True)
     parser.add_argument('--screenshots-dir', type=Path)
+    parser.add_argument('--isolated-locals', action='store_true',
+                        help='Include no-version and all-invalid cases on hosts without a system Maven')
     parser.add_argument('--brew', action='store_true')
     parser.add_argument('--brew-cache', type=Path)
     args = parser.parse_args()
@@ -62,6 +64,35 @@ def main():
             if current_cache.is_dir():
                 shutil.copytree(current_cache, Path(env['HOMEBREW_CACHE'])/'api')
 
+        local = wait('nav-java') + press('nav-java') + wait('java-tabs') + press('tab-maven') + wait('tab-local')
+        saved = home/'maven/preferences.json'
+        saved.parent.mkdir(exist_ok=True)
+        (saved.parent/'initialized').touch()
+        if args.isolated_locals:
+            (home / 'settings.json').write_text(json.dumps(dict(locale='en', theme='light', accent='#409eff')))
+            with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
+                steps(local + 'await app.waitFor("text:No available version")\n' + shot('maven-local-empty'))
+            broken = base/'bad-maven/bin/mvn'
+            broken.parent.mkdir(parents=True)
+            # A non-version error also sets the aggregate scan failure.
+            broken.write_text('#!/bin/sh\nexec /bin/sleep 12\n')
+            broken.chmod(0o700)
+            saved.write_text(json.dumps(dict(dirs=[str(broken.parent.parent)], selected='', notes={})))
+            suffix = quote(str(broken), safe='')
+            with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
+                steps(local + wait('open-invalid-' + suffix) + wait('note-' + suffix)
+                      + 'await app.waitUntil(()=>app.texts().some(v=>v.includes("Could not refresh installed versions.")))\n'
+                      + f'expect(app.count("id:select-{suffix}")).toBe(0)\n'
+                      + f'expect(app.enabled("id:environment-{suffix}")).toBe(false)\n'
+                      + f'await app.hover("id:details-{suffix}")\n' + wait('command-path-' + suffix)
+                      + f'expect(app.enabled("id:command-path-{suffix}")).toBe(false)\n'
+                      + f'expect(app.enabled("id:command-alias-{suffix}")).toBe(false)\n'
+                      + 'await app.keyboard.press("escape")\n' + press('note-' + suffix)
+                      + f'await app.type("id:edit-note-{suffix}","repair Maven")\n'
+                      + 'await app.keyboard.press("enter")\nawait app.waitFor("text:repair Maven")\n'
+                      + shot('maven-all-invalid'))
+            note = json.dumps(['maven', '', str(broken), str(broken.parent.parent)], separators=(',', ':'))
+            assert json.loads(saved.read_text())['notes'] == {note: 'repair Maven'}
         bins = [path.resolve(strict=True) for path in args.maven]
         names = []
         for i, binary in enumerate(bins):
@@ -72,18 +103,17 @@ def main():
             names.append(name)
         assert len(set(names)) == 2
 
+        saved.write_text(json.dumps(dict(dirs=[], selected=str(bins[1]), notes={})))
         rows = ['select-' + quote(str(bin), safe='') for bin in bins]
-        enter = (wait('nav-java') + press('nav-java') + wait('java-tabs') +
-                 press('tab-maven') + wait('maven-source') + ''.join(wait(row) for row in rows))
+        enter = local + ''.join(wait(row) for row in rows)
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
-            steps(enter + shot('maven-installed') + press(rows[1]) +
+            steps(enter + shot('maven-installed') + f'expect(app.enabled("id:{rows[1]}")).toBe(false)\n' +
                   f'await app.waitUntil(()=>app.accessibility("id:{rows[1]}")?.selected===true)\n' +
                   'expect(app.count("id:tab-library")).toBe(0)\n' + wait('tab-port') + press('tab-port') + wait('change-port-maven3') +
                   shot('maven-macports'))
             if args.brew:
                 steps(press('tab-brew') + wait('change-brew-maven') + shot('maven-homebrew'))
             steps(press('tab-local') + wait(rows[0]) + wait(rows[1]))
-        saved = home/'maven/preferences.json'
         assert json.loads(saved.read_text())['selected'] == str(bins[1])
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
             steps(enter + f'expect(app.accessibility("id:{rows[1]}").selected).toBe(true)\n')

@@ -1,7 +1,11 @@
-#[cfg(unix)]
-mod tomcat;
+#[cfg(target_os = "macos")]
+pub(crate) mod desktop_environment;
 #[cfg(target_os = "macos")]
 mod mcp;
+#[cfg(any(unix, windows))]
+mod tomcat;
+#[cfg(windows)]
+mod windows_projects;
 
 #[cfg(target_os = "macos")]
 pub(crate) fn stop_ingress(modules: &ModuleRegistry) {
@@ -21,6 +25,20 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, Weak},
 };
+
+/// A passive startup receipt must not open a dormant provider. Both cold
+/// and loaded calls use the provider's usual argument and result types.
+#[cfg(target_os = "macos")]
+pub(super) fn dormant_receipt(
+    registry: &ModuleRegistry,
+    name: &str,
+    operation: &str,
+) -> Option<flyenv_module_api::module::ModuleOperation<'static>> {
+    (name == flyenv_hosts::MANIFEST.type_flag
+        && operation == "ext.syncSiteHosts"
+        && registry.dormant(name))
+    .then(|| flyenv_hosts::HostModule::startup_receipt(None))
+}
 
 // Read only owners the application already holds. A headless launch (MCP)
 // need not have a UI controller, and looking up a cold module initializes it.
@@ -60,6 +78,9 @@ fn site_services(registry: &ModuleRegistry, first: bool) -> Result<flyenv_hosts:
 mod site_restarts;
 
 pub(crate) fn register(
+    #[cfg(target_os = "macos")] start_sites: bool,
+    #[cfg(windows)] windows_access: Arc<crate::windows_privilege::Access>,
+    #[cfg(windows)] site_backup_selection: Arc<flyenv_hosts::SiteBackupSelection>,
     root: &Path,
     cache: Arc<flyenv_platform::version_cache::VersionCache>,
     terminals: Arc<flyenv_terminal::TerminalManager>,
@@ -78,7 +99,7 @@ pub(crate) fn register(
     let node_registry = shared.clone();
     let environment = Arc::new(flyenv_platform::discovery_env::DiscoveryEnvironment::default());
     let mut registry = ModuleRegistry::with_environment(Arc::clone(&environment));
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     let tomcat_license = Arc::clone(&license);
     let site_license = Arc::clone(&license);
     let project_license = Arc::clone(&license);
@@ -101,10 +122,46 @@ pub(crate) fn register(
         let module = flyenv_cron::Cron::new(&cron_root)?.with_entitlement(move || license.active());
         Ok(Arc::new(module))
     })?;
+    #[cfg(windows)]
+    let project_shell = crate::windows_privilege::shell_access(root, windows_access.clone());
+    #[cfg(windows)]
+    let tomcat_files = crate::windows_privilege::tomcat_access(root, windows_access.clone());
+    #[cfg(windows)]
+    let php_files = crate::windows_privilege::php_access(root, windows_access.clone());
+    #[cfg(windows)]
+    windows_projects::register(
+        &mut registry,
+        root,
+        &cache,
+        &project_entitlement,
+        &project_shell,
+        php_files,
+    )?;
+    #[cfg(windows)]
+    let windows_site = Arc::new(flyenv_hosts::WindowsSiteTrust::new(
+        crate::windows_privilege::certificate_access(root, windows_access.clone()),
+    ));
+    #[cfg(windows)]
+    let tomcat_trust = windows_site.clone();
+    #[cfg(windows)]
+    let windows_hosts = crate::windows_privilege::hosts_access(root, windows_access.clone());
+    #[cfg(windows)]
+    let selected_preview = crate::windows_privilege::preview_access(root, windows_access.clone());
+    #[cfg(windows)]
+    let path_writer =
+        crate::windows_privilege::path_access(root, windows_access, environment.clone());
     let tools_root = root.to_owned();
+    let tools_terminals = terminal.terminals.clone();
     registry.register(flyenv_tools::MANIFEST, move || {
         let license = Arc::clone(&image_license);
-        Ok(Arc::new(flyenv_tools::Tools::new(&tools_root)?.with_image_entitlement(move || license.active())))
+        let tools = flyenv_tools::Tools::new(&tools_root)?
+            .with_terminals(tools_terminals.clone())
+            .with_image_entitlement(move || license.active());
+        #[cfg(windows)]
+        let tools = tools
+            .with_windows_path(path_writer.clone())
+            .with_preview_destination(selected_preview.clone());
+        Ok(Arc::new(tools))
     })?;
     let nginx_environment = Arc::clone(&environment);
     let directory = root.to_owned();
@@ -128,14 +185,13 @@ pub(crate) fn register(
                 Arc::clone(&nginx_cache),
                 Arc::clone(&nginx_environment),
             )?
-            .with_sites(Arc::new(move || {
-                let path = root.join("hosts/host.json");
+            .with_sites(Arc::new(move |imported| {
+                let path = flyenv_hosts::registry_path(&root)?;
                 if !path.is_symlink() && !path.try_exists()? {
                     return Ok(None);
                 }
                 let registered = open_sites(&sites, &root)?;
-                let list =
-                    registered.for_web_server(flyenv_hosts::VhostEngine::Nginx, |_| false)?;
+                let list = registered.for_nginx(imported)?;
                 let logs = (!list.items.is_empty())
                     .then(|| registered.nginx_site_logs())
                     .transpose()?;
@@ -224,7 +280,7 @@ pub(crate) fn register(
     }
     #[cfg(target_os = "macos")]
     let dns_sites = site_store.clone();
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     let tomcat_store = site_store.clone();
     registry.register(flyenv_hosts::MANIFEST, move || {
         let sites = open_sites(&site_store, &hosts_root)?;
@@ -325,8 +381,10 @@ pub(crate) fn register(
                                     catalog.as_ref().map_err(Clone::clone)?.items.iter().any(
                                         |row| {
                                             !row.legacy_review
-                                                && (engine.http_port(&row.draft) >= 1024
-                                                    || engine.https_port(&row.draft) >= 1024)
+                                                && (engine.http_port(&row.draft)
+                                                    >= flyenv_hosts::MIN_WEB_PORT
+                                                    || engine.https_port(&row.draft)
+                                                        >= flyenv_hosts::MIN_WEB_PORT)
                                         },
                                     );
                                 let pending =
@@ -432,6 +490,25 @@ pub(crate) fn register(
             }
             Ok(bindings)
         }));
+        #[cfg(windows)]
+        let host_module = {
+            let app_root = hosts_root.clone();
+            host_module.with_legacy_backup(
+                Arc::new(move |path| crate::legacy_site_backup::read(&app_root, path)),
+                site_backup_selection.clone(),
+            )
+        };
+        #[cfg(windows)]
+        let host_module = host_module.with_windows_site_authorization(windows_site.clone());
+        #[cfg(windows)]
+        let host_module = match windows_hosts.clone() {
+            Some(authorize) => host_module.with_windows_authorization(authorize),
+            None => host_module,
+        };
+        #[cfg(target_os = "macos")]
+        if start_sites {
+            host_module.synchronize_at_startup();
+        }
         let host_module = Arc::new(host_module);
         #[cfg(target_os = "macos")]
         {
@@ -502,7 +579,9 @@ pub(crate) fn register(
         let terminals = terminals.clone();
         registry.register(flyenv_podman::MANIFEST, move || {
             Ok(Arc::new(flyenv_podman::Podman::new(
-                &directory, cache.clone(), terminals.clone(),
+                &directory,
+                cache.clone(),
+                terminals.clone(),
             )))
         })?;
     }
@@ -514,7 +593,10 @@ pub(crate) fn register(
         let terminals = terminals.clone();
         registry.register(flyenv_ai_cli::openclaw::MANIFEST, move || {
             Ok(Arc::new(flyenv_ai_cli::openclaw::OpenClaw::new(
-                &directory, ai_search.clone(), cache.clone(), terminals.clone(),
+                &directory,
+                ai_search.clone(),
+                cache.clone(),
+                terminals.clone(),
             )))
         })?;
     }
@@ -525,10 +607,15 @@ pub(crate) fn register(
         let terminals = terminals.clone();
         registry.register(flyenv_ai_cli::hermes::MANIFEST, move || {
             Ok(Arc::new(flyenv_ai_cli::hermes::Hermes::new(
-                &directory, ai_search.clone(), cache.clone(), terminals.clone(),
+                &directory,
+                ai_search.clone(),
+                cache.clone(),
+                terminals.clone(),
             )))
         })?;
     }
+    #[cfg(windows)]
+    let node_shell = project_shell.clone();
     let node_entitlement = Arc::clone(&project_entitlement);
     let node_cache = Arc::clone(&cache);
     let node_environment = Arc::clone(&environment);
@@ -545,6 +632,8 @@ pub(crate) fn register(
             )?;
             #[cfg(target_os = "macos")]
             let module = module.with_scaffold_verifier(Arc::clone(&node_check));
+            #[cfg(windows)]
+            let module = module.with_windows_shell(node_shell.clone());
             Ok(Arc::new(module))
         },
     )?;
@@ -565,7 +654,7 @@ pub(crate) fn register(
                     Arc::clone(&apache_env),
                 )?
                 .with_sites(Arc::new(move |logs| {
-                    let path = root.join("hosts/host.json");
+                    let path = flyenv_hosts::registry_path(&root)?;
                     if !path.is_symlink() && !path.try_exists()? {
                         return Ok(Default::default());
                     }
@@ -630,7 +719,7 @@ pub(crate) fn register(
                 let store = store.clone();
                 let modules = modules.clone();
                 let native = Arc::new(native.with_sites(Arc::new(move |logs, imported| {
-                    let path = root.join("hosts/host.json");
+                    let path = flyenv_hosts::registry_path(&root)?;
                     if !path.is_symlink() && !path.try_exists()? {
                         return Ok(flyenv_caddy::SiteConfiguration::default());
                     }
@@ -729,7 +818,7 @@ pub(crate) fn register(
             )?))
         })?;
     }
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     {
         let directory = root.to_owned();
         let cache = cache.clone();
@@ -742,11 +831,17 @@ pub(crate) fn register(
                 Arc::clone(&cache),
                 Arc::clone(&environment),
             )?;
-            Ok(Arc::new(module.with_sites(Arc::new(tomcat::TomcatSites {
+            let module = module.with_sites(Arc::new(tomcat::TomcatSites {
                 root,
                 sites,
                 license: tomcat_license.clone(),
-            }))))
+                #[cfg(windows)]
+                trust: tomcat_trust.clone(),
+            }));
+            #[cfg(windows)]
+            return Ok(module.with_file_access(tomcat_files.clone()));
+            #[cfg(unix)]
+            Ok(Arc::new(module))
         })?;
     }
     #[cfg(unix)]
@@ -902,7 +997,7 @@ pub(crate) fn register(
             )?))
         })?;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
         let directory = root.to_owned();
         let cache = cache.clone();
@@ -933,7 +1028,7 @@ pub(crate) fn register(
             )?))
         })?;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
         let directory = root.to_owned();
         let cache = cache.clone();
@@ -1032,15 +1127,17 @@ pub(crate) fn register(
                 .is_chinese();
             let store = dns_sites.clone();
             let snapshot = Mutex::new(None);
-            let hosts = root.join("hosts");
-            let source = hosts.join("host.json");
             let names: flyenv_dns::Sites = Arc::new(move || {
                 let mut cache = lock(&snapshot)?;
+                let source = flyenv_hosts::registry_path(&root)?;
+                let hosts = source
+                    .parent()
+                    .ok_or_else(|| Error::new("path", "Missing site directory"))?;
                 if !source.is_symlink() && !source.try_exists()? {
                     *cache = None;
                     return Ok(Arc::default());
                 }
-                let checked = flyenv_core::files::checked_private_file(&source, &hosts)?;
+                let checked = flyenv_core::files::checked_private_file(&source, hosts)?;
                 let stamp = flyenv_platform::version_cache::Fingerprint::read(&checked)?;
                 if let Some((id, names)) = &*cache
                     && id == &stamp
@@ -1241,6 +1338,8 @@ pub(crate) fn register(
             })?;
         }
     }
+    #[cfg(windows)]
+    let python_shell = project_shell.clone();
     let python_entitlement = Arc::clone(&project_entitlement);
     let python_root = root.to_owned();
     let python_cache = cache.clone();
@@ -1256,12 +1355,16 @@ pub(crate) fn register(
         )?;
         #[cfg(target_os = "macos")]
         let module = module.with_scaffold_verifier(Arc::clone(&python_check));
+        #[cfg(windows)]
+        let module = module.with_windows_shell(python_shell.clone());
         Ok(Arc::new(module))
     })?;
     {
         let directory = root.to_owned();
         let cache = cache.clone();
         let environment = environment.clone();
+        #[cfg(windows)]
+        let go_shell = project_shell.clone();
         let go_entitlement = Arc::clone(&project_entitlement);
         registry.register(flyenv_golang::MANIFEST, move || {
             let module = flyenv_golang::GoModule::new(
@@ -1273,6 +1376,8 @@ pub(crate) fn register(
             )?;
             #[cfg(target_os = "macos")]
             let module = module.with_scaffold_verifier(Arc::clone(&scaffold_check));
+            #[cfg(windows)]
+            let module = module.with_windows_shell(go_shell.clone());
             Ok(Arc::new(module))
         })?;
     }
@@ -1281,12 +1386,15 @@ pub(crate) fn register(
         let cache = cache.clone();
         let environment = environment.clone();
         registry.register(flyenv_java::MANIFEST, move || {
-            Ok(Arc::new(flyenv_java::JavaModule::new(
+            let module = flyenv_java::JavaModule::new(
                 &directory,
                 cache.clone(),
                 environment.clone(),
                 Arc::clone(&project_entitlement),
-            )?))
+            )?;
+            #[cfg(windows)]
+            let module = module.with_windows_shell(project_shell.clone());
+            Ok(Arc::new(module))
         })?;
     }
     #[cfg(target_os = "macos")]

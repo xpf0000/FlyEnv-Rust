@@ -100,7 +100,7 @@ export function createFtpSrvModule() {
       page: () => <ModulePage id="ftp-srv-tabs" tabs={tabs} selected="service" onChange={() => {}} />,
       initialize: status, groupControl: control, monitor: running,
       tick: () => { if (running() && !checking && !busy()) void status() },
-      service: { running, disabled: busy, disabledReason: () => busy() ? "busy" : undefined,
+      service: { fetching: busy, running, disabled: busy, disabledReason: () => busy() ? "busy" : undefined,
         toggle: () => { void control(running() ? "stop" : "start") } },
       inUse: () => running() || busy(),
       dispose: () => { ++generation; state.set({ ...state(), users: [] }) },

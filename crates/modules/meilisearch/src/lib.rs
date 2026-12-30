@@ -4,14 +4,18 @@ mod discovery;
 mod document;
 use flyenv_core::service_output as output;
 mod redaction;
+mod releases;
 mod service;
 mod settings;
+mod storage;
 
-use flyenv_core::{service::OwnedService, version_preferences};
+use flyenv_core::download::{Progress, managed_zip::Packages};
+use flyenv_core::{service::OwnedService, user_config::DirectoryUse, version_preferences};
 use flyenv_module_api::{
+    download::ReleaseInfo,
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
-        ModuleOperation, ServiceProvider, SoftwareModule,
+        ModuleOperation, ServiceProvider, SoftwareModule, VersionProvider,
     },
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
@@ -31,13 +35,23 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "meilisearch",
-    capabilities: &["installations", "service", "check", "config", "logs"],
+    capabilities: &[
+        "installations",
+        "service",
+        "check",
+        "config",
+        "logs",
+        "versions",
+        "packageCatalog",
+        "terminal",
+    ],
 };
 pub struct MeilisearchModule {
     owner: ManagedDirectory,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
+    packages: Packages<releases::Release>,
     verified: Mutex<BTreeMap<PathBuf, discovery::Install>>,
     files: Mutex<()>,
     operation: Mutex<()>,
@@ -57,13 +71,13 @@ impl MeilisearchModule {
         for name in ["runtime", "home"] {
             owner.create_subdirectory(Path::new(name))?;
         }
-        document::initialize(&owner.path)?;
         owner.mark_initialized()?;
         Ok(Self {
             owner,
             cache,
             environment,
             scans: Default::default(),
+            packages: Packages::per_version(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -88,15 +102,51 @@ impl MeilisearchModule {
         Ok(install.version.clone())
     }
 }
+impl MeilisearchModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+}
+
 impl VersionPreferencesProvider for MeilisearchModule {
+    fn versioned_notes(&self) -> bool {
+        true
+    }
+
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_version(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_version(path)?,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
+    }
+}
+impl MeilisearchModule {
+    fn remove(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        self.packages.remove(
+            &self.owner,
+            &self.operation,
+            version,
+            identity,
+            |dir, verify| {
+                flyenv_core::download::managed_zip::stop_owned_service(
+                    dir,
+                    identity,
+                    self.status()?,
+                    verify,
+                    || {
+                        self.stop(flyenv_module_api::service::ServiceAction::Stop)
+                            .map(|_| ())
+                    },
+                )
+            },
+        )
     }
 }
 impl SoftwareModule for MeilisearchModule {
@@ -106,7 +156,7 @@ impl SoftwareModule for MeilisearchModule {
         _bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
-        let root = &self.owner.path;
+        let root = &self.files_root()?;
         if !logs {
             return Ok(vec![
                 ("MeiliSearch config".into(), root.join("meilisearch.toml")),
@@ -126,7 +176,7 @@ impl SoftwareModule for MeilisearchModule {
         Ok(["out", "error"]
             .into_iter()
             .map(|channel| {
-                let path = self.log_name(&version, channel);
+                let path = Self::log_name(root, &version, channel);
                 (format!("start-{channel}"), path)
             })
             .collect())
@@ -152,6 +202,13 @@ impl SoftwareModule for MeilisearchModule {
     fn config(&self) -> Option<&dyn ConfigProvider> {
         Some(self)
     }
+    fn picked_service_data_directory(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
+        self.choose_directory(bin, path)
+    }
+    fn service_data_directory(&self, bin: &Path) -> Result<PathBuf> {
+        let _guard = lock(&self.files)?;
+        self.directory_for(bin, &self.verified_version(bin)?, DirectoryUse::Access)
+    }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]
@@ -161,19 +218,77 @@ impl SoftwareModule for MeilisearchModule {
         struct Selected {
             bin: PathBuf,
         }
-        vec![
+        let mut operations = vec![
             ModuleOperation::new("webUrl", |_: Empty| self.web_url()),
             ModuleOperation::new("documentTarget", |selected: Selected| {
                 self.document_target(&selected.bin)
             }),
-        ]
+        ];
+        operations.extend(self.packages.transfer_operations(&self.owner));
+        operations
+    }
+    fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
+        use flyenv_module_api::package_catalog::{BrewLookup, CatalogSpec};
+        Some(CatalogSpec {
+            package: "meilisearch",
+            port_package: None,
+            brew_lookup: BrewLookup::Direct,
+            row_actions: true,
+            official_brew: None,
+            port_description: "",
+            port_version: None,
+            port_companions: None,
+        })
+    }
+    fn versions(&self) -> Option<&dyn VersionProvider> {
+        Some(self)
     }
     fn shutdown(&self) -> Result<()> {
+        let transfer = self
+            .packages
+            .shutdown_transfers(std::time::Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
-        self.stop(flyenv_module_api::service::ServiceAction::Stop)
-            .map(|_| ())
+        self.stop(flyenv_module_api::service::ServiceAction::Stop)?;
+        transfer
     }
 }
+impl VersionProvider for MeilisearchModule {
+    fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
+        self.packages.catalog(&self.owner)
+    }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        self.packages.removal_identity(&self.owner, version)
+    }
+    fn install(&self, version: &str) -> Result<Progress> {
+        self.packages.install(&self.owner, version)
+    }
+    fn progress(&self) -> Result<Progress> {
+        self.packages.transfer_for(None)?.snapshot()
+    }
+    fn progress_for(&self, version: &str) -> Result<Progress> {
+        self.packages.transfer_for(Some(version))?.snapshot()
+    }
+    fn cancel(&self) -> Result<Progress> {
+        self.packages.transfer_for(None)?.cancel()
+    }
+    fn requires_delete_phrase(&self) -> bool {
+        true
+    }
+
+    fn uninstall(&self, version: &str) -> Result<()> {
+        match self.remove(version, None)? {
+            Some(warning) => Err(Error::new("cleanup", warning)),
+            None => Ok(()),
+        }
+    }
+
+    fn uninstall_confirmed(&self, version: &str, identity: Option<&str>) -> Result<Option<String>> {
+        let identity = identity
+            .ok_or_else(|| Error::new("ownership", "Refresh the release before removal"))?;
+        self.remove(version, Some(identity))
+    }
+}
+
 impl Drop for MeilisearchModule {
     fn drop(&mut self) {
         let _ = self.shutdown();
@@ -191,11 +306,7 @@ fn managed_files_meilisearch_are_read_only() -> Result<()> {
     )?;
     let root = &module.owner.path;
     let expected = ["meilisearch.toml", "meilisearch.default.toml"].map(|p| root.join(p));
-    for file in &expected {
-        if file.exists() {
-            std::fs::remove_file(file)?;
-        }
-    }
+    assert!(expected.iter().all(|p| !p.exists()));
     let files = module.managed_files(None, None, false)?;
     assert_eq!(
         files.into_iter().map(|(_, p)| p).collect::<Vec<_>>(),

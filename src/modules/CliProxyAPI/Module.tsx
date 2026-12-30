@@ -36,7 +36,7 @@ export function createCliProxyAPIModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient<Installation, Operations>("cliproxyapi")
     const table = serviceInstallationTable("cliproxyapi", "CLIProxyAPI", client, current, {
-      switchVersion: bin => client.control("start", bin), bindRowStop: true, selectFirst: true,
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
     })
     const { list, provider } = table
     provider.keepColumns = true

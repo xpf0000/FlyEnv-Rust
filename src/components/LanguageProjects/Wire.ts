@@ -43,15 +43,24 @@ export interface ProjectPortInputs {
 }
 export interface ProjectList {
   revision: string
+  terminalRestart?: string
   items: LanguageProject[]
   portInputs: ProjectPortInputs[]
   environmentError?: string
+  directoryWarning?: string
+  shellWarning?: string
+}
+export interface ProjectShellResolution {
+  ticket: string
+  cancel?: boolean
 }
 export interface SaveProject {
   revision: string
+  interactiveRestart?: boolean
   project: LanguageProject
   fullEdit?: boolean
   shellDirectory?: string
+  shellResolution?: ProjectShellResolution
 }
 export interface RemoveProject {
   revision: string
@@ -62,7 +71,7 @@ export interface MoveProject {
   id: string
   index: number
 }
-export type ProjectOpenTarget = "Finder" | "Terminal" | "VSCode" | "PhpStorm" | "WebStorm" | "Sublime" | "IntelliJ" | "GoLand" | "PyCharm" | "RubyMine" | "RustRover"
+export type ProjectOpenTarget = "Finder" | "Terminal" | "PowerShell" | "PowerShell7" | "VSCode" | "PhpStorm" | "WebStorm" | "Sublime" | "IntelliJ" | "GoLand" | "PyCharm" | "RubyMine" | "RustRover"
 export interface OpenProject {
   revision: string
   id: string

@@ -71,8 +71,12 @@ esac
     fs::remove_file(&project).unwrap();
     let report = app.create_flutter(make()).unwrap();
     assert_eq!(report.project_path, project);
-    assert!(report.output.contains("offline"));
-    assert!(report.warnings.iter().any(|w| w.contains("pub get")));
+    assert!(!report.output.contains("offline"));
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    assert_eq!(
+        flutter_files::read(&project).unwrap().dependencies[0].name,
+        "sample"
+    );
     assert_eq!(app.create_flutter(make()).err().unwrap().code, "exists");
     let read = || {
         app.read_flutter(Read {
@@ -97,9 +101,33 @@ esac
     let busy = app.project_command().unwrap();
     assert_eq!(app.apply_flutter(edit()).err().unwrap().code, "busy");
     drop(busy);
-    app.apply_flutter(edit()).unwrap();
+    let empty = app.apply_flutter(edit()).unwrap();
+    assert!(empty.warnings.is_empty() && !empty.output.contains("offline"));
+    assert!(read().unwrap().config.dependencies.is_empty());
     assert_eq!(app.apply_flutter(edit()).err().unwrap().code, "conflict");
     assert_eq!(read().unwrap().config.project_name, "renamed");
+    let mut selected = edit();
+    selected.revision = read().unwrap().config.revision;
+    selected.settings.dependencies = state.config.dependencies.clone();
+    selected.check_outdated = true;
+    let report = app.apply_flutter(selected).unwrap();
+    assert!(report.output.contains("offline"));
+    assert!(report.warnings.iter().any(|w| w.contains("pub get")));
+    assert_eq!(report.outdated[0].latest, "2.0");
+    // The original treats a Linux-only icon as an icon request even though
+    // there is no Linux-specific launcher key.
+    let mut icon = edit();
+    icon.revision = read().unwrap().config.revision;
+    icon.settings.app_icons.linux = "linux.png".into();
+    let report = app.apply_flutter(icon).unwrap();
+    assert!(report.output.contains("offline"));
+    assert!(report.warnings.iter().any(|w| w.contains("Linux icon")));
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.contains("flutter_launcher_icons"))
+    );
 }
 
 #[test]

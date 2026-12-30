@@ -11,7 +11,17 @@ export interface GvmStatus {
 export interface GvmSelection {
   name: string
 }
-export type GvmAction = "install" | "uninstall"
+export interface GvmVersion {
+  name: string
+  version: string
+  installed: boolean
+  isDefault: boolean
+}
+export interface GvmCatalog {
+  available: boolean
+  versions: GvmVersion[]
+}
+export type GvmAction = "install" | "uninstall" | "default" | "bootstrap"
 export interface GvmOpen {
   name: string
   action: GvmAction
@@ -46,6 +56,7 @@ export interface CreatedDirectory {
 export interface Operations extends SharedOperations {
   createProject: { args: ScaffoldRequest; result: ScaffoldOpened }
   openCreatedProject: { args: CreatedDirectory; result: boolean }
+  gvmCatalog: { args: GvmEmpty; result: GvmCatalog }
   gvmStatus: { args: GvmEmpty; result: GvmStatus }
   gvmReleases: { args: GvmEmpty; result: string[] }
   gvmSetDefault: { args: GvmSelection; result: GvmStatus }

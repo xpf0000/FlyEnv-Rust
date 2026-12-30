@@ -125,33 +125,13 @@ impl InstallationProvider for InterpreterModule {
         dirs: &[PathBuf],
         batch: &DirectoryBatch,
     ) -> Result<InstallationScan> {
-        self.with_scan_owner(|| self.discover(dirs, batch))
+        self.scans.with_owner(|| self.discover(dirs, batch))
     }
 }
 
 impl InterpreterModule {
-    // Group starts and list refreshes must not supersede each other's scan permits.
-    // Wait outside the global scan slots and keep the caller's cancellation and deadline.
-    pub(super) fn with_scan_owner<T>(&self, run: impl FnOnce() -> Result<T>) -> Result<T> {
-        let limit = scan::deadline();
-        scan::with_deadline(limit, || {
-            loop {
-                scan::check_deadline(limit)?;
-                match self.scan_owner.try_lock() {
-                    Ok(_guard) => return run(),
-                    Err(std::sync::TryLockError::WouldBlock) => {
-                        std::thread::sleep(Duration::from_millis(20))
-                    }
-                    Err(std::sync::TryLockError::Poisoned(_)) => {
-                        return Err(Error::new("lock", "Interpreter scan unavailable"));
-                    }
-                }
-            }
-        })
-    }
-
     pub(super) fn discover_binding(&self, bin: &Path) -> Result<()> {
-        self.with_scan_owner(|| {
+        self.scans.with_owner(|| {
             if !lock(&self.verified)?.contains_key(bin) {
                 self.environment.generation();
                 self.discover(&self.get_preferences()?.dirs, &Default::default())?
@@ -169,16 +149,16 @@ impl InterpreterModule {
             Runtime::Rust => "rustc",
             _ => self.runtime.id(),
         };
-        let rust_toolchains = if self.runtime == Runtime::Rust {
-            rust_roots::toolchain_dirs(batch, &permit)?
+        let rust_dirs = if self.runtime == Runtime::Rust {
+            rust_roots::search_dirs(batch, &permit)?
         } else {
             Vec::new()
         };
         let system_roots = match self.runtime {
             Runtime::Ruby | Runtime::Erlang => vec![(Path::new("/opt/local/lib"), "MacPorts")],
-            Runtime::Rust => rust_toolchains
+            Runtime::Rust => rust_dirs
                 .iter()
-                .map(|dir| (dir.as_path(), "Rustup"))
+                .map(|(dir, source)| (dir.as_path(), *source))
                 .collect(),
             _ => Vec::new(),
         };
@@ -293,7 +273,35 @@ impl InterpreterModule {
                         (cached.version, identity)
                     })
             } else if self.runtime == Runtime::SwooleCli {
-                swoole_probe::probe(&self.cache, &permit, &row.bin, rule, || command(&row.bin))
+                let repair = || -> Result<Option<Arc<()>>> {
+                    let Some(archive) = self
+                        .archive
+                        .as_ref()
+                        .filter(|_| row.bin.starts_with(&packages))
+                    else {
+                        return Ok(None);
+                    };
+                    let lease = archive.lease(&row.bin)?;
+                    if !archive.owns(&packages, &row.bin) {
+                        return Err(Error::new("ownership", row.bin.display()));
+                    }
+                    permit.check()?;
+                    let root = row
+                        .bin
+                        .parent()
+                        .ok_or_else(|| Error::new("path", row.bin.display()))?;
+                    swoole_release::runtime_files(root, root, || {
+                        permit.check()?;
+                        if !archive.owns(&packages, &row.bin) {
+                            return Err(Error::new("ownership", row.bin.display()));
+                        }
+                        Ok(permit.check()?)
+                    })?;
+                    Ok(Some(lease))
+                };
+                repair().and_then(|_lease| {
+                    swoole_probe::probe(&self.cache, &permit, &row.bin, rule, || command(&row.bin))
+                })
             } else {
                 self.cache.probe_with_fingerprint(
                     &row.bin,
@@ -317,7 +325,7 @@ impl InterpreterModule {
                         } else {
                             5
                         };
-                        let out = permit.command_output(
+                        let out = permit.isolated_output(
                             command().arg(self.runtime.version_arg()),
                             Duration::from_secs(seconds),
                         )?;

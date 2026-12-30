@@ -1,4 +1,5 @@
 import { computed, Image, List, reduceMotion, signal, Text, View, windowSize, type JSX } from "nsh"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { Button, Sheet } from "nsh/base"
 import installed from "../../../assets/icons/ok.svg"
 import { Empty, font, Glyph, panel, Tip } from "../../components/UI"
@@ -146,6 +147,7 @@ export function ExtensionsView(p: Props) {
           </If>
         </View>
       </View>
+      <MessageLayer modal />
     </View>
   </Sheet>
 }

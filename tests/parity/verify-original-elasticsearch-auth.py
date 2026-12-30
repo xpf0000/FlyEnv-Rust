@@ -66,8 +66,8 @@ def enable_authentication(home, ca, key, cert):
     return secret
 
 
-def query(port, method, path, trust, password=None, body=None):
-    client = http.client.HTTPSConnection('127.0.0.1', port, timeout=2, context=trust)
+def query(port, method, path, trust, password=None, body=None, *, timeout=2):
+    client = http.client.HTTPSConnection('127.0.0.1', port, timeout=timeout, context=trust)
     headers = {'Content-Type': 'application/json'}
     if password is not None:
         token = base64.b64encode(f'{USER}:{password}'.encode()).decode('ascii')

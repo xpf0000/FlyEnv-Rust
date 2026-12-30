@@ -12,6 +12,19 @@ export interface SslRequest {
   savePath: string
 }
 export type NoArgs = Record<string, never>
+export interface EnvPathEntry {
+  path: string
+  raw: string
+  error: boolean
+}
+export interface EnvPathListing {
+  rawPath: string
+  list: EnvPathEntry[]
+}
+export interface EnvPathUpdate {
+  paths: string[]
+  expectedPath: string
+}
 export interface SystemEnvFiles {
   items: string[]
 }
@@ -176,11 +189,52 @@ export interface FileHashes {
   sha512: string
   sha512Base64: string
 }
+export interface PortQuery {
+  port: string
+}
+export interface PortRow {
+  pid: number
+  ppid: number
+  user: string
+  command: string
+}
+export interface PortSnapshot {
+  id: number
+  rows: PortRow[]
+}
+export interface PortStop {
+  id: number
+  pids: number[]
+  confirmed: boolean
+}
+export interface PortSudo {
+  stop: PortStop
+  cols: number
+  rows: number
+  resumeOnly: boolean
+}
+export interface PortOpened {
+  id: number
+  pid: number | null
+  resumed: boolean
+}
+export interface PortHistory {
+  value?: string
+}
 export interface Operations {
+  getPortPids: { args: PortQuery; result: PortSnapshot }
+  portHistory: { args: PortHistory; result: string[] }
+  stopPortProcesses: { args: PortStop; result: boolean }
+  portSudo: { args: PortSudo; result: PortOpened }
   fileStat: { args: FileSelection; result: FileStats }
   fileHashes: { args: FileJob; result: FileHashes }
   cancelFileInfo: { args: FileJob; result: boolean }
   sslMake: { args: SslRequest; result: string }
+  envPathList: { args: NoArgs; result: EnvPathListing }
+  envPathUpdate: { args: EnvPathUpdate; result: boolean }
+  envPathCheck: { args: SystemEnvPath; result: string }
+  envPathOpen: { args: SystemEnvPath; result: boolean }
+  openSysdmCpl: { args: NoArgs; result: boolean }
   systemEnvFiles: { args: NoArgs; result: SystemEnvFiles }
   systemEnvRead: { args: SystemEnvPath; result: SystemEnvDocument }
   systemEnvSave: { args: SystemEnvSave; result: SystemEnvDocument }

@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import shutil
 import signal
 import socket
 import subprocess
@@ -20,9 +21,11 @@ def live_window(entry, home, *, env=None, startup_timeout=150, reject_log=(), pr
     if private_profile:
         # Exercise production root selection only inside a dedicated temporary HOME.
         test_home = Path(session_env["HOME"]).resolve(strict=True)
+        support = test_home / "Library/Application Support"
+        desktop = support / ("PhpWebStudy" if (support / "PhpWebStudy").exists() else "FlyEnv")
         if (test_home == Path.home().resolve() or test_home.parent != Path(tempfile.gettempdir()).resolve()
                 or not test_home.name.startswith("flyenv-profile-") or str(test_home) != session_env.get("ZDOTDIR")
-                or home != test_home / "Library/Application Support/FlyEnv-Native-PoC"):
+                or home != desktop or home.resolve() != home):
             raise ValueError("A dedicated temporary profile is required")
         session_env.pop("FLYENV_POC_HOME")
     with tempfile.TemporaryFile(mode="w+") as log:
@@ -67,3 +70,17 @@ def live_window(entry, home, *, env=None, startup_timeout=150, reject_log=(), pr
                 except subprocess.TimeoutExpired:
                     os.killpg(host.pid, signal.SIGTERM)
                     host.wait(10)
+
+
+def foreground_host():
+    # Accept only this Python process's own nsh run child and its macOS host.
+    host = "nsh-app-flyenv-native-macos-host"
+    processes = subprocess.check_output(["/bin/ps", "-axo", "pid=,ppid=,command="], text=True)
+    rows = [line.split(None, 2) for line in processes.splitlines() if len(line.split(None, 2)) == 3]
+    # sandbox-exec preserves the full path of the selected NSH executable.
+    invocations = tuple(name + " run App.tsx --window-size " for name in ("nsh", shutil.which("nsh")) if name)
+    runners = {pid for pid, parent, cmd in rows
+               if parent == str(os.getpid()) and cmd.startswith(invocations)}
+    [pid] = [pid for pid, parent, cmd in rows if parent in runners
+             and "/" + host + " --dev-server " in cmd and "--app-id com.flyenv.native.poc" in cmd]
+    return pid, host

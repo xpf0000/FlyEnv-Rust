@@ -36,7 +36,7 @@ pub fn network(error: reqwest::Error) -> Error {
     Error::new("network", error)
 }
 pub fn client() -> Result<Client> {
-    Client::builder()
+    super::client_builder()
         .https_only(true)
         .user_agent("FlyEnv-Native-PoC")
         .connect_timeout(Duration::from_secs(12))

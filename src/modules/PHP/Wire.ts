@@ -8,6 +8,7 @@ export type DocumentType = "ini" | "fpm"
 export interface DocumentTargetArgs {
   bin?: string
   document?: DocumentType
+  errorLog?: boolean
 }
 export interface DocumentTarget {
   kind: string
@@ -35,6 +36,7 @@ export interface ExtensionPackage {
   libName: string
   soname: string
   zend: boolean
+  dependencies?: string[]
 }
 export interface ExtensionCatalog {
   source: ExtensionSource
@@ -59,6 +61,15 @@ export interface FunctionRow {
 export interface Functions {
   selected: string[]
   candidates: string[]
+  iniAvailable?: boolean
+}
+export interface ObservedDocument {
+  kind: string
+}
+export interface DocumentState {
+  exists: boolean
+  empty?: boolean
+  stamp: string
 }
 export interface FunctionSelection {
   bin: string
@@ -97,6 +108,7 @@ export interface Operations extends SharedOperations {
   saveDisabledFunctions: { args: FunctionSelection; result: boolean }
   saveFunctionCandidates: { args: FunctionCandidates; result: boolean }
   brewInitiated: { args: TapState; result: boolean }
+  documentState: { args: ObservedDocument; result: DocumentState }
   documentTarget: { args: DocumentTargetArgs; result: DocumentTarget }
   serviceStatuses: { args: NoArgs; result: Service[] }
 }

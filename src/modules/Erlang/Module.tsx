@@ -8,19 +8,20 @@ registerMessages("erlang", {
 })
 
 export function createErlangModule(sessions: TerminalSessions, openLicense: () => void) {
-  return languageProjectModule({
+  const metadata = {
     typeFlag: "erlang",
     moduleType: "language",
     label: { en: "Erlang", zh: "Erlang" },
     icon: "erlang_logo",
-    asideIcon: { size: 19 },
+    asideIcon: { size: 19, contain: true },
     asideIndex: 19,
     isService: true,
     isTray: true,
-    platforms: ["macOS"],
+    platforms: ["macOS", "Windows"],
     capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs", "terminal"],
-  }, {
-    openLicense,
+  } as const
+  return languageProjectModule(metadata, {
+    openLicense, windowsInstalled: true,
     title: () => t("erlang.title"),
     runtimeLabel: () => t("erlang.bind"),
     catalogSessions: sessions,

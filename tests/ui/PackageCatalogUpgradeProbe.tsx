@@ -72,6 +72,7 @@ async function contracts() {
   let release!: (value: BrewUpgradeCatalog) => void
   response = () => new Promise(resolve => { release = resolve })
   const stale = source.load("brew")
+  assert(source.brew.fetching() && !source.brew.loading(), "cached metadata read missing busy state")
   response = async () => good
   const parallel = sources(() => [composer], async () => ({ rows: [snapshot(composer)], failures: [] }))
   assert(await parallel.load("brew"), "independent catalog")
@@ -81,10 +82,14 @@ async function contracts() {
   assert(parallel.brew.updates?.get("composer")?.installedVersions[0] === "2.8.7", "shared module state")
   response = () => new Promise(resolve => { release = resolve })
   const old = source.load("brew")
-  response = async () => failed
-  assert(!await source.load("brew"), "new failure reported success")
+  let finish!: (value: BrewUpgradeCatalog) => void
+  response = () => new Promise(resolve => { finish = resolve })
+  const newest = source.load("brew")
   release(good)
   assert(await old, "older success lost its own result")
+  assert(source.brew.fetching(), "older response stopped the active refresh")
+  finish(failed)
+  assert(!await newest && !source.brew.fetching(), "new failure kept refresh active")
   assert(!updates.get("php") && !!updates.error(), "older success replaced current failure")
   installed = [other]
   const queried = requested.length

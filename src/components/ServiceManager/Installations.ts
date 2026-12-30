@@ -2,14 +2,14 @@ import { signal } from "nsh"
 import { request, type Installation, type Service, type VersionPreferenceChange } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { InstalledController, InstallationsController } from "../../core/Module/ModuleInstalledItem"
-import { invalidateVersionPreferences, sameScanDirectories, VersionPreferencesStore, type VersionPreferences } from "../../core/Module/VersionPreferences"
+import { invalidateVersionPreferences, sameScanDirectories, VersionPreferencesStore, type NoteIdentity, type VersionPreferences } from "../../core/Module/VersionPreferences"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import type { ServiceManagerProvider } from "./Provider"
 
 type TableClient = Pick<ModuleClient, "scanReport" | "chooseScanDirectory" | "openInstallation">
 
-function versionStore(module: string, current: () => boolean) {
+function versionStore(module: string, current: () => boolean, versioned = false) {
   return new VersionPreferencesStore(
     module,
     {
@@ -17,7 +17,7 @@ function versionStore(module: string, current: () => boolean) {
       save: (value, expected) => request<VersionPreferences>(
         module + "Preferences.saveChecked", { value, expected } satisfies VersionPreferenceChange),
     },
-    current,
+    current, versioned,
   )
 }
 
@@ -26,14 +26,16 @@ export async function resolveInstalledRuntime(module: string, client: Pick<Table
   current: () => boolean, visible: () => boolean, changed: () => void) {
   const preferences = versionStore(module, current)
   await preferences.load()
-  const selected = preferences.confirmed()
-  if (!current() || (!visible() && !selected)) return false
+  if (!current() || (!visible() && !preferences.confirmed())) return false
   const dirs = preferences.directories()
   const report = await client.scanReport(dirs, true)
   if (!current()) return false
   if (report.error) throw report.error
   const valid = report.items.filter(item => item.bin && item.version)
   const matches = (bin: string) => valid.some(item => item.bin === bin)
+  await preferences.load(true)
+  if (!current() || !sameScanDirectories(preferences.directories(), dirs)) return false
+  const selected = preferences.confirmed()
   if (matches(selected)) return true
   if (!visible() || !valid.length) return false
   let saving = false
@@ -49,14 +51,31 @@ export async function resolveInstalledRuntime(module: string, client: Pick<Table
   return current() && sameScanDirectories(preferences.directories(), dirs) && matches(preferences.confirmed())
 }
 
-function discovery(module: string, client: TableClient, current: () => boolean, selectFirst = false) {
-  const preferences = versionStore(module, current)
+type SelectionOptions = {
+  selectFirst?: boolean
+  versioned?: boolean
+  versionedNotes?: boolean
+  catalogSelection?: boolean
+  onSelectionLoaded?: (bin: string) => void
+  onScanned?: () => Promise<void>
+}
+function discovery(module: string, client: TableClient, current: () => boolean,
+  { selectFirst, versioned, versionedNotes = versioned, catalogSelection, onSelectionLoaded, onScanned }: SelectionOptions) {
+  const preferences = versionStore(module, current, versionedNotes)
+  let preserving = 0
+  let fallback = ""
   let removed: { bin: string } | undefined
   return {
     preferences,
-    forgetRemoved: async (bin: string) => {
+    // A package refresh can join an earlier scan and also enqueue one new
+    // scan. Preserve preferences across both, including overlapping requests.
+    preserve: async (refresh: () => Promise<boolean>) => {
+      preserving++
+      try { return await refresh() } finally { preserving-- }
+    },
+    forgetRemoved: async (bin: string, row?: NoteIdentity) => {
       try {
-        await preferences.forgetRemoved(bin)
+        await preferences.forgetRemoved(bin, row)
       } finally {
         // The deletion already committed. Even a failed note write must not
         // prevent the independent refresh of surviving installations.
@@ -68,15 +87,33 @@ function discovery(module: string, client: TableClient, current: () => boolean, 
       await preferences.load()
       if (!current()) return []
       const dirs = [...preferences.directories()]
-      const selected = preferences.confirmed()
       const report = await client.scanReport(dirs, force)
-      if ((pending || selectFirst) && pending === removed && current() && !report.error) {
+      if (onScanned && current() && !report.error && sameScanDirectories(preferences.directories(), dirs)) {
+        await onScanned()
+      }
+      // Some Electron selections contain only a directory and a version.
+      // The provider can resolve the exact executable once it has a catalog.
+      if (catalogSelection && current() && !report.error && report.items.length) {
+        await preferences.load(true)
+      }
+      const selected = preferences.confirmed()
+      // AppModuleSetup.checkVersion reads the stored choice. Auto-selecting
+      // the first scanned row must not retroactively switch an open page.
+      if (current()) onSelectionLoaded?.(selected)
+      fallback = ""
+      if (!preserving && (pending || selectFirst) && pending === removed && current() && !report.error && sameScanDirectories(preferences.directories(), dirs)) {
         const remaining = report.items.filter(item => item.bin !== pending?.bin && item.version)
         const first = remaining[0]
         try {
-          if (first) await preferences.choose(first.bin, (_, profile) =>
-            pending === removed && profile.selected === selected && sameScanDirectories(profile.dirs, dirs) &&
-            !remaining.some(item => item.bin === profile.selected))
+          if (first && versioned && selected && !remaining.some(item => item.bin === selected)) {
+            // Keep a temporarily missing explicit preference for when the
+            // volume returns. The visible list still has a valid current row.
+            fallback = first.bin
+          } else if (first && (!versioned || !selected)) {
+            await preferences.choose(first.bin, (_, profile) =>
+              !preserving && pending === removed && profile.selected === selected && sameScanDirectories(profile.dirs, dirs) &&
+              !remaining.some(item => item.bin === profile.selected))
+          }
           if (pending === removed) removed = undefined
         } catch (error) {
           if (current()) fail(error)
@@ -84,7 +121,7 @@ function discovery(module: string, client: TableClient, current: () => boolean, 
       }
       return report
     },
-    confirmedSelection: preferences.confirmed,
+    confirmedSelection: () => fallback || preferences.confirmed(),
     fail
   }
 }
@@ -122,16 +159,34 @@ function bindings(module: string, name: string, client: TableClient, current: ()
   return { select, provider }
 }
 
-export function installationTable(module: string, name: string, client: TableClient, current: () => boolean) {
-  const source = discovery(module, client, current)
+export function installationTable(module: string, name: string, client: TableClient, current: () => boolean,
+  options?: { versioned?: boolean; catalogSelection?: boolean; showHidden?: boolean; originalNoteVersion?: (version: string) => string | undefined }) {
+  const source = discovery(module, client, current, { ...options, selectFirst: options?.versioned })
+  source.preferences.originalNoteVersion = options?.originalNoteVersion
   const list = new InstallationsController<Installation>(source, current)
-  return { list, forgetRemoved: source.forgetRemoved, ...bindings(module, name, client, current, source.preferences, list) }
+  const table = bindings(module, name, client, current, source.preferences, list)
+  if (options?.showHidden && table.provider.directories) {
+    table.provider.directories.choose = () => client.chooseScanDirectory(true)
+  }
+  return {
+    list, forgetRemoved: source.forgetRemoved,
+    refreshPreservingPreferences: () => source.preserve(list.refreshAfterChange),
+    ...table,
+  }
 }
 
 type ServiceClient = TableClient & Pick<ModuleClient, "control" | "status" | "startVersion" | "stopVersion" | "restartSaved" | "check">
 export function serviceInstallationTable(module: string, name: string, client: ServiceClient, current: () => boolean,
-  options?: { retryRestart?: boolean; switchVersion?: (bin: string) => Promise<Service>; bindRowStop?: boolean; selectFirst?: boolean; onError?: (error: unknown) => void }) {
-  const source = discovery(module, client, current, options?.selectFirst)
+  options?: Omit<SelectionOptions, "versioned"> & {
+    retryRestart?: boolean
+    restartEachSave?: boolean
+    showHidden?: boolean
+    selectAfterStop?: boolean
+    switchVersion?: (bin: string, interactive?: boolean) => Promise<Service>
+    bindRowStop?: boolean
+    onError?: (error: unknown) => void
+  }) {
+  const source = discovery(module, client, current, options ?? {})
   const reported = signal("")
   const onError = options?.onError
   const list = new InstalledController<Installation>({
@@ -141,31 +196,48 @@ export function serviceInstallationTable(module: string, name: string, client: S
       onError(error)
     } : source.fail,
     status: client.status,
-    control: async (action, bin) => {
+    control: async (action, bin, interactive) => {
       reported.set("")
       const previous = source.confirmedSelection()
       if (action === "start" && bin !== previous) {
         if (options?.switchVersion && list.running()) {
-          const state = await options.switchVersion(bin)
-          if (state.state === "running" && state.bin === bin) {
-            try {
-              await select(bin, profile => profile.selected === previous)
-            } catch (error) {
-              if (current()) fail(error)
+          // A rejected preflight or successful recovery still owns the old
+          // process. Only adopt a failed start once its predecessor is gone.
+          const remember = async (state: Service) => {
+            const stopped = !state.pid && (state.state === "stopped" || state.state === "error")
+            if ((state.state === "running" && state.bin === bin) || (options.selectAfterStop && stopped)) {
+              try {
+                await select(bin, profile => profile.selected === previous)
+              } catch (error) {
+                if (current()) fail(error)
+              }
             }
           }
-          return state
+          try {
+            const state = await options.switchVersion(bin, interactive)
+            await remember(state)
+            return state
+          } catch (error) {
+            if (options.selectAfterStop && current()) {
+              const state = await client.status().catch(() => undefined)
+              if (state && current()) await remember(state)
+            }
+            throw error
+          }
         }
         await select(bin)
         if (!current() || source.confirmedSelection() !== bin) throw new Error(t("notSelected"))
       }
-      return client.control(action, bin)
+      return client.control(action, bin, interactive)
     },
     startVersion: client.startVersion, stopVersion: client.stopVersion,
-    retryRestart: options?.retryRestart, restartSaved: client.restartSaved,
+    retryRestart: options?.retryRestart, restartEachSave: options?.restartEachSave, restartSaved: client.restartSaved,
     check: { run: client.check, checked: output => notify("checkOk", output) }
   }, current)
   const { select, provider } = bindings(module, name, client, current, source.preferences, list)
+  if (options?.showHidden && provider.directories) {
+    provider.directories.choose = () => client.chooseScanDirectory(true)
+  }
   provider.service = {
     status: () => {
       const owner = list.service()
@@ -177,5 +249,8 @@ export function serviceInstallationTable(module: string, name: string, client: S
     busy: list.serviceBusy,
     run: (action, bin) => list.serviceAction(action, bin, !!options?.bindRowStop && action === "stop" && !!bin),
     canSwitchVersion: !!options?.switchVersion }
-  return { list, provider, reloadPreferences: () => source.preferences.load(true), forgetRemoved: source.forgetRemoved }
+  return {
+    list, provider, savedSelection: source.preferences.confirmed,
+    reloadPreferences: () => source.preferences.load(true), forgetRemoved: source.forgetRemoved,
+  }
 }

@@ -1,4 +1,4 @@
-import { signal, View } from "nsh"
+import { platform, signal, View } from "nsh"
 import { BackendError } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { DocumentController } from "../../core/Module/DocumentController"
@@ -16,7 +16,7 @@ registerMessages("npmrc", {
 
 export function userConfiguration() {
   const client = new ModuleClient("node")
-  const tools = client.configToolsFor("npmrc")
+  const tools = client.configToolsFor("npmrc", platform.os === "macos")
   const reloadNeeded = signal(false)
   const document = new DocumentController({
     read: async () => {
@@ -32,7 +32,8 @@ export function userConfiguration() {
     fail: error => { reloadNeeded.set(true); fail(error) },
   })
   const page = () => <Configuration editorId="node-npmrc-editor" document={document} userFile={{reloadNeeded}}
-    tools={{...tools, exportFile: (_, text) => tools.exportFile("apache.conf", text)}}
+    tools={{ ...tools, compareWithImported: platform.os === "macos",
+      exportFile: (_, text) => tools.exportFile("apache.conf", text) }}
     common={setValid => <If when={!!document.file()} else={<View class="flex-1 min-h-0" />}>
       <CommonFields userFile document={document} setValid={setValid} names={names} defaults={defaults}
         choices={choices} inspect={inspect} edit={edit}

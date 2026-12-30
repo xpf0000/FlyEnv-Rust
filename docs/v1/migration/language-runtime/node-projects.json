@@ -1,0 +1,591 @@
+[
+  {
+    "id": "node.project-config-files",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/LanguageProjects/ConfigViewer.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-config-files。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.project-config-files.mac.forward": "PASSED",
+      "node.project-config-files.mac.reverse": "PASSED",
+      "node.mac.files.write": "PASSED",
+      "node.mac.files.collision": "PASSED",
+      "node.mac.panels.native": "PASSED",
+      "node.mac.drawer.overlay": "PASSED",
+      "node.mac.config.persist": "PASSED",
+      "node.mac.config.effective": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "实窗从 First 切换 Second，取消放弃后仍有 active=1，保存只改变当前项目第二份配置。没有多余标题、搜索或重载入口，恢复默认禁用。保留文件授权、磁盘冲突、链接和路径检查，外部替换的旧目标拒绝写入。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "node.project-config-files.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗从 First 切换 Second，取消放弃后仍有 active=1，保存只改变当前项目第二份配置。没有多余标题、搜索或重载入口，恢复默认禁用。",
+          "result": "PASSED"
+        },
+        "node.project-config-files.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "外部替换后保留草稿并显示冲突，确认切走后重新读到 external update。需授权的外部项没有可写编辑器，另存和覆盖单独复测。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.project-environment-drawer",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/LanguageProjects/config.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-environment-drawer。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.project-environment-drawer.mac.forward": "PASSED",
+      "node.project-environment-drawer.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "环境抽屉显示项目 .flyenv 路径与关闭导航，编辑原文，支持定位、保存、加载和另存。没有默认恢复。",
+      "open": [],
+      "proof": {
+        "node.project-environment-drawer.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗点项目环境读取其 .flyenv，node-project-documents 检查独立修订与草稿。project_actions 同时核对各语言已存在的环境文件。",
+          "result": "PASSED"
+        },
+        "node.project-environment-drawer.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "伪造位置、换成符号链接和过期修订均被拒绝。普通配置、环境与日志不共用目标状态，不请求默认模板。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.project-interactive-sudo",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/LanguageProjects/ProjectItem.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-interactive-sudo。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "crates/modules/node/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.project-interactive-sudo.mac.forward": "PASSED",
+      "node.project-interactive-sudo.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "交互行、侧栏和启动组分别验证终端意图。sudo_edit 校验运行服务的交互预检，完成提交后按新修订申请一次显式重启。交互许可绑定用户当次操作、项目和快照。后台不能代用户在终端发起授权，测试不获取真实管理员密码。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "node.project-interactive-sudo.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "交互行、侧栏和启动组分别验证终端意图。sudo_edit 校验运行服务的交互预检，完成提交后按新修订申请一次显式重启。",
+          "result": "PASSED"
+        },
+        "node.project-interactive-sudo.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无 PID 的派发不标记运行，后台启动组、旧修订或重复请求不能复用意图。终端由测试适配器接收，未实际输入管理员口令。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.project-pid-file",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/LanguageProject/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-pid-file。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "crates/modules/node/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs",
+      "crates/core/src/language_projects/run/pid_file.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.project-pid-file.mac.forward": "PASSED",
+      "node.project-pid-file.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "真实 shell 创建 PID 文件，终端门禁跟踪实际子进程。改写文件为测试主进程 PID 后，停止仍只作用于已确认的原目标。只对本次创建或可验证属于本次启动的进程操作，外部 PID 和 PID 复用不取得终止权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "node.project-pid-file.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "真实 shell 创建 PID 文件，终端门禁跟踪实际子进程。改写文件为测试主进程 PID 后，停止仍只作用于已确认的原目标。",
+          "result": "PASSED"
+        },
+        "node.project-pid-file.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "将非子进程填为启动 PID 被拒绝。旧登记和不支持的终端配置既不派发，也不清空已有 PID 文件。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.project-startup-identity",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-startup-identity。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "crates/modules/node/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.project-startup-identity.mac.forward": "PASSED",
+      "node.project-startup-identity.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "启动组按模块、ID、路径、服务标记和目录存在性选择，交互与通知分开。单项失败不得阻断独立目标。",
+      "open": [],
+      "proof": {
+        "node.project-startup-identity.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "启动组测试以保存的路径和项目 ID 解析目标，只有交互组可请求项目终端。混合成员可独立完成，显式重试只处理未完成项。",
+          "result": "PASSED"
+        },
+        "node.project-startup-identity.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "丢失身份、无服务能力、路径变化或旧快照不获取运行权限。冷启动与手动启动分开，拒绝不阻塞无关项目。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.project-cold-runtime",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/core/Module/Module.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-cold-runtime。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "crates/modules/node/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.project-cold-runtime.mac.forward": "PASSED",
+      "node.project-cold-runtime.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "同一模块并发初始化及读取可共享扫描。两个绑定项目冷启动时不因相互发起扫描导致其中一个失效，失败后可以再试。",
+      "open": [],
+      "proof": {
+        "node.project-cold-runtime.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "cold_group_start_and_service_refresh_keep_both_bindings 在冷启动读取两个绑定时并发刷新，两个运行目标均仍可用。",
+          "result": "PASSED"
+        },
+        "node.project-cold-runtime.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "同一模块在排队期间被取代的扫描不执行，跟随请求共享有效结果。失败读取仍能从刷新入口恢复，不把一次失败当成空安装成功。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.project-legacy-defaults",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/LanguageProjects/ProjectItem.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-legacy-defaults。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectDraft.ts",
+      "src/components/LanguageProjects/ProjectEditor.tsx",
+      "src/components/LanguageProjects/QuickProject.tsx",
+      "crates/core/src/language_projects/mod.rs",
+      "crates/core/src/language_projects/stored_runtime.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.project-legacy-defaults.mac.forward": "PASSED",
+      "node.project-legacy-defaults.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "缺 ID 的旧项目载入时补身份，缺服务默认为非服务，未提供主端口默认 3000，附加端口仍缺省。终端意图和运行 PID 清零。",
+      "open": [],
+      "proof": {
+        "node.project-legacy-defaults.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "partial_runtime_records 对同路径两项原版记录补不同 ID，默认非服务、3000、无环境。二次读取相同，重排后 ID 仍指向同项，保留扩展字段。",
+          "result": "PASSED"
+        },
+        "node.project-legacy-defaults.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "纯读取不回写。无来源标记的损坏端口及显式 null 仍为无效，旧终端意图清零。重复 ID、未知命令模式及不完整保存请求被拒。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

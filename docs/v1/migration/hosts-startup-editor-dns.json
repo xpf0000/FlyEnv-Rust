@@ -1,0 +1,317 @@
+[
+  {
+    "id": "hosts.startup-helper",
+    "owner": "HostModule / desktopStartup",
+    "source": [
+      "src/render/App.vue",
+      "src/fork/module/Host/index.ts",
+      "src/fork/Helper.ts",
+      "src/render/store/helper.ts",
+      "src/render/util/GlobalIPCOn.ts"
+    ],
+    "implementation": [
+      "App.tsx",
+      "src/app/Composition.ts",
+      "src/bridge/index.ts",
+      "src/components/FlyEnvHelper/Controller.ts",
+      "src/modules/Hosts/Module.tsx",
+      "src/modules/Hosts/SiteNetwork.ts",
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/split_dns.rs",
+      "crates/platform/src/helper.rs",
+      "src/app/StartupSync.ts",
+      "crates/application/src/composition.rs",
+      "crates/application/src/registry.rs",
+      "crates/application/src/routes.rs",
+      "crates/modules/hosts/src/store.rs",
+      "crates/modules/hosts/src/split_dns/resolver.rs",
+      "crates/modules/hosts/src/writer/unix.rs"
+    ],
+    "acceptance": "docs/v1/modules/hosts-startup-editor-dns.md",
+    "acceptanceTarget": "module.hosts",
+    "depends": [
+      "站点登记和写入偏好",
+      "macOS 同根 Helper v51",
+      "应用安装控制器"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hosts-startup-helper-pre.md",
+      "post": "docs/v1/reviews/hosts-startup-helper-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "/root/host_startup_delta_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/hosts_startup_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版启动会等待站点同步，注册偏好默认允许。恢复离线时的询问，继续使用新版同根检查和收据，失败不阻断其余初始化。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "派发前连接消失也保留确定不可用的结果。缺失系统文件不以此请求安装。未加载的空根只校验空参数，主窗启动和退出后都没有创建站点文件。",
+        "status": "RESOLVED"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/previous-startup.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/delivered-startup.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-site-startup-helper.py --screenshots-dir \"$D/window\" --finder",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md"
+      }
+    },
+    "assertions": {
+      "hosts.startup-helper.forward": "PASSED",
+      "hosts.startup-helper.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "USER_APPROVED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/approvals/module.hosts.startup-helper.json",
+        "quote": "原版如果有站点的话, 启动后就会尝试写入到系统hosts文件里, 如果帮助程序不可用, 正常是会触发帮助程序安装流程的."
+      },
+      "actual": "启动有具体映射且偏好允许时尝试发布，同根 v51 保持托管区保护。不可用的明确回执在主窗就绪时消费一次，取消后继续。确认安装后的回调按当前登记独立补写。",
+      "open": [],
+      "proof": {
+        "hosts.startup-helper.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "三站显式开启、默认仅有 Tomcat 别名和侧栏隐藏时各出现一次确认，取消后私有映射保留，偏好未被回写。"
+        },
+        "hosts.startup-helper.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "关闭写入、空表和无有效名称时均不询问，未初始化的空根保持无站点目录，未知回执也不进入安装。"
+        }
+      }
+    }
+  },
+  {
+    "id": "hosts.editor-helper",
+    "owner": "SystemHosts / FlyEnvHelper",
+    "source": [
+      "src/render/components/Host/Index.vue",
+      "src/render/components/Host/Hosts.vue",
+      "src/fork/Helper.ts",
+      "src/render/store/helper.ts"
+    ],
+    "implementation": [
+      "App.tsx",
+      "src/app/Composition.ts",
+      "src/bridge/index.ts",
+      "src/components/FlyEnvHelper/Controller.ts",
+      "src/modules/Hosts/Module.tsx",
+      "src/modules/Hosts/SiteNetwork.ts",
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/split_dns.rs",
+      "crates/platform/src/helper.rs",
+      "src/modules/Hosts/SystemHosts.tsx",
+      "src/modules/Hosts/lang.ts",
+      "src/modules/Hosts/Toolbar.tsx",
+      "src/components/UI/MessageLayer.tsx",
+      "crates/modules/hosts/src/writer/unix.rs"
+    ],
+    "acceptance": "docs/v1/modules/hosts-startup-editor-dns.md",
+    "acceptanceTarget": "module.hosts",
+    "depends": [
+      "手工读写快照",
+      "应用安装问询和提示",
+      "NSH 抽屉和图标控件"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hosts-editor-dns-pre.md",
+      "post": "docs/v1/reviews/hosts-editor-dns-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "host_ui_delta_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "/root/hosts_drawers_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "普通读取失败保留原版路径反馈。用户标注的是安装确认同时出现的重复红条，修复后保留其他失败和手动刷新。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "首帧完成再读取，确认位于前景。安装成功时先更新代次，迟到或失败的托管同步都不会再次显示安装入口，手工内容仅显式刷新后重读。",
+        "status": "RESOLVED"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/previous-read.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/enabled-read.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/previous-hosts.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/enabled-hosts.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/editor-800-missing.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/editor-1519-installing.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/editor-1519-ready.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/editor-1519-loaded.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-site-startup-helper.py --screenshots-dir \"$D/window\" --finder",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md"
+      }
+    },
+    "assertions": {
+      "hosts.editor-helper.forward": "PASSED",
+      "hosts.editor-helper.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "USER_APPROVED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/approvals/module.hosts.editor-helper.json",
+        "quote": "这个提示原版没有, 而且也没有意义, 正常的系统, 普通用户权限本来就没法写入.\n[Image #3] 这个界面优化下, 现在看起来有点乱. 右上角刷新按钮, 使用图标按钮."
+      },
+      "actual": "手动读和保存后回读只对明确的 Unix Helper 不可用合并安装反馈。保留真正的文件错误、草稿和禁存保护。居中显示单一修复入口，刷新为可访问的图标按钮。",
+      "open": [],
+      "proof": {
+        "hosts.editor-helper.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "正式窗打开系统 Hosts 只见一个确认，取消后可见单个居中安装入口、固定路径和 32 点刷新图标，保存禁用。"
+        },
+        "hosts.editor-helper.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "普通读取故障仍能诊断并重试。模拟安装期间提示让开标题，补写延迟或失败不重复要求安装，也不重放编辑。"
+        }
+      }
+    }
+  },
+  {
+    "id": "hosts.resolver-reveal",
+    "owner": "SiteDns / HostModule",
+    "source": [
+      "src/render/components/Host/Index.vue",
+      "src/render/components/Host/Hosts.vue"
+    ],
+    "implementation": [
+      "src/modules/Hosts/Module.tsx",
+      "src/modules/Hosts/SiteDns.tsx",
+      "src/modules/Hosts/SiteNetwork.ts",
+      "src/modules/Hosts/lang.ts",
+      "src/modules/Hosts/Wire.ts",
+      "src/modules/Hosts/contract.json",
+      "crates/modules/hosts/src/module.rs",
+      "crates/modules/hosts/src/split_dns.rs",
+      "crates/modules/hosts/src/split_dns/resolver.rs",
+      "crates/modules/hosts/src/store.rs"
+    ],
+    "acceptance": "docs/v1/modules/hosts-startup-editor-dns.md",
+    "acceptanceTarget": "module.hosts",
+    "depends": [
+      "当前站点 DNS 状态和修订",
+      "macOS resolver 目录及 Finder"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "NOT_RUN",
+      "windows": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/hosts-editor-dns-pre.md",
+      "post": "docs/v1/reviews/hosts-editor-dns-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "host_ui_delta_pre",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "node_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原版采用文件管理器定位固定 Hosts 路径。站点分域抽屉沿用新版，按用户要求改名并提供各规则对应的配置文件入口。",
+        "status": "RESOLVED"
+      },
+      {
+        "stage": "post",
+        "resolution": "单次点击复核修订和后缀，区分文件缺失和拒绝定位。链接、目录、其他规则和过期修订不能定位，关闭后的迟到响应不能污染下次打开。",
+        "status": "RESOLVED"
+      }
+    ],
+    "evidence": [
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/previous-dns.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/enabled-dns.png",
+      "docs/v1/evidence/macos/hosts-startup-editor-dns/enabled-missing.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-site-startup-helper.py --screenshots-dir \"$D/window\" --finder",
+        "exitCode": 0,
+        "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md"
+      }
+    },
+    "assertions": {
+      "hosts.resolver-reveal.forward": "PASSED",
+      "hosts.resolver-reveal.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "USER_APPROVED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/approvals/module.hosts.resolver-reveal.json",
+        "quote": "Split DNS改成FlyEnv DNS. 里面需要能直接定位到解析配置文件."
+      },
+      "actual": "站点面板和开关统一为 FlyEnv DNS。每条当前规则可以从访达定位实际普通文件。缺失时显示路径，不创建文件、不发安装请求。",
+      "open": [],
+      "proof": {
+        "hosts.resolver-reveal.forward": {
+          "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "FlyEnv DNS 面板只显示一条共享 test 规则，从非目标状态点击后 Finder 确实选中 /private/etc/resolver/test。"
+        },
+        "hosts.resolver-reveal.reverse": {
+          "artifact": "docs/v1/evidence/macos/hosts-startup-editor-dns/README.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缺失的别名显示具体路径，刷新后错误消失。退出后文件仍不存在，现有 resolver 和 hosts 的文件身份及字节未改变。"
+        }
+      }
+    }
+  }
+]

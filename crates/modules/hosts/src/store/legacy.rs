@@ -16,6 +16,11 @@ pub struct LegacySiteBackup {
 
 pub type ReadLegacySiteBackup = Arc<dyn Fn(&Path) -> Result<LegacySiteBackup> + Send + Sync>;
 
+#[cfg(any(windows, test))]
+mod selection;
+#[cfg(windows)]
+pub use selection::SiteBackupSelection;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Source {
@@ -347,7 +352,7 @@ fn merge(sites: &Sites, doc: &Document, imported: Vec<Value>) -> (Vec<Value>, Ve
                             Status::Conflict
                         }
                     } else if !ids.insert(site.id.to_ascii_lowercase())
-                        || sites.vhost_id_occupied(&site.id)
+                        || sites.vhost_id_occupied(&site)
                         || (!site.legacy_review && listeners.conflicts(&site.draft))
                     {
                         Status::Conflict
@@ -472,6 +477,7 @@ mod tests {
         assert!(!sites.directory.path.join("host.json").exists());
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn import_keeps_network_errors_separate_from_web_application() {
         use flyenv_module_api::module::SoftwareModule;
@@ -585,6 +591,7 @@ mod tests {
         row["nginx"]["rewrite"] = json!("location / { proxy_pass http://127.0.0.1:9000; }");
         let document = Document {
             path: PathBuf::new(),
+            identity: String::new(),
             revision: String::new(),
             exists: false,
             rows: Vec::new(),

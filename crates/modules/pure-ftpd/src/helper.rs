@@ -16,13 +16,16 @@ pub(super) trait Helper: Send + Sync {
     fn refresh(&self, users: &str) -> Result<()>;
 }
 
-pub(super) struct Darwin;
+pub(super) struct System;
 
-fn unavailable() -> Error {
-    Error::new(
-        "helperUnavailable",
-        "Pure-FTPd requires the authorized FlyEnv macOS Helper for this account.",
-    )
+fn unavailable(mut error: Error) -> Error {
+    error.message = if cfg!(target_os = "macos") {
+        "Pure-FTPd requires the authorized FlyEnv macOS Helper for this account."
+    } else {
+        "Pure-FTPd requires the authorized FlyEnv Linux Helper for this account."
+    }
+    .into();
+    error
 }
 
 fn uncertain() -> Error {
@@ -40,7 +43,7 @@ fn pid(value: &Value) -> Result<u32> {
         .ok_or_else(uncertain)
 }
 
-impl Helper for Darwin {
+impl Helper for System {
     fn start(&self, bin: &Path, config: &str, users: &str) -> Result<u32> {
         Endpoint::system().start(bin, config, users)
     }

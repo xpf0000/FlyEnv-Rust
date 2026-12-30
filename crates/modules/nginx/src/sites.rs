@@ -31,7 +31,8 @@ pub(crate) struct PreparedSites {
     pub ports: BTreeSet<SocketAddr>,
 }
 
-pub type SiteSource = Arc<dyn Fn() -> Result<Option<SiteConfiguration>> + Send + Sync>;
+pub type SiteSource =
+    Arc<dyn Fn(&BTreeSet<String>) -> Result<Option<SiteConfiguration>> + Send + Sync>;
 
 fn holds_listener(pid: u32, endpoint: SocketAddr) -> bool {
     let Some(tool) = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof"]
@@ -72,11 +73,24 @@ impl NginxModule {
         self
     }
 
+    fn loaded_vhosts(&self, _text: &str) -> Result<BTreeSet<String>> {
+        #[cfg(target_os = "macos")]
+        if self.root != self.state {
+            return crate::prepare::original_vhosts(&self.root, _text);
+        }
+        Ok(BTreeSet::new())
+    }
+
     pub(super) fn prepare_sites(&self, action: SiteAction) -> Result<PreparedSites> {
+        let imported = if self.sites.is_some() && self.root != self.state {
+            self.loaded_vhosts(&self.read_config()?.text)?
+        } else {
+            BTreeSet::new()
+        };
         let sites = self
             .sites
             .as_ref()
-            .map(|source| source())
+            .map(|source| source(&imported))
             .transpose()?
             .flatten();
         #[cfg(target_os = "macos")]
@@ -91,6 +105,12 @@ impl NginxModule {
         };
         let _write = lock(&self.file_write)?;
         let config = self.read_config()?;
+        if self.loaded_vhosts(&config.text)? != imported {
+            return Err(Error::new(
+                "conflict",
+                "Nginx site includes changed. Reload before applying.",
+            ));
+        }
         let include = self.config().with_file_name("flyenv-sites.conf");
         let includes_exist = include.is_symlink() || include.try_exists()?;
         let uses_sites = config.text.lines().any(|line| {
@@ -143,6 +163,10 @@ impl NginxModule {
             if (state.state != Phase::Running || verify_owner || !active.contains(&endpoint))
                 && let Err(error) = std::net::TcpListener::bind(endpoint)
             {
+                #[cfg(target_os = "linux")]
+                if flyenv_platform::helper::low_port::denied(port, &error) {
+                    continue;
+                }
                 let owned = cfg!(unix)
                     && error.kind() == ErrorKind::AddrInUse
                     && state.state == Phase::Running

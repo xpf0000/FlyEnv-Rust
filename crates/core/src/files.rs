@@ -8,6 +8,19 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod deferred;
+mod editor;
+pub mod windows;
+pub use deferred::DeferredDefaults;
+pub use editor::check_editor_path;
+
+#[cfg(unix)]
+mod create_private;
+#[cfg(unix)]
+pub use create_private::create_private_file;
+#[cfg(target_os = "macos")]
+pub use create_private::move_private_file;
+
 #[cfg(unix)]
 mod site_credentials;
 #[cfg(unix)]
@@ -298,6 +311,32 @@ fn anchor(file: &mut File, offset: u64) -> Result<String> {
     Ok(digest(&bytes))
 }
 
+/// Decode an already identity-checked document without reopening its path.
+pub fn config_text(bytes: &[u8]) -> Result<String> {
+    if bytes.len() as u64 > MAX_CONFIG {
+        return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+    }
+    decode(bytes).map(|v| v.1)
+}
+
+fn formatted_text(old: &str, text: &str) -> String {
+    let unix = text.replace("\r\n", "\n");
+    if old.contains("\r\n") {
+        unix.replace('\n', "\r\n")
+    } else {
+        unix
+    }
+}
+
+pub fn config_bytes(original: &[u8], text: &str) -> Result<Vec<u8>> {
+    let (encoding, old) = decode(original)?;
+    let bytes = encode(&formatted_text(&old, text), encoding);
+    if bytes.len() as u64 > MAX_CONFIG {
+        return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+    }
+    Ok(bytes)
+}
+
 pub fn read_config(path: &Path, root: &Path) -> Result<ConfigFile> {
     let bytes = read_bounded(&checked_file(path, root)?)?;
     let (_, text) = decode(&bytes)?;
@@ -314,7 +353,15 @@ pub fn config_revision(bytes: &[u8]) -> String {
 }
 
 pub fn save_config(path: &Path, root: &Path, text: &str, revision: &str) -> Result<ConfigFile> {
-    save_checked_config(path, root, text, revision, checked_file, || Ok(()), false)
+    save_checked_config(
+        path,
+        root,
+        text,
+        revision,
+        checked_file,
+        || Ok(()),
+        WriteFormat::Editor,
+    )
 }
 
 pub fn save_private_config(
@@ -342,7 +389,7 @@ pub(crate) fn save_private_config_after(
         revision,
         checked_private_file,
         ready,
-        false,
+        WriteFormat::Editor,
     )
 }
 
@@ -355,7 +402,7 @@ pub fn save_private_config_bound(
     revision: &str,
     identity: &str,
 ) -> Result<ConfigFile> {
-    save_bound(path, root, text, revision, identity, false)
+    save_bound(path, root, text, revision, identity, WriteFormat::Editor)
 }
 
 /// A replacement containing credentials must never inherit group or world access.
@@ -366,7 +413,32 @@ pub fn save_confidential_config_bound(
     revision: &str,
     identity: &str,
 ) -> Result<ConfigFile> {
-    save_bound(path, root, text, revision, identity, true)
+    save_bound(
+        path,
+        root,
+        text,
+        revision,
+        identity,
+        WriteFormat::Confidential,
+    )
+}
+
+enum WriteFormat {
+    Editor,
+    Confidential,
+    Exact,
+}
+
+/// Keep mixed line endings intact in a desktop document transaction. Encoding
+/// and file permissions still follow the checked original.
+pub fn save_exact_private_config_bound(
+    path: &Path,
+    root: &Path,
+    text: &str,
+    revision: &str,
+    identity: &str,
+) -> Result<ConfigFile> {
+    save_bound(path, root, text, revision, identity, WriteFormat::Exact)
 }
 
 fn save_bound(
@@ -375,7 +447,7 @@ fn save_bound(
     text: &str,
     revision: &str,
     identity: &str,
-    confidential: bool,
+    format: WriteFormat,
 ) -> Result<ConfigFile> {
     save_checked_config(
         path,
@@ -390,7 +462,7 @@ fn save_bound(
             Ok(target)
         },
         || Ok(()),
-        confidential,
+        format,
     )
 }
 
@@ -401,7 +473,7 @@ fn save_checked_config(
     revision: &str,
     check: impl Fn(&Path, &Path) -> Result<PathBuf>,
     ready: impl FnOnce() -> Result<()>,
-    confidential: bool,
+    format: WriteFormat,
 ) -> Result<ConfigFile> {
     let target = check(path, root)?;
     let original = read_bounded(&target)?;
@@ -418,11 +490,10 @@ fn save_checked_config(
         .open(&target)?
         .metadata()?
         .permissions();
-    let unix = text.replace("\r\n", "\n");
-    let formatted = if old.contains("\r\n") {
-        unix.replace('\n', "\r\n")
+    let formatted = if matches!(format, WriteFormat::Exact) {
+        text.to_owned()
     } else {
-        unix
+        formatted_text(&old, text)
     };
     if formatted == old {
         // A project may recreate its missing configuration without changing
@@ -444,9 +515,16 @@ fn save_checked_config(
     let parent = target
         .parent()
         .ok_or_else(|| Error::new("path", "Missing config directory"))?;
+    #[cfg(windows)]
+    let mut out = if matches!(format, WriteFormat::Confidential) {
+        tempfile::Builder::new().make_in(parent, flyenv_platform::windows_private::create)?
+    } else {
+        tempfile::NamedTempFile::new_in(parent)?
+    };
+    #[cfg(not(windows))]
     let mut out = tempfile::NamedTempFile::new_in(parent)?;
     out.write_all(&bytes)?;
-    if !confidential {
+    if !matches!(format, WriteFormat::Confidential) {
         out.as_file().set_permissions(permissions)?;
     }
     out.as_file().sync_all()?;
@@ -454,6 +532,13 @@ fn save_checked_config(
     if check(path, root)? != target || digest(&read_bounded(&target)?) != revision {
         return Err(Error::new("conflict", "Configuration changed during save"));
     }
+    #[cfg(windows)]
+    if matches!(format, WriteFormat::Confidential) {
+        windows::replace_confidential(out, &target)?;
+    } else {
+        out.persist(target).map_err(|e| e.error)?;
+    }
+    #[cfg(not(windows))]
     out.persist(target).map_err(|e| e.error)?;
     Ok(ConfigFile {
         path: path.to_owned(),
@@ -561,9 +646,13 @@ pub fn append_log_line(path: &Path, root: &Path, line: &str) -> Result<()> {
     })
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub(crate) fn append_service_output(path: &Path, root: &Path, bytes: &[u8]) -> Result<()> {
-    with_current_log(path, root, |mut file, _| Ok(file.write_all(bytes)?))
+    with_current_log(path, root, |mut file, _| {
+        #[cfg(windows)]
+        flyenv_platform::windows_private::file_identity(file)?;
+        Ok(file.write_all(bytes)?)
+    })
 }
 
 fn with_current_log(
@@ -710,7 +799,7 @@ pub fn read_log(
     kind: &str,
     cursor: Option<&LogCursor>,
 ) -> Result<LogChunk> {
-    read_log_chunk(path, root, kind, cursor, false)
+    read_log_chunk(path, root, kind, cursor, false, None)
 }
 
 /// Read the application journal from its first line on open or replacement.
@@ -720,8 +809,10 @@ pub fn read_log_history(
     kind: &str,
     cursor: Option<&LogCursor>,
 ) -> Result<LogChunk> {
-    read_log_chunk(path, root, kind, cursor, true)
+    read_log_chunk(path, root, kind, cursor, true, None)
 }
+
+type LogMarker = fn(&File, &Path) -> Result<String>;
 
 fn read_log_chunk(
     path: &Path,
@@ -729,6 +820,7 @@ fn read_log_chunk(
     kind: &str,
     cursor: Option<&LogCursor>,
     from_start: bool,
+    marker: Option<LogMarker>,
 ) -> Result<LogChunk> {
     if !path.try_exists()? && !path.is_symlink() {
         return Ok(LogChunk {
@@ -746,7 +838,13 @@ fn read_log_chunk(
         (journal_id(path, root, &meta)?, meta.len())
     } else {
         let meta = file.metadata()?;
-        (file_id(&meta)?, meta.len())
+        (
+            match marker {
+                Some(id) => id(&file, path)?,
+                None => file_id(&meta)?,
+            },
+            meta.len(),
+        )
     };
 
     let offset = cursor.map_or(0, |c| c.offset);
@@ -889,4 +987,23 @@ mod tests {
             assert!(checked_private_file(&alias, &root).is_err());
         }
     }
+}
+
+#[test]
+fn chosen_destinations_do_not_grant_write_access_to_application_data() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let managed = root.join("app/php/8.4");
+    std::fs::create_dir_all(&managed).unwrap();
+    let path = managed.join("php.ini");
+    std::fs::write(&path, "original").unwrap();
+    assert_eq!(
+        export_config(&path, &root, "custom").unwrap_err().code,
+        "ownership"
+    );
+    assert_eq!(
+        export_bytes(&path, &root, b"custom").unwrap_err().code,
+        "ownership"
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), b"original");
 }

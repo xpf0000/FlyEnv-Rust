@@ -159,7 +159,10 @@ fn account_tool_follows_the_verified_install_directory() -> Result<()> {
         assert!(command::tool(&installed.install_dir).is_err());
         // Test path selection only. The short header is never executed.
         let mut header = [0u8; 16];
+        #[cfg(target_os = "macos")]
         header[..4].copy_from_slice(&[0xcf, 0xfa, 0xed, 0xfe]);
+        #[cfg(target_os = "linux")]
+        header[..4].copy_from_slice(b"\x7fELF");
         header[12] = 2;
         fs::write(&tool, header)?;
         fs::set_permissions(&tool, fs::Permissions::from_mode(0o755))?;

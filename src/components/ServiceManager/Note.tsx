@@ -2,9 +2,10 @@ import { effect, keymap, signal, Text, View, type InputRef } from "nsh"
 import { Button, Input } from "nsh/base"
 import { t } from "../../lang/index"
 import { button, font, Glyph, Tip } from "../UI/index"
+import type { NoteIdentity } from "../../core/Module/VersionPreferences"
 import type { ServiceManagerProvider } from "./Provider"
 
-export function Note(p: { bin: string; notes: NonNullable<ServiceManagerProvider["notes"]> }) {
+export function Note(p: { bin: string; row?: NoteIdentity; notes: NonNullable<ServiceManagerProvider["notes"]> }) {
   const editing = signal(false),
     draft = signal(""),
     focused = signal(false),
@@ -21,7 +22,7 @@ export function Note(p: { bin: string; notes: NonNullable<ServiceManagerProvider
   const edit = () => {
     if (editing() || busy()) return
     composing.set(false)
-    draft.set(p.notes.get(p.bin))
+    draft.set(p.notes.get(p.bin, p.row))
     error.set("")
     editing.set(true)
   }
@@ -31,7 +32,7 @@ export function Note(p: { bin: string; notes: NonNullable<ServiceManagerProvider
     busy.set(true)
     error.set("")
     try {
-      if (value !== p.notes.get(p.bin)) await p.notes.save(p.bin, value)
+      if (value !== p.notes.get(p.bin, p.row)) await p.notes.save(p.bin, value, p.row)
       editing.set(false)
     } catch (cause) {
       error.set(String(cause))
@@ -55,9 +56,9 @@ export function Note(p: { bin: string; notes: NonNullable<ServiceManagerProvider
             <Text
               class={font}
               style={{ numberOfLines: 1 }}
-              tooltip={p.notes.get(p.bin) ? <Tip text={p.notes.get(p.bin)} /> : undefined}
+              tooltip={p.notes.get(p.bin, p.row) ? <Tip text={p.notes.get(p.bin, p.row)} /> : undefined}
             >
-              {p.notes.get(p.bin)}
+              {p.notes.get(p.bin, p.row)}
             </Text>
           </View>
           <Button

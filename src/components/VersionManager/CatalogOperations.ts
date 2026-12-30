@@ -1,11 +1,11 @@
-import { signal } from "nsh"
+import { platform, signal } from "nsh"
 import { request, type RelatedRemoval, type BrewFormulaSnapshot, type CatalogOpen, type PackageRow } from "../../bridge"
 import { nativeTerminalChannel, type TerminalOpened } from "../Terminal/Provider"
 import type { TerminalSessions } from "../Terminal/Sessions"
 import { confirm } from "../UI"
-import { brewUpdates, selection, type BrewUpdates } from "./brew/Updates"
+import { packageUpdates, selection, type BrewUpdates } from "./brew/Updates"
 import { PackageTaskController } from "./brew/Controller"
-import { packageCommand, trustCommand, type Manager, type PackageSources } from "./PackageSources"
+import { packageCommand, type Manager, type PackageSources } from "./PackageSources"
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 
@@ -13,6 +13,7 @@ interface Owner {
   module: string
   label: string
   tap?: string
+  tapCommand?: string
   warnSeries?: boolean
   inlineBrew?: boolean
   showFormulaNames?: boolean
@@ -20,6 +21,7 @@ interface Owner {
   conflictTip?(source: string): string
   tapAttempted?(record: boolean): Promise<boolean>
   installed: () => Promise<boolean>
+  brewInstalled?: () => Promise<boolean>
 }
 
 export class CatalogOperations extends PackageTaskController {
@@ -50,7 +52,9 @@ export class CatalogOperations extends PackageTaskController {
         notify(result.outcome === "canceled" ? "terminalCanceled" : "managerCatalog.exited", detail, result.outcome !== "succeeded", { code: result.code })
       },
     })
-    this.updates = brewUpdates(sessions)
+    const { brew, port } = packageUpdates(sessions)
+    this.updates = brew
+    this.portUpdates = port
     this.unwatchSetup = this.updates.watchSetup(async () => {
       if (this.active && (this.visitedBrew || this.catalogs.brew.loading() || this.catalogs.brew.error() || this.catalogs.brew.data())) {
         const loaded = await this.catalogs.load("brew", true)
@@ -60,58 +64,71 @@ export class CatalogOperations extends PackageTaskController {
   }
   private readonly unwatchSetup: () => void
   readonly updates: BrewUpdates
-  private updateOwner(repairedFormula?: string) {
-    return { ...this.owner, catalog: async (succeeded: boolean) => {
-      const loaded = await this.catalogs.load("brew", true)
+  readonly portUpdates: BrewUpdates
+  private updateOwner(source: Manager, repairedFormula?: string) {
+    const installed = source === "brew" && this.owner.brewInstalled ? this.owner.brewInstalled : this.owner.installed
+    return { ...this.owner, installed, catalog: async (succeeded: boolean) => {
+      const loaded = await this.catalogs.load(source, true)
       if (!loaded || !succeeded || !repairedFormula) return loaded
       return !!this.catalogs.brew.data()?.rows.some(item =>
         item.name === repairedFormula && item.installationKnown && !!item.version)
     } }
   }
   relatedOwner(bin: string, refresh: () => Promise<boolean>, source: Manager) {
-    return { ...this.owner, warnSeries: false, relatedBin: bin, related: refresh, source,
+    return { ...this.owner, warnSeries: false, relatedBin: bin, related: refresh,
       catalog: () => this.catalogs.load(source, true) }
   }
-  private removing = signal(false)
+  private removing = signal<Manager | null>(null)
   async removeRelated(target: RelatedRemoval, refresh: () => Promise<void>) {
-    if (!this.active || this.brewBusy()) return
-    this.removing.set(true)
+    if (!this.active || this.managerBusy(target.source)) return
+    if (this.removing()) return
+    this.removing.set(target.source)
     try {
       await request<boolean>(this.owner.module + ".relatedRemove", target)
       await refresh()
     } finally {
-      this.removing.set(false)
+      this.removing.set(null)
     }
   }
   loadBrew() {
     this.visitedBrew = true
-    if (!this.updates.installingBrew() && !this.ownBrewTerminal()) void this.catalogs.load("brew")
+    if (this.updates.installingBrew()) return
+    if (!this.updates.visible() || this.updates.relatedBin() || !this.updates.owns(this.owner.module))
+      void this.catalogs.load("brew")
   }
   setupBrew(chinese: boolean) {
     if (!this.active || this.brewBusy() || this.catalogs.brew.error()?.code !== "managerMissing") return
-    this.updates.setup(this.updateOwner(), chinese)
+    this.updates.setup(this.updateOwner("brew"), chinese)
   }
-  ownBrewTerminal() {
-    return !this.updates.relatedBin() && this.updates.visible() && this.updates.owns(this.owner.module)
+  task(source: Manager) {
+    return source === "port" ? this.portUpdates : this.updates
+  }
+  managerBusy(source: Manager) {
+    return source === "port" ? this.portBusy() : this.brewBusy()
+  }
+  portBusy() {
+    return this.removing() === "port" || this.portUpdates.busy() || this.portUpdates.visible()
   }
   brewBusy() {
-    return this.removing() || this.updates.busy() || super.pending()
+    return this.removing() === "brew" || this.updates.busy() || super.pending()
   }
   override pending() {
-    return this.removing() || super.pending() || this.updates.owns(this.owner.module)
+    return !!this.removing() || super.pending() || this.updates.owns(this.owner.module) ||
+      this.portUpdates.owns(this.owner.module)
   }
   override dispose() {
     this.unwatchSetup()
     this.updates.dispose(this.owner.module)
+    this.portUpdates.dispose(this.owner.module)
     super.dispose()
   }
   upgrade(row: PackageRow, snapshot: BrewFormulaSnapshot) {
     if (this.active && !this.brewBusy() && snapshot.eligible)
-      void this.updates.prepare(this.updateOwner(), selection(row, snapshot))
+      void this.updates.prepare(this.updateOwner("brew"), selection(row, snapshot))
   }
   cleanup(row: PackageRow, snapshot: BrewFormulaSnapshot) {
     if (this.active && !this.brewBusy() && snapshot.kegs.length > 1 && snapshot.reason !== "identity")
-      this.updates.cleanup(this.updateOwner(), selection(row, snapshot))
+      this.updates.cleanup(this.updateOwner("brew"), selection(row, snapshot))
   }
   // The first optional tap must never hold up Core results. Only ask while
   // this source is mounted. Leaving a declined offer available permits retry.
@@ -125,43 +142,38 @@ export class CatalogOperations extends PackageTaskController {
         this.checked = false
         return
       }
-      if (this.catalogs.brew.data()?.missingTap) await this.prepare()
+      if ((this.catalogs.brew.tap ?? this.catalogs.brew).data()?.missingTap) await this.prepare()
       await attempted(true)
     }).catch(error => { if (this.active) fail(error) })
   }
   prepare() {
     if (!this.tap || this.brewBusy()) return
-    const data = this.catalogs.brew.data()
-    if (this.catalogs.brew.error()?.code === "tapMissing" || data?.missingTap === this.tap)
-      return this.change("brew", "tap", this.tap, "", "brew tap " + this.tap, data?.program?.path)
+    const source = this.catalogs.brew.tap ?? this.catalogs.brew
+    const data = source.data()
+    if (source.error()?.code === "tapMissing" || data?.missingTap === this.tap)
+      return this.change("brew", "tap", this.tap, "", "brew tap " + (this.owner.tapCommand ?? this.tap), data?.program?.path)
   }
   async run(source: Manager, row: PackageRow) {
     const catalog = this.catalogs[source]
     const data = catalog.data()
     const program = data?.program
     if (!this.active || !program || row.conflictingFormula || catalog.error()) return
-    const inline = source === "brew" && this.inlineBrew
-    const trust = inline ? trustCommand(row, this.tap, program) : ""
-    const command = trust || packageCommand(source, row, program)
-    if (!command) return
-    if (inline) {
-      if (this.brewBusy() || catalog.loading() || !data.rows.includes(row)) return
-      const action = trust ? "trust" : row.installed.length ? "uninstall" : "install"
-      if (action !== "install" && !(await confirm(this.owner.label, t("managerCatalog.confirm", { command })))) return
-      if (!this.active || this.brewBusy() || catalog.loading() || catalog.error() || data !== catalog.data()) return
-      this.updates.change(this.updateOwner(trust ? row.name : undefined), {
-        source, action, name: row.name, version: row.version, managerPath: program.path,
-      })
-      return
+    const trust = source === "brew" && row.trustRequired
+    const command = trust ? "" : packageCommand(source, row, program)
+    if (!trust && !command) return
+    if (source === "brew" && platform.os !== "macos" && !this.inlineBrew && !trust) {
+      return this.change(source, row.installed.length ? "uninstall" : "install", row.name, row.version, command, program.path)
     }
-    return this.change(
-      source,
-      row.installed.length ? "uninstall" : "install",
-      row.name,
-      row.version,
-      command,
-      program.path,
-    )
+    if (this.managerBusy(source) || catalog.loading() ||
+      !data.rows.some(item => item.name === row.name && item.version === row.version)) return
+    const action = trust ? "trust" : row.installed.length ? "uninstall" : "install"
+    const needsConfirmation = action === "uninstall" ||
+      (action === "install" && source === "brew" && !this.inlineBrew)
+    if (needsConfirmation && !(await confirm(this.owner.label, t("managerCatalog.confirm", { command })))) return
+    if (!this.active || this.managerBusy(source) || catalog.loading() || catalog.error() || data !== catalog.data()) return
+    this.task(source).change(this.updateOwner(source, trust ? row.name : undefined), {
+      source, action, name: row.name, version: row.version, managerPath: program.path,
+    })
   }
   addTap(tap: string, managerPath: string, refresh: () => Promise<boolean>) {
     if (!this.brewBusy()) return this.change("brew", "tap", tap, "", "brew tap " + tap, managerPath, refresh)

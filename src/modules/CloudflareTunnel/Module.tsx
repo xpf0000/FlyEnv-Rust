@@ -80,7 +80,7 @@ export function createTunnelModule() {
       page: () => <ModulePage id="tunnel-tabs" tabs={tabs} selected="service" onChange={() => {}} />,
       initialize: refresh, groupControl,
       service: {
-        running, disabled: () => !items().length || busy(),
+        fetching: busy, running, disabled: () => !items().length || busy(),
         disabledReason: () => busy() ? "busy" : !items().length ? "tunnel.add" : undefined,
         toggle: () => { void groupControl(running() ? "stop" : "start").then(ok => { if (current() && ok) notify("success") }) },
       },

@@ -1,6 +1,7 @@
 //! Registered data directories belong to the module lease and their on-disk device/inode.
 use super::*;
 use flyenv_core::files;
+use flyenv_core::user_config::DirectoryUse;
 use serde::{Deserialize, Serialize};
 use std::{io::Write, os::unix::fs::MetadataExt};
 
@@ -51,6 +52,7 @@ impl MinioModule {
         }
         let app = self.owner.path.parent().unwrap_or(&self.owner.path);
         if path.starts_with(app)
+            && !flyenv_core::user_config::desktop_default(&self.owner.path, path, "data")?
             || app.starts_with(path)
             || bin.starts_with(path)
             || bin.parent().is_some_and(|d| path.starts_with(d))
@@ -179,17 +181,38 @@ impl MinioModule {
         }
         self.owner.create_subdirectory(relative)
     }
-    fn target(&self, bin: &Path) -> Result<Storage> {
+    fn target(&self, bin: &Path, purpose: DirectoryUse) -> Result<Storage> {
         let release = self.verified_version(bin)?;
         let db = self.database()?;
-        let path = db
-            .locations
-            .get(bin)
-            .cloned()
-            .unwrap_or_else(|| self.owner.path.join("data"));
+        let path = match db.locations.get(bin) {
+            Some(path) => path.clone(),
+            None => {
+                let default = self.owner.path.join("data");
+                if let Some(old) = flyenv_core::user_config::desktop_directory(
+                    &self.owner.path,
+                    "flyenv-minio-storage-dir",
+                    bin,
+                    "minio/data",
+                    db.receipts.contains_key(&default),
+                )? {
+                    if purpose == DirectoryUse::Access {
+                        return Err(Error::new(
+                            "ownership",
+                            "Choose and confirm the desktop MinIO directory before starting",
+                        ));
+                    }
+                    return self.storage_for_display(bin, &release, old);
+                }
+                default
+            }
+        };
+        self.storage_for_display(bin, &release, path)
+    }
+
+    fn storage_for_display(&self, bin: &Path, release: &str, path: PathBuf) -> Result<Storage> {
         // Resolve log identities even when a removable drive is offline.
         // Opening and starting use selected_path, which verifies the receipt.
-        let identity = self.document_target(bin, &release)?;
+        let identity = self.document_target(bin, release)?;
         Ok(Storage {
             root: self.owner.path.join("volumes"),
             path,
@@ -199,10 +222,10 @@ impl MinioModule {
     }
     pub(super) fn storage(&self, bin: &Path) -> Result<Storage> {
         let _guard = lock(&self.files)?;
-        self.target(bin)
+        self.target(bin, DirectoryUse::Display)
     }
     pub(super) fn selected_path(&self, bin: &Path) -> Result<PathBuf> {
-        self.private_directory(&self.target(bin)?.path)
+        self.private_directory(&self.target(bin, DirectoryUse::Access)?.path)
     }
     pub(super) fn set_storage(&self, bin: &Path, path: &Path) -> Result<Storage> {
         let _guard = lock(&self.files)?;
@@ -223,7 +246,7 @@ impl MinioModule {
         };
         db.locations.insert(bin.to_owned(), path);
         self.save_database(&db)?;
-        self.target(bin)
+        self.target(bin, DirectoryUse::Display)
     }
     pub(super) fn check_storage(&self, path: &Path, release: &str, claim: bool) -> Result<()> {
         let mut db = self.database()?;

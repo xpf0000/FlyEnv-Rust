@@ -91,14 +91,28 @@ impl PostgresModule {
         })
     }
 }
+impl PostgresModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+}
+
 impl VersionPreferencesProvider for PostgresModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |bin| {
-            Ok(lock(&self.verified)?.contains_key(bin))
+        self.desktop_preferences().save(value, |path| {
+            let rows = lock(&self.verified)?;
+            let row = rows.get(path).ok_or_else(|| {
+                flyenv_shared::Error::new("selection", "Select a scanned executable")
+            })?;
+            Ok((
+                row.version.clone(),
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -233,7 +247,7 @@ impl SoftwareModule for PostgresModule {
             }),
             ModuleOperation::new("dataProfile", |r: Selected| {
                 let _guard = lock(&self.files)?;
-                Ok(self.document_for_read(r.bin.as_deref())?.profile)
+                self.display_profile(r.bin.as_deref())
             }),
             ModuleOperation::new("setDataProfile", |r: Choose| {
                 self.set_directory(&r.bin, r.directory.as_deref(), r.target.as_deref(), false)

@@ -1,7 +1,10 @@
 use super::*;
 use flyenv_module_api::service::{Installation, InstallationScan};
 use flyenv_platform::{
-    discovery::{DiscoveryLayout, discover_with_layout, version_components},
+    discovery::{
+        DiscoveryLayout, discover_for_version_sort, padded_version_key, version_components,
+        version_in_banner,
+    },
     scan,
     version_cache::Fingerprint,
 };
@@ -20,7 +23,7 @@ pub(super) struct Install {
     files: BTreeMap<PathBuf, Fingerprint>,
 }
 impl Install {
-    fn identify(bin: &Path) -> Result<Self> {
+    pub(super) fn identify(bin: &Path) -> Result<Self> {
         let root = bin
             .parent()
             .filter(|dir| dir.ends_with("bin"))
@@ -47,9 +50,7 @@ impl Install {
                 .and_then(|s| s.strip_prefix("elasticsearch-"))
                 .and_then(|s| s.strip_suffix(".jar"));
             if let Some(v) = version
-                && v.split('.').count() == 3
-                && v.split('.')
-                    .all(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+                && version_components(v).is_some()
             {
                 jars.push((v.to_owned(), path));
             }
@@ -142,6 +143,12 @@ impl Install {
     }
 }
 impl InstallationProvider for ElasticsearchModule {
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -163,11 +170,25 @@ impl InstallationProvider for ElasticsearchModule {
             alternatives: &[],
             system_roots: &[],
         };
-        let candidates =
-            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let packages = self
+            .owner
+            .path
+            .join(<releases::Release as flyenv_core::download::managed_zip::Publisher>::DIRECTORY);
+        let candidates = discover_for_version_sort(
+            layout,
+            Some(&packages),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         for c in candidates {
+            permit.check()?;
+            if c.source == "PoC" && !Packages::<releases::Release>::owned_bin(&packages, &c.bin) {
+                continue;
+            }
             let version = (|| {
                 let install = Install::identify(&c.bin)?;
                 let (version, _) = self.cache.probe(
@@ -175,7 +196,7 @@ impl InstallationProvider for ElasticsearchModule {
                     "elasticsearch/version-and-distribution/1",
                     || permit.check(),
                     |v: &(String, String)| v.0 == install.version && v.1 == install.identity,
-                    |_| {
+                    |bin| {
                         let workspace = tempfile::Builder::new()
                             .prefix("probe-")
                             .tempdir_in(self.owner.create_subdirectory(Path::new("runtime"))?)?;
@@ -184,13 +205,18 @@ impl InstallationProvider for ElasticsearchModule {
                         cmd.arg("--version");
                         let output =
                             permit.command_output(&mut cmd, std::time::Duration::from_secs(10))?;
-                        let stdout = String::from_utf8_lossy(&output.stdout);
-                        let reported = stdout
-                            .lines()
-                            .find_map(|line| line.strip_prefix("Version: "))
-                            .and_then(|rest| rest.split_once(','))
-                            .map(|(v, _)| v);
-                        if !output.status.success() || reported != Some(&install.version) {
+                        let text = String::from_utf8_lossy(&output.stdout).into_owned()
+                            + &String::from_utf8_lossy(&output.stderr);
+                        let reported = version_in_banner(&text, "Version: ");
+                        if !output.status.success() || reported.is_none() {
+                            return Err(scan::version_probe_error(
+                                bin,
+                                "--version",
+                                &output,
+                                "Elasticsearch launcher did not confirm the engine JAR version",
+                            ));
+                        }
+                        if reported != Some(&install.version) {
                             return Err(Error::new(
                                 "version",
                                 "Elasticsearch launcher did not confirm the engine JAR version",
@@ -220,7 +246,7 @@ impl InstallationProvider for ElasticsearchModule {
         }
         report
             .items
-            .sort_by_key(|row| std::cmp::Reverse(version_components(&row.version)));
+            .sort_by_key(|row| std::cmp::Reverse(padded_version_key(&row.version)));
         let mut existing = lock(&self.verified)?;
         permit.check()?;
         *existing = verified;

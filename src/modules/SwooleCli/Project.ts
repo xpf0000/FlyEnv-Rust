@@ -1,3 +1,4 @@
+import { projectFile, projectRelativePath } from "../../components/LanguageProjects/ProjectPaths"
 import type { LaunchPresets } from "../../components/LanguageProjects/ProjectEditor"
 import type { LanguageProject, InspectProject, ProjectMarkers } from "./Wire"
 
@@ -14,16 +15,10 @@ export const shellQuote = (value: string) => {
   return `"${value.replace(/(["\\$`])/g, '\\$1')}"`
 }
 
-export const projectRelativePath = (projectPath: string, filePath: string) => {
-  if (!projectPath || !filePath) {
-    return filePath
-  }
-  const prefix = `${projectPath.replace(/\/+$/, '')}/`
-  return filePath.startsWith(prefix) ? filePath.slice(prefix.length) : filePath
-}
+export { projectRelativePath }
 
 export const defaultSwooleCliScriptPath = (projectPath: string) => {
-  return projectPath ? projectPath.replace(/\/+$/, '') + '/server.php' : ''
+  return projectPath ? projectFile(projectPath, "server.php") : ''
 }
 
 export const swooleCliScriptCommand = (projectPath: string, scriptPath: string) => {
@@ -128,7 +123,7 @@ export function launchPresets(inspect: (query: InspectProject) => Promise<Projec
     needsScript: row => row.launchPreset === "native" || row.launchPreset === "php-script",
     editable: row => row.launchPreset === "custom",
     async inspect(row, directory) {
-      const path = row.path.trim().replace(/\/+$/, "") || "/"
+      const path = row.path.trim()
       const detect = directory && !row.id
       const launchScript = (!detect && row.launchScript?.trim()) || defaultSwooleCliScriptPath(path)
       const script = projectRelativePath(path, launchScript)
@@ -137,7 +132,7 @@ export function launchPresets(inspect: (query: InspectProject) => Promise<Projec
       const configPath = [...row.configPath]
       for (const [name, file] of configs(launchPreset, script)) {
         if (result.files.includes(file) && !configPath.some(entry => projectRelativePath(path, entry.path) === file))
-          configPath.push({ name, path: path.replace(/\/+$/, "") + "/" + file })
+          configPath.push({ name, path: projectFile(path, file) })
       }
       return generate({ ...row, path, launchScript, launchPreset, configPath })
     },

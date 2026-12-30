@@ -1,0 +1,10 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.startup-helper",
+  "scope": "macOS 正式桌面启动已有站点的安装提示，核对与手动打开系统 Hosts 并发时的确认、故障、取消、补写和同根收据保护。空表、关闭写入、其他根、已派发未知结果为边界反例。",
+  "approvedBy": "user",
+  "source": "2026-12-28 用户对新版站点和帮助程序的截图反馈，图 1",
+  "decision": "MODIFY",
+  "statement": "原版如果有站点的话, 启动后就会尝试写入到系统hosts文件里, 如果帮助程序不可用, 正常是会触发帮助程序安装流程的.",
+  "appliesTo": "macOS 启动有实际映射且允许写入时，安装前继续经用户确认。其他根、未知写入结果和独立 I/O 错误不据此安装。"
+}

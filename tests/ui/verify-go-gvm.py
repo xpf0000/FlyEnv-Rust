@@ -58,6 +58,18 @@ def main():
         env = application_environment(base, base / 'fnm', base / 'nvm')
         env.update(HOME=str(private_home), GVM_ROOT=str(gvm), GOTELEMETRY='off',
                    GOENV='off', GOTOOLCHAIN='local', GOPROXY='off')
+        if not args.verify_online:
+            # Keep the original listall parser and replace just its remote Git transport.
+            git = base / "git"
+            git.write_text("""#!/bin/sh
+if [ "$*" = "ls-remote -t https://github.com/golang/go" ]; then
+  printf '%s\\n' 'x refs/tags/go1.26.5' 'x refs/tags/go1.26.2' 'x refs/tags/go1.27rc1' 'x refs/tags/go1.9.2'
+else
+  exec /usr/bin/git "$@"
+fi
+""")
+            git.chmod(0o755)
+            env["PATH"] = str(base) + os.pathsep + env["PATH"]
         default = gvm / 'environments/default'
         first, second = versions
 
@@ -71,17 +83,21 @@ def main():
                                             gvm / 'scripts/gvm'], env=env, text=True, timeout=10)
 
         def change(steps, name, before, after, capture=''):
-            steps(focus(name) + action_label(name, before) + 'app.onDialog(()=>"Confirm")\n' +
-                  press('gvm-change-' + name) + wait('terminal-hide') + capture +
-                  press('terminal-hide') + action_label(name, after))
+            steps(focus(name) + action_label(name, before) +
+                  press('gvm-change-' + name) + wait('gvm-terminal') + capture +
+                  wait('gvm-confirm') + press('gvm-confirm') + action_label(name, after))
+
+        def make_default(name):
+            return (f'await app.hover("id:gvm-row-{name}")\n' + press('gvm-set-default-' + name) +
+                    wait('gvm-terminal') + wait('gvm-confirm') + press('gvm-confirm') + wait('gvm-default-' + name))
 
         enter = (wait('nav-golang') + press('nav-golang') + wait('golang-tabs') + press('tab-gvm') + wait('gvm-search'))
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
-            steps(enter + focus(first) + action_label(first, 'Install') +
-                  'app.onDialog(()=>"Cancel")\n' + press('gvm-change-' + first))
+            steps(enter + action_label(first, 'Install') + action_label(second, 'Install') +
+                  'expect(app.count("id:gvm-row-go1.27rc1")).toBe(0)\n' + shot("go-gvm-releases"))
             assert not (gvm / 'gos' / first).exists()
             change(steps, first, 'Install', 'Uninstall', shot('go-gvm-terminal'))
-            steps(press('gvm-set-default-' + first) + wait('gvm-default-' + first))
+            steps(make_default(first))
             assert first in shell_version() and default.read_bytes() == (gvm / 'environments' / first).read_bytes()
 
             # Existing GVM may still load the name of a version whose saved root no longer exists.
@@ -90,7 +106,7 @@ def main():
             assert 'missing Go' in default.read_text()
             change(steps, second, 'Install', 'Uninstall')
             assert not default.exists()
-            steps(press('gvm-set-default-' + second) + wait('gvm-default-' + second) + shot('go-gvm-default'))
+            steps(make_default(second) + shot('go-gvm-default'))
             assert second in shell_version() and default.read_bytes() == (gvm / 'environments' / second).read_bytes()
 
             # A separate directory that stock GVM's fuzzy grep could choose first must remain.
@@ -106,7 +122,7 @@ def main():
 
         with live_window('App.tsx', home, env=env, startup_timeout=900) as steps:
             steps(enter + focus(first) + action_label(first, 'Uninstall') +
-                  press('gvm-set-default-' + first) + wait('gvm-default-' + first))
+                  make_default(first))
             assert first in shell_version()
         assert not (private_home / '.gvm').exists()
         print(f'Normal GVM page installed {first} and {second}, used both as default, repaired the stale '

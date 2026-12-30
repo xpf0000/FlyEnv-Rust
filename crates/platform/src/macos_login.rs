@@ -33,7 +33,28 @@ const SUPPORT_PATHS: &[&str] = &[
 
 // Package catalogs and installation discovery share one login PATH. Re-reading
 // this for each query would source the user's shell profile on every cache hit.
-static HOMEBREW_PATH: Mutex<Option<Arc<[PathBuf]>>> = Mutex::new(None);
+pub const HOMEBREW_MIRROR_KEYS: [&str; 3] = [
+    "HOMEBREW_BOTTLE_DOMAIN",
+    "HOMEBREW_API_DOMAIN",
+    "HOMEBREW_PIP_INDEX_URL",
+];
+
+struct HomebrewEnvironment {
+    path: Arc<[PathBuf]>,
+    mirrors: BTreeMap<String, String>,
+}
+
+fn mirror_variables(login: &Variables) -> BTreeMap<String, String> {
+    HOMEBREW_MIRROR_KEYS
+        .into_iter()
+        .filter_map(|key| {
+            let value = login.get(OsStr::new(key))?.to_str()?;
+            Some((key.to_owned(), value.to_owned()))
+        })
+        .collect()
+}
+
+static HOMEBREW_ENV: Mutex<Option<HomebrewEnvironment>> = Mutex::new(None);
 static HOMEBREW_LOAD: Mutex<()> = Mutex::new(());
 
 pub fn homebrew_path() -> Arc<[PathBuf]> {
@@ -44,29 +65,47 @@ pub(crate) fn prepare_homebrew_path(refresh: bool) {
     load_homebrew_path(refresh);
 }
 
+/// Reuse the login snapshot taken by discovery. Reading package settings
+/// alone must never launch an extra shell or export unrelated login variables.
+pub fn homebrew_mirrors() -> BTreeMap<String, String> {
+    HOMEBREW_ENV
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|env| env.mirrors.clone())
+        .unwrap_or_default()
+}
+
 fn load_homebrew_path(refresh: bool) -> Arc<[PathBuf]> {
-    let cached = || HOMEBREW_PATH.lock().unwrap_or_else(|e| e.into_inner());
-    if !refresh && let Some(path) = cached().clone() {
+    let cached = || {
+        HOMEBREW_ENV
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .map(|env| env.path.clone())
+    };
+    if !refresh && let Some(path) = cached() {
         return path;
     }
     // Keep serving the previous revision while a single loader runs the
     // explicit refresh. Cold readers join an in-progress initial load.
     let _loading = HOMEBREW_LOAD.lock().unwrap_or_else(|e| e.into_inner());
-    if !refresh && let Some(path) = cached().clone() {
+    if !refresh && let Some(path) = cached() {
         return path;
     }
     let inherited: Variables = env::vars_os().collect();
     match read(inherited.clone()) {
-        Ok((_, path)) => {
+        Ok((login, path)) => {
             let path = Arc::from(path);
-            *cached() = Some(Arc::clone(&path));
+            *HOMEBREW_ENV.lock().unwrap_or_else(|e| e.into_inner()) = Some(HomebrewEnvironment {
+                path: Arc::clone(&path),
+                mirrors: mirror_variables(&login),
+            });
             path
         }
         // Cancellation must leave the previous snapshot available and must
         // not initialize the cache with an interrupted shell's fallback.
-        Err(_) => cached()
-            .clone()
-            .unwrap_or_else(|| path_list(&inherited).into()),
+        Err(_) => cached().unwrap_or_else(|| path_list(&inherited).into()),
     }
 }
 
@@ -159,4 +198,23 @@ pub fn path_list(vars: &Variables) -> Vec<PathBuf> {
     user.chain(SUPPORT_PATHS.iter().map(PathBuf::from))
         .filter(|directory| seen.insert(directory.clone()))
         .collect()
+}
+
+#[test]
+fn login_snapshot_for_brew_retains_only_the_three_mirror_settings() {
+    let login = [
+        ("HOMEBREW_BOTTLE_DOMAIN", "https://mirror.invalid"),
+        ("HOMEBREW_API_DOMAIN", "https://mirror.invalid/api"),
+        ("HOMEBREW_PIP_INDEX_URL", "https://mirror.invalid/python"),
+        ("HOMEBREW_NO_INSTALL_CLEANUP", "1"),
+        ("PATH", "/usr/local/bin"),
+        ("HTTPS_PROXY", "http://other.invalid"),
+    ]
+    .map(|(key, value)| (OsString::from(key), OsString::from(value)))
+    .into();
+    let mirrors = mirror_variables(&login);
+    assert_eq!(mirrors.len(), 3);
+    for key in HOMEBREW_MIRROR_KEYS {
+        assert_eq!(mirrors[key], login[OsStr::new(key)].to_string_lossy());
+    }
 }

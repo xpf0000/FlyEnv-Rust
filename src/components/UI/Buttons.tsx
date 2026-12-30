@@ -1,4 +1,4 @@
-import { Image, Text, type JSX } from "nsh"
+import { Image, reduceMotion, Text, type JSX } from "nsh"
 import { Button, Link, Tooltip } from "nsh/base"
 import { icon } from "./icons"
 import { button } from "./styles"
@@ -10,12 +10,13 @@ export function Tip(p: { text: string; fileTool?: boolean }) {
     </Tooltip>
   )
 }
-export function Glyph(p: { name: string; size?: number; active?: boolean; success?: boolean; onPrimary?: boolean }) {
+export function Glyph(p: { name: string; size?: number; active?: boolean; success?: boolean; onPrimary?: boolean; spinning?: boolean }) {
   return (
     <Image
       src={icon(p.name)}
       style={{ width: p.size ?? 18, height: p.size ?? 18 }}
-      class={p.onPrimary ? "tint-primary-foreground" : p.success ? "tint-success" : p.active ? "tint-primary" : "tint-foreground"}
+      class={(p.onPrimary ? "tint-primary-foreground" : p.success ? "tint-success" : p.active ? "tint-primary" : "tint-foreground") +
+        (p.spinning && !reduceMotion() ? " animate-spin" : "")}
     />
   )
 }
@@ -29,17 +30,20 @@ export function IconButton(p: {
   joined?: "first" | "middle" | "last"
   accessory?: JSX.Element
   label: string
+  hint?: string
   onPress: () => void
   disabled?: boolean
+  loading?: boolean
   id?: string
 }) {
   return (
     <Button
       testID={p.id}
       accessibilityLabel={p.label}
-      tooltip={<Tip text={p.label} fileTool={p.fileTool} />}
+      tooltip={<Tip text={p.hint ?? p.label} fileTool={p.fileTool} />}
       onPress={p.onPress}
       disabled={p.disabled}
+      busy={p.loading}
       style={p.toolWidth || p.joined ? {
         width: p.toolWidth,
         ...(p.joined && p.joined !== "first"
@@ -50,7 +54,7 @@ export function IconButton(p: {
       class={button + (p.fileTool ? " w-12 h-8 border border-border bg-card" : " size-8") +
         (p.joined ? " hover:z-10 active:z-10 focus-visible:z-10" : "") + (p.class ? " " + p.class : "")}
     >
-      <Glyph name={p.name} success={p.success} size={p.size} />
+      <Glyph name={p.name} success={p.success} size={p.size} spinning={p.loading} />
       {p.accessory}
     </Button>
   )

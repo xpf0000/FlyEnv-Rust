@@ -19,7 +19,7 @@ use flyenv_module_api::{
         ServiceProvider, SoftwareModule, VersionProvider,
     },
     preferences::{VersionPreferences, VersionPreferencesProvider},
-    service::{Phase, ServiceAction},
+    service::ServiceAction,
 };
 use flyenv_platform::{
     discovery_env::DiscoveryEnvironment,
@@ -68,7 +68,7 @@ impl ZincSearchModule {
             cache,
             environment,
             scans: Default::default(),
-            packages: Default::default(),
+            packages: Packages::per_version(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -107,26 +107,14 @@ impl ZincSearchModule {
             &self.operation,
             version,
             identity,
-            |directory, verify| {
-                let active = self.status()?;
-                if matches!(
-                    active.state,
-                    Phase::Starting | Phase::Running | Phase::Stopping
-                ) && active
-                    .bin
-                    .as_ref()
-                    .is_some_and(|bin| bin.starts_with(directory))
-                {
-                    if active.state != Phase::Running || identity.is_none() {
-                        return Err(Error::new(
-                            "running",
-                            "Stop ZincSearch before removing this version",
-                        ));
-                    }
-                    verify()?;
-                    self.stop_service(ServiceAction::Stop)?;
-                }
-                Ok(())
+            |dir, verify| {
+                flyenv_core::download::managed_zip::stop_owned_service(
+                    dir,
+                    identity,
+                    self.status()?,
+                    verify,
+                    || self.stop_service(ServiceAction::Stop).map(|_| ()),
+                )
             },
         )
     }
@@ -139,7 +127,7 @@ impl SoftwareModule for ZincSearchModule {
         _bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
-        let root = &self.owner.path;
+        let root = &self.files_root()?;
         if !logs {
             return Ok([document::ENV_FILE, document::DEFAULT_FILE]
                 .into_iter()
@@ -156,7 +144,7 @@ impl SoftwareModule for ZincSearchModule {
         Ok(["out", "error"]
             .into_iter()
             .map(|channel| {
-                let path = self.launch_log(&version, channel);
+                let path = Self::launch_log(root, &version, channel);
                 (format!("start-{channel}"), path)
             })
             .collect())
@@ -187,13 +175,16 @@ impl SoftwareModule for ZincSearchModule {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Empty {}
-        vec![ModuleOperation::new("webUrl", |_: Empty| self.web_url())]
+        let mut operations = vec![ModuleOperation::new("webUrl", |_: Empty| self.web_url())];
+        operations.extend(self.packages.transfer_operations(&self.owner));
+        operations
     }
 
     fn shutdown(&self) -> Result<()> {
-        let transfer = self.packages.transfer.shutdown(Duration::from_secs(5));
+        let transfer = self.packages.shutdown_transfers(Duration::from_secs(5));
         let _operation = lock(&self.operation)?;
-        self.stop_service(ServiceAction::Stop)?;
+        // Keep waiting for index closure when the host itself is leaving.
+        self.stop_with_timeout(ServiceAction::Stop, std::time::Duration::from_secs(65))?;
         transfer
     }
 }
@@ -204,15 +195,28 @@ impl Drop for ZincSearchModule {
     }
 }
 
+impl ZincSearchModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+}
+
 impl VersionPreferencesProvider for ZincSearchModule {
-    fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+    fn versioned_notes(&self) -> bool {
+        true
     }
 
+    fn get_preferences(&self) -> Result<VersionPreferences> {
+        self.desktop_preferences().read()
+    }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_installation(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_installation(path)?.version,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -221,14 +225,20 @@ impl VersionProvider for ZincSearchModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         self.packages.catalog(&self.owner)
     }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        self.packages.removal_identity(&self.owner, version)
+    }
     fn install(&self, version: &str) -> Result<Progress> {
         self.packages.install(&self.owner, version)
     }
     fn progress(&self) -> Result<Progress> {
-        self.packages.transfer.snapshot()
+        self.packages.transfer_for(None)?.snapshot()
+    }
+    fn progress_for(&self, version: &str) -> Result<Progress> {
+        self.packages.transfer_for(Some(version))?.snapshot()
     }
     fn cancel(&self) -> Result<Progress> {
-        self.packages.transfer.cancel()
+        self.packages.transfer_for(None)?.cancel()
     }
     fn requires_delete_phrase(&self) -> bool {
         true

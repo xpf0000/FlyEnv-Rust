@@ -41,6 +41,7 @@ impl SqlModule {
         Ok(())
     }
     fn checked_config(&self, doc: &Documents) -> Result<(u16, PathBuf, String)> {
+        doc.require_managed(&self.owner.path)?;
         let text = self.config_file(doc)?.text;
         let (port, socket) = doc.endpoint(&text)?;
         self.validate_native(doc, &text)?;
@@ -57,6 +58,7 @@ impl SqlModule {
         Ok(())
     }
     pub(super) fn ensure_cold(&self, doc: &Documents) -> Result<()> {
+        doc.require_managed(&self.owner.path)?;
         let path = doc.data.join(".flyenv-server.pid");
         if path.try_exists()? || path.is_symlink() {
             self.checked_optional(&path)?;

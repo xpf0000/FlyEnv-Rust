@@ -1,155 +1,143 @@
-import { effect, Scroll, signal, Text, untracked, View } from "nsh"
+import { computed, effect, Image, List, signal, Text, untracked, View } from "nsh"
+import { Button } from "nsh/base"
+import installed from "../../../assets/icons/ok.svg"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import { nativeTerminalChannel } from "../../components/Terminal/Provider"
-import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { Action, confirm, Empty, Field, font, Header, IconButton, panel } from "../../components/UI"
-import { PackageTaskController } from "../../components/VersionManager/brew/Controller"
-import { fail, notify } from "../../core/Notification"
+import { createManagedTask } from "../../components/Terminal/ManagedTask"
+import { Action, button, Empty, font, Glyph, Header, IconButton, panel, Tip } from "../../components/UI"
+import { TableSearch } from "../../components/UI/TableSearch"
+import { fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
-import type { GvmAction, GvmStatus, Operations } from "./Wire"
+import type { GvmAction, GvmCatalog, Operations } from "./Wire"
 
 registerMessages("gvm", {
-  missing: ["Go Version Manager is missing.", "未安装 Go 版本管理器。"],
-  search: ["Search Go releases", "搜索 Go 发行版"],
+  setup: ["Install GVM?", "安装 GVM？"],
   current: ["Default", "默认"],
-  cached: ["Cached archive", "已缓存归档"],
   setDefault: ["Set as default", "设为默认"],
-  confirmChange: ["Run {operation} for {name}?", "确认对 {name} 执行{operation}？"],
 })
 
-const message = (key: string) => t("gvm." + key)
-const client = new ModuleClient<Installation, Operations>("golang")
+const centered = "w-[150px] shrink-0 items-center"
+const heading = "text-sm font-semibold text-muted-foreground"
 
-export function gvmTab(sessions: TerminalSessions, refreshInstalled: () => Promise<boolean>) {
-  const local = signal<GvmStatus | null>(null)
-  const available = signal<string[]>([])
+export function gvmTab(current: () => boolean, refreshInstalled: () => Promise<boolean>) {
+  const client = new ModuleClient<Installation, Operations>("golang")
+  const snapshot = signal<GvmCatalog | undefined>(undefined)
   const search = signal("")
   const loading = signal(false)
-  const setting = signal(false)
   const failure = signal("")
   let disposed = false
-  let requested = false
-
-  const tasks = new PackageTaskController({
-    sessions,
-    confirm: command => confirm("GVM", command),
-    busy: () => notify("busy"),
-    complete: result => {
-      if (result.outcome === "openFailed") return notify("operationFailed", result.error, true)
-      const detail = result.refreshErrors.length
-        ? t("packageRefreshFailed", { sources: result.refreshErrors.join(", ") })
-        : undefined
-      notify("managerCatalog.exited", detail, result.outcome !== "succeeded", { code: result.code })
-    },
+  const live = () => !disposed && current()
+  const task = createManagedTask("golang", live, () => "GVM", "gvm", "gvm-terminal")
+  const versions = computed(() => {
+    const query = search().trim()
+    return (snapshot()?.versions ?? []).filter(row => row.name.includes(query) || row.version.includes(query))
   })
-
-  const readLocal = async () => {
-    try {
-      const result = await client.specific("gvmStatus", {})
-      if (disposed) return false
-      local.set(result)
-      return true
-    } catch (error) {
-      if (!disposed) failure.set(error instanceof Error ? error.message : String(error))
-      return false
-    }
-  }
-
-  const refresh = async (force = false) => {
-    if (disposed || loading() || (requested && !force)) return
-    requested = true
+  async function refresh() {
+    if (!live() || loading()) return
     loading.set(true)
     failure.set("")
     try {
-      if (await readLocal() && local()?.root) {
-        const releases = await client.specific("gvmReleases", {})
-        if (!disposed) available.set(releases)
+      const result = await client.specific("gvmCatalog", {})
+      if (live()) snapshot.set(result)
+    } catch (error) {
+      if (live()) {
+        failure.set(error instanceof Error ? error.message : String(error))
+        snapshot.set(undefined)
       }
-    } catch (error) {
-      if (!disposed) failure.set(error instanceof Error ? error.message : String(error))
     } finally {
-      if (!disposed) loading.set(false)
+      if (live()) loading.set(false)
     }
   }
-
-  const names = () => {
-    const filter = search().trim().toLowerCase()
-    const status = local()
-    return [...new Set([...available(), ...(status?.installed ?? []), ...(status?.cached ?? [])])]
-      .filter(name => name.includes(filter))
-      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+  function change(action: GvmAction, name = "") {
+    if (!live() || loading() || task.active()) return
+    task.start(size => client.specific("gvmOpen", { name, action, confirmed: !size.resumeOnly, ...size }), () => {
+      // Both snapshots belong to the module. A closed task or a tab switch
+      // must not repeat the mutation or wait for confirmation to refresh.
+      void refresh()
+      if (action !== "bootstrap") void refreshInstalled().catch(fail)
+    }, "finished")
   }
 
-  const setDefault = async (name: string) => {
-    if (setting() || tasks.pending()) return
-    setting.set(true)
-    try {
-      const state = await client.specific("gvmSetDefault", { name })
-      if (!disposed) local.set(state)
-    } catch (error) {
-      if (!disposed) fail(error)
-    } finally {
-      if (!disposed) setting.set(false)
-    }
-  }
-
-  const task = (name: string, action: GvmAction) => {
-    if (setting()) return
-    void tasks.runTask(action, {
-      namespace: "golang",
-      key: "gvm-" + action + "-" + name,
-      title: () => t("gvm.confirmChange", { operation: t(action), name }),
-      channel: nativeTerminalChannel,
-      open: size => client.specific("gvmOpen", { name, action, confirmed: !size.resumeOnly, ...size }),
-    }, [
-      { name: "GVM", run: readLocal },
-      { name: t("installed"), run: refreshInstalled },
-    ])
-  }
-
-  const GvmView = () => {
-    effect(() => untracked(() => { void refresh() }))
-    return <View class={panel}>
-      <Header label="GVM" right={<IconButton id="gvm-refresh" label={t("refresh")} name="icon_refresh"
-        disabled={loading()} onPress={() => void refresh(true)} />}>
-        <Field id="gvm-search" placeholder={message("search")} value={search()} onChange={search.set} />
-      </Header>
-      <If when={!!failure()}><Text class="px-4 py-2 text-sm text-destructive">{failure()}</Text></If>
-      <If when={!!local()?.root} else={
-        <Empty label={loading() ? t("loading") : local() ? message("missing") : t("unavailable")} />
-      }>
-        <If when={names().length > 0} else={<Empty label={loading() ? t("loading") : t("empty")} />}>
-          <Scroll class="flex-1 min-h-0">
-            <Each of={names()} key={name => name}>{name => {
-              const installed = () => !!local()?.installed.includes(name())
-              const active = () => local()?.defaultName === name()
-              const cached = () => !installed() && local()?.cached.includes(name())
-              return <View testID={"gvm-row-" + name()} class="min-h-12 flex-row flex-wrap items-center gap-3 border-b border-border px-4 py-2">
-                <Text class={"flex-1 " + font}>{name()}</Text>
-                <If when={cached()}>
-                  <Text class="text-sm text-muted-foreground">{message("cached")}</Text>
-                </If>
-                <If when={active()}>
-                  <Text testID={"gvm-default-" + name()} class="text-sm text-muted-foreground">{message("current")}</Text>
-                </If>
-                <If when={installed() && !active()}>
-                  <Action id={"gvm-set-default-" + name()} label={message("setDefault")} disabled={setting()}
-                    onPress={() => void setDefault(name())} />
-                </If>
-                <Action id={"gvm-change-" + name()} label={t(installed() ? "uninstall" : "install")} disabled={setting()}
-                  onPress={() => task(name(), installed() ? "uninstall" : "install")} />
-              </View>
-            }}</Each>
-          </Scroll>
-        </If>
+  function Versions() {
+    return <View class="flex-1 min-h-0">
+      <View class="h-[59px] flex-row border-b border-border items-center">
+        <View class="flex-1 min-w-0 flex-row pl-3 pr-2 items-center gap-3">
+          <Text class={heading}>{t("version")}</Text>
+          <TableSearch compact height={24} prefix="gvm-" value={search()} change={search.set} />
+        </View>
+        <View class={centered}><Text class={heading}>{t("isInstalled")}</Text></View>
+        <View class={centered}><Text class={heading}>{t("gvm.current")}</Text></View>
+        <View class={centered}><Text class={heading}>{t("action")}</Text></View>
+      </View>
+      <If when={versions().length > 0} else={<Empty label={t(loading() ? "loading" : "languageProjects.empty")} />}>
+        <List testID="gvm-versions" accessibilityLabel="GVM" class="flex-1 min-h-0"
+          each={versions()} keyExtractor={row => row.name} estimatedItemSize={59}>
+          {row => <View class="h-[59px] flex-row items-center border-b border-border group hover:bg-accent"
+            testID={"gvm-row-" + row().name}>
+            <View class="pl-[60px] pr-3 flex-1 min-w-0">
+              <Text class={font} style={{numberOfLines: 1}}>{row().version}</Text>
+            </View>
+            <View class={centered}>
+              <If when={row().installed}>
+                <Image testID={"gvm-installed-" + row().name} src={installed} class="size-[18px] tint-success"
+                  accessibilityLabel={t("isInstalled")} />
+              </If>
+            </View>
+            <View class={centered}>
+              <If when={row().isDefault}>
+                <View testID={"gvm-default-" + row().name} accessibilityLabel={t("gvm.current")}
+                  class="size-6 items-center justify-center"><Glyph name="select" active /></View>
+              </If>
+              <If when={row().installed && !row().isDefault}>
+                <Button testID={"gvm-set-default-" + row().name}
+                  accessibilityLabel={t("gvm.setDefault") + " · " + row().version}
+                  tooltip={<Tip text={t("gvm.setDefault")} />} disabled={loading()}
+                  class={button + " size-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"}
+                  onPress={() => change("default", row().name)}><Glyph name="select" /></Button>
+              </If>
+            </View>
+            <View class={centered}>
+              <Button testID={"gvm-change-" + row().name} accessibilityLabel={t(row().installed ? "uninstall" : "install")}
+                disabled={loading()} class="h-5 px-1 justify-center focus-visible:outline disabled:opacity-50"
+                onPress={() => change(row().installed ? "uninstall" : "install", row().name)}>
+                <Text class="text-sm text-primary">{t(row().installed ? "uninstall" : "install")}</Text>
+              </Button>
+            </View>
+          </View>}
+        </List>
       </If>
     </View>
   }
 
+  function GvmView() {
+    effect(() => untracked(() => { if (!snapshot() && !task.active()) void refresh() }))
+    return <View class={panel} testID="gvm-panel">
+      <Header label="GVM" right={<IconButton id="gvm-refresh" name="icon_refresh" size={20}
+        label={t("refresh")} loading={loading()} disabled={loading() || task.active()}
+        onPress={() => { if (snapshot()?.available !== false) void refresh() }} />} />
+      <If when={task.active()} else={<>
+        <If when={!!failure()}><Text class="text-sm p-4 text-destructive" accessibilityLiveRegion="assertive">{failure()}</Text></If>
+        <If when={!snapshot() && !failure()}><Empty label={t("loading")} /></If>
+        <If when={snapshot()?.available === false}>
+          <View class="flex-1 items-center justify-center p-10 gap-5" testID="gvm-missing">
+            <Text class={font}>{t("gvm.setup")}</Text>
+            <Action id="gvm-install-manager" primary label={t("confirm")} onPress={() => change("bootstrap")} />
+          </View>
+        </If>
+        <If when={snapshot()?.available}><Versions /></If>
+      </>}>
+        <View class="flex-1 min-h-0 p-5">{task.terminal()}</View>
+        <View class="h-[69px] border-t border-border flex-row items-center gap-3 px-5">
+          <If when={task.finished()} else={<Action id="gvm-cancel" label={t("cancel")} onPress={task.cancel} />}>
+            <Action id="gvm-confirm" primary label={t("confirm")} onPress={task.confirm} />
+          </If>
+        </View>
+      </If>
+    </View>
+  }
   return {
     tabs: [{ id: "gvm", title: () => "GVM", page: GvmView }],
-    pending: () => setting() || tasks.pending(),
-    dispose: () => { disposed = true; tasks.dispose() },
+    pending: () => task.active() || loading(),
+    dispose() { disposed = true; task.dispose() },
   }
 }

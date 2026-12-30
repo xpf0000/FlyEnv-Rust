@@ -8,7 +8,7 @@ use std::{
     net::{Ipv4Addr, TcpListener, TcpStream},
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 fn call(app: &AppContext, route: &str, args: Value) -> Value {
     serde_json::from_str(
@@ -118,6 +118,7 @@ fn masked_configuration_and_confirmed_log_generation() {
         );
     }
     let log = root.join("typesense/log/typesense-access.log");
+    fs::create_dir_all(log.parent().unwrap()).unwrap();
     fs::write(&log, "first").unwrap();
     let old = call(&app, "typesense.logs", json!({"kind":"access"}));
     fs::rename(&log, log.with_extension("old")).unwrap();
@@ -185,7 +186,12 @@ fn owned_real_indexes_authenticate_and_reopen() {
         assert!(!saved.to_string().contains(key));
         let checked = call(&app, "typesense.check", json!({"bin":bin}));
         assert!(!checked.to_string().contains(key));
+        let launched = Instant::now();
         let start = call(&app, "typesense.start", json!({"bin":bin}));
+        assert!(
+            launched.elapsed() >= Duration::from_secs(2),
+            "reported running before the two-second startup window elapsed"
+        );
         assert_eq!(start["state"], "running");
         let pid = start["pid"].as_u64().unwrap();
         for credential in [None, Some("bad-fixture")] {
@@ -348,6 +354,7 @@ fn failed_launch_keeps_preexisting_release_marker() {
         ),
     );
     let marker = root.join("typesense/data/.flyenv-release");
+    fs::create_dir_all(marker.parent().unwrap()).unwrap();
     fs::write(&marker, "29.1\n").unwrap();
     let err = app
         .request("typesense.start", &json!({"bin":bin}).to_string())

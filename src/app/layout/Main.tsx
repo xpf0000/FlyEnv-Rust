@@ -1,4 +1,6 @@
+import { floatingActionsVisible } from "../../store/FloatingActions"
 import { View } from "nsh"
+import { settings } from "../../store/Preferences"
 import { t } from "../../lang/index"
 import type { AppModules } from "../../core/AppModules"
 import { IconButton } from "../../components/UI/index"
@@ -19,8 +21,9 @@ export default function Main(p: {
       <If when={!!p.sessions.current()} else={<Router modules={p.modules} />}>
         <SessionView sessions={p.sessions} />
       </If>
-      <If when={!p.sessions.current() && (!p.modules.visibility || p.modules.visibility.state() === "ready")}>
-        <View class="absolute bottom-1 right-1">
+      <If when={!p.sessions.current() && !p.modules.selected()?.hideTerminalShortcut?.() && (!p.modules.visibility || p.modules.visibility.state() === "ready")}>
+        <View class={"absolute bottom-1 " + (floatingActionsVisible() &&
+          (settings().showAIRobot !== false || settings().showTool !== false) ? "right-[68px]" : "right-1")}>
           <IconButton
             name="terminal"
             id="terminal-open"

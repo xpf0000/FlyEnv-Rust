@@ -5,12 +5,20 @@
     "source": [
       "src/fork/module/Node/index.ts",
       "src/fork/module/Node.win/index.ts",
-      "src/render/components/Nodejs/Index.vue"
+      "src/render/components/Nodejs/Index.vue",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/lib.rs",
       "crates/modules/node/src/managers.rs",
-      "src/modules/Nodejs/Module.tsx"
+      "crates/platform/src/scan.rs",
+      "src/modules/Nodejs/Versions/State.ts",
+      "src/modules/Nodejs/Versions/Index.tsx",
+      "crates/platform/src/paths.rs",
+      "crates/modules/node/src/probe.rs"
     ],
     "acceptance": "docs/v1/modules/node-projects.md",
     "depends": [
@@ -25,26 +33,29 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-installed-pre.md",
-      "post": "docs/v1/reviews/node-installed-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/node-installed.md"
+      "docs/v1/evidence/macos/node-installed.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-node-installed.py --screenshots-dir /tmp/flyenv-node-images",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/node-installed.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "visual",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "visual",
+        "reviewer": "node_review",
         "result": "APPROVED"
       }
     },
@@ -52,8 +63,43 @@
       {
         "stage": "post",
         "resolution": "原版和正常 App.tsx 两个真实 Node 版本的明确选择与环境 PATH 已分别核验，隐藏模块的冷扫描、失效选择由对应消费者另验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 node.installed-runtimes。"
+      },
+      {
+        "stage": "post",
+        "resolution": "失败行保留真实错误与退出状态，刷新可恢复，项目不能选失败版本。"
       }
-    ]
+    ],
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "node.installed-runtimes.mac.forward": "PASSED",
+      "node.installed-runtimes.mac.reverse": "PASSED",
+      "node.mac.installations.coexist": "PASSED",
+      "node.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "扫描 FlyEnv、系统、自定义和 FNM_DIR、NVM_DIR，Unix fnm 目录缺失时解析 fnm env，同版本多路径独立。",
+      "open": [],
+      "proof": {
+        "node.installed-runtimes.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "node_installations 在独立进程区分 fnm、nvm、自定义目录和链接目标。路径带 v999 标签的两个安装以实际输出 72.4.1 与 72.3.9 为准。",
+          "result": "PASSED"
+        },
+        "node.installed-runtimes.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "重开复用已核验版本。runtime_cache 对两个受控可执行文件更换其中一份后，累计探测次数分别是 2 和 1，未触发管理器安装。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "node.project-registration",
@@ -62,6 +108,7 @@
       "src/render/components/LanguageProjects/Project.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/core/src/language_projects/mod.rs",
       "src/components/LanguageProjects/Projects.tsx"
     ],
@@ -78,26 +125,28 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-projects-pre.md",
-      "post": "docs/v1/reviews/node-projects-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/node-projects.md"
+      "docs/v1/evidence/macos/node-projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-node-projects.py --screenshots-dir /tmp/flyenv-node-projects-proof",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/node-projects.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "visual",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "visual",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       }
     },
@@ -105,8 +154,37 @@
       {
         "stage": "post",
         "resolution": "同一批项目在原版与 AppKit 对照。未运行项目的登记、外部写入冲突、额度、两种窗口尺寸及取消/确认删除实测通过。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-registration。"
       }
-    ]
+    ],
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "node.project-registration.mac.forward": "PASSED",
+      "node.project-registration.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "初次还原与并发读取合并，旧数据缺 ID 补齐并清除虚假运行态。新增准备环境后插首行。失败可重试，删除前先停项目。",
+      "open": [],
+      "proof": {
+        "node.project-registration.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "language-editor 新增服务排在原有两行前，ID 非空且不同，已准备好 .flyenv。node-projects 校验修改、搜索、删除和再次读取。",
+          "result": "PASSED"
+        },
+        "node.project-registration.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 的两个应用上下文不能替换相同修订。损坏文档保留原字节，删除不删除项目目录或其内容，未知字段由保存路径保留。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "node.project-foreground",
@@ -116,7 +194,13 @@
       "src/fork/util/ServiceStart.ts"
     ],
     "implementation": [
-      "crates/core/src/language_projects/run.rs"
+      "src/modules/Nodejs/Module.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/modules/node/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/node-projects.md",
     "depends": [
@@ -131,27 +215,29 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-project-run-pre.md",
-      "post": "docs/v1/reviews/node-project-run-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/node-foreground.md",
-      "docs/v1/evidence/macos/node-project-run.md"
+      "docs/v1/evidence/macos/node-project-run.md",
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test -p flyenv-application --test node_running --locked -- --ignored --nocapture",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/node-foreground.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "visual",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "visual",
+        "reviewer": "review_shared",
         "result": "APPROVED"
       }
     },
@@ -159,8 +245,43 @@
       {
         "stage": "post",
         "resolution": "双版本 HTTP、项目开关与组控已独立复验。有效编辑停后重启、过期请求保留原 PID、运行中删除与退出均已确认。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-foreground。"
       }
-    ]
+    ],
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "node.project-foreground.mac.forward": "PASSED",
+      "node.project-foreground.mac.reverse": "PASSED",
+      "node.mac.service.direct": "PASSED",
+      "node.mac.service.transition": "PASSED",
+      "node.mac.service.consumers": "PASSED",
+      "node.mac.project.runtime": "PASSED",
+      "node.mac.tasks.owner": "PASSED",
+      "node.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Node 前台服务以工作目录、选中运行时及命令或文件启动，输出分流。重复请求只有一次启动，停止等待在途启动，重启以停止成功为条件。",
+      "open": [],
+      "proof": {
+        "node.project-foreground.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在真实窗口启动 Node 24.14.0 和 22.14.0，HTTP 返回各自版本，先后核实独立 PID 和侧栏重启后的新 PID，退出回收两组。",
+          "result": "PASSED"
+        },
+        "node.project-foreground.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "替换无效的运行文件后，另一个服务和原有 PID 未受影响。控制器测试检查重复请求仅派发一次，停止失败不进入重启，销毁后迟到结果无提示。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "node.package-manifest",
@@ -169,8 +290,10 @@
       "src/render/components/Nodejs/projects/package.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/package.rs",
-      "src/modules/Nodejs/Package.tsx"
+      "src/modules/Nodejs/Package.tsx",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-projects.md",
     "depends": [
@@ -178,23 +301,67 @@
       "private application data root"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-projects-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/node-package.md"
+      "docs/v1/evidence/macos/node-package.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-node-package.py",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/node-package.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "node_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 node.package-manifest。"
+      }
+    ],
+    "assertions": {
+      "node.package-manifest.mac.forward": "PASSED",
+      "node.package-manifest.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "从项目行打开 package.json，抽屉标题为项目路径，脚本在依赖之前。",
+      "open": [],
+      "proof": {
+        "node.package-manifest.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在项目行菜单打开 package.json，项目路径对应当前登记，脚本在依赖之前。清单顺序与混合内容由 API 和实窗分别复核。",
+          "result": "PASSED"
+        },
+        "node.package-manifest.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缺文件与坏文件显示各自的错误，修复后可重试。没有把另一路径的清单或系统级脚本当成项目内容。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -206,9 +373,20 @@
       "src/render/components/LanguageProjects/ConfigViewer.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/core/src/language_projects/documents.rs",
       "src/components/LanguageProjects/ProjectFiles.tsx",
-      "src/components/LanguageProjects/ProjectDocuments.ts"
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs",
+      "src/components/UI/MessageLayer.tsx",
+      "src/core/Notification.ts",
+      "src/components/LanguageProjects/Projects.tsx",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "src/components/LanguageProjects/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/node-projects.md",
     "depends": [
@@ -216,24 +394,26 @@
       "revision-bound file owner"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-project-files-scripts-pre.md",
-      "post": "docs/v1/reviews/node-project-files-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
     },
     "evidence": [
       "docs/v1/evidence/macos/node-documents.md",
-      "docs/v1/evidence/macos/node-project-documents.md"
+      "docs/v1/evidence/macos/node-project-documents.md",
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "cargo test --locked -p flyenv-application --test node_projects",
-        "artifact": "docs/v1/evidence/macos/node-documents.md",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
       }
     },
@@ -241,8 +421,52 @@
       {
         "stage": "post",
         "resolution": "正式窗口的配置与日志抽屉和 Rust 的外部选择授权边界均通过。系统对话框手动选择与真实 Finder 定位待验。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 node.project-documents。"
       }
-    ]
+    ],
+    "acceptanceTarget": "module.node",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "assertions": {
+      "node.project-documents.mac.forward": "PASSED",
+      "node.project-documents.mac.reverse": "PASSED",
+      "node.mac.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Node 日志抽屉没有标题栏，先显示无日志，再切至错误日志和 Audit。清空、截断和新一代多字节文件均能读到新尾行。登记日志若换成指向外部文件的符号链接则拒绝清空，外部原文保留。正常轮转后仍按同一登记路径操作。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "node.project-documents.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 日志抽屉没有标题栏，先显示无日志，再切至错误日志和 Audit。清空、截断和新一代多字节文件均能读到新尾行。",
+          "result": "PASSED"
+        },
+        "node.project-documents.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "空日志不允许清空。换代后不含截断前一代的 added after truncation，关闭切另一 ID 的 Audit 读到 project 1，无串写。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "node.package-scripts",
@@ -251,8 +475,10 @@
       "src/render/components/Nodejs/projects/scripts/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/scripts.rs",
-      "src/modules/Nodejs/ScriptTerminal.ts"
+      "src/modules/Nodejs/ScriptTerminal.ts",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-projects.md",
     "depends": [
@@ -267,26 +493,28 @@
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-project-files-scripts-pre.md",
-      "post": "docs/v1/reviews/node-package-scripts-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/node-package-scripts.md"
+      "docs/v1/evidence/macos/node-package-scripts.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-node-scripts.py --manager-bin PRIVATE_BIN",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/node-package-scripts.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "visual",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "visual",
+        "reviewer": "node_review",
         "result": "APPROVED"
       }
     },
@@ -294,7 +522,40 @@
       {
         "stage": "post",
         "resolution": "两套 Node、三个真实 manager、同名和特殊脚本名、退出码、独立 PTY 的恢复与回收通过。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 node.package-scripts。"
       }
-    ]
+    ],
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "node.package-scripts.mac.forward": "PASSED",
+      "node.package-scripts.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "npm 11.9.0、10.9.0，yarn 1.22.22 和 pnpm 10.28.1 在两个绑定项目内执行脚本，回报工作目录、实际 Node 与包管理器。原版拼接脚本名送系统终端，只有 npm 显式加 run。保留受管 PTY、参数隔离、前导短横保护和退出回收。三个管理器都用 run，Yarn、pnpm 与内建同名的 add 实际执行项目声明，避免误改依赖。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "node.package-scripts.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "npm 11.9.0、10.9.0，yarn 1.22.22 和 pnpm 10.28.1 在两个绑定项目内执行脚本，回报工作目录、实际 Node 与包管理器。",
+          "result": "PASSED"
+        },
+        "node.package-scripts.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "复挂时进程不变，明确再运行才有新 PID。非零退出可见，陈旧声明被拒。沿用受管 PTY 的参数隔离与回收，不向外部终端注入脚本文本。",
+          "result": "PASSED"
+        }
+      }
+    }
   }
 ]

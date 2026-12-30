@@ -33,7 +33,12 @@ ids = [quote(str(bin), safe="") for bin in bins]
 
 
 def click(id):
-    return f'await app.press("id:{id}")\n'
+    # A long saved path can cover the sheet's back button until the
+    # success notice disappears. Leave errors visible for assertions.
+    dismiss = ('await app.waitUntil(()=>!app.shows("id:notice-success")'
+               '&&!app.shows("id:message-success"),{timeout:12000})\n'
+               if id in ("php-close-panel", "php-disabled-close") else "")
+    return dismiss + f'await app.press("id:{id}")\n'
 
 
 def wait(id):

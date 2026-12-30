@@ -9,6 +9,25 @@ use std::{
     process::{Child, Command, ExitStatus, Stdio},
 };
 
+/// Only a missing PID counts as a harmless race after a failed taskkill.
+/// Access denied and other query failures preserve the original failure.
+#[cfg(windows)]
+pub fn pid_missing(pid: u32) -> bool {
+    use windows_sys::Win32::{
+        Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, GetLastError},
+        System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION},
+    };
+    // SAFETY: No pointers are passed. Close this query handle exactly once.
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return GetLastError() == ERROR_INVALID_PARAMETER;
+        }
+        CloseHandle(handle);
+    }
+    false
+}
+
 #[derive(Clone, Copy)]
 pub enum StopSignal {
     Interrupt,
@@ -90,8 +109,29 @@ pub fn local_peer_pid(stream: &std::os::unix::net::UnixStream) -> io::Result<u32
     }
 }
 
+enum ChildHandle {
+    Local(Child),
+    #[cfg(target_os = "linux")]
+    Helper(crate::helper::low_port::Supervisor),
+}
+#[cfg(unix)]
+impl ChildHandle {
+    fn id(&self) -> u32 {
+        match self {
+            Self::Local(child) => child.id(),
+            #[cfg(target_os = "linux")]
+            Self::Helper(service) => service.group,
+        }
+    }
+}
+
+#[cfg(windows)]
+mod windows_service;
+
 pub struct OwnedProcess {
-    child: Child,
+    #[cfg(windows)]
+    job: Option<std::os::windows::io::OwnedHandle>,
+    child: ChildHandle,
     private_group: bool,
     #[cfg(unix)]
     external: Option<ExternalService>,
@@ -166,6 +206,15 @@ pub fn process_arguments(pid: u32) -> io::Result<(OsString, Vec<OsString>)> {
 }
 
 impl OwnedProcess {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn supervised(service: crate::helper::low_port::Supervisor) -> Self {
+        Self {
+            child: ChildHandle::Helper(service),
+            private_group: true,
+            external: None,
+        }
+    }
+
     pub fn start(
         executable: &Path,
         arguments: &[OsString],
@@ -244,7 +293,9 @@ impl OwnedProcess {
             .stderr(stderr)
             .spawn()
             .map(|child| Self {
-                child,
+                child: ChildHandle::Local(child),
+                #[cfg(windows)]
+                job: None,
                 private_group: false,
                 #[cfg(unix)]
                 external: None,
@@ -261,6 +312,59 @@ impl OwnedProcess {
         receipt: &Path,
     ) -> io::Result<Self> {
         Self::start_project_group(command, stdout, stderr, Some(receipt))
+    }
+
+    /// The foreground executable replaces the group leader, so waitid observes
+    /// its actual exit code or signal. A member of the same private group watches
+    /// the control pipe and retires the group on host death.
+    #[cfg(target_os = "macos")]
+    pub fn start_foreground_group(
+        command: Command,
+        stdout: File,
+        stderr: File,
+    ) -> io::Result<Self> {
+        use std::os::unix::process::CommandExt;
+        check_active()?;
+        let mut supervisor = Command::new("/bin/zsh");
+        supervisor
+            .process_group(0)
+            .args([
+                "-dfc",
+                r#"
+exec 3<&0
+(
+    trap '' TERM
+    IFS= read -r message <&3
+    kill -TERM -- -$$
+    /bin/sleep 2
+    kill -KILL -- -$$
+) >/dev/null 2>&1 &
+trap - INT TERM
+exec "$@" </dev/null 3<&-
+"#,
+                "flyenv-foreground",
+            ])
+            .arg(command.get_program())
+            .args(command.get_args());
+        if let Some(dir) = command.get_current_dir() {
+            supervisor.current_dir(dir);
+        }
+        supervisor.env_clear();
+        for (key, value) in command.get_envs() {
+            if let Some(value) = value {
+                supervisor.env(key, value);
+            }
+        }
+        let child = supervisor
+            .stdin(Stdio::piped())
+            .stdout(stdout)
+            .stderr(stderr)
+            .spawn()?;
+        Ok(Self {
+            child: ChildHandle::Local(child),
+            private_group: true,
+            external: None,
+        })
     }
 
     /// A launcher can exit before its service publishes a PID. Keep the group
@@ -322,14 +426,35 @@ exit $?
             .stderr(stderr)
             .spawn()
             .map(|child| Self {
-                child,
+                child: ChildHandle::Local(child),
                 private_group: true,
                 external: receipt.is_none().then(ExternalService::default),
             })
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn supervised_command_matches(&self, pid: u32) -> Option<bool> {
+        match &self.child {
+            ChildHandle::Helper(service) => service.probe(pid, 0),
+            ChildHandle::Local(_) => None,
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn supervised_loopback_listener(&self, pid: u32, port: u16) -> Option<bool> {
+        match &self.child {
+            ChildHandle::Helper(service) if port != 0 => service.probe(pid, port),
+            ChildHandle::Helper(_) => Some(false),
+            ChildHandle::Local(_) => None,
+        }
+    }
+
     #[cfg(unix)]
     pub fn owns_group_member(&self, pid: u32) -> bool {
+        #[cfg(target_os = "linux")]
+        if let ChildHandle::Helper(service) = &self.child {
+            return service.owns(pid);
+        }
         self.private_group
             && pid > 0
             && i32::try_from(pid)
@@ -359,6 +484,10 @@ exit $?
                 "Service process is no longer in the owned group",
             ));
         }
+        #[cfg(target_os = "linux")]
+        if let ChildHandle::Helper(service) = &self.child {
+            return service.signal(signal);
+        }
         // SAFETY: pid is positive, representable and in our unreaped supervisor's private group.
         if unsafe { libc::kill(pid as libc::pid_t, signal) } < 0 {
             let error = io::Error::last_os_error();
@@ -385,7 +514,7 @@ exit $?
 
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
         #[cfg(unix)]
-        if self.child.stdin.is_some()
+        if matches!(&self.child,ChildHandle::Local(child) if child.stdin.is_some())
             && self
                 .external
                 .as_ref()
@@ -394,27 +523,33 @@ exit $?
         {
             self.request_stop::<io::Error>(|| Ok(()))?;
         }
-        #[cfg(unix)]
-        if self.private_group
-            && self
-                .external
-                .as_ref()
-                .and_then(|service| service.stopping)
-                .is_some_and(|start| start.elapsed() >= std::time::Duration::from_secs(2))
-        {
-            // macOS can report EPERM for an already dead group containing only
-            // zombies. Signal while the supervisor still pins the live group.
-            crate::command::terminate(&mut self.child)?;
-            self.private_group = false;
-        }
-        if self.private_group {
-            if !crate::command::finished(&mut self.child)? {
-                return Ok(None);
+        match &mut self.child {
+            #[cfg(target_os = "linux")]
+            ChildHandle::Helper(service) => service.try_wait(),
+            ChildHandle::Local(child) => {
+                #[cfg(unix)]
+                if self.private_group
+                    && self
+                        .external
+                        .as_ref()
+                        .and_then(|service| service.stopping)
+                        .is_some_and(|start| start.elapsed() >= std::time::Duration::from_secs(2))
+                {
+                    // macOS can report EPERM for an already dead group containing only
+                    // zombies. Signal while the supervisor still pins the live group.
+                    crate::command::terminate(child)?;
+                    self.private_group = false;
+                }
+                if self.private_group {
+                    if !crate::command::finished(child)? {
+                        return Ok(None);
+                    }
+                    crate::command::terminate(child)?;
+                    self.private_group = false;
+                }
+                child.try_wait()
             }
-            crate::command::terminate(&mut self.child)?;
-            self.private_group = false;
         }
-        self.child.try_wait()
     }
 
     /// Close our private supervisor pipe. Other platforms supply the module's
@@ -429,7 +564,11 @@ exit $?
             if let Some(service) = &mut self.external {
                 service.stopping.get_or_insert_with(std::time::Instant::now);
             }
-            drop(self.child.stdin.take());
+            match &mut self.child {
+                ChildHandle::Local(child) => drop(child.stdin.take()),
+                #[cfg(target_os = "linux")]
+                ChildHandle::Helper(service) => service.stop(),
+            }
             Ok(())
         }
         #[cfg(not(unix))]
@@ -536,5 +675,48 @@ mod group_tests {
             (unsafe { libc::kill(grandchild as i32, 0) }) < 0
         });
         assert!(service.try_wait().unwrap().is_some());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn foreground_group_retires_on_host_death_even_if_term_is_ignored() {
+        const CHILD: &str = "FLYENV_TEST_FOREGROUND_HELPER";
+        if let Some(dir) = std::env::var_os(CHILD) {
+            let root = Path::new(&dir);
+            let mut cmd = Command::new("/bin/sh");
+            cmd.current_dir(root)
+                .args(["-c", "trap '' TERM; /bin/sleep 30 & echo $$ $! > ids; wait"]);
+            let mut service = OwnedProcess::start_foreground_group(
+                cmd,
+                File::create(root.join("out")).unwrap(),
+                File::create(root.join("err")).unwrap(),
+            )
+            .unwrap();
+            wait_for(|| service.try_wait().unwrap().is_some());
+            return;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact","process::group_tests::foreground_group_retires_on_host_death_even_if_term_is_ignored"])
+            .env(CHILD, tmp.path())
+            .stdout(Stdio::null()).spawn().unwrap();
+        let ids = tmp.path().join("ids");
+        wait_for(|| {
+            fs::read_to_string(&ids).is_ok_and(|text| text.split_whitespace().count() == 2)
+        });
+        let group = fs::read_to_string(&ids)
+            .unwrap()
+            .split_whitespace()
+            .map(|s| s.parse::<i32>().unwrap())
+            .collect::<Vec<_>>();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        for pid in group {
+            assert!(pid > 1);
+            wait_for(|| {
+                // SAFETY: signal zero checks only for the existence of our test processes.
+                (unsafe { libc::kill(pid, 0) }) < 0
+            });
+        }
     }
 }

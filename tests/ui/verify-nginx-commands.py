@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-") as tmp:
     home = Path(tmp).resolve()
     env = application_environment(home, home/"fnm", home/"nvm")
     env.update(HOME=str(home), ZDOTDIR=str(home), LC_ALL="en_US.UTF-8")
-    root = home / "Library/Application Support/FlyEnv-Native-PoC"
+    root = home / "Library/Application Support/FlyEnv"
     root.mkdir(parents=True)
     (root/"module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     binary = home / "custom nginx/sbin/nginx"

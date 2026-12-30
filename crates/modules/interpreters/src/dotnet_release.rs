@@ -85,6 +85,7 @@ async fn metadata(client: &Client, url: &str, limit: usize) -> Result<Vec<u8>> {
 }
 
 impl Publisher for DotNet {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const BIN: &'static str = "dotnet";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
     const MAX_PACKAGE: u64 = 320 * 1024 * 1024;

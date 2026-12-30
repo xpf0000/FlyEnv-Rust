@@ -5,10 +5,15 @@ use crate::{Sites, store::SiteCertificateTrust};
 use flyenv_platform::{command::check_active, elevation, helper::Endpoint};
 use flyenv_shared::{Error, Result};
 
-pub(crate) fn ensure(sites: &Sites, revision: &str, id: &str) -> Result<()> {
+pub(crate) fn ensure(
+    sites: &Sites,
+    revision: &str,
+    id: &str,
+    profile: super::LeafProfile,
+) -> Result<()> {
     let inspect = || {
         sites
-            .registered_authority(revision, id)?
+            .registered_for(revision, id, profile)?
             .ok_or_else(|| Error::new("certificate", "The site's automatic certificate changed"))
     };
     let authority = inspect()?;

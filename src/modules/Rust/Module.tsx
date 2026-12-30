@@ -23,10 +23,10 @@ export function createRustModule(sessions: TerminalSessions, openLicense: () => 
     asideIndex: 19,
     isService: true,
     isTray: true,
-    platforms: ["macOS"],
+    platforms: ["macOS", "Windows"],
     capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, windowsInstalled: true,
     title: () => t("rust.title"),
     runtimeLabel: () => t("rust.bind"),
     editor: "RustRover",
@@ -34,10 +34,10 @@ export function createRustModule(sessions: TerminalSessions, openLicense: () => 
     managers: ["brew"],
     archiveHomepage: "https://forge.rust-lang.org/infra/other-installation-methods.html#standalone-installers",
     archiveExecutable: "bin/rustc",
-    additional: (refreshInstalled, _current, _forgetRemoved, releases) => {
+    additional: (_refreshInstalled, _current, _forgetRemoved, releases) => {
       if (!releases) throw new Error("Rust release catalog is unavailable")
       const client = new ModuleClient<Installation, Operations>("rust")
-      const actions = createRustupActions(sessions, client, refreshInstalled)
+      const actions = createRustupActions(client)
       const page = createRustupPage({
         read: () => client.specific("rustupCatalog", {}),
         reveal: async id => { await client.specific("rustupReveal", { id }) },

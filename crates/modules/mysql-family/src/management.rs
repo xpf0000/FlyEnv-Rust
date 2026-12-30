@@ -10,6 +10,7 @@ use std::{fs, io::Write, os::unix::fs::PermissionsExt, process::Command, time::D
 use tempfile::NamedTempFile;
 mod accounts;
 mod backup;
+mod desktop;
 mod reset;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -79,6 +80,56 @@ impl SqlModule {
             .owner
             .path
             .join(format!("management-{}.json", doc.target.series));
+        // documents() validated the executable and its companion tools.
+        // A pre-existing series record has precedence. Desktop records are
+        // path-specific and edits must not cross into another installation.
+        let key = flyenv_core::files::config_revision(bin.as_os_str().as_encoded_bytes());
+        let scoped = self.owner.path.join(format!("management-bin-{key}.json"));
+        let (file, initial) = if file.is_symlink() || file.try_exists()? {
+            (file, Settings::default())
+        } else if doc.data.parent() == Some(&self.owner.path) && doc.data.try_exists()? {
+            // The supervised Native cluster is distinct from a previous
+            // Electron cluster, even if both used the same server executable.
+            // Never reconcile its accounts into an older per-bin document.
+            let managed = self
+                .owner
+                .path
+                .join(format!("management-native-{}.json", doc.target.series));
+            let target = if managed.try_exists()?
+                || managed.is_symlink()
+                || scoped.is_symlink()
+                || scoped.try_exists()?
+                || flyenv_core::user_config::desktop_record(
+                    &self.owner.path,
+                    "flyenv-mysql-manage-key",
+                )?
+                .is_some()
+            {
+                managed
+            } else {
+                file
+            };
+            (target, Settings::default())
+        } else if scoped.is_symlink() || scoped.try_exists()? {
+            (scoped, Settings::default())
+        } else if let Some(source) =
+            flyenv_core::user_config::desktop_record(&self.owner.path, "flyenv-mysql-manage-key")?
+        {
+            if let Some(settings) = desktop::settings(&source, bin)? {
+                (scoped, settings)
+            } else {
+                // A new shared series must not mask a different legacy bin
+                // which has not yet been selected on this machine.
+                (
+                    self.owner
+                        .path
+                        .join(format!("management-native-{}.json", doc.target.series)),
+                    Settings::default(),
+                )
+            }
+        } else {
+            (file, Settings::default())
+        };
         let settings = if file.try_exists()? || file.is_symlink() {
             flyenv_core::files::checked_private_file(&file, &self.owner.path)?;
             let meta = file.metadata()?;
@@ -88,7 +139,7 @@ impl SqlModule {
             serde_json::from_slice(&fs::read(&file)?)
                 .map_err(|_| Error::new("config", "Unreadable SQL management settings"))?
         } else {
-            Settings::default()
+            initial
         };
         check_active()?;
         work(&mut Session {

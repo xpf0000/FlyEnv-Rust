@@ -9,6 +9,10 @@ import (
 )
 
 func findUnixCA() (bool, error) {
+	return findLinuxCA(containsUnixCA)
+}
+
+func findLinuxCA(match func([]byte) bool) (bool, error) {
 	// Query the generated trust bundles, not anchors left by a failed update.
 	for _, path := range []string{"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "/etc/ssl/cert.pem"} {
 		file, err := os.Open(path)
@@ -23,18 +27,23 @@ func findUnixCA() (bool, error) {
 		if err != nil {
 			return false, err
 		}
-		if containsUnixCA(data) {
+		if match(data) {
 			return true, nil
 		}
 	}
 	return false, nil
 }
 
-func importUnixCA(snapshot string) error {
+func linuxCAPaths() (string, string) {
 	dir, tool := "/usr/local/share/ca-certificates", "/usr/sbin/update-ca-certificates"
 	if _, err := os.Stat(tool); os.IsNotExist(err) {
 		dir, tool = "/etc/pki/ca-trust/source/anchors", "/usr/bin/update-ca-trust"
 	}
+	return dir, tool
+}
+
+func importUnixCA(snapshot string) error {
+	dir, tool := linuxCAPaths()
 	return installLinuxCA(snapshot, dir, tool)
 }
 

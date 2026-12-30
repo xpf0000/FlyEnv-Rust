@@ -115,7 +115,7 @@ async fn list(client: &Client) -> Vec<Release> {
 }
 
 async fn fetch() -> Result<Vec<Release>> {
-    let client = Client::builder()
+    let client = flyenv_core::download::client_builder()
         .https_only(true)
         .user_agent("FlyEnv")
         .redirect(Policy::none())

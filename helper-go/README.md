@@ -1,6 +1,6 @@
 # FlyEnv 常驻帮助程序
 
-本目录独立维护自 FlyEnv `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c` 的 `src/helper-go`。原有跨平台实现和许可证一并保留。当前站点扩展仅在 macOS 验收。安装资源在本仓库 `crates/platform/src/helper/`，安装入口为 `crates/platform/src/elevation.rs`。不需要检出相邻仓库。
+本目录独立维护自 FlyEnv `c39c72dfa6bbfcd61c65fae29231b99460e8bc7c` 的 `src/helper-go`。原有跨平台实现和许可证一并保留。Unix 安装资源在 `crates/platform/src/helper/`，Windows 安装与授权在 `crates/platform/src/windows_helper/`。不需要检出相邻仓库。
 
 在本目录使用 Go 1.24.5 或兼容版本和 macOS SDK。
 
@@ -8,10 +8,12 @@
 CGO_ENABLED=1 go test ./...
 CGO_ENABLED=1 go test -race . -run TestSite
 go vet ./...
-CGO_ENABLED=1 go build -mod=readonly -trimpath -o dist/flyenv-helper .
+/bin/sh build-darwin.sh "$(go env GOARCH)" dist/flyenv-helper
 ```
 
-macOS 归档脚本默认从本目录构建本机架构，使用本地 ad hoc 签名验证归档。正式应用安装入口仅接受原团队 Developer ID 签名的 flyenv-helper。正式签名产物通过 `scripts/archive-macos.py --site-helper <path>` 指定。归档本身不会安装或重启系统服务。
+macOS 调试构建和本地归档共用 [构建脚本](build-darwin.sh)，沿用原版的 CGO、SDK 和 macOS 12.0 部署目标。Apple Silicon 使用 `arm64`，Intel 使用 `amd64`。最低部署目标仅指帮助程序。用 `xcrun vtool -show-build dist/flyenv-helper` 核对产物。
+
+归档默认构建本机架构。也可从仓库根目录使用 `python3 scripts/archive-macos.py --site-helper <path>` 指定已签名的 flyenv-helper。脚本校验架构、程序标识和签名，保留源文件属性，在归档副本上清除隔离标记并设为 0755。外层应用仍为本地 ad hoc 签名。正式安装要求应用和帮助程序均由原团队使用 Developer ID 签名。归档不会安装或重启系统服务。
 
 ## 从当前项目运行开发版
 
@@ -30,6 +32,8 @@ nsh run --target macos
 
 ## 站点协议 v51
 
+macOS 图形授权独立使用 [FlyEnv.app](../docs/v1/modules/helper-macos-prompt.md)。它和 `com.flyenv.helper` 各有自己的签名。调试构建在 Cargo 的输出目录生成提示小程序，生产包内的位置为 `Contents/Helpers/FlyEnv.app`。重签发行包时先签提示小程序和常驻程序，再签外层应用。保留提示标识 `com.flyenv.native.poc.helper-prompt` 和发布属性 `FlyEnvHelperAuthorization=production`。本地归档的 ad hoc 签名不满足正式安装条件。
+
 沿用 `com.flyenv.helper`、`/private/var/run/flyenv-helper/helper.sock` 和 `#X-HOSTS-BEGIN#`、`#X-HOSTS-END#`。使用已安装的 UID、数据根、请求鉴权及原受保护写入边界。站点客户端用健康响应的 `siteNetworkRevision = 2` 识别网络部分成功回执，用 `siteCARevision = 1` 识别新版站点根证书接口。早期 v51 可能只支持其中部分操作。Rust 公共客户端位于 `crates/platform/src/helper.rs`。
 
 - `host.trustSiteAuthority` 只接受一项公开根证书 DER 的小写 SHA-256 指纹。Helper 在绑定数据根读取 `hosts/certificates/authority/FlyEnv-Root-CA.crt`，核对所有者、单文件、指纹、签名、有效期和 CA 约束后，将单张公开快照交给系统工具。旧版 `server/CA` 接口不变。
@@ -46,3 +50,14 @@ nsh run --target macos
 常规安装不授权覆盖其他 resolver，即使内容为回环地址。仅当管理员单独授权机器上指定的原规则，Helper 才会识别预置在 `/private/var/db/com.flyenv.helper.site-test` 的凭据。客户端无创建或修改凭据的接口。该目录由 root 持有，权限 0700，`consent` 为 0600 的单链接文件。记录绑定安装 UID、规范化数据根、resolver 目录和原文件的身份、创建时间与组。原文件须归 root 所有、模式为 0644、仅一条 nameserver 127.0.0.1 及换行。任何额外配置都不在授权范围内。
 
 检查状态不会搬动文件。启用且登记包含 test 时，先验证所有规则并绑定 UDP 和 TCP。再用 macOS 原子交换将原件保存在上述目录的 `test` 中。停用、删除最后一个对应域名或正常退出时换回原件。进程重启可通过凭据和归属标记复核。若第三方替换了规则，先由管理员检查当前条目和备份，保留双方文件。不要直接删除备份目录。隔离回归见 `darwin_site_test_route_test.go`。
+
+
+## 原生协议和跨平台验证
+
+macOS 延续 v51。Linux 和 Windows 原生构建使用 v52。旧方法仍保留原参数检查。新增参数只在 [机器契约](contract/helper-contract.json) 的对应平台生效。Linux 受管低端口前台进程以用户身份运行，常驻程序仅为这次启动授予端口绑定能力。站点 CA 使用固定文件及公开 DER 指纹。Windows 的系统 hosts 读写与普通权限操作共用文件身份和期望摘要。
+
+Windows 的 `tools.readFileByRoot` 和 `tools.writeFileByRoot` 分别识别旧参数、固定系统 hosts 和 PHP 文件变体。PHP 只针对原账户默认数据根下的已识别安装。主配置可读写，.default 只读，日志只读或清空。写入用原文件身份与摘要校验。旧客户端、脚本和原生客户端受相同的消息长度约束。Windows 登录项、Shell 和系统信任使用各自固定的动作参数。
+
+用 `GOWORK=off GOPROXY=off go test ./...` 检查当前平台。Linux 和 Windows 发布使用 CGO_ENABLED=0 和目标 GOOS、GOARCH。跨平台重建与实测记录见 [Linux 隔离测试](../docs/v1/evidence/linux/helper.md)、[Windows](../docs/v1/evidence/windows/helper.md) 和 [macOS](../docs/v1/evidence/macos/helper.md)。真实替换系统任务、写入 hosts 或信任根证书请先确认已获授权。
+
+Windows 的原生选择动作只处理用户通过系统面板选择的文本导入和当前图片预览的下载。默认数据根、原账户、文件或目录身份及格式都要核对。PHP 文档还会传入点击的 CGI 相对路径。请求参数、回执及上限见 [协议说明](contract/README.md) 和 [Windows 复核记录](../docs/v1/evidence/windows/helper.md)。

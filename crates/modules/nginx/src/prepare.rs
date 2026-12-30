@@ -11,6 +11,7 @@ struct Http<'a> {
     names: BTreeSet<&'a str>,
     sites: bool,
     other_include: bool,
+    original_vhosts: bool,
     has_user: bool,
 }
 
@@ -94,6 +95,7 @@ fn inspect_with<'a>(text: &'a str, vhost: Option<&str>) -> Option<Http<'a>> {
                         names: BTreeSet::new(),
                         sites: false,
                         other_include: false,
+                        original_vhosts: false,
                         has_user: false,
                     });
                 }
@@ -115,7 +117,16 @@ fn inspect_with<'a>(text: &'a str, vhost: Option<&str>) -> Option<Http<'a>> {
                             | "\"flyenv-sites.conf\""
                             | "'flyenv-sites.conf'" => block.sites = true,
                             "mime.types" => (),
-                            path if Some(path) == vhost => (),
+                            path if vhost.is_some_and(|pattern| {
+                                path == pattern
+                                    || ['\'', '"'].into_iter().any(|q| {
+                                        path.strip_prefix(q).and_then(|s| s.strip_suffix(q))
+                                            == Some(pattern)
+                                    })
+                            }) =>
+                            {
+                                block.original_vhosts = true
+                            }
                             _ => block.other_include = true,
                         }
                     }
@@ -132,6 +143,55 @@ fn inspect_with<'a>(text: &'a str, vhost: Option<&str>) -> Option<Http<'a>> {
     } else {
         None
     }
+}
+
+pub(super) fn original_vhosts(root: &Path, text: &str) -> Result<BTreeSet<String>> {
+    // Only an active HTTP include of the selected RunPath counts. Neither a
+    // commented-out pattern nor unrelated .conf files own a registration.
+    let mut loaded = BTreeSet::new();
+    let Some(server) = root.parent() else {
+        return Ok(loaded);
+    };
+    let path = server.join("vhost/nginx");
+    let raw = path.join("*.conf");
+    let quoted = crate::files::vhost_pattern(root)?;
+    if inspect(text).is_none()
+        && (text.contains(&quoted) || raw.to_str().is_some_and(|p| text.contains(p)))
+    {
+        return Err(Error::new(
+            "conflict",
+            "Cannot verify the active virtual host include",
+        ));
+    }
+    if ![raw.to_str(), Some(&quoted)]
+        .into_iter()
+        .flatten()
+        .any(|pattern| inspect_with(text, Some(pattern)).is_some_and(|h| h.original_vhosts))
+    {
+        return Ok(loaded);
+    }
+    if server.join("vhost").is_symlink() {
+        return Err(Error::new("ownership", path.display()));
+    }
+    if !path.is_symlink() && !path.try_exists()? {
+        return Ok(loaded);
+    }
+    if path.canonicalize()? != path {
+        return Err(Error::new("ownership", path.display()));
+    }
+    for item in fs::read_dir(path)? {
+        let item = item?;
+        if let Some(name) = item
+            .file_name()
+            .to_str()
+            .and_then(|s| s.strip_suffix(".conf"))
+            && !name.starts_with('.')
+            && !name.is_empty()
+        {
+            loaded.insert(name.to_owned());
+        }
+    }
+    Ok(loaded)
 }
 
 fn account() -> Option<String> {

@@ -7,7 +7,30 @@
       "src/fork/module/Base/index.ts",
       "src/render/components/Elasticsearch/Index.vue"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/components/ModulePage/Index.tsx",
+      "src/components/UI/ModuleCard.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/components/VersionManager/Index.tsx",
+      "src/components/UI/Layout.tsx",
+      "src/components/VersionManager/Provider.ts",
+      "crates/modules/elasticsearch/src/releases.rs",
+      "crates/modules/elasticsearch/src/lib.rs",
+      "crates/modules/elasticsearch/src/discovery.rs",
+      "src/modules/Elasticsearch/Wire.ts",
+      "src/modules/Elasticsearch/contract.json",
+      "src/components/VersionManager/ManagedService.tsx",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/managed_zip/flyenv.rs",
+      "crates/core/src/download/managed_zip/rows.rs",
+      "crates/core/src/download/managed_zip/catalog.rs",
+      "src/components/VersionManager/ParallelArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/components/VersionManager/Copy.ts",
+      "crates/application/src/composition/mcp/services/versions.rs",
+      "src/components/VersionManager/TransferWire.ts",
+      "src/components/ServiceManager/Installations.ts"
+    ],
     "acceptance": "docs/v1/modules/elasticsearch.md",
     "depends": [
       "publisher checksum",
@@ -15,16 +38,79 @@
       "separate data and package ownership"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/runtime-archives-pre.md"
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-elasticsearch-post.md"
     },
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md"
+    ],
+    "acceptanceTarget": "module.elasticsearch",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "按原地址和层级发布，JDK 只还原包内合法许可文件链接。保留安全解包、归属复验、禁止删除非空索引及旧私有目录兼容。",
+      "open": [],
+      "proof": {
+        "elasticsearch.static-release-archives.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "空缓存收到 10 个 mac.arm 版本，第二次读取未重写缓存。8.19.27 官方包安装后检出 bin/elasticsearch、同版 JAR 和签名仍有效的 jdk.app，回到 Static 可移除。"
+        },
+        "elasticsearch.static-release-archives.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "仅 Static，越界、错层和冒名 JDK legal 链接不能解包。短语大小写错误不删，含索引的 data 目录受保护，空发行版删除后保留下载缓存。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "elasticsearch.static-release-archives.forward": "PASSED",
+      "elasticsearch.static-release-archives.reverse": "PASSED",
+      "elasticsearch.versions.catalog": "PASSED",
+      "elasticsearch.versions.change": "PASSED",
+      "elasticsearch.static.initial": "PASSED",
+      "elasticsearch.static.partial": "PASSED",
+      "elasticsearch.static.cancel": "PASSED",
+      "elasticsearch.tasks.owner": "PASSED",
+      "elasticsearch.tasks.partial": "PASSED"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "按原地址和层级发布，JDK 只还原包内合法许可文件链接。保留安全解包、归属复验、禁止删除非空索引及旧私有目录兼容。"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md",
+        "command": "python3 -B tests/ui/verify-search-engines.py --module elasticsearch --full --interactions --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    }
   },
   {
     "id": "elasticsearch.protected-local-profile",
@@ -32,9 +118,38 @@
     "source": [
       "src/fork/module/Elasticsearch/index.ts",
       "src/render/components/Elasticsearch/Index.vue",
-      "src/render/components/Elasticsearch/Config.vue"
+      "src/render/components/Elasticsearch/Config.vue",
+      "src/render/components/Conf/setup.ts",
+      "src/render/core/Module/ModuleInstalledItem.ts",
+      "src/render/components/Conf/index.vue",
+      "src/render/components/Log/index.vue",
+      "src/main/core/ConfigManager.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "src/components/ModulePage/Index.tsx",
+      "src/components/UI/ModuleCard.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/components/Log/DocumentColors.ts",
+      "src/components/Log/Ini.ts",
+      "src/components/Log/VisibleIni.ts",
+      "src/components/Log/index.tsx",
+      "src/components/Conf/index.tsx",
+      "src/theme/tokens.json",
+      "src/theme/index.ts",
+      "src/components/VersionManager/ManagedService.tsx",
+      "src/components/UI/Buttons.tsx",
+      "src/components/Conf/FileTools.ts",
+      "crates/core/src/files.rs",
+      "crates/core/src/files/editor.rs",
+      "src/core/Module/ConfigRestarts.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "src/modules/Elasticsearch/Module.tsx",
+      "crates/modules/elasticsearch/src/document.rs",
+      "crates/modules/elasticsearch/src/distribution.rs",
+      "crates/modules/elasticsearch/src/service.rs"
+    ],
     "acceptance": "docs/v1/modules/elasticsearch.md",
     "depends": [
       "trusted certificate",
@@ -42,16 +157,79 @@
       "owned HTTPS and transport listeners"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/elasticsearch-auth-pre.md"
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-elasticsearch-post.md"
     },
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md",
+      "docs/v1/evidence/macos/search-engines/display.md",
+      "docs/v1/evidence/macos/search-engines/sidebar.md"
+    ],
+    "acceptanceTarget": "module.elasticsearch",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "保留发行配置与受保护数据，禁止普通保存降级安全或未确认接管外部数据。原有私有开发环境继续执行更严格的回环和进程确认。",
+      "open": [],
+      "proof": {
+        "elasticsearch.protected-local-profile.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "隔离文件域 8.19.27 的 60504/60505 和 9.6.0 的 60619/60620 同时覆盖 HTTPS 与 transport TLS。认证拒绝、带凭据建索引及原目录重开读取均成功。每次写完等 800 毫秒，到期时合并停止或等待新代启动成功后再次停止。更晚提交的保存按编辑器跟进。配置与日志的着色依据原版编辑器参数。"
+        },
+        "elasticsearch.protected-local-profile.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "点号及嵌套 YAML 禁止通过普通编辑关闭原有认证和 TLS。停止只回收本次进程组。旧私有节点控制流另测候选失败恢复，没有引入 JDK 下载或密钥重置。普通服务失败不自动重试，显式操作或换代不重放旧请求。仅 opensearch.yml 走 YAML，高亮使用可见文本标记。其他配置和全部日志使用 INI，文件内容未因显示而改写。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "elasticsearch.protected-local-profile.forward": "PASSED",
+      "elasticsearch.protected-local-profile.reverse": "PASSED",
+      "elasticsearch.files.write": "PASSED",
+      "elasticsearch.files.collision": "PASSED",
+      "elasticsearch.panels.native": "PASSED",
+      "elasticsearch.config.persist": "PASSED",
+      "elasticsearch.config.effective": "PASSED"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "保留发行配置与受保护数据，禁止普通保存降级安全或未确认接管外部数据。原有私有开发环境继续执行更严格的回环和进程确认。"
+      }
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md",
+        "command": "python3 -B tests/ui/verify-search-engines.py --module elasticsearch --full --interactions --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    }
   },
   {
     "id": "elasticsearch.installed-development-node",
@@ -60,12 +238,68 @@
       "src/fork/module/Elasticsearch/index.ts",
       "src/render/components/Elasticsearch/Index.vue",
       "src/render/components/Elasticsearch/Config.vue",
-      "src/render/components/Elasticsearch/Logs.vue"
+      "src/render/components/Elasticsearch/Logs.vue",
+      "src/render/App.vue",
+      "src/render/core/ASide.ts",
+      "src/render/components/ServiceManager/VersionErrorTips.vue",
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/Aside/ServiceSwitch.vue",
+      "src/render/style/index.scss",
+      "src/render/style/light.scss",
+      "src/render/style/dark.scss",
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/StartupGroup/class/StartupGroupRuntime.ts",
+      "src/render/components/StartupGroup/class/StartupGroupCandidate.ts",
+      "src/render/components/StartupGroup/class/StartupGroupRunner.ts",
+      "src/fork/module/Base/index.ts",
+      "src/fork/util/Version.ts",
+      "src/shared/child-process.ts",
+      "src/lang/en/fork.json",
+      "src/lang/zh/fork.json"
     ],
     "implementation": [
       "crates/modules/elasticsearch/src/discovery.rs",
       "crates/modules/elasticsearch/src/service.rs",
-      "src/modules/Elasticsearch/Module.tsx"
+      "src/modules/Elasticsearch/Module.tsx",
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "src/core/AppModules.ts",
+      "src/core/Module/LazyService.ts",
+      "src/modules/StartupGroup/Power.ts",
+      "src/components/UI/Popper.tsx",
+      "src/components/UI/ModuleCard.tsx",
+      "src/app/layout/Aside.tsx",
+      "src/app/layout/TitleBar.tsx",
+      "src/components/ModulePage/Index.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/theme/tokens.json",
+      "src/components/VersionManager/Navigation.ts",
+      "crates/platform/src/discovery.rs",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/components/ServiceManager/InstallationPath.tsx",
+      "crates/platform/src/scan.rs",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/UI/Layout.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/core/Module/OwnedServiceControls.ts",
+      "src/core/Module/StartupTargets.ts",
+      "src/modules/StartupGroup/Model.ts",
+      "src/lang/common.ts",
+      "ext/flyenv-native/src/lib.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "crates/platform/src/discovery/version_order.rs",
+      "crates/platform/src/discovery_env.rs",
+      "crates/module-api/src/module.rs",
+      "crates/core/src/service.rs",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "src/components/VersionManager/ManagedService.tsx",
+      "src/components/Log/index.tsx",
+      "src/components/Conf/index.tsx",
+      "crates/modules/elasticsearch/src/lib.rs",
+      "crates/modules/elasticsearch/src/document.rs",
+      "crates/application/src/composition/mcp/services/lifecycle.rs"
     ],
     "acceptance": "docs/v1/modules/elasticsearch.md",
     "depends": [
@@ -74,24 +308,94 @@
       "owned HTTP and transport"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/elasticsearch-service-pre.md"
+      "pre": "docs/v1/reviews/search-engines-plans-pre.md",
+      "post": "docs/v1/reviews/search-elasticsearch-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/elasticsearch-service.md"
+      "docs/v1/evidence/macos/elasticsearch-service.md",
+      "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+      "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md",
+      "docs/v1/evidence/macos/search-engines/processes.md",
+      "docs/v1/evidence/macos/search-engines/display.md",
+      "docs/v1/evidence/macos/search-engines/sidebar.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-elasticsearch.py --elasticsearch OLD NEW --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/elasticsearch-service.md"
+        "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md",
+        "command": "python3 -B tests/ui/verify-elasticsearch.py --elasticsearch \"$ES_NEW\" \"$ES_OLD\" --screenshots-dir \"$OUT\"",
+        "exitCode": 0
       }
-    }
+    },
+    "acceptanceTarget": "module.elasticsearch",
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "原六页及五秒前台，发行目录使用所属 JDK 和配置。保留起点的私有 launcher.log 诊断。保留 JVM 归属、私有快照和目录身份检查，已登记的私有开发节点沿用原配置。缺少整个 config 目录时保留起点的显式确认入口，绝不自动创建匿名数据库。探测失败时保留旧备注和安装身份检查。未验证路径不写环境或别名，不允许停掉正常实例去启动失效项。10 秒实测可能早于 JVM 排空，沿用原有 60 秒期限。保留既有 A7.3 对运行进程的监管与按需扫描。原版显现会取安装列表，隐藏时尝试停止。新版显示偏好只改变入口，未以此停服或再次扫描。",
+      "open": [],
+      "proof": {
+        "elasticsearch.installed-development-node.forward": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗切换 9.6.0 与 8.19.27，分别读三份配置及单日志。HTTPS 节点通过发行启动器、同包 JVM 和独立 PID 启动，前台观察五秒，停机重开后仍可查两份索引。无版本行的提示、四项备注键、刷新、菜单和顺序实测通过。启动组可按路径保存和重开该行。停止使用 TERM，超时后仍可对原 PID 重试。在设置页开服务、隐藏单项、恢复和隐藏整类后核对 showItem、PID 和退出清理。"
+        },
+        "elasticsearch.installed-development-node.reverse": {
+          "result": "PASSED",
+          "artifact": "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "正常发行目录无 MacPorts、Homebrew、默认恢复或开发模式开关。移走整个 config 后，先取消初始化并核对私有目录为空，再确认并检查生成的私有配置。发行配置路径、JAR、JDK 及 PID 都按当前安装验证，替换启动器、Java 或主 JAR 后扫描身份失效。已保存的路径匹配失败版本时，默认阻断后续成员，勾选继续后依次执行。未覆盖有效选择，环境请求均拒绝。重试后收回进程，保留所选安装。隐藏保持原进程和监测，恢复时沿用同一 PID。"
+        }
+      },
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护，记录刻意差异、适用平台和用户明确延期的范围。"
+      }
+    },
+    "assertions": {
+      "elasticsearch.installed-development-node.forward": "PASSED",
+      "elasticsearch.installed-development-node.reverse": "PASSED",
+      "elasticsearch.core.entry": "PASSED",
+      "elasticsearch.core.failure": "PASSED",
+      "elasticsearch.core.scope": "PASSED",
+      "elasticsearch.ui.frame": "PASSED",
+      "elasticsearch.ui.controls": "PASSED",
+      "elasticsearch.ui.extras": "PASSED",
+      "elasticsearch.interaction.nested": "PASSED",
+      "elasticsearch.service.direct": "PASSED",
+      "elasticsearch.service.transition": "PASSED",
+      "elasticsearch.service.consumers": "PASSED",
+      "elasticsearch.messages.error": "PASSED",
+      "elasticsearch.messages.lifetime": "PASSED",
+      "elasticsearch.installations.first": "PASSED",
+      "elasticsearch.installations.coexist": "PASSED",
+      "elasticsearch.installations.path": "PASSED",
+      "elasticsearch.installations.rows": "PASSED",
+      "elasticsearch.logs.rotate": "PASSED",
+      "elasticsearch.cache.restart": "PASSED",
+      "elasticsearch.wire.contract": "PASSED"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "source_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "search_post",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原六页及五秒前台，发行目录使用所属 JDK 和配置。保留起点的私有 launcher.log 诊断。保留 JVM 归属、私有快照和目录身份检查，已登记的私有开发节点沿用原配置。缺少整个 config 目录时保留起点的显式确认入口，绝不自动创建匿名数据库。探测失败时保留旧备注和安装身份检查。未验证路径不写环境或别名，不允许停掉正常实例去启动失效项。10 秒实测可能早于 JVM 排空，沿用原有 60 秒期限。保留既有 A7.3 对运行进程的监管与按需扫描。原版显现会取安装列表，隐藏时尝试停止。新版显示偏好只改变入口，未以此停服或再次扫描。"
+      }
+    ]
   }
 ]

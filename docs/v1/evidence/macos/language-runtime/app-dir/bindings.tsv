@@ -1,0 +1,18 @@
+module	old_link_under_run_path	first_window_step_batches	second_window_step_batches	observed_result
+bun	env/bun	5	5	bun note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+deno	env/deno	5	5	deno note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+dotnet	env/dotnet	5	5	dotnet note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+erlang	env/erlang	5	5	erlang note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+flutter	env/flutter	5	5	flutter note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+golang	env/golang	5	5	golang note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+gradle	env/gradle	5	5	gradle note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+java	env/java	5	5	java note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+maven	env/maven	5	5	maven note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+node	env/node	5	5	node note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+perl	env/perl	5	5	perl note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+python	env/python/bin/python3	5	5	python note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+roadrunner	env/roadrunner	5	5	roadrunner note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+ruby	env/ruby	5	5	ruby note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+rust	env/rust	5	5	rust note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+swoole-cli	env/swoole-cli	5	5	swoole-cli note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed
+zig	env/zig	5	5	zig note, alias and PATH commit, relaunch, Bash/Zsh resolution and removal passed

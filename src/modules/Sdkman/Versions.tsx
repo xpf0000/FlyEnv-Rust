@@ -27,7 +27,7 @@ const status = "w-[120px] items-center px-2"
 // VersionManager/sdkman/index.vue uses a vendor column only for Java.
 // Keep large SDKMAN catalogs virtualized while the shared source header stays mounted.
 export function Versions(p: {
-  candidate: Exclude<Candidate, "java">
+  candidate: Candidate
   entries: CatalogRow[]
   loading: boolean
   busy: boolean
@@ -35,9 +35,11 @@ export function Versions(p: {
   change: (identifier: string, action: Action) => void
 }) {
   const prefix = "sdkman-" + p.candidate
+  const java = p.candidate === "java"
   return <View class="flex-1 min-h-0">
     <View class="h-[53px] flex-row items-center border-b border-border">
       <View class={library}><Text class={heading}>{t("managerCatalog.library")}</Text></View>
+      <If when={java}><View class="w-[140px] px-3"><Text class={heading}>Vendor</Text></View></If>
       <View class={version}><Text class={heading}>{t("version")}</Text></View>
       <View class={status}><Text class={heading}>{t("isInstalled")}</Text></View>
       <View class={status}><Text class={heading}>{t("action")}</Text></View>
@@ -50,7 +52,7 @@ export function Versions(p: {
         each={p.entries} keyExtractor={row => row.identifier} estimatedItemSize={49.2}>
         {row => {
           const action = (): Action => row().installed ? "uninstall" : "install"
-          const name = () => p.candidate + "-" + row().version
+          const name = () => java ? row().identifier : p.candidate + "-" + row().version
           const command = () => sdkCommand(p.candidate, action(), row().identifier)
           return <View testID={prefix + "-row-" + row().identifier}
             class="h-[49.2px] flex-row items-center border-b border-border hover:bg-accent">
@@ -61,6 +63,11 @@ export function Versions(p: {
                 <Text class={font + " hover:text-warning"} style={{ numberOfLines: 1 }}>{name()}</Text>
               </Button>
             </View>
+            <If when={java}>
+              <View class="w-[140px] px-3">
+                <Text class={font} style={{ numberOfLines: 1 }}>{row().vendor ?? ""}</Text>
+              </View>
+            </If>
             <View class={version}>
               <Text class={font} style={{ numberOfLines: 1 }}>{row().version}</Text>
             </View>

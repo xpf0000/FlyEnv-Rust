@@ -4,7 +4,9 @@ use flyenv_shared::{Error, Result};
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::{collections::HashSet, fs, io::Read, path::Path};
+use std::{collections::HashSet, path::Path};
+#[cfg(unix)]
+use std::{fs, io::Read};
 
 pub(super) const LIMIT: usize = 1024 * 1024;
 const BEGIN: &str = "#X-HOSTS-BEGIN#";
@@ -76,7 +78,7 @@ pub(super) fn managed_block(entries: &str) -> String {
     format!("{BEGIN}\n{entries}\n{END}")
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 pub(super) fn matches_block(content: &str, receipt: &str) -> bool {
     let mut found = None;
     reconcile_with(content, "", |block| {
@@ -157,7 +159,7 @@ pub(super) struct Snapshot {
 
 #[cfg(unix)]
 pub(super) fn snapshot(path: &Path) -> Result<Snapshot> {
-    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    use std::os::unix::fs::OpenOptionsExt;
     // Both production paths are absolute and under OS-owned directories.
     if path.canonicalize()? != path {
         return Err(Error::new(
@@ -170,6 +172,49 @@ pub(super) fn snapshot(path: &Path) -> Result<Snapshot> {
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)?;
     let metadata = file.metadata()?;
+    checked_snapshot(path, metadata, || {
+        let mut bytes = Vec::new();
+        file.take(LIMIT as u64 + 1).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    })
+}
+
+/// Only the authenticated, fixed host.readHosts operation can supply a
+/// protected snapshot. It accepts no renderer path or file descriptor.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(super) fn signed_snapshot(pid: u32) -> Result<Snapshot> {
+    let path = system_path();
+    if path.canonicalize()? != path {
+        return Err(Error::new(
+            "hostsIdentity",
+            "The system hosts path is redirected",
+        ));
+    }
+    checked_snapshot(path, path.symlink_metadata()?, || {
+        let (_, mut reply) = flyenv_platform::helper::Endpoint::system().call::<Value>(
+            "host",
+            "readHosts",
+            &[],
+            Some(pid),
+        )?;
+        let invalid = || Error::new("hostsIdentity", "Invalid system hosts snapshot");
+        let Some(Value::String(content)) = reply.get_mut("content").map(Value::take) else {
+            return Err(invalid());
+        };
+        if reply["digest"] != format!("{:x}", Sha256::digest(content.as_bytes())) {
+            return Err(invalid());
+        }
+        Ok(content.into_bytes())
+    })
+}
+
+#[cfg(unix)]
+fn checked_snapshot(
+    path: &Path,
+    metadata: fs::Metadata,
+    read: impl FnOnce() -> Result<Vec<u8>>,
+) -> Result<Snapshot> {
+    use std::os::unix::fs::MetadataExt;
     if !metadata.is_file() || metadata.nlink() != 1 {
         return Err(Error::new(
             "hostsIdentity",
@@ -179,8 +224,7 @@ pub(super) fn snapshot(path: &Path) -> Result<Snapshot> {
     if metadata.len() > LIMIT as u64 {
         return Err(size_error());
     }
-    let mut bytes = Vec::new();
-    file.take(LIMIT as u64 + 1).read_to_end(&mut bytes)?;
+    let bytes = read()?;
     if bytes.len() > LIMIT {
         return Err(size_error());
     }
@@ -232,12 +276,16 @@ pub(super) fn system_path() -> &'static Path {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) fn preview(sites: &Sites) -> Result<Preview> {
-    preview_at(sites, system_path())
+    // The original passive preview also initializes an absent site registry.
+    let path = system_path();
+    Ok(build_preview(path, read(path)?, sites.hosts_entries()))
 }
 
-#[cfg(unix)]
-pub(super) fn preview_at(sites: &Sites, path: &Path) -> Result<Preview> {
-    let content = read(path)?;
+pub(super) fn preview_from(sites: &Sites, path: &Path, content: String) -> Preview {
+    build_preview(path, content, sites.preview_entries())
+}
+
+fn build_preview(path: &Path, content: String, entries: Result<String>) -> Preview {
     let mut result = Preview {
         path: path.display().to_string(),
         digest: format!("{:x}", Sha256::digest(content.as_bytes())),
@@ -246,7 +294,7 @@ pub(super) fn preview_at(sites: &Sites, path: &Path) -> Result<Preview> {
         merged: None,
         error: None,
     };
-    match sites.hosts_entries().and_then(|entries| {
+    match entries.and_then(|entries| {
         let pending = reconcile(&result.content, &entries);
         result.entries = Some(entries);
         pending
@@ -254,10 +302,10 @@ pub(super) fn preview_at(sites: &Sites, path: &Path) -> Result<Preview> {
         Ok(merged) => result.merged = Some(merged),
         Err(error) => result.error = Some(error.message),
     }
-    Ok(result)
+    result
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub(super) fn preview(_: &Sites) -> Result<Preview> {
     Err(Error::new(
         "unsupported_platform",

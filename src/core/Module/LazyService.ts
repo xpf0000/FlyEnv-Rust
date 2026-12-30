@@ -5,11 +5,11 @@ type Runtime = Required<Pick<ModuleDefinition, "page">> &
   Pick<ModuleDefinition, "service" | "startupTargets" | "groupControl" | "refreshInstalled" | "refreshVersionPreferences" | "monitor" | "tick" | "dirty" | "dispose" | "inUse" | "canLeave"> & {
     initialize(): Promise<boolean>
   }
-type Metadata = Omit<ModuleDefinition, keyof Runtime>
+type Metadata = Omit<ModuleDefinition, keyof Runtime> & { loadingReason?: string }
 
 // Reading sidebar state must not construct the provider. A failed first access
 // releases its flight so the next navigation or sidebar action can retry.
-export function lazyModule(metadata: Metadata, create: (current: () => boolean) => Runtime): ModuleDefinition {
+export function lazyModule({ loadingReason = "loading", ...metadata }: Metadata, create: (current: () => boolean) => Runtime): ModuleDefinition {
   const runtime = signal<Runtime | null>(null)
   const ready = signal(false)
   const loading = signal(false)
@@ -49,11 +49,13 @@ export function lazyModule(metadata: Metadata, create: (current: () => boolean) 
     service: metadata.asideSwitch || metadata.capabilities?.some(cap => cap === "service" || cap === "projectServices") ? {
       // An unopened owner has no observation yet. Reading it must not load
       // the page, select a version, or conflate it with a known empty list.
+      initialized: ready,
+      fetching: () => loading() || !!runtime()?.service?.fetching?.(),
       installed: () => ready() ? runtime()?.service?.installed?.() : undefined,
       runningVersions: () => runtime()?.service?.runningVersions?.() ?? [],
       running: () => !!runtime()?.service?.running(),
       disabled: () => loading() || (ready() && !!runtime()?.service?.disabled()),
-      disabledReason: () => loading() ? "loading" : runtime()?.service?.disabledReason?.(),
+      disabledReason: () => loading() ? loadingReason : runtime()?.service?.disabledReason?.(),
       toggle: () => {
         // First access can reveal a process already in the requested state.
         const requested = !runtime()?.service?.running()

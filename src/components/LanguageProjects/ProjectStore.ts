@@ -80,6 +80,10 @@ export class ProjectStore {
     return this.run(() => this.storage.save(revision, project, fullEdit))
   }
 
+  registerCreated(operation: () => Promise<ProjectList | undefined>) {
+    return this.run(operation)
+  }
+
   move(revision: string, id: string, index: number) {
     return this.run(() => this.storage.move(revision, id, index))
   }

@@ -215,6 +215,9 @@ impl Drop for MailpitModule {
 
 impl VersionProvider for MailpitModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
+        if !cfg!(target_os = "macos") {
+            return Err(Error::new("unsupported_capability", "macOS releases"));
+        }
         self.packages.catalog(&self.owner)
     }
     fn install(&self, version: &str) -> Result<Progress> {

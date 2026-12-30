@@ -18,25 +18,39 @@ pub(crate) fn rules(zh: bool) -> &'static str {
         include_str!("memory-rules.md")
     }
 }
+fn valid_target(target: &Value) -> bool {
+    match target.as_object().map(|v| v.len()) {
+        Some(1) if target["scope"] == "global" => true,
+        Some(1) => target["projectId"]
+            .as_str()
+            .is_some_and(|s| uuid::Uuid::parse_str(s).is_ok()),
+        Some(2) if target["scope"] == "project" => target["project_path"]
+            .as_str()
+            .is_some_and(|s| s.len() <= 8192 && Path::new(s).is_absolute() && !s.contains('\0')),
+        _ => false,
+    }
+}
+
+/// The original controller selects global, then a project ID, then a
+/// project path. Saving this preference never registers or relinks a project.
+pub(crate) fn original_preference(source: &Value) -> Result<Value> {
+    let target = if source["scope"] == "global" {
+        json!({"scope":"global"})
+    } else if source["projectId"].is_string() {
+        json!({"projectId":source["projectId"]})
+    } else {
+        json!({"scope":source["scope"],"project_path":source["project_path"]})
+    };
+    valid_target(&target).then_some(target).ok_or_else(invalid)
+}
+
 pub(super) fn desktop(root: &Path, input: &MemoryRequest) -> Result<Value> {
     let args = &input.args;
     match input.method.as_str() {
         "readPreferences" if args.is_empty() => preferences::read(root, PREFS).map_err(settings),
         "writePreferences" if args.len() == 1 => {
             let target = &args[0];
-            let valid = match target.as_object().map(|v| v.len()) {
-                Some(1) if target["scope"] == "global" => true,
-                Some(1) => target["projectId"]
-                    .as_str()
-                    .is_some_and(|s| uuid::Uuid::parse_str(s).is_ok()),
-                Some(2) if target["scope"] == "project" => {
-                    target["project_path"].as_str().is_some_and(|s| {
-                        s.len() <= 8192 && Path::new(s).is_absolute() && !s.contains('\0')
-                    })
-                }
-                _ => false,
-            };
-            if !valid {
+            if !valid_target(target) {
                 return Err(invalid());
             }
             preferences::write(root, PREFS, target).map_err(settings)?;

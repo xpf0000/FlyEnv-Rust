@@ -31,7 +31,7 @@ export function createRabbitMQModule(sessions: TerminalSessions) {
     capabilities: ["installations", "packageCatalog", "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("rabbitmq")
-    const { list, provider } = serviceInstallationTable("rabbitmq", "RabbitMQ", client, current, { switchVersion: bin => client.control("start", bin) })
+    const { list, provider } = serviceInstallationTable("rabbitmq", "RabbitMQ", client, current, { switchVersion: (bin, interactive) => client.control("start", bin, interactive) })
     const catalogs = new PackageSources(platform.os, false, client)
     const setup = new CatalogOperations(sessions, catalogs, {
       module: "rabbitmq", label: "RabbitMQ", installed: list.refreshAfterChange,
@@ -40,7 +40,9 @@ export function createRabbitMQModule(sessions: TerminalSessions) {
       loadBrew: () => setup.loadBrew(),
       setupBrew: (chinese: boolean) => setup.setupBrew(chinese),
       updates: setup.updates,
+      portUpdates: setup.portUpdates,
       brewBusy: () => setup.brewBusy(),
+      portBusy: () => setup.portBusy(),
     }
     const navigation = versionTabs(catalogs.options.length > 0)
     const openManagement = async () => {
@@ -92,6 +94,7 @@ export function createRabbitMQModule(sessions: TerminalSessions) {
     return {
       page: () => <ModulePage id="rabbitmq-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        fetching: list.serviceBusy,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",

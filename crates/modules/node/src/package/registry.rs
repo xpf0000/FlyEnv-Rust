@@ -73,7 +73,7 @@ pub(super) fn query(
 fn client(url: &Url) -> Result<Client> {
     // No redirects to a different registry or path. Avoid routing a loopback
     // registry through a system proxy.
-    let builder = Client::builder()
+    let builder = flyenv_core::download::client_builder()
         .user_agent("FlyEnv")
         .redirect(Policy::none())
         .connect_timeout(Duration::from_secs(6))

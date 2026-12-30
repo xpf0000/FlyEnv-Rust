@@ -1,22 +1,27 @@
 use crate::store::{SiteAuthority, SiteDraft};
-use flyenv_core::files::{self, SiteCredentials};
+use flyenv_core::files;
+#[cfg(unix)]
+use flyenv_core::files::SiteCredentials;
+#[cfg(unix)]
 use flyenv_platform::command::{check_active, isolated_output};
 use flyenv_shared::{Error, Result, managed::ManagedDirectory};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
-    process::Command,
-    time::Duration,
 };
+#[cfg(unix)]
+use std::{os::unix::fs::PermissionsExt, process::Command, time::Duration};
 use tempfile::TempDir;
+#[cfg(windows)]
+use windows::SiteCredentials;
 use x509_cert::{Certificate, der::Encode, ext::pkix::BasicConstraints};
 
 const CA: &str = "FlyEnv-Root-CA";
 const CA_CERT: &str = "FlyEnv-Root-CA.crt";
 const CA_KEY: &str = "FlyEnv-Root-CA.key";
 const CA_DIR: &str = "certificates/authority";
+#[cfg(unix)]
 const ROOT_CONFIG: &str = "[req]\ndistinguished_name=subject\nprompt=no\nx509_extensions=ca\n\
     [subject]\nCN=FlyEnv-Root-CA\n\
     [ca]\nbasicConstraints=critical,CA:TRUE,pathlen:0\n\
@@ -28,6 +33,7 @@ pub(super) struct Leaf {
     pub staged: Option<TempDir>,
 }
 
+#[cfg(unix)]
 fn openssl(directory: &Path, args: &[&str], action: &str) -> Result<()> {
     let mut command = Command::new("/usr/bin/openssl");
     command
@@ -43,6 +49,14 @@ fn openssl(directory: &Path, args: &[&str], action: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
+fn key_file(path: &Path, root: &Path) -> Result<()> {
+    let checked = files::checked_private_file(path, root)?;
+    flyenv_platform::windows_private::open(&checked, true)?;
+    Ok(())
+}
+
+#[cfg(unix)]
 fn key_file(path: &Path, root: &Path) -> Result<()> {
     if files::checked_private_file(path, root)?
         .metadata()?
@@ -69,7 +83,10 @@ fn public_authority(owner: &ManagedDirectory) -> Result<Option<(SiteAuthority, V
         return Ok(None);
     }
     let certificate = files::checked_private_file(&directory.join(CA_CERT), &owner.path)?;
+    #[cfg(unix)]
     let data = fs::File::open(&certificate)?;
+    #[cfg(windows)]
+    let data = flyenv_platform::windows_private::open(&certificate, false)?;
     use std::io::Read;
     let mut encoded = Vec::new();
     data.take(256 * 1024 + 1).read_to_end(&mut encoded)?;
@@ -103,9 +120,12 @@ fn public_authority(owner: &ManagedDirectory) -> Result<Option<(SiteAuthority, V
 
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 pub(crate) mod registered;
 #[cfg(target_os = "macos")]
+pub(crate) mod trust;
+#[cfg(target_os = "linux")]
+#[path = "certificates/linux_trust.rs"]
 pub(crate) mod trust;
 
 fn initialize(owner: &ManagedDirectory) -> Result<SiteAuthority> {
@@ -116,32 +136,51 @@ fn initialize(owner: &ManagedDirectory) -> Result<SiteAuthority> {
     let temporary = tempfile::Builder::new()
         .prefix("authority-")
         .tempdir_in(&folder)?;
-    fs::write(temporary.path().join("root.cnf"), ROOT_CONFIG)?;
-    openssl(
-        temporary.path(),
-        &[
-            "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "3650", "-config",
-            "root.cnf", "-keyout", CA_KEY, "-out", CA_CERT,
-        ],
-        "generate the private FlyEnv root CA",
-    )?;
-    let root_key = files::checked_private_file(&temporary.path().join(CA_KEY), &owner.path)?;
-    fs::set_permissions(&root_key, fs::Permissions::from_mode(0o600))?;
+    #[cfg(windows)]
+    windows::generate(temporary.path(), None, None)?;
+    #[cfg(unix)]
+    {
+        fs::write(temporary.path().join("root.cnf"), ROOT_CONFIG)?;
+        openssl(
+            temporary.path(),
+            &[
+                "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "3650",
+                "-config", "root.cnf", "-keyout", CA_KEY, "-out", CA_CERT,
+            ],
+            "generate the private FlyEnv root CA",
+        )?;
+        let root_key = files::checked_private_file(&temporary.path().join(CA_KEY), &owner.path)?;
+        fs::set_permissions(&root_key, fs::Permissions::from_mode(0o600))?;
+        fs::remove_file(temporary.path().join("root.cnf"))?;
+    }
     SiteCredentials::read(
         temporary.path(),
         &temporary.path().join(CA_CERT),
         &temporary.path().join(CA_KEY),
         "FlyEnv",
     )?;
-    fs::remove_file(temporary.path().join("root.cnf"))?;
     fs::rename(temporary.path(), owner.path.join(CA_DIR))?;
     authority(owner)?.ok_or_else(|| Error::new("certificate", "The FlyEnv root CA is missing"))
 }
 
-#[derive(PartialEq)]
-pub(super) enum LeafProfile {
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum LeafProfile {
     Web,
     Tomcat,
+    #[cfg(all(test, target_os = "macos"))]
+    Legacy,
+}
+
+fn retained_pair(owner: &ManagedDirectory, certificate: &Path, key: &Path) -> bool {
+    #[cfg(unix)]
+    return SiteCredentials::read(&owner.path, certificate, key, "FlyEnv").is_ok();
+    #[cfg(windows)]
+    {
+        let managed = owner.path.join("certificates");
+        !certificate.starts_with(&managed)
+            && !key.starts_with(&managed)
+            && SiteCredentials::external(certificate, key).is_ok()
+    }
 }
 
 pub(super) fn leaf(
@@ -161,7 +200,7 @@ pub(super) fn leaf(
             .into_iter()
             .eq(names.iter().map(String::as_str))
         && let (Ok(certificate), Ok(key)) = (site.cert.canonicalize(), site.key.canonicalize())
-        && SiteCredentials::read(&owner.path, &certificate, &key, "FlyEnv").is_ok()
+        && retained_pair(owner, &certificate, &key)
     {
         return Ok(Leaf {
             certificate,
@@ -172,14 +211,14 @@ pub(super) fn leaf(
     let authority = initialize(owner)?;
     let authority_key = authority.certificate.with_file_name(CA_KEY);
     key_file(&authority_key, &owner.path)?;
-    let root_chain = SiteCredentials::read(
+    let root_pair = SiteCredentials::read(
         &owner.path,
         &authority.certificate,
         &authority_key,
         "FlyEnv",
-    )?
-    .chain;
-    let web = cfg!(target_os = "macos") && profile == LeafProfile::Web;
+    )?;
+    let root_chain = root_pair.chain;
+    let web = cfg!(windows) || (cfg!(target_os = "macos") && profile == LeafProfile::Web);
     let site_dir = owner.create_subdirectory(&Path::new("certificates/sites").join(id))?;
     let label = serde_json::to_vec(&(authority.fingerprint, names))
         .map_err(|error| Error::new("certificate", error))?;
@@ -189,6 +228,7 @@ pub(super) fn leaf(
             .ok_or_else(|| Error::new("path", "Expected a UTF-8 certificate path"))
     };
     let authority_path = path_string(&authority.certificate)?;
+    #[cfg(unix)]
     let authority_key = path_string(&authority_key)?;
     if let Some(site) = previous
         && let Some(directory) = site.cert.parent()
@@ -213,80 +253,91 @@ pub(super) fn leaf(
         .prefix("leaf-")
         .tempdir_in(site_dir)?;
     let work = directory.path();
-    let mut extensions = String::from(
-        "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n\
-         extendedKeyUsage=serverAuth\n",
-    );
-    if web {
-        extensions.push_str("authorityKeyIdentifier=keyid,issuer\n");
-    }
-    extensions.push_str("subjectAltName=@names\n[names]\nIP.1=127.0.0.1\n");
-    use std::fmt::Write;
-    for (index, name) in names.iter().enumerate() {
-        writeln!(extensions, "DNS.{}={name}", index + 1)?;
-    }
-    fs::write(work.join("leaf.cnf"), extensions)?;
-    fs::write(
-        work.join("request.cnf"),
-        "[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=FlyEnv Local Site\n",
-    )?;
-    openssl(
-        work,
-        &[
-            "req",
-            "-new",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-sha256",
-            "-config",
-            "request.cnf",
-            "-keyout",
-            "site.key",
-            "-out",
-            "site.csr",
-        ],
-        "generate the site's private key",
-    )?;
-    let mut serial = [0u8; 16];
-    getrandom::fill(&mut serial).map_err(|error| Error::new("random", error))?;
-    let serial = format!("0x{:032x}", u128::from_be_bytes(serial) | 1);
-    openssl(
-        work,
-        &[
-            "x509",
-            "-req",
-            "-in",
-            "site.csr",
-            "-CA",
-            &authority_path,
-            "-CAkey",
-            &authority_key,
-            "-set_serial",
-            &serial,
-            "-out",
-            "site.crt",
-            "-extfile",
-            "leaf.cnf",
-            "-sha256",
-            "-days",
-            "365",
-        ],
-        "sign the local site certificate",
-    )?;
     let certificate = work.join("site.crt");
     let key = work.join("site.key");
-    files::checked_private_file(&key, &owner.path)?;
-    fs::set_permissions(&key, fs::Permissions::from_mode(0o600))?;
-    openssl(
-        work,
-        &["verify", "-CAfile", &authority_path, "site.crt"],
-        "verify the issued local certificate",
-    )?;
-    fs::write(work.join("certificate.json"), label)?;
-    for file in ["request.cnf", "leaf.cnf", "site.csr"] {
-        fs::remove_file(work.join(file))?;
+    #[cfg(windows)]
+    {
+        windows::generate(work, Some(names), Some(&root_pair.key))?;
+        let pair = SiteCredentials::read(work, &certificate, &key, "FlyEnv")?;
+        windows::verify(&pair.chain, &root_chain)?;
     }
+    #[cfg(unix)]
+    {
+        let mut extensions = String::from(
+            "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n\
+         extendedKeyUsage=serverAuth\n",
+        );
+        // macOS also needs the authority identifier on newly issued SNI
+        // certificates. A working, older Tomcat pair is still reusable.
+        if web || (cfg!(target_os = "macos") && profile == LeafProfile::Tomcat) {
+            extensions.push_str("authorityKeyIdentifier=keyid,issuer\n");
+        }
+        extensions.push_str("subjectAltName=@names\n[names]\nIP.1=127.0.0.1\n");
+        use std::fmt::Write;
+        for (index, name) in names.iter().enumerate() {
+            writeln!(extensions, "DNS.{}={name}", index + 1)?;
+        }
+        fs::write(work.join("leaf.cnf"), extensions)?;
+        fs::write(
+            work.join("request.cnf"),
+            "[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=FlyEnv Local Site\n",
+        )?;
+        openssl(
+            work,
+            &[
+                "req",
+                "-new",
+                "-newkey",
+                "rsa:2048",
+                "-nodes",
+                "-sha256",
+                "-config",
+                "request.cnf",
+                "-keyout",
+                "site.key",
+                "-out",
+                "site.csr",
+            ],
+            "generate the site's private key",
+        )?;
+        let mut serial = [0u8; 16];
+        getrandom::fill(&mut serial).map_err(|error| Error::new("random", error))?;
+        let serial = format!("0x{:032x}", u128::from_be_bytes(serial) | 1);
+        openssl(
+            work,
+            &[
+                "x509",
+                "-req",
+                "-in",
+                "site.csr",
+                "-CA",
+                &authority_path,
+                "-CAkey",
+                &authority_key,
+                "-set_serial",
+                &serial,
+                "-out",
+                "site.crt",
+                "-extfile",
+                "leaf.cnf",
+                "-sha256",
+                "-days",
+                "365",
+            ],
+            "sign the local site certificate",
+        )?;
+        files::checked_private_file(&key, &owner.path)?;
+        fs::set_permissions(&key, fs::Permissions::from_mode(0o600))?;
+        openssl(
+            work,
+            &["verify", "-CAfile", &authority_path, "site.crt"],
+            "verify the issued local certificate",
+        )?;
+        for file in ["request.cnf", "leaf.cnf", "site.csr"] {
+            fs::remove_file(work.join(file))?;
+        }
+    }
+    fs::write(work.join("certificate.json"), label)?;
     Ok(Leaf {
         certificate,
         key,
@@ -295,12 +346,26 @@ pub(super) fn leaf(
 }
 
 pub(super) fn unchanged_leaf(directory: &Path, label: &[u8], authority: &str) -> bool {
-    matches_leaf(directory, label, authority, None)
+    #[cfg(unix)]
+    return matches_leaf(directory, label, authority, None);
+    #[cfg(windows)]
+    {
+        use std::io::Read;
+        let Ok(file) = flyenv_platform::windows_private::open(Path::new(authority), false) else {
+            return false;
+        };
+        let mut pem = vec![];
+        file.take(256 * 1024 + 1).read_to_end(&mut pem).is_ok()
+            && pem.len() <= 256 * 1024
+            && matches_leaf(directory, label, authority, Some(&pem))
+    }
 }
 
 // Older native leaves lack AKI. Only a managed Web save can replace them.
 // Keep the original ownership check for Tomcat's cleanup and rollback.
 fn matches_leaf(directory: &Path, label: &[u8], authority: &str, web_root: Option<&[u8]>) -> bool {
+    #[cfg(windows)]
+    let _ = authority;
     let files_match = || -> Result<bool> {
         let marker = files::checked_private_file(&directory.join("certificate.json"), directory)?;
         let certificate = directory.join("site.crt");
@@ -315,6 +380,13 @@ fn matches_leaf(directory: &Path, label: &[u8], authority: &str, web_root: Optio
         {
             return Ok(false);
         }
+        #[cfg(windows)]
+        windows::verify(
+            &pair.chain,
+            web_root
+                .ok_or_else(|| Error::new("certificate", "Missing web certificate authority"))?,
+        )?;
+        #[cfg(unix)]
         openssl(
             directory,
             &["verify", "-CAfile", authority, "site.crt"],
@@ -354,3 +426,8 @@ fn issuer_matches(leaf: &[u8], root: &[u8]) -> bool {
         Err(_) => false,
     }
 }
+
+#[cfg(any(windows, test))]
+mod windows;
+#[cfg(any(windows, test))]
+pub(crate) mod windows_trust;

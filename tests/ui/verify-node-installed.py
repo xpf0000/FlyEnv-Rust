@@ -48,18 +48,23 @@ await app.waitFor(b,{{timeout:20000}})
 '''
     enter = 'await app.setViewport(1519,934)\nawait app.waitFor("id:nav-node")\nawait app.press("id:nav-node")\nawait app.waitFor("id:node-tabs")\nawait app.press("id:tab-service")\n'
     profile = home / "node/preferences.json"
+    profile.parent.mkdir(exist_ok=True)
+    (profile.parent / "initialized").touch()
+    profile.write_text(json.dumps(dict(dirs=[], selected=str(two), notes={str(one):"old note"})))
     with live_window("App.tsx", home, env=env) as steps:
         steps(enter + rows + f'''
 expect(app.texts().some(v=>v.includes("{versions[0].lstrip('v')}"))).toBe(true)
 expect(app.texts().some(v=>v.includes("{versions[1].lstrip('v')}"))).toBe(true)
 expect(app.accessibility(a)?.selected).toBe(false)
-expect(app.accessibility(b)?.selected).toBe(false)
+expect(app.accessibility(b)?.selected).toBe(true)
+expect(app.enabled(a)).toBe(false)
+expect(app.enabled(b)).toBe(false)
+await app.waitFor("text:old note")
 expect(app.count("id:service-start-{first}")).toBe(0)
 ''')
-        assert not profile.exists() or not json.loads(profile.read_text())["selected"]
-        steps(rows + f'''await app.press(b)
-await app.waitUntil(()=>app.accessibility(b)?.selected===true)
-await app.press("id:note-{first}")
+        assert json.loads(profile.read_text())["notes"] == {str(one):"old note"}
+        steps(rows + f'''await app.press("id:note-{first}")
+await app.clear("id:edit-note-{first}")
 await app.type("id:edit-note-{first}","first runtime")
 await app.keyboard.press("enter")
 await app.waitFor("text:first runtime")
@@ -69,7 +74,8 @@ await app.waitFor("id:nginx-tabs")
 expect(app.accessibility(b)?.selected).toBe(true)
 ''' + (f'await app.screenshot({json.dumps(str(screens / "node-installed-wide.png"))})' if screens else ""))
     saved = json.loads(profile.read_text())
-    assert saved["selected"] == str(two) and saved["notes"] == {str(one): "first runtime"}
+    key = json.dumps(["node",versions[0].lstrip("v"),str(one),str(one.parent.parent)],separators=(",",":"))
+    assert saved["selected"] == str(two) and saved["notes"] == {key:"first runtime"}, saved
     # Set a previously chosen directory in this private, now closed profile. Exercise
     # removing it through the product. Real picker and Finder are separate UI checks.
     custom = base / "previous scan"
@@ -80,20 +86,36 @@ expect(app.accessibility(b)?.selected).toBe(true)
     saved["dirs"] = [str(custom)]
     profile.write_text(json.dumps(saved))
     with live_window("App.tsx", home, env=env) as steps:
-        invalid = "id:open-invalid-" + quote(str(bad), safe="")
+        suffix = quote(str(bad), safe="")
+        invalid = "id:open-invalid-" + suffix
         steps(enter + rows + f'''await app.waitFor("{invalid}")
 expect(app.accessibility(b)?.selected).toBe(true)
 await app.waitFor("text:first runtime")
+expect(app.count("id:select-{suffix}")).toBe(0)
+expect(app.enabled("id:environment-{suffix}")).toBe(false)
+await app.hover("id:details-{suffix}")
+await app.waitFor("id:command-path-{suffix}")
+expect(app.enabled("id:command-path-{suffix}")).toBe(false)
+expect(app.enabled("id:command-alias-{suffix}")).toBe(false)
+await app.keyboard.press("escape")
+await app.press("id:note-{suffix}")
+await app.type("id:edit-note-{suffix}","bad runtime")
+await app.keyboard.press("enter")
+await app.waitFor("text:bad runtime")
 await app.press("id:service-directories")
 await app.press("id:remove-scan-directory-0")
 await app.waitUntil(()=>app.enabled("id:close-scan-directories"))
 await app.press("id:close-scan-directories")
 await app.waitUntil(()=>app.count("{invalid}")===0)
 await app.setViewport(860,640)
-await app.press("id:details-{second}")
-await app.waitUntil(()=>app.texts().includes({json.dumps(str(two))}))
+await app.hover("id:details-{second}")
+await app.waitFor("id:command-path-{second}")
+await app.waitFor("id:command-alias-{second}")
+expect(app.count("id:command-open-{second}")).toBe(0)
 ''' + (f'await app.screenshot({json.dumps(str(screens / "node-installed-narrow.png"))})\n' if screens else "")
-              + 'await app.press("text:Close")')
+              + 'await app.keyboard.press("escape")')
+    issue = json.dumps(["node","",str(bad),str(bad.parent.parent)],separators=(",",":"))
+    saved["notes"][issue] = "bad runtime"
     assert json.loads(profile.read_text()) == {**saved, "dirs": []}
     assert bad.exists() and one.exists() and two.exists()
     # A read failure revokes actionable rows. Restore the private file in place,
@@ -108,4 +130,4 @@ expect(app.count("id:select-{second}")).toBe(0)
         profile.write_text(confirmed)
         steps('await app.press("id:service-refresh")\n' + rows + 'expect(app.accessibility(b)?.selected).toBe(true)')
     assert profile.read_text() == confirmed
-    print(f"Node {versions}: two verified executables, saved selection/notes, failed read and retry, invalid row, directory removal, and narrow details passed.")
+    print(f"Node {versions}: two verified executables, saved selection/notes, failed read and retry, invalid row, directory removal, and narrow menu passed.")

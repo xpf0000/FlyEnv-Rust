@@ -5,11 +5,11 @@ use flyenv_module_api::{
     service::{Installation, InstallationScan},
 };
 use flyenv_platform::{
-    discovery::{DiscoveryLayout, discover_with_layout, version_components},
+    discovery::{DiscoveryLayout, discover_for_version_sort, version_components},
     scan,
     version_cache::Fingerprint,
 };
-use flyenv_shared::{Error, Result, directory_batch::DirectoryBatch, lock};
+use flyenv_shared::{Result, directory_batch::DirectoryBatch, lock};
 use std::{
     collections::BTreeMap,
     path::Path,
@@ -80,25 +80,50 @@ pub(super) fn probe_in(bin: &Path, root: &Path) -> Result<(tempfile::TempDir, Co
     Ok((directory, command))
 }
 
-pub(super) fn parse_version(output: Output) -> Result<String> {
+// Published prereleases keep their full identity for ordering and data ownership.
+// Local binaries may report two to five numeric components.
+fn installed_key(release: &str) -> Option<Vec<u32>> {
+    if release.contains('-') {
+        let mut key = version_key(release)?;
+        key.splice(3..3, [0, 0]);
+        return Some(key);
+    }
+    let mut key = version_components(release)?;
+    key.resize(5, 0);
+    key.extend([4, 0]);
+    Some(key)
+}
+
+fn parse_version(bin: &Path, output: Output) -> Result<String> {
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
         if let Some(version) = stdout.lines().chain(stderr.lines()).find_map(|line| {
             let line = line.trim().to_ascii_lowercase();
-            let reported = line.strip_prefix("zinc version ")?;
-            let release = reported
-                .strip_prefix('v')
-                .unwrap_or(reported)
-                .split_whitespace()
-                .next()?;
-            version_key(release).map(|_| release.to_owned())
+            let (_, reported) = line.split_once("zinc version ")?;
+            let reported = reported.strip_prefix('v').unwrap_or(reported);
+            let number = reported
+                .split(|ch: char| !ch.is_ascii_digit() && ch != '.')
+                .next()?
+                .trim_end_matches('.');
+            version_components(number)?;
+            let rest = reported.strip_prefix(number)?;
+            if rest.starts_with('-') {
+                let release = reported
+                    .split(|ch: char| !ch.is_ascii_alphanumeric() && !matches!(ch, '.' | '-'))
+                    .next()?;
+                version_key(release).map(|_| release.to_owned())
+            } else {
+                Some(number.to_owned())
+            }
         }) {
             return Ok(version);
         }
     }
-    Err(Error::new(
+    Err(scan::version_probe_error(
+        bin,
         "version",
+        &output,
         "Expected a valid ZincSearch version banner",
     ))
 }
@@ -131,7 +156,7 @@ impl InstallationProvider for ZincSearchModule {
             system_roots: &[],
         };
         let packages = self.owner.path.join(ZincRelease::DIRECTORY);
-        let candidates = discover_with_layout(
+        let candidates = discover_for_version_sort(
             layout,
             Some(&packages),
             dirs,
@@ -155,10 +180,13 @@ impl InstallationProvider for ZincSearchModule {
                     &candidate.bin,
                     "zincsearch/version/full/1",
                     || permit.check(),
-                    |version: &String| version_key(version).is_some(),
+                    |version: &String| installed_key(version).is_some(),
                     |bin| {
                         let (_private, mut probe) = probe_in(bin, &probe_root)?;
-                        parse_version(permit.command_output(&mut probe, Duration::from_secs(10))?)
+                        parse_version(
+                            bin,
+                            permit.command_output(&mut probe, Duration::from_secs(10))?,
+                        )
                     },
                 )
                 .map(|(version, fingerprint)| {
@@ -188,7 +216,7 @@ impl InstallationProvider for ZincSearchModule {
         }
         report
             .items
-            .sort_by_cached_key(|row| std::cmp::Reverse(version_key(&row.version)));
+            .sort_by_cached_key(|row| std::cmp::Reverse(installed_key(&row.version)));
         let mut existing = lock(&self.verified)?;
         permit.check()?;
         *existing = verified;

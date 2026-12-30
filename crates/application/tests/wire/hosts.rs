@@ -67,6 +67,18 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let preview = {
         let mut data = call("systemHostsPreview", &json!({}));
+        assert!(call("systemHostsPreview", &json!({"manual":false})) == data);
+        for invalid in [
+            json!({"manual":"yes"}),
+            json!({"manual":true,"path":"/other"}),
+        ] {
+            assert_eq!(
+                app.request("hosts.ext.systemHostsPreview", &invalid.to_string())
+                    .unwrap_err()
+                    .code,
+                "argument"
+            );
+        }
         assert!(data["digest"].as_str().is_some_and(|v| v.len() == 64));
         assert!(
             data["entries"]
@@ -108,6 +120,19 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     );
     let dns = call("siteDnsStatus", &json!({}));
     assert_eq!(dns["domains"], json!(["test"]));
+    let resolver = json!({"revision":dns["revision"],"domain":"test"});
+    // A renderer cannot pick a path or select a different registration.
+    for invalid in [
+        json!({"revision":dns["revision"],"domain":"test","path":"/tmp"}),
+        json!({"revision":dns["revision"],"domain":"../hosts"}),
+        json!({"revision":dns["revision"],"domain":"unrelated.invalid"}),
+        json!({"revision":"stale","domain":"test"}),
+    ] {
+        assert!(
+            app.request("hosts.ext.revealSiteResolver", &invalid.to_string())
+                .is_err()
+        );
+    }
     assert!(!dns["available"].as_bool().unwrap());
     // A stale user action must never reach system authorization.
     assert!(
@@ -189,6 +214,20 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
     let authority = call("siteCertificateAuthority", &json!({}));
     let trust = call("siteCertificateTrust", &json!({}));
     assert!(authority.is_null());
+    // There was no registration when the isolated app opened. A desktop
+    // acknowledgement must not publish the site subsequently created above.
+    #[cfg(target_os = "macos")]
+    assert_eq!(call("syncSiteHosts", &json!({})), true);
+    // This fixture never installs a Helper. An offline Mac has no successful
+    // post-install response to serialize. Assert that real error (including
+    // suppression of the global installer) and use the inactive wire example.
+    let after_helper = if cfg!(target_os = "macos") && dns["helper"] != "otherRoot" {
+        let error = app.request("hosts.ext.syncAfterHelper", "{}").unwrap_err();
+        assert_eq!(error.code, "siteNetwork");
+        json!(false)
+    } else {
+        call("syncAfterHelper", &json!({}))
+    };
     let samples = json!({
         "siteCertificateAuthority":{"args":{},"result":authority},
         "siteCertificateTrust":{"args":{},"result":trust},
@@ -196,11 +235,14 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         "siteUrl":{"args":binding,"result":url},
         "systemHostsWriterStatus":{"args":{},"result":status},
         "cancelSystemHosts":{"args":invalid_ticket,"result":cancelled},
-        "systemHostsPreview":{"args":{},"result":preview},
+        "systemHostsPreview":{"args":{"manual":false},"result":preview},
         "siteQr":{"args":qr,"result":image},
         "openSiteTemplates":{"args":{},"result":true},
         "revealSite":{"args":target,"result":true},
+        "syncSiteHosts":{"args":{},"result":true},
+        "syncAfterHelper":{"args":{},"result":after_helper},
         "siteDnsStatus":{"args":{},"result":dns},
+        "revealSiteResolver":{"args":resolver,"result":true},
         "installSiteHelper":{"args":probe,"result":helper},
         "configureSiteDns":{"args":request,"result":configured},
         "sites":{"args":{},"result":initial},
@@ -229,6 +271,14 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         samples["siteServices"] = first;
         samples["siteRewriteFiles"] = templates;
         samples["siteRewriteTemplate"] = custom;
+        let inspection = call("siteCertificateStatus", &json!({}));
+        assert_eq!(inspection, json!({"trust":"missing","keychain":null}));
+        samples["siteCertificateStatus"] = json!({"args":{},"result":inspection});
+        samples
+    };
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+    let samples = {
+        let mut samples = samples;
         let revealed = call("revealSiteAuthority", &json!({}));
         assert_eq!(revealed, false);
         assert!(
@@ -236,9 +286,22 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
                 .is_err()
         );
         samples["revealSiteAuthority"] = json!({"args":{},"result":revealed});
-        let inspection = call("siteCertificateStatus", &json!({}));
-        assert_eq!(inspection, json!({"trust":"missing","keychain":null}));
-        samples["siteCertificateStatus"] = json!({"args":{},"result":inspection});
+        #[cfg(windows)]
+        {
+            let cancel = json!({"ticket":"unissued","cancel":true});
+            assert!(
+                app.request("hosts.ext.trustSiteCertificate", &cancel.to_string())
+                    .is_err()
+            );
+            assert!(
+                app.request(
+                    "hosts.ext.trustSiteCertificate",
+                    r#"{"ticket":"x","path":"C:/foreign"}"#
+                )
+                .is_err()
+            );
+            samples["trustSiteCertificate"] = json!({"args":cancel,"result":false});
+        }
         samples
     };
     samples

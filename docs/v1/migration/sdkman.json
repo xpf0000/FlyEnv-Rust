@@ -8,9 +8,14 @@
       "src/render/components/VersionManager/sdkman/index.vue"
     ],
     "implementation": [
+      "src/modules/Java/Module.tsx",
       "crates/modules/sdkman/src/lib.rs",
       "crates/modules/sdkman/src/snapshot.rs",
-      "src/modules/Sdkman/Module.tsx"
+      "src/modules/Sdkman/Module.tsx",
+      "src/modules/Sdkman/Setup.tsx",
+      "src/modules/Sdkman/Versions.tsx",
+      "crates/modules/sdkman/src/actions.rs",
+      "crates/modules/sdkman/src/catalog.rs"
     ],
     "acceptance": "docs/v1/modules/sdkman.md",
     "depends": [
@@ -19,23 +24,67 @@
       "real candidate identities"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "N/A",
+      "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/sdkman-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/java-pre.md",
+      "post": "docs/v1/reviews/language-runtime/java-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/sdkman-catalog.md"
+      "docs/v1/evidence/macos/sdkman-catalog.md",
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-sdkman-catalog.py --sdkman SDKMAN --java-home JDK21 --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/sdkman-catalog.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.java",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 sdkman.java-maven-catalog。"
+      }
+    ],
+    "assertions": {
+      "sdkman.java-maven-catalog.mac.forward": "PASSED",
+      "sdkman.java-maven-catalog.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "先查 SDKMAN 再列所选候选。Java 兼容新旧列格式，延用上一 vendor，区分标记、版本和 identifier。",
+      "open": [],
+      "proof": {
+        "sdkman.java-maven-catalog.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "SDKMAN 的独立副本列出 Java 8.0.472-amzn、Maven 4.0.0-rc-5 和 Gradle 9.4.1 的已装与当前标志。原版 Java 列解析回归保留 vendor 和 identifier。",
+          "result": "PASSED"
+        },
+        "sdkman.java-maven-catalog.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Java local 标识与 Maven 的非 local 分开。未知候选先被拒绝，不启动任意 shell。旧布局与空白厂商续行按列识别。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -48,10 +97,15 @@
       "src/render/components/VersionManager/sdkman/setup.ts"
     ],
     "implementation": [
+      "src/modules/Java/Module.tsx",
       "crates/modules/sdkman/src/actions.rs",
       "src/modules/Sdkman/Module.tsx",
       "src/modules/Maven/Module.tsx",
-      "src/app/Composition.ts"
+      "src/app/Composition.ts",
+      "src/modules/Sdkman/Setup.tsx",
+      "src/modules/Sdkman/Versions.tsx",
+      "crates/modules/sdkman/src/catalog.rs",
+      "crates/modules/sdkman/src/snapshot.rs"
     ],
     "acceptance": "docs/v1/modules/sdkman.md",
     "depends": [
@@ -60,23 +114,71 @@
       "owned terminal and catalogue refresh"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "N/A",
+      "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/sdkman-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/java-pre.md",
+      "post": "docs/v1/reviews/language-runtime/java-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/sdkman-actions.md"
+      "docs/v1/evidence/macos/sdkman-actions.md",
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --apache-maven VERIFIED_APACHE_3911 --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/sdkman-actions.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.java",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 sdkman.maven-package-actions。"
+      }
+    ],
+    "assertions": {
+      "sdkman.maven-package-actions.mac.forward": "PASSED",
+      "sdkman.maven-package-actions.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "真实 SDKMAN 在受管终端安装及卸载 Maven 3.9.11，回到页面检查实际候选和重开状态。原版点击执行命令。起点已有的 Native 确认、候选校验和会话回收继续生效，拒绝时不派发。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "sdkman.maven-package-actions.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "真实 SDKMAN 在受管终端安装及卸载 Maven 3.9.11，回到页面检查实际候选和重开状态。",
+          "result": "PASSED"
+        },
+        "sdkman.maven-package-actions.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "该次操作后 Maven 4 和 Java 均保留。只允许当前目录中的准确 identifier，未把用户提供的任意文本传给管理器。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -89,10 +191,14 @@
       "src/render/components/VersionManager/sdkman/setup.ts"
     ],
     "implementation": [
+      "src/modules/Java/Module.tsx",
       "crates/modules/sdkman/src/actions.rs",
       "src/modules/Sdkman/Module.tsx",
-      "src/modules/Java/Module.tsx",
-      "src/app/Composition.ts"
+      "src/app/Composition.ts",
+      "src/modules/Sdkman/Setup.tsx",
+      "src/modules/Sdkman/Versions.tsx",
+      "crates/modules/sdkman/src/catalog.rs",
+      "crates/modules/sdkman/src/snapshot.rs"
     ],
     "acceptance": "docs/v1/modules/sdkman.md",
     "depends": [
@@ -101,23 +207,71 @@
       "real JDK package and runtime"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "N/A",
+      "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/sdkman-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/java-pre.md",
+      "post": "docs/v1/reviews/language-runtime/java-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/sdkman-actions.md"
+      "docs/v1/evidence/macos/sdkman-actions.md",
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-install --screenshots-dir OUTPUT && python3 tests/ui/verify-sdkman-actions.py --sdkman SDKMAN --java-home JDK21 --java-uninstall --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/sdkman-actions.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.java",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 sdkman.java-package-actions。"
+      }
+    ],
+    "assertions": {
+      "sdkman.java-package-actions.mac.forward": "PASSED",
+      "sdkman.java-package-actions.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "通过正式窗口和独立 SDKMAN 安装 8.0.512.0+8.1-amzn，实际 javac 编译，JVM 运行成功，重开恢复。另一次私有卸载只删除 8.0.472-amzn。原版点击执行命令。起点已有的 Native 确认、候选校验和会话回收继续生效，拒绝时不派发。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "sdkman.java-package-actions.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "通过正式窗口和独立 SDKMAN 安装 8.0.512.0+8.1-amzn，实际 javac 编译，JVM 运行成功，重开恢复。另一次私有卸载只删除 8.0.472-amzn。",
+          "result": "PASSED"
+        },
+        "sdkman.java-package-actions.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无确认或过期 identifier 不派发。操作成功后独立刷新候选与已装，最后的 current 及其他候选不被跨语言删除。",
+          "result": "PASSED"
+        }
       }
     }
   }

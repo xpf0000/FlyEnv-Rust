@@ -1,9 +1,13 @@
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) mod backup;
 mod catalog;
 mod logs;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
+mod release;
+#[cfg(any(unix, windows))]
 mod tomcat;
+#[cfg(any(unix, windows))]
+pub use tomcat::TomcatListing;
 pub(crate) mod vhost;
 use flyenv_core::files;
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
@@ -105,6 +109,9 @@ pub struct Site {
 pub struct SiteList {
     #[serde(skip)]
     vhosts: Option<vhost::Loaded>,
+    #[cfg(any(unix, windows))]
+    #[serde(skip)]
+    retired_leaf: Option<Box<Site>>,
     pub total: usize,
     #[serde(rename = "otherNames")]
     pub other_names: Vec<String>,
@@ -114,12 +121,21 @@ pub struct SiteList {
     pub apply_error: Option<String>,
     pub staged: bool,
     // The exact ID selected during this registration, never supplied by a caller.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     #[serde(skip)]
     pub(crate) automatic_leaf: Option<String>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     #[serde(rename = "certificateError", skip_serializing_if = "Option::is_none")]
     pub(crate) certificate_error: Option<String>,
+    #[cfg(target_os = "linux")]
+    #[serde(
+        rename = "certificateNeedsHelper",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub(crate) certificate_needs_helper: Option<bool>,
+    #[cfg(windows)]
+    #[serde(rename = "certificateRequest", skip_serializing_if = "Option::is_none")]
+    pub(crate) certificate_request: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -143,6 +159,7 @@ pub(super) enum SiteCertificateTrust {
 
 struct Document {
     path: PathBuf,
+    identity: String,
     revision: String,
     exists: bool,
     rows: Vec<Value>,
@@ -166,7 +183,7 @@ impl Drop for Sites {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub(crate) mod legacy;
 #[cfg(unix)]
 mod retired_logs;
@@ -183,7 +200,7 @@ pub(super) fn valid_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
-fn valid_name(name: &str) -> bool {
+pub(super) fn valid_name(name: &str) -> bool {
     let host = name.strip_prefix("*.").unwrap_or(name);
     host.len() <= 253
         && host
@@ -208,6 +225,17 @@ fn id(row: &Value) -> Option<String> {
         .or_else(|| key.as_u64().map(|value| value.to_string()))
         .filter(|value| valid_id(value))
 }
+pub(super) fn validate_registry_rows(rows: &[Value]) -> Result<()> {
+    let mut ids = BTreeSet::new();
+    if rows
+        .iter()
+        .any(|row| id(row).is_none_or(|key| !ids.insert(key)))
+    {
+        return Err(Error::new("sites", "Invalid or duplicate site ID"));
+    }
+    Ok(())
+}
+
 fn is_web_site(row: &Value) -> bool {
     matches!(
         row.get("type").and_then(Value::as_str),
@@ -264,16 +292,16 @@ impl SiteDraft {
             pair(Some(self.http_port), Some(self.https_port)),
             pair(self.apache_port, self.apache_https_port),
             pair(
-                self.caddy_port.filter(|p| *p >= 1024),
-                self.caddy_https_port.filter(|p| *p >= 1024),
+                self.caddy_port.filter(|p| *p >= crate::MIN_WEB_PORT),
+                self.caddy_https_port.filter(|p| *p >= crate::MIN_WEB_PORT),
             ),
             pair(
                 self.frankenphp_port
                     .or(self.caddy_port)
-                    .filter(|p| *p >= 1024),
+                    .filter(|p| *p >= crate::MIN_WEB_PORT),
                 self.frankenphp_https_port
                     .or(self.caddy_https_port)
-                    .filter(|p| *p >= 1024),
+                    .filter(|p| *p >= crate::MIN_WEB_PORT),
             ),
         ]
     }
@@ -576,6 +604,8 @@ impl Document {
     fn list(&self) -> SiteList {
         SiteList {
             vhosts: None,
+            #[cfg(any(unix, windows))]
+            retired_leaf: None,
             total: self.rows.len(),
             other_names: self
                 .rows
@@ -586,10 +616,14 @@ impl Document {
             revision: self.revision.clone(),
             apply_error: None,
             staged: false,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             automatic_leaf: None,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             certificate_error: None,
+            #[cfg(target_os = "linux")]
+            certificate_needs_helper: None,
+            #[cfg(windows)]
+            certificate_request: None,
             items: self
                 .rows
                 .iter()
@@ -643,15 +677,22 @@ impl Sites {
         if root.canonicalize()? != *root {
             return Err(Error::new("ownership", root.display()));
         }
-        let path = root.join("host.json");
+        let path = crate::registry_path(&self.application_root)?;
         let exists = match path.symlink_metadata() {
             Ok(_) => true,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
             Err(error) => return Err(error.into()),
         };
+        if !exists && path.parent() != Some(root.as_path()) {
+            return Err(Error::new(
+                "conflict",
+                "The original site registry was removed",
+            ));
+        }
         if !exists && !create {
             return Ok(Document {
                 path,
+                identity: String::new(),
                 revision: "missing".into(),
                 exists: false,
                 rows: Vec::new(),
@@ -663,29 +704,36 @@ impl Sites {
             file.as_file().sync_all()?;
             file.persist_noclobber(&path).map_err(|error| error.error)?;
         }
-        let path = files::checked_private_file(&path, root)?;
-        let doc = files::read_config(&path, root)?;
-        let rows: Vec<Value> =
-            serde_json::from_str(&doc.text).map_err(|error| Error::new("sites", error))?;
-        let mut ids = BTreeSet::new();
-        if rows
-            .iter()
-            .any(|row| id(row).is_none_or(|key| !ids.insert(key)))
-        {
-            return Err(Error::new("sites", "Invalid or duplicate site ID"));
+        let identity = files::file_id(&path.symlink_metadata()?)?;
+        let (revision, rows) = crate::read_registry(&self.application_root)?;
+        if files::file_id(&path.symlink_metadata()?)? != identity {
+            return Err(Error::new(
+                "conflict",
+                "Site registration changed while reading",
+            ));
         }
+        crate::registry::pin(&self.application_root)?;
         Ok(Document {
             path,
-            revision: doc.revision,
+            identity,
+            revision,
             exists: true,
             rows,
         })
     }
 
     pub(super) fn hosts_entries(&self) -> Result<String> {
+        self.hosts_entries_with_creation(true)
+    }
+
+    pub(super) fn preview_entries(&self) -> Result<String> {
+        self.hosts_entries_with_creation(false)
+    }
+
+    fn hosts_entries_with_creation(&self, create: bool) -> Result<String> {
         let families = crate::split_dns::manual_ipv6(self)?;
         let _guard = lock(&self.edit)?;
-        let rows = self.read()?.rows;
+        let rows = self.read_with_creation(create)?.rows;
         let entries = crate::system_hosts::entries(&rows)?;
         let Some(ipv6) = families else {
             return Ok(entries);
@@ -751,30 +799,51 @@ impl Sites {
             ));
         }
         let mut documents = vhost::Batch::new(self);
-        change(&mut doc, &mut documents)?;
-        let text =
-            serde_json::to_string_pretty(&doc.rows).map_err(|error| Error::new("sites", error))?;
-        if let Some(revision) = revision {
-            doc.revision =
-                files::save_private_config(&doc.path, &self.directory.path, &text, revision)?
-                    .revision;
-        } else {
-            if text.len() as u64 > files::MAX_CONFIG {
-                return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+        let result = (|| -> Result<()> {
+            change(&mut doc, &mut documents)?;
+            let text = serde_json::to_string_pretty(&doc.rows)
+                .map_err(|error| Error::new("sites", error))?;
+            if let Some(revision) = revision {
+                let path = crate::registry_path(&self.application_root)?;
+                if path != doc.path {
+                    return Err(Error::new("conflict", "Site registry changed"));
+                }
+                let parent = path
+                    .parent()
+                    .ok_or_else(|| Error::new("path", "Missing site directory"))?;
+                let save = if parent == self.directory.path {
+                    files::save_private_config_bound
+                } else {
+                    files::save_confidential_config_bound
+                };
+                documents.check()?;
+                doc.revision = save(&path, parent, &text, revision, &doc.identity)?.revision;
+            } else {
+                if text.len() as u64 > files::MAX_CONFIG {
+                    return Err(Error::new("size", "Configuration exceeds 8 MiB"));
+                }
+                let revision = format!("{:x}", Sha256::digest(text.as_bytes()));
+                let mut file = tempfile::NamedTempFile::new_in(&self.directory.path)?;
+                file.write_all(text.as_bytes())?;
+                file.as_file().sync_all()?;
+                if self.directory.path.canonicalize()? != self.directory.path {
+                    return Err(Error::new("ownership", self.directory.path.display()));
+                }
+                file.persist_noclobber(&doc.path)
+                    .map_err(|error| Error::new("conflict", error.error))?;
+                doc.revision = revision;
             }
-            let revision = format!("{:x}", Sha256::digest(text.as_bytes()));
-            let mut file = tempfile::NamedTempFile::new_in(&self.directory.path)?;
-            file.write_all(text.as_bytes())?;
-            file.as_file().sync_all()?;
-            if self.directory.path.canonicalize()? != self.directory.path {
-                return Err(Error::new("ownership", self.directory.path.display()));
-            }
-            file.persist_noclobber(&doc.path)
-                .map_err(|error| Error::new("conflict", error.error))?;
-            doc.revision = revision;
+            Ok(())
+        })();
+        if let Err(mut error) = result {
+            documents.rollback(&mut error);
+            return Err(error);
         }
-        documents.commit();
-        Ok(doc.list())
+        let mut list = doc.list();
+        if let Err(error) = documents.commit() {
+            list.apply_error = Some(error.message);
+        }
+        Ok(list)
     }
 
     pub fn list_with_cleanup_status(&self) -> Result<SiteList> {
@@ -803,17 +872,27 @@ impl Sites {
 
     pub(super) fn site_authority(&self) -> Result<Option<SiteAuthority>> {
         let _guard = lock(&self.edit)?;
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         return crate::certificates::authority(&self.directory);
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         Ok(None)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(test, windows))]
     pub(crate) fn registered_authority(
         &self,
         revision: &str,
         id: &str,
+    ) -> Result<Option<crate::certificates::registered::Authority>> {
+        self.registered_for(revision, id, crate::certificates::LeafProfile::Web)
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+    pub(crate) fn registered_for(
+        &self,
+        revision: &str,
+        id: &str,
+        profile: crate::certificates::LeafProfile,
     ) -> Result<Option<crate::certificates::registered::Authority>> {
         let _guard = lock(&self.edit)?;
         let doc = self.read_for_preview()?;
@@ -826,9 +905,29 @@ impl Sites {
                 "Sites changed. Reload before checking the certificate.",
             ));
         }
-        let row = &doc.rows[doc.position(id)?];
-        let site = Site::from_row(row)
+        use crate::certificates::LeafProfile;
+        let row = match profile {
+            LeafProfile::Web => &doc.rows[doc.position(id)?],
+            LeafProfile::Tomcat => doc
+                .rows
+                .iter()
+                .find(|row| {
+                    row["type"] == "tomcat"
+                        && row["id"].as_u64().is_some_and(|key| key.to_string() == id)
+                        && row.get("legacyReview").is_none_or(|v| v == false)
+                })
+                .ok_or_else(|| Error::new("missing", "Tomcat registration no longer exists"))?,
+            #[cfg(all(test, target_os = "macos"))]
+            LeafProfile::Legacy => return Ok(None),
+        };
+        let mut site = Site::from_row(row)
             .ok_or_else(|| Error::new("missing", "Site registration no longer exists"))?;
+        if profile == LeafProfile::Tomcat {
+            // Tomcat owns one SNI host. Its issuer never signs the preserved
+            // legacy aliases used by the general Web editor.
+            site.draft.name = site.draft.name.trim().to_ascii_lowercase();
+            site.draft.alias.clear();
+        }
         crate::certificates::registered::check(&self.directory, &site)
     }
 
@@ -874,8 +973,10 @@ impl Sites {
     ) -> Result<SiteList> {
         #[cfg(not(target_os = "macos"))]
         let _ = rewrite_stamp;
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         let mut certificates = IssuedCertificates::default();
+        #[cfg(any(unix, windows))]
+        let mut retired = None;
         #[cfg(target_os = "macos")]
         let mut exchange = None;
         let saved = self.update_documents(Some(revision), |doc, documents| {
@@ -892,7 +993,7 @@ impl Sites {
                 ("frankenphp_ssl", &mut draft.frankenphp_https_port),
             ] {
                 let previous_port = previous.and_then(|row| optional_port(row, name));
-                if requested.is_some_and(|port| (1..1024).contains(&port))
+                if requested.is_some_and(|port| (1..crate::MIN_WEB_PORT).contains(&port))
                     && *requested != previous_port
                 {
                     return Err(Error::new(
@@ -901,6 +1002,14 @@ impl Sites {
                     ));
                 }
                 *requested = requested.or(previous_port);
+            }
+            // into_row has always persisted these defaults for old clients
+            // that omit Caddy on creation. They are real listeners on Linux,
+            // so #700 must see them before committing the registration.
+            #[cfg(target_os = "linux")]
+            if previous.is_none() {
+                draft.caddy_port.get_or_insert(80);
+                draft.caddy_https_port.get_or_insert(443);
             }
             draft.auto_ssl = draft
                 .auto_ssl
@@ -954,6 +1063,10 @@ impl Sites {
             if rebuild && may_detect {
                 crate::nginx::detect_rewrite(&mut draft, false)?;
             }
+            #[cfg(any(unix, windows))]
+            {
+                retired = previous.and_then(Site::from_row);
+            }
             let requested = draft.ports();
             if requested.iter().any(|(http, tls)| *http > 0 && http == tls) {
                 return Err(Error::new(
@@ -999,12 +1112,12 @@ impl Sites {
                 new_site_id()?
             };
             if draft.use_ssl && draft.auto_ssl == Some(true) {
-                #[cfg(not(unix))]
+                #[cfg(not(any(unix, windows)))]
                 return Err(Error::new(
                     "platform",
-                    "Automatic site certificates require Unix",
+                    "Automatic site certificates require Unix or Windows",
                 ));
-                #[cfg(unix)]
+                #[cfg(any(unix, windows))]
                 {
                     let previous = sites
                         .items
@@ -1045,7 +1158,7 @@ impl Sites {
                     .ambiguous_vhost_ids()
                     .contains(&identity.to_ascii_lowercase())
                 {
-                    documents.registration(previous, &row)?;
+                    documents.registration(doc, previous, &row)?;
                 }
                 doc.rows[index] = row;
             } else {
@@ -1055,13 +1168,13 @@ impl Sites {
                     .position(|row| row["isTop"] != true)
                     .unwrap_or(doc.rows.len());
                 let row = draft.into_row(None, &identity);
-                documents.registration(None, &row)?;
+                documents.registration(doc, None, &row)?;
                 doc.rows.insert(first_regular, row);
             }
             let mut rows = Vec::with_capacity(children.len());
             for mut child in children {
                 let id = new_site_id()?;
-                #[cfg(unix)]
+                #[cfg(any(unix, windows))]
                 if child.use_ssl && child.auto_ssl == Some(true) {
                     let names = child.names().map(str::to_owned).collect::<BTreeSet<_>>();
                     self.issue_certificate(&mut child, &id, names, None, &mut certificates)?;
@@ -1071,19 +1184,19 @@ impl Sites {
                 if omitted {
                     row["ssl"]["parkedWithoutPair"] = json!(true);
                 }
-                documents.registration(None, &row)?;
+                documents.registration(doc, None, &row)?;
                 rows.push(row);
             }
             doc.rows.splice(0..0, rows);
             Ok(())
         });
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if saved.is_ok() {
             for dir in certificates.staged {
                 let _ = dir.keep();
             }
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         let saved = saved.map(|mut list| {
             list.automatic_leaf = certificates.automatic_leaf;
             list
@@ -1095,15 +1208,31 @@ impl Sites {
         {
             eprintln!("Could not update the open rewrite file ({})", err.code);
         }
+        #[cfg(any(unix, windows))]
+        let mut saved = saved;
+        #[cfg(any(unix, windows))]
+        if let (Ok(list), Some(site)) = (&mut saved, retired)
+            && let Some(next) = list.items.iter().find(|next| next.id == site.id)
+            && (next.draft.use_ssl != site.draft.use_ssl
+                || (next.draft.auto_ssl == Some(true) && next.draft.cert != site.draft.cert))
+        {
+            // Re-signing and SSL rebuilds retire the old owned generation.
+            // It may still be referenced by the updated or a sibling row.
+            list.retired_leaf = Some(Box::new(site));
+        }
         saved
     }
 
     pub fn remove(&self, revision: &str, key: &str) -> Result<SiteList> {
         #[cfg(unix)]
         let mut rewrite = None;
+        #[cfg(any(unix, windows))]
+        let mut retired = None;
         #[allow(unused_mut)]
-        let mut saved = self.update(Some(revision), |doc| {
+        let mut saved = self.update_documents(Some(revision), |doc, _documents| {
             let index = doc.position(key)?;
+            #[cfg(target_os = "macos")]
+            _documents.remove(doc, &doc.rows[index])?;
             #[cfg(unix)]
             {
                 let nginx = &doc.rows[index]["nginx"];
@@ -1121,12 +1250,22 @@ impl Sites {
                     self.mark_log_removal(owner, key)?;
                 }
             }
+            #[cfg(any(unix, windows))]
+            {
+                retired = Site::from_row(&doc.rows[index]);
+            }
             doc.rows.remove(index);
             Ok(())
         })?;
         #[cfg(unix)]
         if let Err(e) = self.remove_vhosts(key, rewrite) {
             saved.apply_error = Some(e.message);
+        }
+        #[cfg(any(unix, windows))]
+        if saved.apply_error.is_none()
+            && let Some(site) = retired
+        {
+            saved.retired_leaf = Some(Box::new(site));
         }
         Ok(saved)
     }
@@ -1192,16 +1331,16 @@ fn new_site_id() -> Result<String> {
     Ok(format!("{:032x}", u128::from_be_bytes(bytes)))
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[derive(Default)]
 struct IssuedCertificates {
     staged: Vec<tempfile::TempDir>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     automatic_leaf: Option<String>,
 }
 
 impl Sites {
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     fn issue_certificate(
         &self,
         draft: &mut SiteDraft,
@@ -1220,16 +1359,18 @@ impl Sites {
         draft.cert = leaf.certificate;
         draft.key = leaf.key;
         draft.check_certificate_paths()?;
-        certificates.staged.extend(leaf.staged);
         // A single managed leaf identifies the root for the whole submission.
-        // A preserved external parent may be followed by a new managed child.
-        #[cfg(target_os = "macos")]
-        if certificates.automatic_leaf.is_none()
+        // Only an issuance triggers a trust lookup. Editing a reused pair
+        // must not reopen the authorization dialog after an earlier decline.
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        if leaf.staged.is_some()
+            && certificates.automatic_leaf.is_none()
             && crate::certificates::registered::assigned_directory(&self.directory, id, draft)
                 .is_some()
         {
             certificates.automatic_leaf = Some(id.to_owned());
         }
+        certificates.staged.extend(leaf.staged);
         Ok(())
     }
 

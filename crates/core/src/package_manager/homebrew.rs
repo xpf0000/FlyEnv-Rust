@@ -80,6 +80,7 @@ pub struct PackageRequest<'a> {
 pub(super) enum Admission {
     ReadOnly,
     Change,
+    PortChange,
     #[cfg(target_os = "macos")]
     Prerequisite,
 }
@@ -87,6 +88,7 @@ pub(super) enum Admission {
 #[derive(Default)]
 pub struct HomebrewCoordinator {
     active_mutation: Mutex<Option<u64>>,
+    active_port_mutation: Mutex<Option<u64>>,
     services: Option<Box<ServiceSnapshot>>,
     changing: RwLock<Option<(Option<u64>, Installation)>>,
     #[cfg(target_os = "macos")]
@@ -259,10 +261,12 @@ impl HomebrewCoordinator {
         let changes = admission != Admission::ReadOnly;
         let terminal_error = |s: String| flyenv_shared::Error::new("terminal", s);
         // A single admission lock covers the liveness check and receipt of the next PTY id.
-        let mut active = self
-            .active_mutation
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let active = if admission == Admission::PortChange {
+            &self.active_port_mutation
+        } else {
+            &self.active_mutation
+        };
+        let mut active = active.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(opened) = terminals
             .existing(&options, owner)
             .map_err(terminal_error)?
@@ -311,10 +315,16 @@ impl HomebrewCoordinator {
         // also begin while another terminal holds the session lifecycle lock.
         flyenv_platform::command::check_active()?;
         #[cfg(target_os = "macos")]
-        let opened = if gate.is_some() || admission == Admission::Prerequisite {
-            terminals.open_managed(options, owner, spec, || {
-                flyenv_platform::command::check_active().map_err(|e| e.to_string())
-            })
+        let before_start = || flyenv_platform::command::check_active().map_err(|e| e.to_string());
+        #[cfg(target_os = "macos")]
+        let opened = if admission == Admission::PortChange {
+            // sudo runs in the PTY foreground. macOS denies descendant
+            // inspection even while sudo is still waiting for a password.
+            terminals
+                .reserve_interactive(options, owner, spec)
+                .and_then(|pty| pty.launch(before_start))
+        } else if gate.is_some() || admission == Admission::Prerequisite {
+            terminals.open_managed(options, owner, spec, before_start)
         } else {
             terminals.open(options, owner, spec)
         };
@@ -385,6 +395,65 @@ fn command(_: &PackageRequest<'_>, _: Option<PathBuf>) -> Result<CommandSpec, St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "requires macOS sudo password prompt, never supplies credentials"]
+    fn port_password_prompt_allows_cancel_and_shutdown() {
+        use std::{
+            thread,
+            time::{Duration, Instant},
+        };
+
+        let coordinator = HomebrewCoordinator::default();
+        let terminals = TerminalManager::default();
+        for shutdown in [false, true] {
+            let script = "echo ready; /usr/bin/sudo -k -p PORT_PASSWORD /usr/bin/true || exit $?; echo unexpected";
+            let spec = CommandSpec {
+                program: Program::Executable {
+                    path: "/bin/sh".into(),
+                    args: vec!["-c".into(), script.into()],
+                },
+                ..Default::default()
+            };
+            let opened = coordinator
+                .admit(
+                    &terminals,
+                    SessionOptions::new("port-prompt"),
+                    "test",
+                    Admission::PortChange,
+                    Confirmation::Confirmed,
+                    || Ok((spec, None)),
+                )
+                .unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                let batch = terminals.read(opened.id, 0).unwrap();
+                if batch.data.contains("PORT_PASSWORD") {
+                    assert!(batch.data.starts_with("ready"));
+                    break;
+                }
+                assert!(!batch.finished && Instant::now() < deadline, "{batch:?}");
+                thread::sleep(Duration::from_millis(20));
+            }
+            thread::sleep(Duration::from_millis(200));
+            assert_eq!(terminals.running(opened.id).unwrap(), Some(true));
+            if shutdown {
+                terminals.close_all().unwrap();
+            } else {
+                terminals.write(opened.id, "\x03").unwrap();
+                while !terminals.read(opened.id, 0).unwrap().finished {
+                    assert!(Instant::now() < deadline);
+                    thread::sleep(Duration::from_millis(20));
+                }
+                let result = terminals.read(opened.id, 0).unwrap();
+                assert!(result.canceled);
+                assert!(!result.data.contains("unexpected"));
+                terminals.close(opened.id).unwrap();
+            }
+            assert_eq!(terminals.running(opened.id).unwrap(), None);
+        }
+    }
 
     #[test]
     fn only_single_formula_arguments_are_accepted() {

@@ -2,7 +2,7 @@
 import { signal } from "nsh"
 import type { Installation, Service } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
-import { notify } from "../../core/Notification"
+import { messageError } from "../../core/Notification"
 import { operationError, tr } from "./lang"
 import type { Operations } from "./Wire"
 
@@ -29,7 +29,7 @@ export function createDashboards(client: ModuleClient<Installation, Operations>,
   let disposed = false
   function report(message: string) {
     if (disposed) return
-    try { notify(undefined, message, true) } catch { /* Optional notice. */ }
+    try { messageError(message, "") } catch { /* Optional notice. */ }
   }
 
   // Each bridge phase owns its own idle deadline, absolute cap and polling loop.

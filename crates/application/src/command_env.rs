@@ -1,12 +1,13 @@
+#[cfg(target_os = "macos")]
 use super::{AppContext, installed::CommandSelection, routes};
+#[cfg(target_os = "macos")]
 use flyenv_core::command_env::{self, AliasInterpreter, Change, ProfileApproval};
 use flyenv_module_api::{module::InstallationProvider, service::Installation};
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
-use std::{
-    os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
-};
+#[cfg(target_os = "macos")]
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -42,6 +43,7 @@ pub struct ProfileRequest {
     pub confirmed: bool,
 }
 
+#[cfg(target_os = "macos")]
 struct Binding {
     module: &'static str,
     selection: CommandSelection,
@@ -61,9 +63,16 @@ fn checked_command<'a>(
         return Err(Error::new("ownership", "Command outside installation"));
     }
     if path != item.bin {
+        #[cfg(target_os = "macos")]
         let row = item.bin.metadata()?;
+        #[cfg(target_os = "macos")]
         let cli = resolved.metadata()?;
-        if (row.dev(), row.ino()) == (cli.dev(), cli.ino()) {
+        #[cfg(target_os = "macos")]
+        let same = (row.dev(), row.ino()) == (cli.dev(), cli.ino());
+        #[cfg(windows)]
+        let same = flyenv_platform::version_cache::Fingerprint::read(&item.bin)?
+            == flyenv_platform::version_cache::Fingerprint::read(&resolved)?;
+        if same {
             return Err(Error::new(
                 "selection",
                 "Command points to the service executable",
@@ -73,6 +82,7 @@ fn checked_command<'a>(
     Ok((path, resolved))
 }
 
+#[cfg(target_os = "macos")]
 impl AppContext {
     pub fn alias_for_reveal(&self, id: &str) -> Result<PathBuf> {
         self.admission
@@ -152,10 +162,10 @@ impl AppContext {
     }
 
     pub(super) fn commands(&self, op: &str, body: &str) -> Result<String> {
-        let receipt = match op {
+        let mut receipt = match op {
             "commandEnvironment" => {
                 routes::parse::<Empty>(body)?;
-                return routes::encode(command_env::snapshot(&self.root)?);
+                command_env::snapshot(&self.root)?
             }
             "setCommandPath" => {
                 let p: CommandPathRequest = routes::parse(body)?;
@@ -207,6 +217,24 @@ impl AppContext {
         };
         // Return the freshly read command bindings. The process PATH and
         // Homebrew discovery inputs remain unchanged when writing profiles.
+        receipt.desktop_paths =
+            crate::composition::desktop_environment::paths(&self.root, &receipt.managed_flags);
         routes::encode(receipt)
     }
 }
+
+#[cfg(any(test, windows))]
+mod priority;
+
+#[cfg(any(test, windows))]
+pub(crate) fn desktop_directory(dir: &str) -> bool {
+    !dir.contains(['\0', '\r', '\n']) && priority::absolute(&priority::identity(dir))
+}
+#[cfg(windows)]
+pub(crate) mod windows;
+#[cfg(any(test, windows))]
+#[path = "command_env/windows/aliases.rs"]
+mod windows_aliases;
+#[cfg(any(test, windows))]
+#[path = "command_env/windows/local.rs"]
+mod windows_local;

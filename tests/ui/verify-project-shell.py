@@ -9,7 +9,7 @@ from node_window import application_environment, show_node_navigation
 
 with tempfile.TemporaryDirectory(prefix="flyenv-profile-") as tmp:
     base = Path(tmp).resolve()
-    root = base / "Library/Application Support/FlyEnv-Native-PoC"
+    root = base / "Library/Application Support/FlyEnv"
     root.mkdir(parents=True)
     show_node_navigation(root)
     env = application_environment(base, base / "fnm", base / "nvm")

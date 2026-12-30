@@ -7,7 +7,12 @@ use std::{
     os::unix::fs::MetadataExt,
 };
 
-pub(super) fn initialize(root: &Path) -> Result<()> {
+fn initialize(module: &Path) -> Result<()> {
+    let live = flyenv_core::user_config::server_config_path(module, "meilisearch.toml")?;
+    if live.try_exists()? || live.is_symlink() {
+        return Ok(());
+    }
+    let root = &flyenv_core::user_config::prepare_server_root(module, "meilisearch.toml")?;
     for name in ["meilisearch.toml", "meilisearch.default.toml"] {
         let path = root.join(name);
         if path.try_exists()? || path.is_symlink() {
@@ -29,16 +34,20 @@ pub(super) struct Target {
     pub directory: PathBuf,
 }
 impl MeilisearchModule {
+    pub(super) fn files_root(&self) -> Result<PathBuf> {
+        flyenv_core::user_config::server_file_root(&self.owner.path, "meilisearch.toml")
+    }
     pub(super) fn file(&self, name: &str) -> Result<ConfigFile> {
-        let path = self.owner.path.join(name);
-        files::checked_private_file(&path, &self.owner.path)?;
-        files::read_config(&path, &self.owner.path)
+        if name == "meilisearch.toml" {
+            initialize(&self.owner.path)?;
+        }
+        flyenv_core::user_config::read_server_config(&self.owner.path, name)
     }
     pub(super) fn working_dir(&self, version: &str) -> Result<PathBuf> {
-        let (minor, _) = version
-            .rsplit_once('.')
-            .ok_or_else(|| Error::new("selection", "Expected a Meilisearch version"))?;
-        self.owner.create_subdirectory(Path::new(minor))
+        let minor = super::storage::minor_version(version)?;
+        let root =
+            flyenv_core::user_config::prepare_server_root(&self.owner.path, "meilisearch.toml")?;
+        flyenv_shared::managed::create_subdirectory_in(&root, Path::new(minor))
     }
     pub(super) fn document_target(&self, bin: &Path) -> Result<Target> {
         let v = self.verified_version(bin)?;
@@ -56,13 +65,11 @@ impl MeilisearchModule {
         Ok(Target {
             stdout_kind: format!("{v}:{id:x}:out"),
             stderr_kind: format!("{v}:{id:x}:error"),
-            directory: self.working_dir(&v)?,
+            directory: self.directory_for(bin, &v, DirectoryUse::Display)?,
         })
     }
-    pub(super) fn log_name(&self, version: &str, which: &str) -> PathBuf {
-        self.owner
-            .path
-            .join(format!("meilisearch-{version}-start-{which}.log"))
+    pub(super) fn log_name(root: &Path, version: &str, which: &str) -> PathBuf {
+        root.join(format!("meilisearch-{version}-start-{which}.log"))
     }
     fn log(&self, kind: &str) -> Result<PathBuf> {
         let prefs = self.get_preferences()?;
@@ -78,9 +85,10 @@ impl MeilisearchModule {
                 "The selected Meilisearch log changed",
             ));
         };
-        let path = self.log_name(&v, which);
+        let root = self.files_root()?;
+        let path = Self::log_name(&root, &v, which);
         if path.is_symlink() || path.try_exists()? {
-            files::checked_private_file(&path, &self.owner.path)?;
+            files::checked_private_file(&path, &root)?;
         }
         Ok(path)
     }
@@ -88,18 +96,28 @@ impl MeilisearchModule {
 impl ConfigProvider for MeilisearchModule {
     fn read(&self) -> Result<ConfigFile> {
         let _files = lock(&self.files)?;
+        files::check_editor_path(&self.files_root()?.join("meilisearch.toml"))?;
         let mut file = self.file("meilisearch.toml")?;
         file.text = settings::masked(&file.text)?;
         Ok(file)
     }
     fn default_text(&self) -> Result<Option<String>> {
         let _files = lock(&self.files)?;
+        files::check_editor_path(&self.files_root()?.join("meilisearch.toml"))?;
+        let path = flyenv_core::user_config::server_config_path(
+            &self.owner.path,
+            "meilisearch.default.toml",
+        )?;
+        if !path.try_exists()? && !path.is_symlink() {
+            return Ok(None);
+        }
         Ok(Some(settings::masked(
             &self.file("meilisearch.default.toml")?.text,
         )?))
     }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
         let _files = lock(&self.files)?;
+        files::check_editor_path(&self.files_root()?.join("meilisearch.toml"))?;
         let old = self.file("meilisearch.toml")?;
         if old.revision != revision {
             return Err(Error::new(
@@ -109,9 +127,27 @@ impl ConfigProvider for MeilisearchModule {
         }
         let restored = super::redaction::Projection::new(&old.text)?.restore(text)?;
         let draft = settings::document(&restored)?;
-        settings::Settings::parse(&draft)?;
-        let mut file =
-            files::save_private_config(&old.path, &self.owner.path, &restored, revision)?;
+        let absolute = ["db_path", "dump_dir", "snapshot_dir"].iter().any(|key| {
+            draft
+                .get(key)
+                .and_then(|v| v.as_str())
+                .is_some_and(|value| Path::new(value).is_absolute())
+        });
+        let cwd = if absolute {
+            let prefs = self.get_preferences()?;
+            let bin = Path::new(&prefs.selected);
+            let version = self.verified_version(bin)?;
+            Some(self.directory_for(bin, &version, DirectoryUse::Access)?)
+        } else {
+            None
+        };
+        settings::Settings::parse_in(&draft, cwd.as_deref())?;
+        let mut file = flyenv_core::user_config::save_server_config(
+            &self.owner.path,
+            &old.path,
+            &restored,
+            revision,
+        )?;
         file.text = settings::masked(&file.text)?;
         Ok(file)
     }
@@ -119,14 +155,14 @@ impl ConfigProvider for MeilisearchModule {
 impl LogProvider for MeilisearchModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _files = lock(&self.files)?;
-        files::read_log(&self.log(kind)?, &self.owner.path, kind, cursor)
+        files::read_log(&self.log(kind)?, &self.files_root()?, kind, cursor)
     }
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
         let _files = lock(&self.files)?;
-        files::clear_module_log(&self.log(kind)?, &self.owner.path, kind, Some(id))
+        files::clear_module_log(&self.log(kind)?, &self.files_root()?, kind, Some(id))
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _files = lock(&self.files)?;
-        files::clear_log(&self.log(kind)?, &self.owner.path, kind)
+        files::clear_log(&self.log(kind)?, &self.files_root()?, kind)
     }
 }

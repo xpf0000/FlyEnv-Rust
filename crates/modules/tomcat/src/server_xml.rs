@@ -51,8 +51,17 @@ fn configured_port(port: &str, offset: u16) -> Result<u16> {
         .ok()
         .filter(|port| *port > 0)
         .and_then(|port| port.checked_add(offset))
-        .filter(|port| *port >= 1024)
-        .ok_or_else(|| Error::new("listen", "Expected a fixed Tomcat port from 1024 to 65535"))
+        .filter(|port| cfg!(any(windows, target_os = "linux")) || *port >= 1024)
+        .ok_or_else(|| {
+            Error::new(
+                "listen",
+                if cfg!(any(windows, target_os = "linux")) {
+                    "Expected a fixed Tomcat port from 1 to 65535"
+                } else {
+                    "Expected a fixed Tomcat port from 1024 to 65535"
+                },
+            )
+        })
 }
 
 pub fn listeners(text: &str) -> Result<Listeners> {

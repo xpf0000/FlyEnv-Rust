@@ -8,10 +8,14 @@
       "src/render/components/LanguageProjects/Project.ts"
     ],
     "implementation": [
+      "src/modules/Python/Module.tsx",
       "crates/modules/python/src/lib.rs",
       "crates/core/src/language_projects/run.rs",
       "src/components/LanguageProjects/Module.tsx",
-      "src/modules/Python/Module.tsx"
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/python.md",
     "depends": [
@@ -20,24 +24,73 @@
       "revision-bound project files"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/python-pre.md",
-      "post": "docs/v1/reviews/python-project-run-post.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/python-projects.md"
+      "docs/v1/evidence/macos/python-projects.md",
+      "docs/v1/evidence/macos/language-runtime/python/parity.md",
+      "docs/v1/evidence/macos/language-runtime/python/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-node-running.py --python /opt/homebrew/bin/python3 /opt/local/bin/python3.13 --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/python-projects.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/python/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module python --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.python",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/python/parity.md 的 python.foreground-projects。"
+      }
+    ],
+    "assertions": {
+      "python.foreground-projects.mac.forward": "PASSED",
+      "python.foreground-projects.mac.reverse": "PASSED",
+      "python.mac.service.direct": "PASSED",
+      "python.mac.service.transition": "PASSED",
+      "python.mac.service.consumers": "PASSED",
+      "python.mac.project.runtime": "PASSED",
+      "python.mac.tasks.owner": "PASSED",
+      "python.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Python 项目可选择系统或指定安装。运行时按选定工具链和项目目录执行命令或文件，分开记录输出，停止当前服务。",
+      "open": [],
+      "proof": {
+        "python.foreground-projects.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "从项目添加进入，绑定带空格路径的 Python 3.12 和 3.14 私有 venv。首次启动、改环境重启及重开均返回所选解释器与仅该环境包含的模块。",
+          "result": "PASSED"
+        },
+        "python.foreground-projects.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两个真实虚拟环境另在同一实例内并行检查，退出后项目启动器被回收。测试禁用用户 site 和外部 Python 路径，未依赖全局包。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -49,10 +102,14 @@
       "src/render/components/VersionManager/port/setup.ts"
     ],
     "implementation": [
+      "src/modules/Python/Module.tsx",
       "crates/modules/python/src/lib.rs",
       "crates/core/src/package_manager/catalog/operation.rs",
       "src/components/LanguageProjects/Module.tsx",
-      "src/modules/Python/Module.tsx"
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/core/src/package_manager/catalog/port.rs"
     ],
     "acceptance": "docs/v1/modules/python.md",
     "depends": [
@@ -60,24 +117,73 @@
       "trusted catalog terminal"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/python-pre.md",
-      "post": "docs/v1/reviews/python-package-sources-post.md"
+      "pre": "docs/v1/reviews/language-runtime/python-pre.md",
+      "post": "docs/v1/reviews/language-runtime/python-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/python-package-sources.md"
+      "docs/v1/evidence/macos/python-package-sources.md",
+      "docs/v1/evidence/macos/language-runtime/python/parity.md",
+      "docs/v1/evidence/macos/language-runtime/python/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-python-sources.py --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/python-package-sources.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/python/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module python --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.python",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/python/parity.md 的 python.package-sources。"
+      }
+    ],
+    "assertions": {
+      "python.package-sources.mac.forward": "PASSED",
+      "python.package-sources.mac.reverse": "PASSED",
+      "python.mac.versions.catalog": "PASSED",
+      "python.mac.versions.change": "PASSED",
+      "python.mac.packages.partial": "PASSED",
+      "python.mac.packages.trust": "PASSED",
+      "python.mac.upgrade.preview": "PASSED",
+      "python.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "仅 Brew 与 MacPorts，优先已可用 Brew，仅 Port 可用时选 Port。匹配 python@ 和 python数字，Port 伴随 py数字-pip。",
+      "open": [],
+      "proof": {
+        "python.package-sources.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗展示真实 Homebrew 和 MacPorts 的 Python 行。仅 Port 可用的受控状态按选中版本记录 python数字与对应 py数字-pip 的安装和卸载参数。",
+          "result": "PASSED"
+        },
+        "python.package-sources.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未匹配的伴随 pip 不单列为解释器。没有 Static 来源或对其他包的通用安装请求，受控装卸没有改变宿主包。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -91,7 +197,12 @@
       "src/render/components/Host/CreateProject/python/create.win.vue",
       "src/render/util/XTerm.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/Python/Module.tsx",
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/python/src/lib.rs",
+      "crates/core/src/language_projects/scaffold.rs"
+    ],
     "acceptance": "docs/v1/modules/python.md",
     "depends": [
       "verified Python interpreter",
@@ -99,16 +210,67 @@
       "trusted terminal completion and cancellation"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/python-templates-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/python-pre.md",
+      "post": "docs/v1/reviews/language-runtime/python-post.md"
     },
-    "evidence": [],
-    "platformRuns": {}
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/python/parity.md",
+      "docs/v1/evidence/macos/language-runtime/python/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/python/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module python --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.python",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/python/parity.md 的 python.new-project-templates。"
+      }
+    ],
+    "assertions": {
+      "python.new-project-templates.mac.forward": "PASSED",
+      "python.new-project-templates.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "从 Python 新建选框架、目录和可选解释器运行模板，可切页和重新挂载。",
+      "open": [],
+      "proof": {
+        "python.new-project-templates.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "从新建页选择框架、目录和解释器，与站点入口共用运行时列表。language_create 验证模板命令使用本次绑定并由语言所有者管理终端。",
+          "result": "PASSED"
+        },
+        "python.new-project-templates.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/python/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "切换语言保留各自搜索，取消无登记。测试通过受控命令逐项核对，真实 venv 的依赖解析另以服务运行验证。",
+          "result": "PASSED"
+        }
+      }
+    }
   }
 ]

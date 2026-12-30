@@ -50,9 +50,9 @@ export function createManagedTask(
     }
   }
 
-  function start(open: TerminalRequest["open"], refresh: () => void) {
+  function start(open: TerminalRequest["open"], refresh: () => void, refreshWhen: "confirmed" | "finished" = "confirmed") {
     if (!current() || phase() !== "idle") return false
-    after = refresh
+    after = refreshWhen === "confirmed" ? refresh : undefined
     cancelOpening = false
     reconnect.set(false)
     diagnostic.set("")
@@ -78,6 +78,7 @@ export function createManagedTask(
         if (!mine()) return
         if (error || active.error() || code !== 0) diagnostic.set(error || active.error() || t(canceled ? "terminalCanceled" : "terminalExit", { code }))
         phase.set("finished")
+        if (refreshWhen === "finished") refresh()
       },
       ended: () => { if (mine()) release(confirmed) },
       disconnected: (err, stage) => {

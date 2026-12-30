@@ -23,20 +23,43 @@ pub struct OwnedService {
     child: Option<OwnedProcess>,
     status: ServiceStatus,
     applying_config: bool,
+    stop_timed_out: bool,
 }
 
 impl OwnedService {
     pub fn observe(&mut self, name: &str) -> io::Result<ServiceStatus> {
+        self.observe_with_exit(|exit| format!("{name} exited ({exit})"))
+    }
+
+    pub fn observe_with_exit(
+        &mut self,
+        message: impl FnOnce(std::process::ExitStatus) -> String,
+    ) -> io::Result<ServiceStatus> {
         if let Some(child) = &mut self.child
             && let Some(exit) = child.try_wait()?
         {
             self.child = None;
+            self.stop_timed_out = false;
             self.status.pid = None;
             if self.status.state == Phase::Stopping {
                 self.status.state = Phase::Stopped;
             } else {
-                self.failed(format!("{name} exited ({exit})"));
+                self.failed(message(exit));
             }
+        }
+        // A failed stop restores the live row, but a delayed exit still belongs
+        // to that stop. Keep the underlying phase until the child is reaped.
+        #[cfg(unix)]
+        if self.stop_timed_out
+            && self.status.state == Phase::Stopping
+            && self
+                .status
+                .pid
+                .is_some_and(|pid| self.owns_group_member(pid))
+        {
+            let mut visible = self.status.clone();
+            visible.state = Phase::Running;
+            return Ok(visible);
         }
         Ok(self.status.clone())
     }
@@ -128,6 +151,16 @@ impl OwnedService {
         Ok(())
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn supervised_command_matches(&self, pid: u32) -> Option<bool> {
+        self.child.as_ref()?.supervised_command_matches(pid)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn supervised_loopback_listener(&self, pid: u32, port: u16) -> Option<bool> {
+        self.child.as_ref()?.supervised_loopback_listener(pid, port)
+    }
+
     #[cfg(unix)]
     pub fn owns_group_member(&self, pid: u32) -> bool {
         self.child
@@ -150,9 +183,17 @@ impl OwnedService {
         self.begin_signal_stop(OwnedProcess::interrupt_member, false)
     }
 
+    /// A provider opts in only after its stop deadline expires. Polling never
+    /// resends a signal. A new command has to prove group membership again.
+    #[cfg(unix)]
+    pub fn stop_timeout(&mut self, message: &'static str) -> Error {
+        self.stop_timed_out = self.status.state == Phase::Stopping;
+        Error::new("stopping", message)
+    }
+
     /// An explicit user retry after a timeout rechecks group membership before
     /// signalling the same foreground PID. Polling never resends a signal.
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     pub fn retry_graceful_stop(&mut self) -> io::Result<bool> {
         self.begin_signal_stop(OwnedProcess::terminate_member, true)
     }
@@ -171,7 +212,7 @@ impl OwnedService {
         let Some(pid) = self.status.pid.filter(|&pid| self.owns_group_member(pid)) else {
             return Ok(false);
         };
-        if retry || self.status.state != Phase::Stopping {
+        if retry || self.stop_timed_out || self.status.state != Phase::Stopping {
             signal(
                 self.child
                     .as_ref()
@@ -179,15 +220,38 @@ impl OwnedService {
                 pid,
             )?;
             self.status.state = Phase::Stopping;
+            self.stop_timed_out = false;
             self.status.error = None;
         }
         Ok(true)
     }
+    #[cfg(windows)]
+    pub fn windows_listener(&self, port: u16) -> io::Result<Option<u32>> {
+        self.child
+            .as_ref()
+            .map(|child| child.windows_listener(port))
+            .transpose()
+            .map(Option::flatten)
+    }
+
+    #[cfg(windows)]
+    pub fn stop_owned_job(&mut self) -> io::Result<()> {
+        if let Some(child) = &mut self.child {
+            child.terminate_job()?;
+            self.status.state = Phase::Stopping;
+        } else {
+            self.status.state = Phase::Stopped;
+        }
+        self.status.error = None;
+        Ok(())
+    }
+
     pub fn has_child(&self) -> bool {
         self.child.is_some()
     }
 
     pub fn starting(&mut self, executable: &Path) {
+        self.stop_timed_out = false;
         self.status = ServiceStatus {
             state: Phase::Starting,
             generation: next_generation(),
@@ -226,6 +290,7 @@ impl OwnedService {
         &mut self,
         platform_stop: impl FnOnce(&Path) -> std::result::Result<(), E>,
     ) -> std::result::Result<(), E> {
+        self.stop_timed_out = false;
         self.status.error = None;
         if let Some(child) = self.child.as_mut() {
             self.status.state = Phase::Stopping;
@@ -263,46 +328,81 @@ mod retry_tests {
         time::{Duration, Instant},
     };
 
-    #[test]
-    fn explicit_retry_rechecks_owner_and_resends_after_ignored_term() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path();
+    fn wait(mut check: impl FnMut() -> io::Result<bool>) -> io::Result<()> {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !check()? {
+            assert!(Instant::now() < deadline);
+            thread::sleep(Duration::from_millis(25));
+        }
+        Ok(())
+    }
+
+    fn pending_stop(root: &Path) -> io::Result<OwnedService> {
         let receipt = root.join("pid");
         let mut cmd = Command::new("/bin/sh");
         cmd.current_dir(root).args([
             "-c",
             r#"trap 'if test -f first; then exit 0; else touch first; fi' TERM
 touch ready
-while true; do sleep 0.05; done"#,
+while ! test -f finish; do sleep 0.05; done"#,
         ]);
         let mut service = OwnedService::default();
         service.starting(Path::new("/bin/sh"));
-        service.attach(
-            OwnedProcess::start_group(
-                cmd,
-                fs::File::create(root.join("out")).unwrap(),
-                fs::File::create(root.join("err")).unwrap(),
-                &receipt,
-            )
-            .unwrap(),
-        );
-        let wait = |mut check: Box<dyn FnMut() -> bool + '_>| {
-            let deadline = Instant::now() + Duration::from_secs(5);
-            while !check() {
-                assert!(Instant::now() < deadline);
-                thread::sleep(Duration::from_millis(25));
-            }
-        };
-        wait(Box::new(|| root.join("ready").exists() && receipt.exists()));
-        let pid = fs::read_to_string(receipt).unwrap().trim().parse().unwrap();
+        service.attach(OwnedProcess::start_group(
+            cmd,
+            fs::File::create(root.join("out"))?,
+            fs::File::create(root.join("err"))?,
+            &receipt,
+        )?);
+        wait(|| Ok(root.join("ready").try_exists()? && receipt.try_exists()?))?;
+        let pid = fs::read_to_string(receipt)?
+            .trim()
+            .parse()
+            .map_err(io::Error::other)?;
         service.ready(pid);
-        assert!(service.begin_graceful_stop().unwrap());
-        wait(Box::new(|| root.join("first").exists()));
-        assert_eq!(service.observe("fixture").unwrap().state, Phase::Stopping);
-        assert!(service.retry_graceful_stop().unwrap());
-        wait(Box::new(|| {
-            service.observe("fixture").unwrap().state == Phase::Stopped
-        }));
-        assert!(!service.retry_graceful_stop().unwrap());
+        assert!(service.begin_graceful_stop()?);
+        wait(|| root.join("first").try_exists())?;
+        assert_eq!(service.observe("fixture")?.state, Phase::Stopping);
+        Ok(service)
+    }
+
+    #[test]
+    fn explicit_retry_rechecks_owner_and_resends_after_ignored_term() -> io::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let mut service = pending_stop(temp.path())?;
+        assert!(service.retry_graceful_stop()?);
+        wait(|| Ok(service.observe("fixture")?.state == Phase::Stopped))?;
+        assert!(!service.retry_graceful_stop()?);
+        Ok(())
+    }
+
+    #[test]
+    fn a_stop_timeout_restores_only_the_owned_pid_until_a_new_stop_or_late_exit() -> io::Result<()>
+    {
+        for retry in [true, false] {
+            let temp = tempfile::tempdir()?;
+            let mut service = pending_stop(temp.path())?;
+            let prior = service.observe("fixture")?;
+            assert_eq!(service.stop_timeout("timed out").code, "stopping");
+            for _ in 0..3 {
+                let state = service.observe("fixture")?;
+                assert_eq!(state.state, Phase::Running);
+                assert_eq!(state.pid, prior.pid);
+                assert_eq!(state.generation, prior.generation);
+                assert_eq!(state.bin, prior.bin);
+                assert!(state.error.is_none());
+                assert!(state.pid.is_some_and(|pid| service.owns_group_member(pid)));
+            }
+            if retry {
+                assert!(service.begin_graceful_stop()?);
+            } else {
+                fs::write(temp.path().join("finish"), "")?;
+            }
+            wait(|| Ok(service.observe("fixture")?.state == Phase::Stopped))?;
+            let ended = service.observe("fixture")?;
+            assert!(ended.pid.is_none() && ended.error.is_none());
+            assert!(!service.has_child());
+        }
+        Ok(())
     }
 }

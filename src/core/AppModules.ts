@@ -10,7 +10,7 @@ export interface GroupPower {
   warm():Promise<boolean>
   running():boolean
   disabled():boolean
-  label():string
+  label(tooltip?: boolean):string
   toggle(interactive?:boolean):Promise<boolean>
 }
 
@@ -24,6 +24,7 @@ export interface ModuleDefinition {
   moduleType: string
   label: { en: string; zh: string }
   icon: string
+  sidebarColors?: boolean
   asideIcon?: { size: number; originalColors?: boolean; contain?: boolean; expandedEndPadding?: number }
   asideIndex: number
   isService: boolean
@@ -32,7 +33,8 @@ export interface ModuleDefinition {
   platforms?: readonly string[]
   capabilities?: readonly Capability[]
   page?: () => JSX.Element
-  service?: { installed?(): boolean | undefined; runningVersions?(): string[]; running(): boolean; disabled(): boolean; disabledReason?(): string | undefined; toggle(): void }
+  hideTerminalShortcut?(): boolean
+  service?: { initialized?(): boolean; fetching?(): boolean; installed?(): boolean | undefined; runningVersions?(): string[]; running(): boolean; disabled(): boolean; disabledReason?(): string | undefined; toggle(): void }
   participatesInGroup?(): boolean
   prewarm?(): void
   groupControl?(action: "start" | "stop", interactive: boolean): Promise<boolean>

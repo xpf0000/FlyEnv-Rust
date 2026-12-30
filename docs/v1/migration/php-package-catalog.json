@@ -281,6 +281,8 @@
       "src/render/components/VersionManager/port/setup.ts"
     ],
     "implementation": [
+      "crates/core/src/package_manager/homebrew.rs",
+      "crates/core/src/package_manager/homebrew/upgrade.rs",
       "src/modules/PHP/Module.tsx",
       "crates/modules/php/src/catalog.rs",
       "src/components/VersionManager/ManagerTable.tsx"

@@ -20,3 +20,15 @@ export const editorLook = {
     activeLine: "bg-log-text/5",
   },
 }
+
+export const monacoEditorLook = {
+  ...editorLook,
+  classes: {
+    ...editorLook.classes,
+    gutter: "bg-editor pl-6 pr-0",
+    lineNumber: "text-[#237893] dark:text-[#858585]",
+    activeLineNumber: "text-[#0b216f] dark:text-[#c6c6c6]",
+    activeLine: "bg-editor",
+    content: "bg-editor pl-0",
+  },
+}

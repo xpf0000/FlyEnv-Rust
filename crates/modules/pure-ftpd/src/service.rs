@@ -12,6 +12,7 @@ pub(super) struct Job {
     pub program: PathBuf,
 }
 
+#[cfg(any(target_os = "macos", test))]
 fn parse_job(value: &str) -> Result<Job> {
     let field = |name: &str| {
         value
@@ -39,6 +40,7 @@ fn unverified() -> Error {
 
 // Read only the Helper's per-UID label. It retains the protected job intent,
 // process birth time and descendants, even after a failed bootout.
+#[cfg(target_os = "macos")]
 pub(super) fn inspect_job() -> Result<Option<Job>> {
     // SAFETY: getuid takes no arguments and has no caller preconditions.
     let uid = unsafe { libc::getuid() };
@@ -56,6 +58,11 @@ pub(super) fn inspect_job() -> Result<Option<Job>> {
     }
     parse_job(std::str::from_utf8(&output.stdout).map_err(|_| unverified())?).map(Some)
 }
+
+#[cfg(target_os = "linux")]
+mod systemd;
+#[cfg(target_os = "linux")]
+pub(super) use systemd::inspect_job;
 
 impl PureFtpd {
     pub(super) fn account_guard(

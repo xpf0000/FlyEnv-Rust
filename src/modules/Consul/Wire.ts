@@ -7,6 +7,7 @@ export interface Storage {
   path: string
 }
 export interface Operations {
+  pendingStorage: { args: Selected; result: string | null }
   storage: { args: Selected; result: Storage }
   consoleUrl: { args: Selected; result: string }
 }

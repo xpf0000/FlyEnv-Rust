@@ -1,4 +1,4 @@
-//! Official Numa macOS releases and their exact packaged contents.
+//! Official Numa Unix releases and their exact packaged contents.
 use flyenv_core::{
     download::{
         InstallContext,
@@ -22,7 +22,13 @@ const SOURCE: Source = Source {
     app: "numa",
     repository: "razvandimescu/numa",
     tag_prefix: "v",
-    filename: |_| format!("numa-macos-{}.tar.gz", std::env::consts::ARCH),
+    filename: |_| {
+        format!(
+            "numa-{}-{}.tar.gz",
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        )
+    },
 };
 
 #[derive(Default)]
@@ -93,10 +99,15 @@ mod tests {
     #[test]
     fn release_pins_exact_native_asset_and_rejects_extra_files() -> Result<()> {
         let arch = std::env::consts::ARCH;
+        let os = if cfg!(target_os = "linux") {
+            "linux"
+        } else {
+            "macos"
+        };
         assert_eq!(
             NumaRelease::url("0.25.4"),
             format!(
-                "https://github.com/razvandimescu/numa/releases/download/v0.25.4/numa-macos-{arch}.tar.gz"
+                "https://github.com/razvandimescu/numa/releases/download/v0.25.4/numa-{os}-{arch}.tar.gz"
             )
         );
         assert!(!NumaRelease::valid("../0.25.4"));

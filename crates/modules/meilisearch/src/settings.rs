@@ -15,12 +15,14 @@ pub(super) struct Settings {
     pub db: String,
     pub dumps: String,
     pub snapshots: String,
+    pub tls: bool,
+    inputs: Vec<(String, bool)>,
 }
 
 pub(super) fn invalid() -> Error {
     Error::new(
         "config",
-        "Invalid Meilisearch TOML or unsupported setting. Use local HTTP and managed relative data paths. TLS files, imports and automatic upgrades require a separate migration.",
+        "Invalid Meilisearch TOML or unsupported setting. Use a local listener and separate working directories.",
     )
 }
 
@@ -38,8 +40,13 @@ pub(super) fn masked(text: &str) -> Result<String> {
     Ok(super::redaction::Projection::new(text)?.text)
 }
 
-fn relative_path(raw: &str) -> Result<String> {
-    let path = Path::new(raw);
+fn relative_path(raw: &str, cwd: Option<&Path>) -> Result<String> {
+    // The native chooser returns an absolute path. It is valid only inside
+    // the selected bin's authorized working directory.
+    let origin = Path::new(raw);
+    let path = cwd
+        .and_then(|dir| origin.strip_prefix(dir).ok())
+        .unwrap_or(origin);
     if raw.chars().any(char::is_control)
         || !path.components().any(|c| matches!(c, Component::Normal(_)))
         || path
@@ -51,11 +58,11 @@ fn relative_path(raw: &str) -> Result<String> {
             "Meilisearch paths must be relative to this version's working directory",
         ));
     }
-    Ok(raw.into())
+    Ok(path.to_str().ok_or_else(invalid)?.into())
 }
 
 impl Settings {
-    pub fn parse(doc: &DocumentMut) -> Result<Self> {
+    pub fn parse_in(doc: &DocumentMut, cwd: Option<&Path>) -> Result<Self> {
         let string = |name: &str, default: &str| -> Result<String> {
             Ok(doc
                 .get(name)
@@ -72,10 +79,12 @@ impl Settings {
                 "http_payload_size_limit" | "max_indexing_memory" => item
                     .as_str()
                     .is_some_and(|s| s.parse::<byte_unit::Byte>().is_ok()),
-                "master_key" | "env" | "http_addr" | "db_path" | "dump_dir" | "snapshot_dir" => {
-                    item.is_str()
+                "master_key" | "env" | "http_addr" | "db_path" | "dump_dir" | "snapshot_dir"
+                | "ssl_cert_path" | "ssl_key_path" | "ssl_auth_path" | "ssl_ocsp_path"
+                | "import_snapshot" | "import_dump" => item.is_str(),
+                "max_indexing_threads" | "experimental_max_number_of_batched_tasks" => {
+                    item.as_integer().is_some_and(|n| n > 0)
                 }
-                "max_indexing_threads" => item.as_integer().is_some_and(|n| n > 0),
                 "no_analytics"
                 | "ignore_missing_dump"
                 | "ignore_dump_if_db_exists"
@@ -103,20 +112,49 @@ impl Settings {
                 });
             }
         }
-        if doc.get("no_analytics").and_then(|v| v.as_bool()) == Some(false) {
-            return Err(Error::new(
-                "config",
-                "The managed local service requires analytics to be disabled",
-            ));
+        let enabled = |key: &str| doc.get(key).and_then(|value| value.as_bool()) == Some(true);
+        let path = |key: &str| -> Result<Option<String>> {
+            doc.get(key)
+                .map(|value| {
+                    value
+                        .as_str()
+                        .filter(|s| !s.is_empty() && !s.chars().any(char::is_control))
+                        .map(str::to_owned)
+                        .ok_or_else(invalid)
+                })
+                .transpose()
+        };
+        let certificate = path("ssl_cert_path")?;
+        let client_auth = enabled("ssl_require_auth");
+        let mut inputs = Vec::new();
+        for key in [
+            "ssl_key_path",
+            "ssl_cert_path",
+            "ssl_auth_path",
+            "ssl_ocsp_path",
+        ] {
+            if let Some(file) = path(key)? {
+                inputs.push((file, false));
+            }
         }
-        if ["ssl_require_auth", "ssl_resumption", "ssl_tickets"]
-            .iter()
-            .any(|name| doc.get(name).and_then(|v| v.as_bool()) == Some(true))
+        if certificate.is_some() != doc.contains_key("ssl_key_path")
+            || client_auth && (!doc.contains_key("ssl_auth_path") || certificate.is_none())
         {
             return Err(Error::new(
                 "config",
-                "This managed listener supports local HTTP. TLS settings require a separate configuration.",
+                "Provide the server certificate and key together, and a trust file for required client authentication",
             ));
+        }
+        if doc.contains_key("import_dump") && doc.contains_key("import_snapshot") {
+            return Err(Error::new(
+                "config",
+                "Select one Meilisearch dump or snapshot to import",
+            ));
+        }
+        for kind in ["dump", "snapshot"] {
+            if let Some(file) = path(&format!("import_{kind}"))? {
+                inputs.push((file, enabled(&format!("ignore_missing_{kind}"))));
+            }
         }
         let address = string("http_addr", "localhost:7700")?;
         let (host, port) = address.rsplit_once(':').ok_or_else(invalid)?;
@@ -149,9 +187,9 @@ impl Settings {
                 "Production mode requires a master key of at least 16 characters",
             ));
         }
-        let db = relative_path(&string("db_path", "./data.ms")?)?;
-        let dumps = relative_path(&string("dump_dir", "dumps/")?)?;
-        let snapshots = relative_path(&string("snapshot_dir", "snapshots/")?)?;
+        let db = relative_path(&string("db_path", "./data.ms")?, cwd)?;
+        let dumps = relative_path(&string("dump_dir", "dumps/")?, cwd)?;
+        let snapshots = relative_path(&string("snapshot_dir", "snapshots/")?, cwd)?;
         let roots = [&db, &dumps, &snapshots].map(|path| {
             Path::new(path)
                 .components()
@@ -178,9 +216,24 @@ impl Settings {
             db,
             dumps,
             snapshots,
+            tls: certificate.is_some(),
+            inputs,
         })
     }
     pub fn check_paths(&self, cwd: &Path, version: &str) -> Result<()> {
+        for (input, optional) in &self.inputs {
+            let path = cwd.join(input);
+            if *optional && !path.is_symlink() && !path.try_exists()? {
+                continue;
+            }
+            let metadata = path.symlink_metadata()?;
+            if !metadata.is_file() || path.canonicalize()? != path || metadata.nlink() != 1 {
+                return Err(Error::new(
+                    "ownership",
+                    "Select a regular Meilisearch import or TLS file",
+                ));
+            }
+        }
         for name in [&self.db, &self.dumps, &self.snapshots] {
             let mut path = cwd.to_owned();
             for component in Path::new(name).components() {
@@ -246,11 +299,11 @@ mod tests {
             "dump_dir = 'data.ms/dumps'",
             "ssl_require_auth = true",
             "http_addr = '0.0.0.0:7700'",
-            "import_dump = 'old.dump'",
+            "import_dump = 'old.dump'\nimport_snapshot = 'old.snapshot'",
         ] {
-            assert!(Settings::parse(&document(invalid).unwrap()).is_err());
+            assert!(Settings::parse_in(&document(invalid).unwrap(), None).is_err());
         }
-        let settings = Settings::parse(&document(DEFAULT).unwrap()).unwrap();
+        let settings = Settings::parse_in(&document(DEFAULT).unwrap(), None).unwrap();
         let root = tempfile::tempdir().unwrap();
         let db = root.path().join("data.ms");
         fs::create_dir(&db).unwrap();
@@ -288,4 +341,68 @@ mod tests {
             text
         );
     }
+}
+
+#[test]
+fn common_options_imports_and_local_certificates_are_preserved() {
+    let workspace = tempfile::tempdir().unwrap();
+    let base = workspace.path().canonicalize().unwrap();
+    for name in ["dump", "cert", "key", "ca", "ocsp"] {
+        fs::write(base.join(name), b"private input").unwrap();
+    }
+    let doc = document(&format!(
+        r#"
+db_path = "{}/indexes"
+dump_dir = "./dumps"
+snapshot_dir = "./snapshots"
+http_addr = "127.0.0.1:7700"
+master_key = "preserve=internal#characters"
+env = "production"
+log_level = "INFO"
+no_analytics = false
+max_indexing_threads = 4
+max_indexing_memory = "2 GiB"
+http_payload_size_limit = "100 MB"
+ssl_require_auth = true
+ssl_resumption = true
+ssl_tickets = true
+ssl_cert_path = "cert"
+ssl_key_path = "key"
+ssl_auth_path = "ca"
+ssl_ocsp_path = "ocsp"
+experimental_max_number_of_batched_tasks = 100
+experimental_reduce_indexing_memory_usage = false
+experimental_enable_metrics = true
+import_dump = "dump"
+ignore_missing_dump = false
+ignore_dump_if_db_exists = true
+schedule_snapshot = false
+ignore_missing_snapshot = false
+ignore_snapshot_if_db_exists = true
+"#,
+        base.display()
+    ))
+    .unwrap();
+    let input = Settings::parse_in(&doc, Some(&base)).unwrap();
+    assert!(input.tls);
+    input.check_paths(&base, "1.24.0").unwrap();
+    assert!(Settings::parse_in(&doc, Some(&base.join("other"))).is_err());
+    let mut snapshot = doc.clone();
+    snapshot.remove("import_dump");
+    snapshot["import_snapshot"] = toml_edit::value("migration.snapshot");
+    let settings = Settings::parse_in(&snapshot, Some(&base)).unwrap();
+    assert!(settings.check_paths(&base, "1.24.0").is_err());
+    snapshot["ignore_missing_snapshot"] = toml_edit::value(true);
+    Settings::parse_in(&snapshot, Some(&base))
+        .unwrap()
+        .check_paths(&base, "1.24.0")
+        .unwrap();
+    std::os::unix::fs::symlink(&base, base.join("link")).unwrap();
+    snapshot["ssl_key_path"] = toml_edit::value("link/key");
+    assert!(
+        Settings::parse_in(&snapshot, Some(&base))
+            .unwrap()
+            .check_paths(&base, "1.24.0")
+            .is_err()
+    );
 }

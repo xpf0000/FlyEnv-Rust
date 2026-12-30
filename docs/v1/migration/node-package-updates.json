@@ -9,31 +9,32 @@
       "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/Package.tsx",
       "src/modules/Nodejs/ProjectPackage/Table.tsx",
-      "crates/modules/node/src/package.rs"
+      "crates/modules/node/src/package.rs",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-package-updates.md",
     "depends": [
       "node.package-manifest"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-package-updates-pre.md",
-      "post": "docs/v1/reviews/node-package-updates-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_updates_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_updates_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -44,16 +45,47 @@
       {
         "stage": "post",
         "resolution": "NPD1 的通过范围与待验见 node-package-updates-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NPD1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-package-updates.md"
+      "docs/v1/evidence/macos/node-package-updates.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-package-updates.md",
-        "command": "python3 -B tests/ui/verify-node-updates.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NPD1.mac.forward": "PASSED",
+      "NPD1.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "右侧约 75% 宽的 package.json 抽屉，标题路径和关闭入口随当前项目。",
+      "open": [],
+      "proof": {
+        "NPD1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "node-package 的项目菜单进入右侧 package.json 抽屉，脚本和 @example/pkg、example-dev 依赖同处当前项目路径下，关闭后可以再打开。",
+          "result": "PASSED"
+        },
+        "NPD1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "失败内容不继承上一份文件。另用 node-updates 在阻塞查询中关闭、切到另一个项目，迟到结果没有污染新抽屉。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -64,8 +96,10 @@
       "src/render/components/Nodejs/projects/scripts/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/ProjectPackage/Scripts.tsx",
-      "src/modules/Nodejs/ScriptTerminal.ts"
+      "src/modules/Nodejs/ScriptTerminal.ts",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-package-updates.md",
     "depends": [
@@ -73,24 +107,24 @@
       "node.package-scripts"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-package-updates-pre.md",
-      "post": "docs/v1/reviews/node-package-updates-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_updates_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_updates_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -101,16 +135,47 @@
       {
         "stage": "post",
         "resolution": "NPD2 的通过范围与待验见 node-package-updates-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NPD2。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-package-updates.md"
+      "docs/v1/evidence/macos/node-package-updates.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-package-updates.md",
-        "command": "python3 -B tests/ui/verify-node-scripts.py --manager-bin PRIVATE_BIN --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NPD2.mac.forward": "PASSED",
+      "NPD2.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "脚本保留清单顺序，命令可复制，行操作依次 npm、yarn、pnpm。",
+      "open": [],
+      "proof": {
+        "NPD2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "脚本名与命令按登记顺序读取，点击命令后系统剪贴板读到 node fixtures/check.js。三种运行按钮分别启动相应的真实管理器。",
+          "result": "PASSED"
+        },
+        "NPD2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "复制动作不修改清单。脚本声明在打开后变化时运行请求被拒，受管会话结束后无遗留安装目录。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -121,32 +186,34 @@
       "src/render/components/Nodejs/projects/dependencies/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/ProjectPackage/Dependencies.tsx",
-      "src/modules/Nodejs/ProjectPackage/State.ts"
+      "src/modules/Nodejs/ProjectPackage/State.ts",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-package-updates.md",
     "depends": [
       "NPD1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-package-updates-pre.md",
-      "post": "docs/v1/reviews/node-package-updates-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_updates_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_updates_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -157,16 +224,48 @@
       {
         "stage": "post",
         "resolution": "NPD3 的通过范围与待验见 node-package-updates-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NPD3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-package-updates.md"
+      "docs/v1/evidence/macos/node-package-updates.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-package-updates.md",
-        "command": "python3 -B tests/ui/verify-node-updates.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NPD3.mac.forward": "PASSED",
+      "NPD3.mac.reverse": "PASSED",
+      "node.mac.ui.controls": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "普通依赖在前，Dev 在后，存在更新才允许选择，包名链接 npmjs.com。",
+      "open": [],
+      "proof": {
+        "NPD3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "中英文窗口均按 dependencies、devDependencies 顺序显示。只选择有更新的项，部分选中时全选框为 mixed，包名入口使用 npmjs 地址。",
+          "result": "PASSED"
+        },
+        "NPD3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "相同包名在普通组和开发组的身份分开。禁选项不会进入保存请求，没有生成锁文件或 node_modules。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -177,34 +276,36 @@
       "src/fork/module/Node/index.ts"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/package/ranges.rs",
       "crates/modules/node/src/package/registry.rs",
       "crates/modules/node/src/package/registry/config.rs",
-      "crates/modules/node/src/package/updates.rs"
+      "crates/modules/node/src/package/updates.rs",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-package-updates.md",
     "depends": [
       "NPD3"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-package-updates-pre.md",
-      "post": "docs/v1/reviews/node-package-updates-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_updates_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_updates_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -215,16 +316,48 @@
       {
         "stage": "post",
         "resolution": "NPD4 的通过范围与待验见 node-package-updates-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NPD4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-package-updates.md"
+      "docs/v1/evidence/macos/node-package-updates.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-package-updates.md",
-        "command": "python3 -B tests/ui/verify-node-updates.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NPD4.mac.forward": "PASSED",
+      "NPD4.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "加载和重查均以项目清单、绑定运行时和注册表设置确定目标，按依赖显示版本建议。",
+      "open": [],
+      "equivalence": "原版调用 npm-check-updates，Native 使用现有 Rust 注册表适配。按受控清单、分组、限定源、缺包和过期快照逐项比较。不能推断未经验证的所有私人注册表兼容性。",
+      "proof": {
+        "NPD4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "原版 npm-check-updates 18.3.1 的隔离探针录得峰值 8 和缺包 8 次请求。Native 用注册表适配，核对绑定目录、项目配置、scope 和版本范围。",
+          "result": "PASSED"
+        },
+        "NPD4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗加载后自动查询两个目标，手动重试各增一次。闭窗后旧轮次无权写回，独立项目不复用上一份失效建议。未使用用户真实凭据。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -235,33 +368,34 @@
       "src/render/components/Nodejs/projects/dependencies/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "crates/modules/node/src/package/updates.rs",
       "crates/core/src/files.rs",
-      "crates/application/tests/node_updates.rs"
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-package-updates.md",
     "depends": [
       "NPD4"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-package-updates-pre.md",
-      "post": "docs/v1/reviews/node-package-updates-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_updates_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_updates_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -272,16 +406,51 @@
       {
         "stage": "post",
         "resolution": "NPD5 的通过范围与待验见 node-package-updates-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NPD5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-package-updates.md"
+      "docs/v1/evidence/macos/node-package-updates.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-package-updates.md",
-        "command": "python3 -B tests/ui/verify-node-updates.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NPD5.mac.forward": "PASSED",
+      "NPD5.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "实窗保存前取消时原文件未动。确认后对照两空格 JSON，选中项改变，未选内容与 lock 原字节保留。原文件修订、依赖分组与具体键同时吻合才写入，保留外改和未选中分组。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "NPD5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗保存前取消时原文件未动。确认后对照两空格 JSON，选中项改变，未选内容与 lock 原字节保留。",
+          "result": "PASSED"
+        },
+        "NPD5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "外部修改导致修订冲突。跨组同名时仅写选中组，避免原版普通组优先导致写入未选字段，保留已有数据保护。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -292,9 +461,11 @@
       "src/render/components/Nodejs/projects/dependencies/index.vue"
     ],
     "implementation": [
+      "src/modules/Nodejs/Module.tsx",
       "src/modules/Nodejs/ProjectPackage/State.ts",
       "crates/modules/node/src/package/updates.rs",
-      "crates/core/src/language_projects/run.rs"
+      "crates/core/src/language_projects/run.rs",
+      "crates/modules/node/src/lib.rs"
     ],
     "acceptance": "docs/v1/modules/node-package-updates.md",
     "depends": [
@@ -302,24 +473,24 @@
       "NPD5"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/node-package-updates-pre.md",
-      "post": "docs/v1/reviews/node-package-updates-post.md"
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "node_updates_original",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "node_updates_original, nv_visual",
-        "result": "PARTIAL"
+        "reviewer": "node_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -330,16 +501,47 @@
       {
         "stage": "post",
         "resolution": "NPD6 的通过范围与待验见 node-package-updates-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 NPD6。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/node-package-updates.md"
+      "docs/v1/evidence/macos/node-package-updates.md",
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/node-package-updates.md",
-        "command": "python3 -B tests/ui/verify-node-updates.py --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.node",
+    "assertions": {
+      "NPD6.mac.forward": "PASSED",
+      "NPD6.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "检查中禁止重复执行，检查与写入结束后恢复操作，失败影响当前清单。",
+      "open": [],
+      "proof": {
+        "NPD6.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "阻塞本地元数据请求时检查中控件不可重复操作，结束后允许刷新。保存后显示剩余建议。",
+          "result": "PASSED"
+        },
+        "NPD6.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "受控失败后保留当前清单，关闭并换项目后旧轮响应不出现在新表。服务器只收到夹具明确列出的请求。",
+          "result": "PASSED"
+        }
       }
     }
   }

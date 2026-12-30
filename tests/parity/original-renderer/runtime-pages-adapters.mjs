@@ -12,6 +12,7 @@ export default {
   push: (...args) => boundary.push(...args),
   inspect: (...args) => boundary.inspect(...args),
   remove: (...args) => boundary.remove(...args),
+  ...profile.ipc,
   ...(profile.module === "rust" || profile.sdkmanMissing ? terminalIPC() : {}),
 }
 export { AppModuleSetup } from "./src/render/core/Module"
@@ -45,7 +46,7 @@ export const BrewStore = () => {
   return store
 }
 ServiceActionStore.isInEnv = row => profile.path.includes(row.bin.slice(0, row.bin.lastIndexOf("/")))
-ServiceActionStore.isInAppEnv = row => row.bin === profile.rows[0].bin
+ServiceActionStore.isInAppEnv = row => row.bin === (profile.managedBin ?? profile.rows[0].bin)
 
 // Keep RustupSetup, SdkmanSetup and XTerm intact. These replies never start a shell.
 function terminalIPC() {

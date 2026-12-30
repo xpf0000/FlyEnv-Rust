@@ -63,24 +63,42 @@ with tempfile.TemporaryDirectory(prefix="flyenv-python-port-") as tmp:
     manager = base / "a test manager's prefix"
     manager.mkdir()
     (manager / "isolated-test").touch()
+    framework = Path("/opt/local/Library/Frameworks/Python.framework/Versions")
+    releases = [p.parent.name for p in framework.glob("*.*/Python")
+                if p.parent.name.replace(".", "").isdigit()]
+    assert releases and not (framework / "3.999/Python").exists(), "Needs a MacPorts Python Framework"
+    (manager / "installed-release").write_text(releases[0] + ".0")
     executable = manager / "port"
     shutil.copyfile(root / "tests/fixtures/python-catalog/port", executable)
     executable.chmod(0o700)
     env["PATH"] = str(manager) + os.pathsep + env["PATH"]
+    assert shutil.which("port", path=env["PATH"]) == str(executable)
+    (data / "settings.json").write_text(json.dumps(dict(locale="en",theme="light",accent="#409eff")))
     row = "change-port-python313"
     with live_window("App.tsx", data, env=env, startup_timeout=420) as steps:
         steps(wait("nav-python") + press("nav-python") + wait("python-tabs") + press("tab-versions")
-              + press("tab-port") + wait(row) + 'app.onDialog(()=>"Cancel")\n' + press(row))
+              + press("tab-port") + wait(row))
         assert not (manager / "port-installed").exists()
         for verb, expected in [("install", "Uninstall"), ("uninstall --follow-dependents", "Install")]:
             prefix = "'" + str(executable).replace("'", "'\\''") + "'"
             command = f"{prefix} clean -v python313 py313-pip\n{prefix} {verb} -v python313 py313-pip"
-            steps('app.onDialog(()=>"Confirm")\n' + press(row) + wait("terminal-hide")
-                  + 'expect(app.dialogs().some(d=>Object.values(d).some(v=>typeof v==="string" && v.includes('
-                  + json.dumps(command) + ')))).toBe(true)\n'
-                  + press("terminal-hide") + f'await app.waitUntil(()=>app.accessibility("id:{row}")?.label==="{expected}",{{timeout:30000}})\n')
+            # The Port page starts installs directly. Only uninstall asks for confirmation.
+            if expected == "Install":
+                message = json.dumps("Run this package operation?\n" + command)
+                cancel = ('let shown=null\napp.onDialog(d=>{shown=d.message;return "Cancel"})\n'
+                          + press(row) + f'await app.waitUntil(()=>shown==={message})\n'
+                          + 'expect(app.count("id:brew-task-terminal")).toBe(0)\n')
+                steps(cancel)
+                assert (manager / "port-installed").exists()
+                decision = f'app.onDialog(d=>d.message==={message} ? "Confirm":"Cancel")\n'
+            else:
+                decision = 'app.onDialog(()=>"Cancel")\n'
+            steps(decision + press(row) + wait("brew-task-terminal")
+                  + 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:24000})\n'
+                  + press("brew-task-end") + f'await app.waitUntil(()=>app.accessibility("id:{row}")?.label==="{expected}",{{timeout:30000}})\n')
             assert (manager / "port-installed").exists() == (expected == "Uninstall")
         calls = (manager / "calls").read_text().splitlines()
+        assert not any(line.startswith("port installed ") for line in calls)
         assert calls.count("port clean -v python313 py313-pip") == 2
         assert calls.count("port install -v python313 py313-pip") == 1
         assert calls.count("port uninstall --follow-dependents -v python313 py313-pip") == 1

@@ -1,5 +1,5 @@
 //! Static Rust distributions retain the original catalog and run only the
-//! publisher's installer against a private staging tree.
+//! publisher's installer, when present, against a private staging tree.
 use flyenv_core::{
     download::{InstallContext, github_release, managed_zip::Publisher},
     files::checked_private_file,
@@ -10,7 +10,8 @@ use flyenv_shared::{
     archive::{ArchiveLimits, Format, unpack_prefixed_toolchain_xz},
 };
 use std::{
-    io,
+    io::{self, Read},
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::Command,
     time::Duration,
@@ -20,6 +21,7 @@ use std::{
 pub(super) struct RustRelease;
 
 const DIST: &str = "https://static.rust-lang.org/dist";
+const CARGO_BIN: &str = "bin/cargo";
 const NATIVE: &str = if cfg!(target_arch = "aarch64") {
     "aarch64"
 } else {
@@ -43,12 +45,16 @@ fn release_arch(version: &str) -> &'static str {
     }
 }
 pub(super) fn translated_managed_release(bin: &Path, packages: &Path) -> bool {
-    bin.parent()
-        .and_then(Path::parent)
-        .filter(|dir| dir.parent() == Some(packages))
-        .and_then(Path::file_name)
-        .and_then(|name| name.to_str()?.strip_prefix("rust-"))
-        .is_some_and(|version| release_arch(version) != NATIVE)
+    if NATIVE != "aarch64" || !bin.starts_with(packages) {
+        return false;
+    }
+    // The arm catalog may explicitly point at Intel builds of recent releases.
+    // Only a thin Mach-O x86_64 executable needs the longer Rosetta probe.
+    let mut header = [0u8; 8];
+    std::fs::File::open(bin)
+        .and_then(|mut file| file.read_exact(&mut header))
+        .is_ok()
+        && header == [0xcf, 0xfa, 0xed, 0xfe, 7, 0, 0, 1]
 }
 fn upstream(version: &str, arch: &str) -> String {
     format!("{DIST}/{}.tar.xz", basename(version, arch))
@@ -68,9 +74,10 @@ fn run(
 }
 
 impl Publisher for RustRelease {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const BIN: &'static str = "rust";
     const EXECUTABLE: &'static str = "bin/rustc";
-    const INSTALL_MARKER: Option<&'static str> = Some("bin/cargo");
+    const INSTALL_MARKER: Option<&'static str> = Some(CARGO_BIN);
     const ARCHIVE: (Format, &'static str) = (Format::TarXz, "tar.xz");
     const MAX_PACKAGE: u64 = 256 * 1024 * 1024;
 
@@ -80,25 +87,44 @@ impl Publisher for RustRelease {
     fn valid(version: &str) -> bool {
         key(version).is_some()
     }
+    fn accepts_url(version: &str, url: &str) -> bool {
+        url == Self::url(version) || (NATIVE == "aarch64" && url == upstream(version, "x86_64"))
+    }
+    fn sources(cache: &Path) -> Result<Vec<(String, String)>> {
+        github_release::sourced_catalog(
+            cache,
+            Self::BIN,
+            |version, _, url| {
+                (Self::valid(version) && Self::accepts_url(version, url))
+                    .then(|| version.to_owned())
+            },
+            Some(Self::url),
+        )
+    }
     fn catalog(cache: &Path) -> Result<Vec<String>> {
-        // The FlyEnv feed can include Intel URLs in the arm response. Trust
-        // only the matching official version on either known macOS target.
-        github_release::catalog_matching(cache, Self::BIN, key, |version, url| {
-            url == Self::url(version) || (NATIVE == "aarch64" && url == upstream(version, "x86_64"))
-        })
+        Ok(Self::sources(cache)?
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect())
     }
 
-    fn extract(
+    fn extract_source(
         ctx: &InstallContext,
         input: &Path,
         staging: &tempfile::TempDir,
         version: &str,
+        url: &str,
     ) -> Result<tempfile::TempDir> {
+        let arch = if url == upstream(version, "x86_64") {
+            "x86_64"
+        } else {
+            NATIVE
+        };
         // The official distribution includes the complete standard library and docs.
         let unpacked = unpack_prefixed_toolchain_xz(
             input,
             staging,
-            &basename(version, release_arch(version)),
+            &basename(version, arch),
             ArchiveLimits {
                 entries: 98_304,
                 bytes: 2 * 1024 * 1024 * 1024,
@@ -106,7 +132,22 @@ impl Publisher for RustRelease {
             },
             || ctx.ensure_active(),
         )?;
-        let script = checked_private_file(&unpacked.path().join("install.sh"), unpacked.path())?;
+        let script = unpacked.path().join("install.sh");
+        let script = match script.symlink_metadata() {
+            Ok(_) => checked_private_file(&script, unpacked.path())?,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                // Some distributions already contain the installed tree.
+                // The publisher checks bin/rustc, while the catalog also
+                // requires an executable bin/cargo to consider Rust installed.
+                let cargo =
+                    checked_private_file(&unpacked.path().join(CARGO_BIN), unpacked.path())?;
+                if cargo.metadata()?.permissions().mode() & 0o111 == 0 {
+                    return Err(Error::new("archive", "Rust bin/cargo is not executable"));
+                }
+                return Ok(unpacked);
+            }
+            Err(error) => return Err(error.into()),
+        };
         let dest = tempfile::tempdir_in(staging.path())?;
         let path = dest
             .path()
@@ -140,3 +181,43 @@ impl Publisher for RustRelease {
         tree.to_owned()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn preserve_the_admitted_archive_target_and_legacy_catalog() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let cache = root.join(github_release::CACHE);
+        let version = "1.85.0";
+        let intel = upstream(version, "x86_64");
+        fs::write(
+            &cache,
+            serde_json::json!([{"version":version,"url":intel}]).to_string(),
+        )
+        .unwrap();
+        assert_eq!(
+            RustRelease::sources(&root).unwrap(),
+            [(version.into(), intel)]
+        );
+        assert!(!RustRelease::accepts_url(
+            version,
+            &upstream("1.84.0", "x86_64")
+        ));
+        assert!(!RustRelease::accepts_url(
+            version,
+            &upstream(version, "i686")
+        ));
+        fs::write(&cache, serde_json::json!([version]).to_string()).unwrap();
+        assert_eq!(
+            RustRelease::sources(&root).unwrap(),
+            [(version.into(), RustRelease::url(version))]
+        );
+    }
+}
+
+#[cfg(test)]
+mod prebuilt_tests;

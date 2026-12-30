@@ -8,6 +8,54 @@ use std::{
 };
 
 const SCAN_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Read successful version lines in stdout-then-stderr order. A warning
+/// without a trailing newline must not corrupt the other stream's first line.
+/// Failed commands keep their original streams for diagnostics.
+#[cfg(target_os = "macos")]
+pub fn merge_version_streams(mut output: std::process::Output) -> std::process::Output {
+    if output.status.success() && !output.stderr.is_empty() {
+        if !output.stdout.is_empty() && !output.stdout.ends_with(b"\n") {
+            output.stdout.push(b'\n');
+        }
+        output.stdout.append(&mut output.stderr);
+    }
+    output
+}
+
+/// A version miss stays a non-executable installation issue. As in Version.ts,
+/// only failed invocations have command output to show. A successful invocation
+/// without a recognized banner uses the renderer's localized explanation.
+pub fn version_probe_error(
+    bin: &std::path::Path,
+    arg: &str,
+    output: &std::process::Output,
+    fallback: &str,
+) -> flyenv_shared::Error {
+    use flyenv_shared::Error;
+    if output.status.success() {
+        return Error::new("version", fallback).with_cause_code("unrecognizedVersion");
+    }
+    // Only the fixed version arguments and bounded output of this probe are
+    // relevant. Do not format the Command with its environment.
+    let command = format!("\"{}\" {arg}", bin.display());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let mut message = command.clone();
+    for text in [stdout.as_ref(), stderr.as_ref()] {
+        if !text.trim().is_empty() {
+            message.push('\n');
+            message.push_str(text);
+        }
+    }
+    // Version.ts appends the Node exec error, including stderr a second time.
+    message.push_str("\nError: Command failed: ");
+    message.push_str(&command);
+    message.push('\n');
+    message.push_str(&stderr);
+    Error::new("version", message)
+}
+
 thread_local! {
     static REQUEST_DEADLINE: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
 }
@@ -89,7 +137,10 @@ static SLOTS: Slots = Slots {
 };
 
 #[derive(Default)]
-pub struct ScanControl(AtomicU64);
+pub struct ScanControl {
+    revision: AtomicU64,
+    owner: Mutex<()>,
+}
 
 pub struct ScanPermit<'a> {
     control: &'a ScanControl,
@@ -136,17 +187,44 @@ impl Slots {
 }
 
 impl ScanControl {
+    /// Runtime binding verification and an installed-list request can arrive
+    /// together. Wait outside the global slots, preserving each caller's
+    /// cancellation and deadline. Other scan users keep supersession semantics.
+    pub fn with_owner<T>(
+        &self,
+        run: impl FnOnce() -> flyenv_shared::Result<T>,
+    ) -> flyenv_shared::Result<T> {
+        let limit = deadline();
+        with_deadline(limit, || {
+            loop {
+                check_deadline(limit)?;
+                match self.owner.try_lock() {
+                    Ok(_guard) => return run(),
+                    Err(std::sync::TryLockError::WouldBlock) => {
+                        std::thread::sleep(Duration::from_millis(20))
+                    }
+                    Err(std::sync::TryLockError::Poisoned(_)) => {
+                        return Err(flyenv_shared::Error::new(
+                            "lock",
+                            "Runtime scan unavailable",
+                        ));
+                    }
+                }
+            }
+        })
+    }
+
     pub fn start(&self) -> io::Result<ScanPermit<'_>> {
         let deadline = deadline();
         check_deadline(deadline)?;
-        let revision = self.0.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
+        let revision = self.revision.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
         SLOTS.changed.notify_all();
         SLOTS.acquire(self, revision, deadline)
     }
 
     fn check(&self, revision: u64) -> io::Result<()> {
         check_scan_active()?;
-        if self.0.load(Ordering::Acquire) == revision {
+        if self.revision.load(Ordering::Acquire) == revision {
             Ok(())
         } else {
             Err(io::Error::new(
@@ -168,6 +246,20 @@ impl ScanPermit<'_> {
             .checked_duration_since(Instant::now())
             .ok_or_else(timeout)?;
         crate::command::command_output_checked(command, remaining.min(limit), || self.check())
+    }
+
+    /// For probes which explicitly replace their environment. On Unix the
+    /// supervisor must clear its own environment before starting the child.
+    pub fn isolated_output(
+        &self,
+        command: &mut std::process::Command,
+        limit: Duration,
+    ) -> io::Result<std::process::Output> {
+        let remaining = self
+            .deadline
+            .checked_duration_since(Instant::now())
+            .ok_or_else(timeout)?;
+        crate::command::isolated_output(command, remaining.min(limit), || self.check())
     }
 
     pub fn version_output(
@@ -211,6 +303,33 @@ impl Drop for ScanPermit<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_version_diagnostic_matches_exec_with_both_streams_or_no_output() {
+        use std::{os::unix::process::ExitStatusExt, path::Path, process::Output};
+
+        let command = "\"/a path/bin\" version";
+        for (out, err, combined) in [
+            ("info\n", "bad\n", "info\n\nbad\n\n"),
+            ("info", "", "info\n"),
+            ("   ", "bad", "bad\n"),
+            ("", "  \n", ""),
+            ("", "", ""),
+        ] {
+            let output = Output {
+                status: std::process::ExitStatus::from_raw(7 << 8),
+                stdout: out.as_bytes().to_vec(),
+                stderr: err.as_bytes().to_vec(),
+            };
+            let error = version_probe_error(Path::new("/a path/bin"), "version", &output, "");
+            assert_eq!(
+                error.message,
+                format!("{command}\n{combined}Error: Command failed: {command}\n{err}")
+            );
+        }
+    }
+
     #[test]
     fn permits_limit_work_and_reject_expired_or_superseded_scans() {
         let slots = Slots {
@@ -223,7 +342,7 @@ mod tests {
         let second = slots.acquire(&controls[1], 0, deadline).unwrap();
         assert_eq!(*slots.active.lock().unwrap(), MAX_SCANS);
         assert!(slots.acquire(&controls[2], 0, Instant::now()).is_err());
-        controls[0].0.fetch_add(1, Ordering::Release);
+        controls[0].revision.fetch_add(1, Ordering::Release);
         assert_eq!(
             first.check().unwrap_err().kind(),
             io::ErrorKind::Interrupted

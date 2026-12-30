@@ -22,6 +22,7 @@ fn directory(version: &str) -> String {
 }
 
 impl Publisher for RoadRunner {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const BIN: &'static str = "rr";
     const ARCHIVE: (Format, &'static str) = if ARM {
         (Format::TarGz, "tar.gz")
@@ -158,9 +159,27 @@ mod tests {
             .into_iter()
             .find(|row| row.version == version && row.installed && row.managed)
             .unwrap();
-        provider
-            .uninstall_confirmed(version, installed.removal_identity.as_deref())
+        let port = std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        fs::write(
+            owner.join(".rr.yaml"),
+            include_str!("roadrunner.yaml").replace(":8080", &format!(":{port}")),
+        )
+        .unwrap();
+        let lifecycle = app.mcp_service().unwrap();
+        use flyenv_module_api::service::ServiceAction;
+        lifecycle
+            .control(ServiceAction::StartVersion, Some(&bin))
             .unwrap();
+        let uninstall =
+            || provider.uninstall_confirmed(version, installed.removal_identity.as_deref());
+        assert_eq!(uninstall().unwrap_err().code, "running");
+        assert!(bin.is_file());
+        lifecycle.control(ServiceAction::Stop, Some(&bin)).unwrap();
+        uninstall().unwrap();
         assert!(!dir.exists());
     }
 }

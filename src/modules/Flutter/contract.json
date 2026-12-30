@@ -49,6 +49,7 @@
     "readProjectConfig":{"args":"ReadConfig","result":"FlutterConfig"},
     "applyProjectConfig":{"args":"ApplyConfig","result":"FlutterResult"},
     "createFlutterProject":{"args":"CreateFlutter","result":"FlutterResult"},
+    "registerCreatedProject":{"args":"SaveProject","result":"ProjectList"},
     "openDirectory":{"args":"OpenDirectory","result":"boolean"},
     "quickAction":{"args":"QuickRequest","result":"QuickResponse"},
     "androidDeviceAction":{"args":"DeviceRequest","result":"DeviceResponse"},

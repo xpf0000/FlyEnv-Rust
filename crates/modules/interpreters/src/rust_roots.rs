@@ -1,5 +1,5 @@
 //! Resolve the independent roots used by Rustup and Rust installation discovery.
-use flyenv_platform::scan::ScanPermit;
+use flyenv_platform::{paths::ServerPaths, scan::ScanPermit};
 use flyenv_shared::directory_batch::DirectoryBatch;
 use std::{
     env, fs, io,
@@ -31,42 +31,46 @@ pub(super) fn rustup_home() -> Option<PathBuf> {
     )
 }
 
-pub(super) fn toolchain_dirs(
+pub(super) fn search_dirs(
     batch: &DirectoryBatch,
     permit: &ScanPermit<'_>,
-) -> io::Result<Vec<PathBuf>> {
-    let Some(root) = rustup_home() else {
-        return Ok(Vec::new());
-    };
-    let toolchains = root.join("toolchains");
-    match batch.listing(&toolchains, || permit.check()) {
-        Ok(entries) => {
-            let mut dirs = Vec::new();
-            for dir in entries.directories() {
-                permit.check()?;
-                // Match Rust's readdir(withFileTypes) which excludes symlink entries.
-                if dir
-                    .symlink_metadata()
-                    .is_ok_and(|metadata| metadata.is_dir())
-                {
-                    dirs.push(dir.to_owned());
-                }
-            }
-            Ok(dirs)
-        }
-        Err(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::Interrupted | io::ErrorKind::TimedOut
-            ) =>
-        {
+) -> io::Result<Vec<(PathBuf, &'static str)>> {
+    let mut dirs = Vec::new();
+    // The extra level is specific to Rust (app/rust/<release>/rustc/bin).
+    // Keep the ordinary AppDir scan depth unchanged for other runtimes.
+    let managed = ServerPaths::current()
+        .ok()
+        .map(|paths| paths.app.join("rust"));
+    let toolchains = rustup_home().map(|home| home.join("toolchains"));
+    for (root, source) in [(managed, "FlyEnv"), (toolchains, "Rustup")] {
+        let Some(root) = root else { continue };
+        let entries = match batch.listing(&root, || permit.check()) {
+            Ok(entries) => entries,
             Err(error)
-        }
-        Err(_) => {
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::Interrupted | io::ErrorKind::TimedOut
+                ) =>
+            {
+                return Err(error);
+            }
+            Err(_) => {
+                permit.check()?;
+                continue;
+            }
+        };
+        for dir in entries.directories() {
             permit.check()?;
-            Ok(Vec::new())
+            // Match Rust's readdir(withFileTypes) which excludes symlink entries.
+            if dir
+                .symlink_metadata()
+                .is_ok_and(|metadata| metadata.is_dir())
+            {
+                dirs.push((dir.to_owned(), source));
+            }
         }
     }
+    Ok(dirs)
 }
 
 pub(super) struct Dispatcher(u64, u64);

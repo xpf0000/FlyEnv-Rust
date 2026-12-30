@@ -1,0 +1,465 @@
+[
+  {
+    "id": "PERL1",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Perl/Index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+      "docs/v1/evidence/macos/language-runtime/perl/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/perl/parity.md 的 PERL1。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Perl/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "src/app/Composition.ts",
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
+    ],
+    "acceptanceTarget": "module.perl",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/perl/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module perl --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/perl-pre.md",
+      "post": "docs/v1/reviews/language-runtime/perl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_runtimes",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "PERL1-F": "PASSED",
+      "PERL1-R": "PASSED",
+      "perl.mac.core.entry": "PASSED",
+      "perl.mac.core.scope": "PASSED",
+      "perl.mac.ui.frame": "PASSED",
+      "perl.mac.ui.extras": "PASSED",
+      "perl.mac.service.direct": "PASSED",
+      "perl.mac.service.transition": "PASSED",
+      "perl.mac.service.consumers": "PASSED",
+      "perl.mac.project.runtime": "PASSED",
+      "perl.mac.tasks.owner": "PASSED",
+      "perl.mac.terminal.session": "PASSED",
+      "perl.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "三页首选项目，侧栏图标有效 29，通用项目菜单，普通抽屉与侧栏按项目身份操作。",
+      "open": [],
+      "proof": {
+        "PERL1-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Perl 的项目、服务、版本页可往返，两份项目都能回读工作目录及运行版本。",
+          "result": "PASSED"
+        },
+        "PERL1-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "菜单沿用通用行操作，不继承 RubyMine。未新增 Perl 生态管理器或独立服务开关。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "PERL2",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Perl/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+      "docs/v1/evidence/macos/language-runtime/perl/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/perl/parity.md 的 PERL2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Perl/Module.tsx",
+      "crates/modules/interpreters/src/discovery.rs",
+      "crates/platform/src/discovery.rs",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs"
+    ],
+    "acceptanceTarget": "module.perl",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module perl --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/perl-pre.md",
+      "post": "docs/v1/reviews/language-runtime/perl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_runtimes",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "PERL2-F": "PASSED",
+      "PERL2-R": "PASSED",
+      "perl.mac.core.failure": "PASSED",
+      "perl.mac.ui.controls": "PASSED",
+      "perl.mac.interaction.nested": "PASSED",
+      "perl.mac.messages.error": "PASSED",
+      "perl.mac.messages.lifetime": "PASSED",
+      "perl.mac.installations.first": "PASSED",
+      "perl.mac.installations.coexist": "PASSED",
+      "perl.mac.installations.path": "PASSED",
+      "perl.mac.installations.rows": "PASSED",
+      "perl.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Unix 除 perl 外检查 /opt/local/bin/perl5*。perl --version 读 v 后数字点。成功探测按真实路径、时间和大小复用，失败可重试。服务表保留错误行，版本仅显示。",
+      "open": [],
+      "proof": {
+        "PERL2-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗启动 5.38.4 与 5.34.3，分别从两条绑定的 perl 执行。识别 --version 中 v 后的版本，包含 MacPorts 的 perl5 系列。",
+          "result": "PASSED"
+        },
+        "PERL2-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "错误二进制不成为执行目标，切换及冷刷时原行的路径与运行中另一项目的身份不混用。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "PERL3",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Perl/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+      "docs/v1/evidence/macos/language-runtime/perl/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/perl/parity.md 的 PERL3。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Perl/Module.tsx",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/core/src/package_manager/catalog/port.rs",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs"
+    ],
+    "acceptanceTarget": "module.perl",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/perl/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module perl --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/perl-pre.md",
+      "post": "docs/v1/reviews/language-runtime/perl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_runtimes",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "PERL3-F": "PASSED",
+      "PERL3-R": "PASSED",
+      "perl.mac.versions.catalog": "PASSED",
+      "perl.mac.versions.change": "PASSED",
+      "perl.mac.packages.partial": "PASSED",
+      "perl.mac.packages.trust": "PASSED",
+      "perl.mac.upgrade.preview": "PASSED",
+      "perl.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "仅 Homebrew 和 MacPorts。发布页 StrawberryPerl/Perl-Dist-Strawberry。Brew 直接 info perl。Port 名 perl 加数字点，lang 且 Practical Extraction and Report Language，逐一检测 /opt/local/bin/<name>。",
+      "open": [],
+      "proof": {
+        "PERL3-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Homebrew 受控请求直接查询 perl。MacPorts 的 perl5.38 按 /opt/local/bin/perl5.38 判断，并有独立的发布链接。",
+          "result": "PASSED"
+        },
+        "PERL3-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "actual command 记录未混入无关 installed 查询，不能以其他 perl 的存在推断该版本已安装。来源没有 Static。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "PERL4",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Code/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+      "docs/v1/evidence/macos/language-runtime/perl/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/perl/parity.md 的 PERL4。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Perl/Module.tsx",
+      "src/components/LanguageProjects/Module.tsx",
+      "crates/application/src/composition/mcp/context.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/registry.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts"
+    ],
+    "acceptanceTarget": "module.perl",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/perl/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module perl --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/perl-pre.md",
+      "post": "docs/v1/reviews/language-runtime/perl-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_runtimes",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "PERL4-F": "PASSED",
+      "PERL4-R": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "REMOVE",
+      "actual": "保留原项目、列表、启动组和适用的 MCP 权限边界。V1 已移除独立 CodePlay 入口，历史脚本命令仅盘点。两个 Perl 服务在侧栏重开后能运行并独立回收，MCP 的项目运行时审批测试覆盖查询和拒绝安装。",
+      "open": [],
+      "authority": {
+        "path": "docs/v1/GOAL.md",
+        "quote": "三项从产品及迁移验收范围移除，原版入口仍作为固定盘点事实登记。"
+      },
+      "proof": {
+        "PERL4-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两个 Perl 服务在侧栏重开后能运行并独立回收，MCP 的项目运行时审批测试覆盖查询和拒绝安装。",
+          "result": "PASSED"
+        },
+        "PERL4-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "独立服务请求不能提升为项目执行权限。V1 不再接入 CodePlay 的 Perl 源文件执行动作。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "perl.project-file-bindings",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Perl/Index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+      "docs/v1/evidence/macos/language-runtime/perl/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/perl/parity.md 的 perl.project-file-bindings。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Perl/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.perl",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/perl/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module perl --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-2-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "perl.project-file-bindings.mac.forward": "PASSED",
+      "perl.project-file-bindings.mac.reverse": "PASSED",
+      "perl.mac.files.write": "PASSED",
+      "perl.mac.files.collision": "PASSED",
+      "perl.mac.panels.native": "PASSED",
+      "perl.mac.drawer.overlay": "PASSED",
+      "perl.mac.config.persist": "PASSED",
+      "perl.mac.config.effective": "PASSED",
+      "perl.mac.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Perl 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。原文件和外部目标各自核验。授权、目录、修订和链接检查仅影响当前文件，不扩大到另一项目。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "perl.project-file-bindings.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Perl 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。",
+          "result": "PASSED"
+        },
+        "perl.project-file-bindings.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/perl/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Perl 取消清空时仍读到 project 0 audit.log。另一项目的配置和日志、当前 stderr、外部文件及登记列表均未变化。外改冲突未被覆盖，轮转后的旧文件保留截断后追加的行。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

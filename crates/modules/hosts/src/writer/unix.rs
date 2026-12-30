@@ -57,6 +57,16 @@ pub(crate) struct Writer {
 fn digest(s: &str) -> String {
     format!("{:x}", Sha256::digest(s.as_bytes()))
 }
+fn file_conflict(action: Action, message: &'static str) -> Error {
+    // Match the two unix_hosts.go diagnostics even if the local snapshot
+    // rejects the edit before dispatch. Block operations keep their own text.
+    if action == Action::Replace {
+        Error::new("hostsChanged", message)
+    } else {
+        conflict()
+    }
+}
+const CONTENT_CHANGED: &str = "hosts changed; reload before saving";
 fn random_id() -> Result<String> {
     let mut random = [0u8; 24];
     getrandom::fill(&mut random)
@@ -99,18 +109,35 @@ impl Writer {
         Ok(Status {
             available: ready,
             reason: (!ready).then(|| unavailable().message),
+            path: None,
         })
     }
+    pub(crate) fn preview(&self, sites: &Sites) -> Result<crate::system_hosts::Preview> {
+        if self.closing.load(Ordering::Acquire) {
+            return Err(closed());
+        }
+        let path = &self.endpoint.target;
+        let content = match self.endpoint.editor_peer(sites.application_root())? {
+            Some(pid) => crate::system_hosts::signed_snapshot(pid)?.content,
+            // Keep ordinary preview for a different enrollment or a dedicated
+            // legacy writer. Never retry a failed signed read as a local read.
+            None => crate::system_hosts::read(path)?,
+        };
+        Ok(crate::system_hosts::preview_from(sites, path, content))
+    }
+
     pub(crate) fn prepare(&self, sites: &Sites, args: Prepare) -> Result<Confirmation> {
         let mut state = lock(&self.state)?;
         if self.closing.load(Ordering::Acquire) {
             return Err(closed());
         }
-        let session = self.endpoint.open(sites.application_root())?;
-        let source = snapshot(&self.endpoint.target)?;
+        let session = self
+            .endpoint
+            .open_for(sites.application_root(), args.action)?;
+        let source = session.snapshot(&self.endpoint.target, args.action)?;
         let current = source.content;
         if args.digest != digest(&current) {
-            return Err(conflict());
+            return Err(file_conflict(args.action, CONTENT_CHANGED));
         }
         let mut entries = None;
         let next = match (args.action, args.content.as_deref()) {
@@ -172,19 +199,83 @@ impl Writer {
             return Err(expired());
         }
         // Consume before any potentially observable dispatch, including on I/O failure.
-        let mut plan = state.pending.take().ok_or_else(expired)?;
+        let plan = state.pending.take().ok_or_else(expired)?;
+        self.apply_plan(sites, &mut state, plan)
+    }
+
+    /// Do not consume or replace the user's pending manual confirmation.
+    /// This request owns only the registered block, never arbitrary file text.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn after_install(
+        &self,
+        sites: &Sites,
+        write: bool,
+        previous: Option<&str>,
+    ) -> Result<()> {
+        let mut state = lock(&self.state)?;
+        if self.closing.load(Ordering::Acquire) {
+            return Err(closed());
+        }
+        let owned = state
+            .cleanup
+            .as_ref()
+            .map(|item| digest(&crate::system_hosts::managed_block(&item.entries)));
+        if !write && previous.is_none() && owned.is_none() {
+            return Ok(());
+        }
+        let session = self.endpoint.open(sites.application_root())?;
+        let source = snapshot(&self.endpoint.target)?;
+        let entries = write.then(|| sites.hosts_entries()).transpose()?;
+        let lines = entries.as_deref().unwrap_or_default();
+        let current = &source.content;
+        let next = reconcile(current, lines)?;
+        let expected =
+            (!lines.is_empty()).then(|| digest(&crate::system_hosts::managed_block(lines)));
+        if reconcile(current, "")? != *current
+            && !previous
+                .into_iter()
+                .chain(owned.as_deref())
+                .chain(expected.as_deref())
+                .any(|hash| crate::system_hosts::matches_block(current, hash))
+        {
+            return Err(conflict());
+        }
+        let plan = Plan {
+            id: random_id()?,
+            expires: Instant::now() + VALIDITY,
+            dev: source.dev,
+            ino: source.ino,
+            action: if write { Action::Sync } else { Action::Clear },
+            digest: digest(current),
+            result_digest: digest(&next),
+            entries,
+            replacement: None,
+            changed: *current != next,
+            session,
+        };
+        let result = self.apply_plan(sites, &mut state, plan)?;
+        if let Some(warning) = result.warning {
+            eprintln!("{warning}");
+        }
+        Ok(())
+    }
+
+    fn apply_plan(&self, sites: &Sites, state: &mut State, mut plan: Plan) -> Result<Applied> {
         if Instant::now() >= plan.expires {
             return Err(expired());
         }
         if plan.action == Action::Sync && plan.entries.as_deref() != Some(&sites.hosts_entries()?) {
             return Err(conflict());
         }
-        let current = snapshot(&self.endpoint.target)?;
-        if current.dev != plan.dev
-            || current.ino != plan.ino
-            || digest(&current.content) != plan.digest
-        {
-            return Err(conflict());
+        let current = plan.session.snapshot(&self.endpoint.target, plan.action)?;
+        if digest(&current.content) != plan.digest {
+            return Err(file_conflict(plan.action, CONTENT_CHANGED));
+        }
+        if current.dev != plan.dev || current.ino != plan.ino {
+            return Err(file_conflict(
+                plan.action,
+                "hosts file was replaced; reload before saving",
+            ));
         }
         if Instant::now() >= plan.expires {
             return Err(expired());
@@ -355,7 +446,11 @@ fn receipt(changed: bool, _endpoint: &Endpoint, _root: &std::path::Path) -> Appl
     .then(|| "The hosts file was saved, but DNS refresh could not be confirmed.".into());
     #[cfg(not(target_os = "macos"))]
     let warning = None;
-    Applied { changed, warning }
+    Applied {
+        changed,
+        warning,
+        saved: None,
+    }
 }
 
 #[cfg(test)]

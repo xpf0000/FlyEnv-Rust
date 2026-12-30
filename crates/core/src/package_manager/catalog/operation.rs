@@ -4,7 +4,9 @@ use crate::package_manager::homebrew::Prepared;
 use crate::package_manager::homebrew::{Admission, Confirmation, HomebrewCoordinator};
 use flyenv_module_api::package_catalog::{CatalogChange as Change, CatalogTarget as Target};
 use flyenv_shared::{Error, Result};
-use flyenv_terminal::{CommandSpec, Opened, Program, SessionOptions, TerminalManager};
+use flyenv_terminal::{
+    CommandSpec, Opened, Program, SessionOptions, TerminalManager, display_command_argument,
+};
 use std::{
     path::Path,
     time::{Duration, Instant},
@@ -47,33 +49,52 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
             "The package manager path changed. Refresh the catalog.",
         ));
     }
+    if target.action == Change::Trust {
+        if target.source != PackageSource::Brew
+            || target.manager_path.is_none()
+            || !target.version.is_empty()
+            || !brew::repairable(&target.name, spec)
+        {
+            return Err(Error::new("argument", "Invalid formula trust request"));
+        }
+        return executable(
+            bin,
+            vec!["trust".into(), "--formula".into(), target.name.clone()],
+        );
+    }
+    // Homebrew row actions already come from the mounted catalog. Execute the
+    // requested formula directly instead of re-reading the catalog when the
+    // terminal opens. This keeps the version-page operation immediate and
+    // leaves the package manager responsible for the final validation.
+    #[cfg(target_os = "macos")]
+    if target.source == PackageSource::Brew
+        && matches!(target.action, Change::Install | Change::Uninstall)
+    {
+        if target.name.is_empty()
+            || target.name.starts_with('-')
+            || !target.name.split('/').all(|part| {
+                !part.is_empty()
+                    && part.bytes().all(|byte| {
+                        byte.is_ascii_alphanumeric()
+                            || matches!(byte, b'.' | b'+' | b'_' | b'-' | b'@')
+                    })
+            })
+        {
+            return Err(Error::new("argument", "Invalid formula name"));
+        }
+        let verb = if target.action == Change::Install {
+            "install"
+        } else {
+            "uninstall"
+        };
+        return super::installation::formula_command(Some(bin), verb, &target.name, None);
+    }
     let reader = Reader {
         bin,
         deadline: Instant::now() + Duration::from_secs(25),
         notices: Default::default(),
     };
-    let path = bin.to_owned();
-    let args = if target.action == Change::Trust {
-        if target.source != PackageSource::Brew
-            || target.manager_path.is_none()
-            || !target.version.is_empty()
-            || spec.official_brew.is_none()
-            || spec.brew_lookup != flyenv_module_api::package_catalog::BrewLookup::Versioned
-            || !brew::allowed(&target.name, spec)
-        {
-            return Err(Error::new("argument", "Invalid formula trust request"));
-        }
-        // Only a freshly discovered restricted row is eligible. Never trust a whole tap.
-        let catalog = brew::catalog(spec, &reader)?;
-        let row = catalog
-            .rows
-            .into_iter()
-            .find(|row| {
-                row.name == target.name && !row.installation_known && row.version.is_empty()
-            })
-            .ok_or_else(|| Error::new("catalogChanged", "Formula no longer requires trust"))?;
-        vec!["trust".into(), "--formula".into(), row.name]
-    } else if target.action == Change::Tap {
+    let args = if target.action == Change::Tap {
         let official = spec
             .official_brew
             .ok_or_else(|| Error::new("argument", "No official tap declared"))?;
@@ -90,7 +111,13 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
         {
             return Err(Error::new("catalogChanged", "The tap is already installed"));
         }
-        vec!["tap".into(), official.tap.into()]
+        let command = match spec.brew_lookup {
+            flyenv_module_api::package_catalog::BrewLookup::TappedVersions { tap_command } => {
+                tap_command
+            }
+            _ => official.tap,
+        };
+        vec!["tap".into(), command.into()]
     } else {
         let catalog = match target.source {
             PackageSource::Brew => brew::catalog(spec, &reader),
@@ -162,10 +189,18 @@ fn command_at(target: &Target, spec: &CatalogSpec, bin: &Path) -> Result<Prepare
             }
         }
     };
+    executable(bin, args)
+}
+
+fn executable(bin: &Path, args: Vec<String>) -> Result<Prepared> {
     flyenv_platform::command::check_active()?;
     Ok((
         CommandSpec {
-            program: Program::Executable { path, args },
+            program: Program::EchoExecutable {
+                path: bin.to_owned(),
+                args,
+            },
+            env: crate::download::package_environment(PackageSource::Brew),
             ..Default::default()
         },
         None,
@@ -182,6 +217,11 @@ pub(crate) fn port_command(
 ) -> Result<CommandSpec> {
     let program = program(PackageSource::Port, bin)?;
     // Only the system prefix uses sudo on the interactive PTY.
+    let display_port = if program.elevated {
+        "/usr/bin/sudo /opt/local/bin/port".into()
+    } else {
+        display_command_argument(&program.path)
+    };
     let mut args = vec![
         "-c".into(),
         include_str!("port-change.sh").into(),
@@ -190,6 +230,7 @@ pub(crate) fn port_command(
         verb.into(),
         if program.elevated { "system" } else { "user" }.into(),
         option.unwrap_or_default().into(),
+        display_port,
         name.into(),
     ];
     args.extend(companions.iter().cloned());
@@ -199,6 +240,7 @@ pub(crate) fn port_command(
             path: "/bin/sh".into(),
             args,
         },
+        env: crate::download::package_environment(PackageSource::Port),
         ..Default::default()
     })
 }
@@ -226,9 +268,56 @@ impl HomebrewCoordinator {
             terminals,
             options,
             &owner,
-            Admission::Change,
+            match target.source {
+                PackageSource::Brew => Admission::Change,
+                PackageSource::Port => Admission::PortChange,
+            },
             confirmation,
             || command(target, spec),
         )
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::{os::unix::fs::PermissionsExt, process::Command};
+
+    #[test]
+    fn port_echoes_each_command_before_its_output() {
+        let directory = tempfile::tempdir().unwrap();
+        let port = directory.path().join("custom prefix/port");
+        std::fs::create_dir(port.parent().unwrap()).unwrap();
+        std::fs::write(
+            &port,
+            "#!/bin/sh\nif [ \"$1\" = clean ]; then printf 'Password:\\n'; fi\nprintf 'output: %s\\n' \"$*\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&port, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let command = port_command(
+            &port,
+            "install",
+            "php56",
+            Some("configure.compiler=macports-clang-10"),
+            &["php56-fpm".into()],
+        )
+        .unwrap();
+        let Program::Executable { path, args } = command.program else {
+            panic!("expected the MacPorts runner");
+        };
+        let result = Command::new(path).args(args).output().unwrap();
+        assert!(result.status.success());
+        let prefix = format!("'{}'", port.display());
+        assert_eq!(
+            String::from_utf8(result.stdout).unwrap(),
+            format!(
+                concat!(
+                    "{0} clean -v php56 php56-fpm\nPassword:\noutput: clean -v php56 php56-fpm\n",
+                    "{0} install -v php56 {1}\noutput: install -v php56 {1}\n",
+                    "{0} install -v php56-fpm {1}\noutput: install -v php56-fpm {1}\n",
+                ),
+                prefix, "configure.compiler=macports-clang-10"
+            )
+        );
     }
 }

@@ -1,4 +1,4 @@
-import { Clipboard, computed, effect, Image, List, openUrl, signal, Text, untracked, View } from "nsh"
+import { Clipboard, computed, effect, Image, List, openUrl, reduceMotion, signal, Text, untracked, View } from "nsh"
 import { Button, Input, Tooltip } from "nsh/base"
 import type { Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
@@ -42,6 +42,7 @@ export function createModels(client: ModuleClient<Installation, Operations>, lis
   const filtered = computed(() => filterModels(groups(), search()))
   const installed = computed(() => new Set(local().map(model => model.name)))
   const loading = () => library() ? fetchingLibrary() || task.busy() : fetchingLocal()
+  const refreshing = () => fetchingLocal() || (library() ? fetchingLibrary() : list.fetching())
   let generation = 0
   const readyFor = signal("")
   const target = () => {
@@ -250,9 +251,9 @@ export function createModels(client: ModuleClient<Installation, Operations>, lis
               items={[{value:"local",title:t("ollamaModels.local")},{value:"all",title:t("ollamaModels.library")}]} />
           </View>
           <View class="flex-1" />
-          <Button testID="ollama-refresh" accessibilityLabel={t("refresh")} onPress={() => void refresh()} disabled={loading()}
+          <Button testID="ollama-refresh" accessibilityLabel={t("refresh")} onPress={() => void refresh()} busy={refreshing()} disabled={loading()}
             class="size-8 items-center justify-center disabled:opacity-50">
-            <Image src={icon("icon_refresh")} class={"size-6 tint-foreground " + (loading() ? "animate-spin" : "")} />
+            <Image src={icon("icon_refresh")} class={"size-6 tint-foreground " + (refreshing() && !reduceMotion() ? "animate-spin" : "")} />
           </Button>
         </View>
         <If when={library() && task.busy()} else={<Table />}><Task /></If>

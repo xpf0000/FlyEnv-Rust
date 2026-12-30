@@ -6,6 +6,10 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+#[cfg(target_os = "macos")]
+mod file_copies;
+#[cfg(target_os = "macos")]
+pub use file_copies::unpack_targz_with_file_copies;
 mod prefixed;
 pub use prefixed::{
     ArchiveLimits, unpack_prefixed_toolchain_xz, unpack_prefixed_xz, unpack_toolchain_xz,
@@ -126,6 +130,48 @@ pub fn unpack_cancellable(
 ) -> Result<tempfile::TempDir> {
     let tree = tempfile::tempdir_in(staging.path())?;
     decode(input, tree.path(), format, max_bytes, check)?;
+    Ok(tree)
+}
+
+/// Some publishers repeat a single directory header. Coalesce that one
+/// empty directory record only, without changing ordinary tar extraction.
+pub fn unpack_targz_with_repeated_directory(
+    input: &Path,
+    staging: &tempfile::TempDir,
+    max_bytes: u64,
+    directory: &Path,
+    mut check: impl FnMut() -> Result<()>,
+) -> Result<tempfile::TempDir> {
+    let directory = relative(directory)?;
+    let tree = tempfile::tempdir_in(staging.path())?;
+    let mut extract = Extraction {
+        dest: tree.path(),
+        seen: BTreeSet::new(),
+        remaining: max_bytes,
+        entry_limit: 32_768,
+    };
+    let mut found = false;
+    let mut repeated = false;
+    let decoder = flate2::read::GzDecoder::new(File::open(input)?);
+    visit_tar(decoder, max_bytes, |entry| {
+        check()?;
+        if !repeated
+            && entry.size() == 0
+            && entry.header().entry_type().is_dir()
+            && relative(&entry.path()?)? == directory
+        {
+            if found {
+                repeated = true;
+                extract.entry_limit -= 1;
+                if extract.seen.len() > extract.entry_limit {
+                    return Err(Error::new("archive", "Too many entries"));
+                }
+                return Ok(());
+            }
+            found = true;
+        }
+        regular_tar_entry(&mut extract, entry, true, &mut check)
+    })?;
     Ok(tree)
 }
 
@@ -495,6 +541,43 @@ fn visit_tar<R: Read>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_declared_zero_length_directory_header_can_repeat() {
+        let scratch = tempfile::tempdir().unwrap();
+        let archive = scratch.path().join("package.tar.gz");
+        for (name, kind, size, count, accepted) in [
+            ("lib/sub", tar::EntryType::Directory, 0, 2, true),
+            ("lib/sub", tar::EntryType::Directory, 0, 3, false),
+            ("lib/sub", tar::EntryType::Directory, 1, 2, false),
+            ("lib/sub", tar::EntryType::Regular, 0, 2, false),
+            ("lib/sub", tar::EntryType::Symlink, 0, 2, false),
+            ("lib/other", tar::EntryType::Directory, 0, 2, false),
+        ] {
+            let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
+                File::create(&archive).unwrap(),
+                flate2::Compression::fast(),
+            ));
+            for _ in 0..count {
+                let mut h = tar::Header::new_gnu();
+                h.set_entry_type(kind);
+                h.set_mode(0o755);
+                h.set_size(size);
+                tar.append_data(&mut h, name, io::repeat(0).take(size))
+                    .unwrap();
+            }
+            tar.into_inner().unwrap().finish().unwrap();
+            assert!(unpack(&archive, &scratch, Format::TarGz).is_err());
+            let result = unpack_targz_with_repeated_directory(
+                &archive,
+                &scratch,
+                5000,
+                Path::new("lib/sub"),
+                || Ok(()),
+            );
+            assert_eq!(result.is_ok(), accepted, "{name} {kind:?} {size} {count}");
+        }
+    }
 
     #[test]
     fn materializes_only_the_declared_file_alias() {

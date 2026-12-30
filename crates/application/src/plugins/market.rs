@@ -262,9 +262,13 @@ fn load(
 ) -> Result<Vec<MarketItem>> {
     check_active()?;
     request_io(async {
-        let mut builder = Client::builder()
-            .timeout(Duration::from_secs(60))
-            .user_agent("FlyEnv-Native-PoC");
+        let mut builder = if proxy.is_some_and(|p| !p.is_empty()) {
+            Client::builder()
+        } else {
+            flyenv_core::download::client_builder()
+        }
+        .timeout(Duration::from_secs(60))
+        .user_agent("FlyEnv-Native-PoC");
         if let Some(proxy) = proxy.filter(|p| !p.is_empty()) {
             let proxy = Proxy::all(proxy)
                 .map_err(|_| Error::new("proxy", "Invalid plugin registry proxy"))?;

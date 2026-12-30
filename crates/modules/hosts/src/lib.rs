@@ -1,27 +1,47 @@
 //! Private site definitions and web-server configuration inputs.
+/// Linux can launch the web engines with CAP_NET_BIND_SERVICE. Other
+/// platforms retain the existing secondary-engine port restriction.
+pub const MIN_WEB_PORT: u16 = if cfg!(target_os = "linux") { 1 } else { 1024 };
+
 mod apache;
 mod caddy;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod certificates;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod links;
 mod nginx;
+#[cfg(any(target_os = "linux", windows))]
+mod reveal;
 pub use apache::render_apache;
 pub use caddy::{CaddyEngine, CaddyHosts, render_caddy};
+mod registry;
+#[cfg(target_os = "macos")]
+pub use registry::bind_desktop_registry;
+pub use registry::{read_registry, registry_path};
 mod split_dns;
 mod store;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub use store::backup::{MAX_SITE_BACKUP, export_site_backup};
 pub use store::vhost::Engine as VhostEngine;
 mod system_hosts;
 mod writer;
+#[cfg(windows)]
+pub use certificates::windows_trust::{
+    Authorize as WindowsSiteAuthorization, Trust as WindowsSiteTrust,
+};
 pub use nginx::{VirtualHosts, render_nginx};
 pub use split_dns::site_startup_required;
 #[cfg(unix)]
 pub use store::SiteLogOwner;
-#[cfg(target_os = "macos")]
+#[cfg(any(unix, windows))]
+pub use store::TomcatListing;
+#[cfg(windows)]
+pub use store::legacy::SiteBackupSelection;
+#[cfg(any(target_os = "macos", windows))]
 pub use store::legacy::{LegacySiteBackup, ReadLegacySiteBackup};
 pub use store::{Site, SiteDetails, SiteDraft, SiteList, SitePhp, SiteProxy, Sites};
+#[cfg(windows)]
+pub use writer::windows::Authorize as WindowsHostsAuthorization;
 
 #[cfg(test)]
 mod tests {
@@ -268,6 +288,32 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "linux")]
+    fn helper_ports_preserve_zero_as_disabled_and_validate_low_port_conflicts() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("site");
+        fs::create_dir(&project).unwrap();
+        let sites = Sites::open(temp.path()).unwrap();
+        let mut draft = site(&project, 18080);
+        draft.apache_port = Some(80);
+        draft.caddy_port = Some(81);
+        draft.frankenphp_port = Some(0);
+        let first = sites
+            .save(&sites.list().unwrap().revision, None, draft.clone())
+            .unwrap();
+        let saved = &first.items[0].draft;
+        assert_eq!(saved.apache_port, Some(80));
+        assert_eq!(CaddyEngine::Caddy.http_port(saved), 81);
+        assert_eq!(CaddyEngine::FrankenPhp.http_port(saved), 0);
+        draft.http_port = 18081;
+        draft.apache_port = Some(82);
+        assert_eq!(
+            sites.save(&first.revision, None, draft).err().unwrap().code,
+            "conflict"
+        );
+    }
+
+    #[test]
     fn named_sites_can_share_a_root_and_keep_identity_through_a_rename_and_removal() {
         let temp = tempfile::tempdir().unwrap();
         let project = temp.path().join("site");
@@ -279,16 +325,19 @@ mod tests {
             .save(&empty.revision, None, site(&project, 10080))
             .unwrap();
         assert_eq!(first.items[0].draft.apache_port, None);
-        let mut protected = site(&project, 10082);
-        protected.apache_port = Some(80);
-        assert_eq!(
-            sites
-                .save(&first.revision, None, protected)
-                .err()
-                .unwrap()
-                .code,
-            "port"
-        );
+        #[cfg(not(target_os = "linux"))]
+        {
+            let mut protected = site(&project, 10082);
+            protected.apache_port = Some(80);
+            assert_eq!(
+                sites
+                    .save(&first.revision, None, protected)
+                    .err()
+                    .unwrap()
+                    .code,
+                "port"
+            );
+        }
         let id = first.items[0].id.clone();
         assert_eq!(first.items[0].draft.name, "localhost");
         assert_eq!(
@@ -307,9 +356,21 @@ mod tests {
                 .code,
             "conflict"
         );
-        let second = sites
-            .save(&first.revision, None, site(&project, 10082))
-            .unwrap();
+        let mut distinct = site(&project, 10082);
+        // The previous fixture omits Caddy, persisted as port 80. On Linux
+        // this is a real listener shared by both engines (Edit.vue #700).
+        if cfg!(target_os = "linux") {
+            assert_eq!(
+                sites
+                    .save(&first.revision, None, distinct.clone())
+                    .err()
+                    .unwrap()
+                    .code,
+                "conflict"
+            );
+            distinct.caddy_port = Some(10082);
+        }
+        let second = sites.save(&first.revision, None, distinct).unwrap();
         let mut renamed = site(&project, 10080);
         renamed.name = "changed.localhost".into();
         let updated = sites.save(&second.revision, Some(&id), renamed).unwrap();

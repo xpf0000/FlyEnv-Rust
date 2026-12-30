@@ -72,7 +72,7 @@ pub(super) fn probe(
     Ok((cached.version, identity))
 }
 
-fn detect(
+pub(super) fn detect(
     permit: &ScanPermit<'_>,
     command: impl Fn() -> Command,
     ini: Option<&Path>,
@@ -85,16 +85,13 @@ fn detect(
         (None, info),
         (None, &["-v"]),
         (None, &["--version"]),
-    ]
-    .into_iter()
-    .skip(if ini.is_some() { 0 } else { 2 })
-    {
+    ] {
         permit.check()?;
         let mut cmd = command();
         if let Some(path) = config {
             cmd.arg("-c").arg(path);
         }
-        let output = match permit.command_output(cmd.args(args), Duration::from_secs(5)) {
+        let output = match permit.isolated_output(cmd.args(args), Duration::from_secs(5)) {
             Ok(output) => output,
             Err(error) => {
                 failure = error.into();
@@ -143,7 +140,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod discovery_tests {
     use crate::{InterpreterModule, Runtime};
     use flyenv_module_api::module::InstallationProvider;
@@ -205,11 +202,25 @@ fi
         let app = module(root.path());
         let dir = external.path().canonicalize().unwrap();
         let version = || {
-            app.scan(std::slice::from_ref(&dir))
-                .unwrap()
+            // The aggregate scan may fail when this is the only available
+            // installation. Assert the same per-binary result on both hosts.
+            let report = app
+                .scan_report_in_batch(std::slice::from_ref(&dir), &Default::default())
+                .unwrap();
+            let target = bin.canonicalize().unwrap();
+            let version = report
+                .items
                 .into_iter()
-                .find(|row| row.bin == bin.canonicalize().unwrap())
-                .map(|row| row.version)
+                .find(|row| row.bin == target)
+                .map(|row| row.version);
+            assert_eq!(
+                report
+                    .issues
+                    .iter()
+                    .any(|issue| issue.bin == target && issue.error.code == "probe"),
+                version.is_none()
+            );
+            version
         };
         assert_eq!(version().as_deref(), Some("5.1.8"));
         assert_eq!(version().as_deref(), Some("5.1.8"));
@@ -251,4 +262,34 @@ fi
             std::env::var("FLYENV_SWOOLE_VERSION").unwrap()
         );
     }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn no_ini_retries_both_plain_probes_before_version() {
+    use flyenv_platform::scan::ScanControl;
+    use std::fs;
+    let work = tempfile::tempdir().unwrap();
+    let run = || {
+        let mut command = Command::new("/bin/sh");
+        command.current_dir(work.path()).args([
+            "-c",
+            r#"
+echo "$*" >> calls
+case "$(wc -l < calls | tr -d ' ')" in
+    4) echo 'Swoole-CLI 5.1.8' ;;
+    *) exit 1 ;;
+esac"#,
+            "probe",
+        ]);
+        command
+    };
+    let control = ScanControl::default();
+    let permit = control.start().unwrap();
+    let found = detect(&permit, run, None);
+    assert_eq!(
+        fs::read_to_string(work.path().join("calls")).unwrap(),
+        "--ri swoole\n-v\n--ri swoole\n-v\n"
+    );
+    assert_eq!(found.unwrap(), "5.1.8");
 }

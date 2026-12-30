@@ -9,7 +9,12 @@
       "src/render/components/Host/CreateProject/go/create.win.vue",
       "src/render/components/Host/CreateProject/go/version.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/Go/Module.tsx",
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/golang/src/lib.rs",
+      "crates/core/src/language_projects/scaffold.rs"
+    ],
     "acceptance": "docs/v1/modules/golang.md",
     "depends": [
       "selected Go runtime",
@@ -17,16 +22,68 @@
       "safe project destinations"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/go-templates-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/golang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/golang-post.md"
     },
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
+    ],
+    "acceptanceTarget": "module.golang",
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 golang.new-standard-project。"
+      }
+    ],
+    "assertions": {
+      "golang.new-standard-project.mac.forward": "PASSED",
+      "golang.new-standard-project.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Go 标准模板在所选目录初始化模块并写 main.go，完成确认可打开所选目录。",
+      "open": [],
+      "proof": {
+        "golang.new-standard-project.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "离线启动真实 go1.26.5 的 Standard 模板，在所选目录读回 go.mod 与原模板 main.go，模块和 go 版本字段可读。",
+          "result": "PASSED"
+        },
+        "golang.new-standard-project.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有生成 go.sum、编译产物或额外的 my-module 子目录，项目管理记录保持空。终态之前不授予目录打开权限。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "golang.new-web-framework-projects",
@@ -37,7 +94,12 @@
       "src/render/components/Host/CreateProject/go/create.win.vue",
       "src/render/components/Host/CreateProject/go/version.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/Go/Module.tsx",
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/golang/src/lib.rs",
+      "crates/core/src/language_projects/scaffold.rs"
+    ],
     "acceptance": "docs/v1/modules/golang.md",
     "depends": [
       "selected Go runtime",
@@ -45,16 +107,68 @@
       "valid generated source and working HTTP route"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/go-templates-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/golang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/golang-post.md"
     },
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
+    ],
+    "acceptanceTarget": "module.golang",
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 golang.new-web-framework-projects。"
+      }
+    ],
+    "assertions": {
+      "golang.new-web-framework-projects.mac.forward": "PASSED",
+      "golang.new-web-framework-projects.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Gin、Echo、Fiber、Iris、GoFrame 各自初始化和拉取对应模块，按模板生成内容。",
+      "open": [],
+      "proof": {
+        "golang.new-web-framework-projects.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "比较原版模板步骤和受控终端实际调用，Gin、Echo、Fiber、Iris、GoFrame 的初始化及各自包名分别验证，Gin 的 /ping 内容有断言。",
+          "result": "PASSED"
+        },
+        "golang.new-web-framework-projects.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "命令与输出文件按模板分开，前置命令失败不会继续写入后续文件。框架依赖调用以隔离替身取证，未安装到用户项目。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "golang.new-generator-projects",
@@ -64,7 +178,12 @@
       "src/render/components/Host/CreateProject/go/create.win.vue",
       "src/render/components/Host/CreateProject/go/version.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/Go/Module.tsx",
+      "src/components/ProjectCreation/Language.tsx",
+      "crates/modules/golang/src/lib.rs",
+      "crates/core/src/language_projects/scaffold.rs"
+    ],
     "acceptance": "docs/v1/modules/golang.md",
     "depends": [
       "selected Go runtime",
@@ -72,16 +191,68 @@
       "safe destination and explicit task ownership"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
+      "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/go-templates-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/golang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/golang-post.md"
     },
-    "evidence": []
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
+    ],
+    "acceptanceTarget": "module.golang",
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 golang.new-generator-projects。"
+      }
+    ],
+    "assertions": {
+      "golang.new-generator-projects.mac.forward": "PASSED",
+      "golang.new-generator-projects.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Go-Zero、Buffalo、Hugo、Cobra 安装对应生成器，使用 GOPATH 下工具生成约定目标。",
+      "open": [],
+      "proof": {
+        "golang.new-generator-projects.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Go-Zero、Buffalo、Hugo 与 Cobra 按对应安装命令和生成器执行，工具路径从隔离的 GOPATH 读取，命令参数保留目录边界。",
+          "result": "PASSED"
+        },
+        "golang.new-generator-projects.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "受控终端记录没有误用系统全局生成器。启动参数不合法和已有进行中的任务分别检查，不重放成功步骤。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "golang.official-static-archives",
@@ -92,10 +263,18 @@
       "src/render/components/GoLang/Index.vue"
     ],
     "implementation": [
+      "src/modules/Go/Module.tsx",
       "crates/modules/golang/src/releases.rs",
       "crates/modules/golang/src/static_packages.rs",
       "crates/shared/src/archive.rs",
-      "src/modules/Go/Static.ts"
+      "src/modules/Go/Static.ts",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs",
+      "crates/modules/golang/src/distributions.rs"
     ],
     "acceptance": "docs/v1/modules/golang.md",
     "depends": [
@@ -104,23 +283,76 @@
       "Go executable and compiler"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/go-static-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/golang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/golang-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/go-static.md"
+      "docs/v1/evidence/macos/go-static.md",
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-go-static.py --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/go-static.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.golang",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 golang.official-static-archives。"
+      }
+    ],
+    "assertions": {
+      "golang.official-static-archives.mac.forward": "PASSED",
+      "golang.official-static-archives.mac.reverse": "PASSED",
+      "golang.mac.versions.catalog": "PASSED",
+      "golang.mac.versions.change": "PASSED",
+      "golang.mac.static.initial": "PASSED",
+      "golang.mac.static.partial": "PASSED",
+      "golang.mac.static.cancel": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "实窗安装 go1.26.2，复核 SHA256、go 与 gofmt，重开命中同一程序并完成移除。真实版本接口还经过官方包下载、重开及卸载。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "golang.official-static-archives.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗安装 go1.26.2，复核 SHA256、go 与 gofmt，重开命中同一程序并完成移除。真实版本接口还经过官方包下载、重开及卸载。",
+          "result": "PASSED"
+        },
+        "golang.official-static-archives.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未从目录选择有效版本时不发下载。旧受管凭据仅在身份匹配时可用，保留 Native 受管目录布局和来源校验。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -134,9 +366,12 @@
       "src/shared/Gvm.ts"
     ],
     "implementation": [
+      "src/modules/Go/Module.tsx",
       "crates/modules/golang/src/gvm.rs",
       "crates/modules/golang/src/releases.rs",
-      "src/modules/Go/Gvm.tsx"
+      "src/modules/Go/Gvm.tsx",
+      "src/modules/Go/Wire.ts",
+      "crates/modules/golang/src/gvm/catalog.rs"
     ],
     "acceptance": "docs/v1/modules/golang.md",
     "depends": [
@@ -145,23 +380,67 @@
       "official binary release metadata"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "N/A",
+      "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/go-projects-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/golang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/golang-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/go-gvm.md"
+      "docs/v1/evidence/macos/go-gvm.md",
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-go-gvm.py --gvm GVM_1_0_22_ROOT --verify-online --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/go-gvm.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.golang",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 golang.gvm-release-operations。"
+      }
+    ],
+    "assertions": {
+      "golang.gvm-release-operations.mac.forward": "PASSED",
+      "golang.gvm-release-operations.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "执行前处理失效 GOROOT，交互终端安装 -B、卸载、use --default，卸默认成功才清环境文件。",
+      "open": [],
+      "proof": {
+        "golang.gvm-release-operations.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在私有 GVM 根安装 go1.26.2 和 go1.26.5，依次设为默认。破坏默认 GOROOT 后可修复，选择并执行真实 go version 结果一致。",
+          "result": "PASSED"
+        },
+        "golang.gvm-release-operations.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "卸载默认的 go1.26.5 后只清除该项和对应默认文件，另一版本和相似目录里的独立标记仍在。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -173,7 +452,13 @@
       "src/render/components/GoLang/gvm/setup.ts",
       "src/render/components/GoLang/gvm/index.vue"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/Go/Module.tsx",
+      "src/modules/Go/Gvm.tsx",
+      "src/modules/Go/Wire.ts",
+      "crates/modules/golang/src/gvm.rs",
+      "crates/modules/golang/src/gvm/catalog.rs"
+    ],
     "acceptance": "docs/v1/modules/golang.md",
     "depends": [
       "golang.gvm-release-operations",
@@ -181,17 +466,68 @@
       "explicit shell initialization intent"
     ],
     "strategy": "ADAPT",
-    "status": "MISSING",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
-      "windows": "N/A",
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/go-gvm-bootstrap-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/golang-pre.md",
+      "post": "docs/v1/reviews/language-runtime/golang-post.md"
     },
-    "evidence": [],
-    "platformRuns": {}
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.golang",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 golang.gvm-manager-bootstrap。"
+      }
+    ],
+    "assertions": {
+      "golang.gvm-manager-bootstrap.mac.forward": "PASSED",
+      "golang.gvm-manager-bootstrap.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "scripts/gvm 缺失时提供 moovweb/gvm 官方安装，显式操作才启动交互终端。",
+      "open": [],
+      "proof": {
+        "golang.gvm-manager-bootstrap.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缺 scripts/gvm 时进入安装页，取消、失败后重试、脚本就绪和重开均在含引号的临时根验证。",
+          "result": "PASSED"
+        },
+        "golang.gvm-manager-bootstrap.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消不产生安装结果，失败留在当前入口。成功后重新探测版本，未在个人家目录创建或覆盖 GVM。",
+          "result": "PASSED"
+        }
+      }
+    }
   },
   {
     "id": "golang.bound-foreground-projects",
@@ -203,9 +539,13 @@
       "src/render/components/GoLang/Index.vue"
     ],
     "implementation": [
+      "src/modules/Go/Module.tsx",
       "crates/modules/golang/src/lib.rs",
       "crates/core/src/language_projects/run.rs",
-      "src/modules/Go/Module.tsx"
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/golang.md",
     "depends": [
@@ -214,23 +554,73 @@
       "owned foreground project group"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/go-projects-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/go-projects.md"
+      "docs/v1/evidence/macos/go-projects.md",
+      "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+      "docs/v1/evidence/macos/language-runtime/golang/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-go-projects.py --go GO_1245 GO_1265 --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/go-projects.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/golang/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module golang --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.golang",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/golang/parity.md 的 golang.bound-foreground-projects。"
+      }
+    ],
+    "assertions": {
+      "golang.bound-foreground-projects.mac.forward": "PASSED",
+      "golang.bound-foreground-projects.mac.reverse": "PASSED",
+      "golang.mac.service.direct": "PASSED",
+      "golang.mac.service.transition": "PASSED",
+      "golang.mac.service.consumers": "PASSED",
+      "golang.mac.project.runtime": "PASSED",
+      "golang.mac.tasks.owner": "PASSED",
+      "golang.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Go 项目可选择系统或指定安装。运行时按选定工具链和项目目录执行命令或文件，分开记录输出，停止当前服务。",
+      "open": [],
+      "proof": {
+        "golang.bound-foreground-projects.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Go 实窗两个服务的响应分别报告 go1.26.2、go1.26.5，使用各自工作目录、环境文件和项目日志。",
+          "result": "PASSED"
+        },
+        "golang.bound-foreground-projects.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/golang/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "停止后两个端口均释放，编译子进程随各自服务回收。GVM 的私有根不能替代另一份项目绑定。",
+          "result": "PASSED"
+        }
       }
     }
   }

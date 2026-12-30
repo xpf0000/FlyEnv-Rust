@@ -14,7 +14,7 @@ pub(super) const DEFAULT: &str = "pure-ftpd.conf.default";
 fn read_document(path: PathBuf) -> Result<ConfigFile> {
     let file = fs::OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_NOFOLLOW_ANY | libc::O_NONBLOCK)
+        .custom_flags(crate::NOFOLLOW | libc::O_NONBLOCK)
         .open(&path)?;
     let meta = file.metadata()?;
     if !meta.is_file() || meta.nlink() != 1 {

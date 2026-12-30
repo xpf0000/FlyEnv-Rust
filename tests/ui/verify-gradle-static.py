@@ -11,6 +11,7 @@ from urllib.parse import quote
 import time
 
 from native_window import live_window
+from runtime_archive import installed_receipt
 from node_window import application_environment, show_node_navigation
 
 
@@ -64,7 +65,8 @@ def verify(base, output):
         archive = cache / ("gradle-" + target + ".zip")
         with archive.open("rb") as f:
             checksum = hashlib.file_digest(f, "sha256").hexdigest()
-        assert json.loads(receipt.read_text())["sha256"] == checksum == "2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb"
+        installed_receipt(receipt, binary, f"https://services.gradle.org/distributions/gradle-{target}-bin.zip")
+        assert checksum == "2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb"
         assert "Gradle " + target in subprocess.check_output([binary, "--version"], env=env, cwd=base, timeout=16, text=True)
         steps(uninstall + shot("installed") + press("tab-service") + wait(key) + shot("managed"))
     with socket.socket() as closed:
@@ -85,7 +87,7 @@ def verify(base, output):
                   + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
                   + shot("confirmed") + press("version-delete-confirm") + install
                   + press("tab-service")
-                  + 'await app.waitUntil(()=>app.texts().includes("No installed Gradle version found."))\n'
+                  + 'await app.waitUntil(()=>app.texts().includes("No Data"))\n'
                   + f'expect(app.count("id:{key}")).toBe(0)\n' + shot("removed"))
             assert not folder.exists() and archive.is_file()
     print("Gradle", target, checksum, "installed online and removed offline", flush=True)

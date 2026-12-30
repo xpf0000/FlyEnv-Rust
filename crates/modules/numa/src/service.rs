@@ -5,10 +5,11 @@ use flyenv_module_api::{
     preferences::VersionPreferencesProvider,
     service::{Phase, ServiceAction, ServiceStatus},
 };
-use flyenv_platform::{
-    command::check_active,
-    process::{OwnedProcess, process_arguments},
-};
+use flyenv_platform::command::check_active;
+#[cfg(target_os = "macos")]
+use flyenv_platform::process::{OwnedProcess, process_arguments};
+#[cfg(target_os = "linux")]
+mod linux;
 use flyenv_shared::{Error, Result, lock};
 use std::{
     fs,
@@ -25,6 +26,8 @@ struct Plan {
     install: Installed,
     config: PathBuf,
     revision: String,
+    #[cfg(target_os = "linux")]
+    ports: Vec<u16>,
 }
 
 pub(super) struct Runtime {
@@ -43,11 +46,19 @@ impl Runtime {
         if !owner.owns_group_member(pid) {
             return None;
         }
-        let (path, args) = process_arguments(pid).ok()?;
-        (path == self.plan.bin.as_os_str()
-            && args.len() == 2
-            && args[1] == self.plan.config.as_os_str())
-        .then_some(pid)
+        #[cfg(target_os = "linux")]
+        return owner
+            .supervised_command_matches(pid)
+            .unwrap_or_else(|| linux::matches_command(pid, &self.plan.bin, &self.plan.config))
+            .then_some(pid);
+        #[cfg(target_os = "macos")]
+        {
+            let (path, args) = process_arguments(pid).ok()?;
+            (path == self.plan.bin.as_os_str()
+                && args.len() == 2
+                && args[1] == self.plan.config.as_os_str())
+            .then_some(pid)
+        }
     }
 }
 
@@ -100,6 +111,8 @@ impl NumaModule {
             install,
             config: config.path,
             revision: config.revision,
+            #[cfg(target_os = "linux")]
+            ports: linux::ports(&doc),
         })
     }
 
@@ -136,7 +149,17 @@ impl NumaModule {
         {
             let mut owned = lock(&self.service)?;
             owned.require_intent(*action)?;
+            #[cfg(target_os = "macos")]
             let child = OwnedProcess::start_group(command, out, err, &receipt)?;
+            #[cfg(target_os = "linux")]
+            let child = flyenv_platform::helper::low_port::start(
+                flyenv_platform::helper::low_port::Engine::Numa,
+                plan.ports.iter().copied(),
+                &command,
+                &out,
+                &err,
+                &receipt,
+            )?;
             owned.starting(&plan.bin);
             if let ServiceAction::RestartSaved { generation } = action {
                 *generation = owned.observe("Numa")?.generation;
@@ -165,8 +188,10 @@ impl NumaModule {
     }
 
     fn wait_ready(&self, action: ServiceAction) -> Result<ServiceStatus> {
+        #[cfg(target_os = "macos")]
         let started = Instant::now();
-        let deadline = started + Duration::from_secs(10);
+        #[cfg(target_os = "linux")]
+        let mut remaining = 10;
         loop {
             let status = self.status()?;
             if status.state != Phase::Starting {
@@ -185,9 +210,11 @@ impl NumaModule {
                     .as_ref()
                     .and_then(|runtime| runtime.pid(&owner))
             };
-            if let Some(pid) = pid
-                && started.elapsed() >= Duration::from_millis(500)
-            {
+            // Linux already observed the local 500 ms window (or launched
+            // directly via the helper). Check the actual member immediately.
+            #[cfg(target_os = "macos")]
+            let pid = pid.filter(|_| started.elapsed() >= Duration::from_millis(500));
+            if let Some(pid) = pid {
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(action)?;
                 if owner.owns_group_member(pid) && owner.observe("Numa")?.state == Phase::Starting {
@@ -195,13 +222,23 @@ impl NumaModule {
                     return Ok(owner.observe("Numa")?);
                 }
             }
-            if Instant::now() >= deadline {
-                return Err(Error::new(
-                    "ready",
-                    "Numa did not confirm its process identity. See Error Log.",
-                ));
+            #[cfg(target_os = "linux")]
+            {
+                thread::sleep(Duration::from_millis(500));
+                remaining -= 1;
+                if remaining > 0 {
+                    continue;
+                }
             }
-            thread::sleep(Duration::from_millis(70));
+            #[cfg(target_os = "macos")]
+            if started.elapsed() < Duration::from_secs(10) {
+                thread::sleep(Duration::from_millis(70));
+                continue;
+            }
+            return Err(Error::new(
+                "ready",
+                "Numa did not confirm its process identity. See Error Log.",
+            ));
         }
     }
 

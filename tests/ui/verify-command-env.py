@@ -36,7 +36,7 @@ def gone(name):
 with tempfile.TemporaryDirectory(prefix="flyenv-profile-") as tmp:
     base = Path(tmp).resolve()
     created, env = ruby["sandbox"](base, ruby["profile"]("ruby"))
-    root = base / "Library/Application Support/FlyEnv-Native-PoC"
+    root = base / "Library/Application Support/FlyEnv"
     root.parent.mkdir(parents=True)
     created.rename(root)
     env.update(HOME=str(base), ZDOTDIR=str(base))
@@ -87,7 +87,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-profile-") as tmp:
                                               "test", str(profile)], env={"HOME":str(base), "PATH":"/usr/bin:/bin"}, text=True)
             assert output.splitlines() == ["3.3.5", '["", "a b", "*"]'], output
         print("Confirmed dual profiles, original wrapper executable and arguments", flush=True)
-        steps(press("alias-close") + gone("alias-list") + press("details-" + key) + 'await app.waitFor("label:Close")\n')
+        steps(press("alias-close") + gone("alias-list") + press("details-" + key)
+              + wait("command-path-" + key) + wait("command-alias-" + key)
+              + f'expect(app.count("id:command-open-{key}")).toBe(0)\n'
+              + 'await app.wait(280)\nawait app.keyboard.press("tab")\nawait app.keyboard.press("space")\n'
+              + wait("alias-list") + press("alias-close") + gone("alias-list"))
     with window() as steps:
         steps(start + managed + 'await app.waitFor("text:ruby33")\n' + hover + press("command-alias-" + key)
               + press("alias-edit-" + identity) + field("alias-name","ruby335") + shot("alias-edit")

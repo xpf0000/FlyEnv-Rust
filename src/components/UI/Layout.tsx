@@ -1,12 +1,14 @@
 import { Text, View, type JSX } from "nsh"
-import { faint, font, row } from "./styles"
+import { CardAppearance } from "./ModuleCard"
+import { faint, row } from "./styles"
 
-export function Header(p: { spacious?: boolean; label?: string; children?: JSX.Element; right?: JSX.Element }) {
+export function Header(p: { spacious?: boolean; minHeight?: number; label?: string; children?: JSX.Element; right?: JSX.Element }) {
   return (
-    <View class={(p.spacious ? "min-h-[64px]" : "min-h-[58px]") + " flex-row items-center justify-between gap-2 border-b border-border px-3 py-2"}>
+    <View class={(p.spacious ? "min-h-[64px]" : "min-h-[58px]") + " flex-row items-center justify-between gap-2 border-b px-3 py-2 " + CardAppearance().divider}
+      style={p.minHeight === undefined ? undefined : { minHeight: p.minHeight }}>
       <View class={row + " min-w-0 flex-1"}>
         <If when={p.label}>
-          <Text class={font + " font-medium"}>{p.label}</Text>
+          <Text class={CardAppearance().title + " font-medium"}>{p.label}</Text>
         </If>
         {p.children}
       </View>

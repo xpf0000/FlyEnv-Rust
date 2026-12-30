@@ -10,6 +10,7 @@ import {
   issues,
   profile,
   saveDirs,
+  getNote,
   saveNote,
   scan,
   selected,
@@ -43,7 +44,7 @@ export const installedProvider: ServiceManagerProvider<Installation> = {
     canSwitchVersion: true,
     run: (action, bin) => serviceAction(action, bin, action === "stop" && !!bin),
   },
-  notes: { get: (bin) => profile().notes[bin] || "", save: saveNote },
+  notes: { get: getNote, save: saveNote },
   directories: { load: ensureProfile, refresh: refreshAfterChange, choose: nginx.chooseScanDirectory, get: () => profile().dirs, save: saveDirs },
   extraDetails: (item) => [
     ["config", item.configPath],

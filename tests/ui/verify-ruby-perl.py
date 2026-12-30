@@ -197,7 +197,7 @@ def work(base, mod, binaries, shots):
         menu(True)
         identifier = projects[0]["id"]
         steps(press("project-logs-" + identifier) + wait("project-log-editor")
-              + shot("log") + press("project-file-close"))
+              + shot("log") + 'await app.keyboard.press("escape")\n')
         assert f"Started {mod}-0" in (owner / "project-logs" / (identifier + ".out.log")).read_text()
         steps(press("project-restart-" + identifier) + action("project-run-" + identifier, "Stop"))
         new = response(0)
@@ -216,7 +216,15 @@ def work(base, mod, binaries, shots):
         else:
             assert not any(line.startswith("brew search ") for line in calls)
             assert "brew info --json --formula perl" in calls
-        assert "port installed " + " ".join(row["name"] for row in data["port"]) in calls, calls
+            assert not any(line.startswith("port installed ") for line in calls), calls
+            # Perl's original portinfo tests the launcher named by each row.
+            steps(press("tab-versions") + press("tab-port") + "".join(
+                wait("change-port-" + quote(row["name"], safe="")) +
+                'expect(app.count("id:port-installed-' + quote(row["name"], safe="") + '")).toBe(' +
+                str(int((Path("/opt/local/bin") / row["name"]).exists())) + ')\n'
+                for row in data["port"]) + press("tab-projects"))
+        if mod == "ruby":
+            assert "port installed " + " ".join(row["name"] for row in data["port"]) in calls, calls
         assert ready(ports[1]) == second
         toggle(1, False)
         assert ready(ports[0]) == new

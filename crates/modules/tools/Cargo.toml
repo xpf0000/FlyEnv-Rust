@@ -15,6 +15,7 @@ flyenv-core = { path = "../../core" }
 flyenv-module-api = { path = "../../module-api" }
 flyenv-platform = { path = "../../platform" }
 flyenv-shared = { path = "../../shared" }
+flyenv-terminal = { path = "../../terminal" }
 fontdue = "0.9"
 getrandom = "0.4"
 hmac = "0.13"
@@ -42,7 +43,7 @@ webp = "0.3.1"
 fast_image_resize = { version = "6.2", features = ["image"] }
 lcms2 = { version = "6.3", features = ["static"] }
 resvg = { version = "0.48", default-features = false }
-rustix = {version = "1", features = ["fs"]}
+rustix = {version = "1", features = ["fs","process"]}
 
 [build-dependencies]
 cc = "1"

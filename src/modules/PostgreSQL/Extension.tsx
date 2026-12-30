@@ -77,7 +77,7 @@ export function createExtension(client: ModuleClient<Installation, Operations>, 
           <View class="flex-1 min-h-0 border-t border-border bg-card">
             <View class="flex-row justify-end items-center h-[56px] border-b border-border px-3">
               <IconButton id="pgvector-refresh" name="icon_refresh" label={t("refresh")}
-                disabled={checking() || task.active()} onPress={() => void refresh()} />
+                loading={checking()} disabled={checking() || task.active()} onPress={() => void refresh()} />
             </View>
             <If when={!task.active()}>
               <View class="flex-row items-center h-[53px] border-b border-border px-3">

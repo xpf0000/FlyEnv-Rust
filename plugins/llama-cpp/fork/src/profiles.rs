@@ -339,7 +339,13 @@ impl Profiles {
             data
         } else {
             let data = Settings::migrate(legacy, &initial_models()?)?;
-            self.write(&data)?;
+            // An unavailable volume may be back on the next launch. A
+            // read-only visit must not mask a pending desktop conversion.
+            if flyenv_core::user_config::desktop_record(&self.root, "flyenv-llama-cpp-desktop")?
+                .is_none()
+            {
+                self.write(&data)?;
+            }
             data
         };
         let result = data.data.clone();

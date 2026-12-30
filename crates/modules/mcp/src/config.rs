@@ -1,9 +1,19 @@
 use super::*;
-use flyenv_shared::preferences;
+use flyenv_core::files;
 use std::collections::BTreeMap;
+use std::io::Write;
 use url::Url;
 
 const FILE: &str = "mcp.json";
+
+// mcp.json is shared with the Electron desktop. The original document stays
+// private, including any fields the Native wire model does not understand.
+struct Document {
+    identity: String,
+    revision: String,
+    value: Value,
+    loaded: Value,
+}
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Config {
@@ -18,6 +28,8 @@ pub(super) struct Config {
     pub allow_remote: bool,
     pub allowed_origins: Vec<String>,
     pub mask_secrets: bool,
+    #[serde(skip)]
+    document: Option<Arc<Document>>,
 }
 
 impl Default for Config {
@@ -34,6 +46,7 @@ impl Default for Config {
             allow_remote: false,
             allowed_origins: Vec::new(),
             mask_secrets: false,
+            document: None,
         }
     }
 }
@@ -95,21 +108,73 @@ impl Config {
         if path.is_symlink() {
             return Err(invalid());
         }
-        if path.try_exists()? {
-            flyenv_core::files::checked_private_file(&path, root)?;
-        }
-        let mut config: Self = preferences::read(root, FILE).map_err(|_| invalid())?;
-        config.allowed_origins = origins(config.allowed_origins)?;
+        let mut config = if path.try_exists()? {
+            files::checked_private_file(&path, root)?;
+            let identity = files::file_id(&path.symlink_metadata()?)?;
+            let source = files::read_config(&path, root)?;
+            if files::file_id(&path.symlink_metadata()?)? != identity {
+                return Err(invalid());
+            }
+            let value: Value = serde_json::from_str(&source.text).map_err(|_| invalid())?;
+            if !value.is_object() {
+                return Err(invalid());
+            }
+            let mut loaded: Self = Self::deserialize(&value).map_err(|_| invalid())?;
+            loaded.allowed_origins = origins(loaded.allowed_origins)?;
+            loaded.document = Some(Arc::new(Document {
+                identity,
+                revision: source.revision,
+                value,
+                loaded: json!(loaded),
+            }));
+            loaded
+        } else {
+            Self::default()
+        };
         if config.token.trim().is_empty() {
             config.token = uuid::Uuid::new_v4().simple().to_string();
             config.persist(root)?;
         }
         Ok(config)
     }
-    fn persist(&self, root: &Path) -> Result<()> {
-        preferences::write(root, FILE, self)
-            .map(|_| ())
-            .map_err(|e| Error::new("storage", e))
+    fn persist(&mut self, root: &Path) -> Result<()> {
+        let loaded = json!(&*self);
+        let (value, revision) = if let Some(previous) = &self.document {
+            let mut value = previous.value.clone();
+            for (key, next) in loaded.as_object().ok_or_else(invalid)? {
+                if previous.loaded.get(key) != Some(next) {
+                    value[key] = next.clone();
+                }
+            }
+            let saved = files::save_confidential_config_bound(
+                &root.join(FILE),
+                root,
+                &value.to_string(),
+                &previous.revision,
+                &previous.identity,
+            )?;
+            (value, saved.revision)
+        } else {
+            let text = loaded.to_string();
+            files::create_private_file(
+                root,
+                FILE,
+                || Ok(()),
+                |f| {
+                    f.write_all(text.as_bytes())?;
+                    f.sync_all()?;
+                    Ok(())
+                },
+            )?;
+            (loaded.clone(), files::config_revision(text.as_bytes()))
+        };
+        self.document = Some(Arc::new(Document {
+            identity: files::file_id(&root.join(FILE).symlink_metadata()?)?,
+            value,
+            revision,
+            loaded,
+        }));
+        Ok(())
     }
     pub fn wire(&self) -> Value {
         let mut output = json!(self);
@@ -263,6 +328,63 @@ mod tests {
         }
         Ok(())
     }
+    #[cfg(unix)]
+    #[test]
+    fn token_updates_protect_the_shared_config_and_check_identity() -> Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tempfile::tempdir()?;
+        let root = home.path().canonicalize()?;
+        let file = root.join(FILE);
+        std::fs::write(&file, r#"{"token":"","other":true}"#)?;
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))?;
+        let mut cfg = Config::load(&root)?;
+        assert!(!cfg.token.is_empty());
+        assert_eq!(file.metadata()?.permissions().mode() & 0o077, 0);
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))?;
+        cfg.token = "test-update".into();
+        cfg.persist(&root)?;
+        assert_eq!(file.metadata()?.permissions().mode() & 0o077, 0);
+        let replacement = root.join("other");
+        std::fs::copy(&file, &replacement)?;
+        std::fs::rename(replacement, &file)?;
+        cfg.token = "test-newer".into();
+        assert!(cfg.persist(&root).is_err());
+        assert_eq!(Config::load(&root)?.token, "test-update");
+        Ok(())
+    }
+
+    #[test]
+    fn original_document_edits_are_local_private_and_conflict_checked() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let root = home.path().canonicalize()?;
+        let file = root.join(FILE);
+        let mut old = json!({"token":"fixture","future":{"id":"local-only"},"port":8751,
+            "allowedOrigins":["HTTP://LOCALHOST:80/"],"transport":{"http":false,"x":2}});
+        std::fs::write(&file, old.to_string())?;
+        let mut cfg = Config::load(&root)?;
+        assert!(!cfg.wire().to_string().contains("local-only"));
+        assert_eq!(std::fs::read_to_string(&file)?, old.to_string());
+        cfg.patch(Patch {
+            port: Some(8950),
+            ..Default::default()
+        })?;
+        cfg.persist(&root)?;
+        old["port"] = json!(8950);
+        assert_eq!(std::fs::read_to_string(&file)?, old.to_string());
+        cfg.patch(Patch {
+            auto_start: Some(true),
+            ..Default::default()
+        })?;
+        cfg.persist(&root)?;
+        old["autoStart"] = json!(true);
+        assert_eq!(std::fs::read_to_string(&file)?, old.to_string());
+        old["future"]["id"] = json!("newer");
+        std::fs::write(&file, old.to_string())?;
+        assert!(cfg.persist(&root).is_err());
+        assert_eq!(std::fs::read_to_string(&file)?, old.to_string());
+        Ok(())
+    }
+
     #[test]
     fn defaults_and_token_survive_reopen() -> Result<()> {
         let home = tempfile::tempdir()?;

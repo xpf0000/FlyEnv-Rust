@@ -200,6 +200,11 @@ pub(super) fn samples(app: &AppContext, root: &Path, module: &str) -> Value {
                 app.request("golang.ext.gvmOpen", &open.to_string())
                     .is_err()
             );
+            // The user's GVM init script must never execute during a wire check.
+            // The isolated AppKit and module tests exercise the real command parser.
+            operations["gvmCatalog"] = json!({"args":empty,"result":{"available":true,"versions":[
+                {"name":"go1.26.5","version":"1.26.5","installed":true,"isDefault":true}
+            ]}});
             operations["gvmStatus"] =
                 json!({"args":empty,"result":call("gvmStatus", empty.clone())});
             operations["gvmReleases"] = json!({"args":empty,"result":names});

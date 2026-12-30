@@ -7,6 +7,7 @@ pub(super) struct Plan {
     pub version: String,
     pub settings: settings::Settings,
     pub work: tempfile::TempDir,
+    pub root: PathBuf,
 }
 impl Plan {
     pub fn prepare(module: &TypesenseModule, bin: &Path) -> Result<Self> {
@@ -19,9 +20,10 @@ impl Plan {
             bin: bin.to_owned(),
             version,
             settings,
+            root: module.files_root()?,
             work,
         };
-        plan.paths(&module.owner, false)?;
+        plan.paths(module, false)?;
         let mut file = tempfile::NamedTempFile::new_in(plan.work.path())?;
         file.write_all(plan.settings.ini.as_bytes())?;
         file.persist_noclobber(plan.work.path().join("typesense.ini"))
@@ -30,20 +32,27 @@ impl Plan {
     }
     pub fn paths(
         &self,
-        root: &ManagedDirectory,
+        module: &TypesenseModule,
         claim: bool,
     ) -> Result<Option<flyenv_core::release_claim::ReleaseClaim>> {
+        if module.files_root()? != self.root {
+            return Err(Error::new(
+                "ownership",
+                "Typesense configuration directory changed",
+            ));
+        }
+        let root = &self.root;
         let relative = self
             .settings
             .data
-            .strip_prefix(&root.path)
+            .strip_prefix(root)
             .map_err(|_| Error::new("outsideRoot", "Invalid data directory"))?;
         for parent in self
             .settings
             .data
             .ancestors()
             .skip(1)
-            .take_while(|p| *p != root.path)
+            .take_while(|p| *p != root)
         {
             if parent.join(".flyenv-release").try_exists()? {
                 return Err(Error::new(
@@ -52,14 +61,19 @@ impl Plan {
                 ));
             }
         }
-        let directory = root.create_subdirectory(relative)?;
-        let log = root.create_subdirectory(Path::new("log"))?;
+        let log = flyenv_shared::managed::create_subdirectory_in(root, Path::new("log"))?;
+        let existed = self.settings.data.try_exists()?;
+        let directory = flyenv_shared::managed::create_subdirectory_in(root, relative)?;
+        // The original only waits for the initial data-directory creation.
+        if !existed {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+        }
         for entry in fs::read_dir(log)? {
-            files::checked_private_file(&entry?.path(), &root.path)?;
+            files::checked_private_file(&entry?.path(), root)?;
         }
         let marker = directory.join(flyenv_core::release_claim::MARKER);
         if marker.try_exists()? {
-            files::checked_private_file(&marker, &root.path)?;
+            files::checked_private_file(&marker, root)?;
             if fs::read_to_string(marker)?.trim() != self.version {
                 return Err(Error::new(
                     "dataVersion",

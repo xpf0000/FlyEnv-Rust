@@ -3,7 +3,7 @@ export GVM_ROOT="$1"
 action="$2"
 version="$3"
 pattern="$4"
-. "$GVM_ROOT/scripts/gvm-default" || exit
+source "$GVM_ROOT/scripts/gvm" || exit
 if [ "$GVM_ROOT" != "$1" ]; then
     printf '%s\n' 'GVM initialization changed the installation root.' >&2
     exit 1
@@ -14,6 +14,7 @@ if [ -n "${GOROOT-}" ] && [ ! -d "$GOROOT" ]; then
     unset GOROOT GOPATH GOBIN gvm_go_name gvm_pkgset_name
 fi
 case "$action" in
+    default) gvm use "$version" --default ;;
     install) gvm install "$version" -B ;;
     uninstall)
         # Stock GVM resolves its argument with grep. Only the exact release is allowed.

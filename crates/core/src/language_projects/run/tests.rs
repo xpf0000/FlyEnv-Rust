@@ -253,6 +253,10 @@ fn revision_changed_during_probe_keeps_the_running_process() {
             "test",
             &revision,
             Some(&next),
+            Edit::Save {
+                full: true,
+                interactive_restart: false,
+            },
             || Err(Error::new("conflict", "stale write")),
         )
         .unwrap_err();
@@ -274,4 +278,150 @@ fn revision_changed_during_probe_keeps_the_running_process() {
     module
         .control_project(&Fixture, "test", false, None)
         .unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn sudo_edit_requires_explicit_interaction_and_a_running_service() {
+    use serde_json::json;
+    use std::fs;
+
+    struct Interactive;
+    impl ProjectRuntime for Interactive {
+        fn known(&self, bin: &Path) -> Result<(String, std::path::PathBuf)> {
+            Fixture.known(bin)
+        }
+        fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
+            Fixture.verify(project)
+        }
+        fn interactive_sudo(&self) -> bool {
+            true
+        }
+        fn interactive_sudo_on_edit(&self) -> bool {
+            true
+        }
+        fn restart_on_full_edit(&self) -> bool {
+            true
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let module = LanguageProjects::new(
+        flyenv_shared::managed::ManagedDirectory::open(tmp.path(), "fixture").unwrap(),
+    );
+    let file = module.project_file().unwrap();
+    let work = module.root().join("work");
+    fs::create_dir(&work).unwrap();
+    let mut row = json!({"id":"test","path":work,"comment":"","binVersion":"","binBin":"","binPath":"",
+        "isService":true,"runCommand":"exec /bin/sleep 30","runFile":"","commandType":"command","projectPort":3401,
+        "configPath":[],"logPath":[],"pidPath":"","envVarType":"none","envVar":"","envFile":"","runInTerminal":false,"isSudo":false});
+    fs::write(&file, json!([row]).to_string()).unwrap();
+    let status = || module.runs.find("test").unwrap().status("test").unwrap();
+    let revision = || module.project_snapshot(&file).unwrap().revision;
+    let save = |args: serde_json::Value| {
+        let request = serde_json::from_value(args).map_err(|e| Error::new("argument", e))?;
+        module
+            .save_project(&Interactive, request)
+            .map(|snapshot| json!(snapshot))
+    };
+    let pid = module
+        .control_project(&Interactive, "test", true, None)
+        .unwrap()
+        .pid;
+    assert!(pid.is_some());
+    row["isSudo"] = true.into();
+    let before = revision();
+    let mut save_request = json!({"revision":before,"project":row,"fullEdit":true});
+    assert_eq!(
+        save(save_request.clone()).unwrap_err().code,
+        "unsupported_config"
+    );
+    assert_eq!(status().pid, pid);
+    assert_eq!(revision(), before);
+    save_request["interactiveRestart"] = true.into();
+    let mut invalid = save_request.clone();
+    invalid["project"]["envVarType"] = "specify".into();
+    invalid["project"]["envVar"] = "9INVALID=value".into();
+    assert_eq!(save(invalid).unwrap_err().code, "argument");
+    assert_eq!(status().pid, pid);
+    let saved = save(save_request.clone()).unwrap();
+    assert_eq!(saved["terminalRestart"], "test");
+    assert_eq!(status().state, Phase::Stopped);
+    assert_eq!(status().pid, None);
+    assert_eq!(save(save_request).unwrap_err().code, "conflict");
+    let request = |rev: &str| super::super::RegisteredProject {
+        revision: rev.into(),
+        id: "test".into(),
+    };
+    assert!(
+        module
+            .project_terminal(&Interactive, request(&before), &|_| panic!(
+                "stale dispatch"
+            ))
+            .is_err()
+    );
+    let count = std::cell::Cell::new(0);
+    module
+        .project_terminal(&Interactive, request(&revision()), &|cmd| {
+            assert_eq!(cmd.get_program(), "/usr/bin/osascript");
+            let file = Path::new(cmd.get_args().next().unwrap());
+            let script = fs::read_to_string(file).unwrap();
+            assert!(script.contains("/usr/bin/sudo -- /bin/zsh -lc"));
+            count.set(count.get() + 1);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(count.get(), 1);
+    assert_eq!(status().pid, None);
+    assert_eq!(
+        module
+            .control_project(&Interactive, "test", true, None)
+            .err()
+            .unwrap()
+            .code,
+        "unsupported_config"
+    );
+    row["projectPort"] = 3402.into();
+    let quick = json!({"revision":revision(),"project":row,"interactiveRestart":true});
+    assert!(save(quick).unwrap().get("terminalRestart").is_none());
+    assert_eq!(status().pid, None);
+    assert!(
+        !fs::read_to_string(&file)
+            .unwrap()
+            .contains("interactiveRestart")
+    );
+
+    for full_edit in [false, true] {
+        // Simulate an already privileged registration backed by an owned
+        // process without granting privileges or invoking the system Terminal.
+        row["isSudo"] = false.into();
+        fs::write(&file, json!([row]).to_string()).unwrap();
+        let previous = module
+            .control_project(&Interactive, "test", true, None)
+            .unwrap()
+            .pid;
+        row["isSudo"] = true.into();
+        fs::write(&file, json!([row]).to_string()).unwrap();
+        row["comment"] = if full_edit { "changed" } else { "quick note" }.into();
+        let note = json!({"revision":revision(), "project":row, "interactiveRestart":true});
+        assert!(save(note).unwrap().get("terminalRestart").is_none());
+        assert_eq!(status().pid, previous);
+        if !full_edit {
+            row["projectPort"] = 3403.into();
+        }
+        let args = json!({"revision":revision(),"project":row, "fullEdit":full_edit,"interactiveRestart":true});
+        assert_eq!(save(args).unwrap()["terminalRestart"], "test");
+        assert_eq!(status().pid, None);
+        assert!(
+            module
+                .project_terminal(&Interactive, request(&revision()), &|_| Err(Error::new(
+                    "dispatch", "declined"
+                )))
+                .is_err()
+        );
+        assert_eq!(status().pid, None);
+        assert_eq!(
+            module.registered_project("test").unwrap().comment,
+            row["comment"].as_str().unwrap()
+        );
+    }
 }

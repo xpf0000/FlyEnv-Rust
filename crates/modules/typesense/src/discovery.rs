@@ -1,7 +1,10 @@
 use super::*;
 use flyenv_module_api::service::{Installation, InstallationScan};
 use flyenv_platform::{
-    discovery::{DiscoveryLayout, discover_with_layout, version_components},
+    discovery::{
+        DiscoveryLayout, discover_for_version_sort, padded_version_key, version_components,
+        version_in_banner,
+    },
     scan,
     version_cache::Fingerprint,
 };
@@ -12,6 +15,12 @@ pub(super) struct Install {
     pub identity: Fingerprint,
 }
 impl InstallationProvider for TypesenseModule {
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -33,11 +42,25 @@ impl InstallationProvider for TypesenseModule {
             alternatives: &[],
             system_roots: &[],
         };
-        let candidates =
-            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?;
+        let packages = self
+            .owner
+            .path
+            .join(<releases::Release as flyenv_core::download::managed_zip::Publisher>::DIRECTORY);
+        let candidates = discover_for_version_sort(
+            layout,
+            Some(&packages),
+            dirs,
+            &permit,
+            &self.environment,
+            batch,
+        )?;
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         for c in candidates {
+            permit.check()?;
+            if c.source == "PoC" && !Packages::<releases::Release>::owned_bin(&packages, &c.bin) {
+                continue;
+            }
             let version = self
                 .cache
                 .version(
@@ -57,21 +80,15 @@ impl InstallationProvider for TypesenseModule {
                             .arg("--version");
                         let out = permit
                             .command_output(&mut command, std::time::Duration::from_secs(8))?;
-                        if !matches!(out.status.code(), Some(0 | 1)) {
-                            return Err(Error::new(
-                                "version",
-                                "The Typesense version command failed",
-                            ));
-                        }
+                        // Typesense prints a valid banner even when --version exits nonzero.
                         let stdout = String::from_utf8_lossy(&out.stdout);
                         let stderr = String::from_utf8_lossy(&out.stderr);
-                        let version = stdout
-                            .lines()
-                            .chain(stderr.lines())
-                            .find_map(|line| line.trim().strip_prefix("Typesense "))
-                            .filter(|s| version_components(s).is_some())
+                        let version = version_in_banner(&stdout, "Typesense ")
+                            .or_else(|| version_in_banner(&stderr, "Typesense "))
+                            .filter(|_| out.status.code().is_some())
                             .ok_or_else(|| {
                                 Error::new("version", "Expected the Typesense release banner")
+                                    .with_cause_code("unrecognizedVersion")
                             })?;
                         Ok(version.to_owned())
                     },
@@ -104,7 +121,7 @@ impl InstallationProvider for TypesenseModule {
         }
         report
             .items
-            .sort_by_key(|row| std::cmp::Reverse(version_components(&row.version)));
+            .sort_by_key(|row| std::cmp::Reverse(padded_version_key(&row.version)));
         let mut existing = lock(&self.verified)?;
         permit.check()?;
         *existing = verified;

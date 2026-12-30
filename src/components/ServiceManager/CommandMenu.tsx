@@ -1,33 +1,40 @@
-import { cleanup, Image, Text, View, type Signal, type ViewRef } from "nsh"
+import { cleanup, Image, platform, Text, View, type Signal, type ViewRef } from "nsh"
 import { Button, Popover } from "nsh/base"
 import { t } from "../../lang"
 import { Tip } from "../UI"
 import { icon } from "../UI/icons"
-import { commands, loadCommands, managed, togglePath } from "./Commands"
+import { commands, inherited, loadCommands, togglePath } from "./Commands"
 import type { InstallationAction, InstalledVersion } from "./Provider"
 
-type Row = { module: string; item: InstalledVersion; suffix: string }
+type Row = {
+  module: string
+  item: InstalledVersion
+  suffix: string
+  readOnly?: boolean
+  inAppEnvironment(item: InstalledVersion): boolean
+}
 
 export function PathButton(p: Row & { summary: string }) {
   const loading = () => commands.pending().includes(p.item.bin)
-  const selected = () => managed(p.item.bin)
-  const source = () => selected() ? "managed" : p.item.inEnvironment ? "inherited" : "add"
+  const selected = () => p.inAppEnvironment(p.item)
+  const source = () => selected() ? "managed" : inherited(p.item) ? "inherited" : "add"
   return (
-    <Button testID={"environment-" + p.suffix} disabled={loading() || !p.module || !commands.state() || commands.unavailable()}
-      accessibilityLabel={selected() ? t("commands.managed") : p.item.inEnvironment ? p.summary : t("commands.add")}
+    <Button testID={"environment-" + p.suffix} disabled={p.readOnly || loading() || !p.module || !commands.state() || commands.unavailable()}
+      accessibilityLabel={selected() ? t("commands.managed") : inherited(p.item) ? p.summary : t("commands.add")}
       tooltip={<Tip text={t("commands." + source())} fileTool />}
-      onPress={() => void togglePath(p.module, p.item.bin)}
+      onPress={() => void togglePath(p.module, p.item.bin, p.item.installDir)}
       class={"group size-8 items-center justify-center rounded focus-visible:outline" +
         (!loading() && source() === "add" ? " opacity-0 group-hover/installed:opacity-100 focus-visible:opacity-100" : "")}>
       <Image src={icon(loading() ? "icon_refresh" : "select")}
         class={"size-[17px] " + (loading() ? "animate-spin tint-muted-foreground" : selected()
-          ? "tint-primary" : p.item.inEnvironment ? "tint-[#e6a23c]" : "tint-muted-foreground group-hover:tint-[#fdab1f]")} />
+          ? "tint-primary" : inherited(p.item) ? "tint-[#e6a23c]" : "tint-muted-foreground group-hover:tint-[#fdab1f]")} />
     </Button>
   )
 }
 
 export function CommandMenu(p: Row & {
   active: Signal<string>
+  inlineBaseline?: boolean
   commandsFirst?: boolean
   actions?: InstallationAction[]
   open?: () => void
@@ -83,7 +90,7 @@ export function CommandMenu(p: Row & {
     </Each>
   )
   return (
-    <Popover open={visible()} placement="left" align="start" offset={13} margin={10}
+    <Popover open={visible()} placement="left" align="start" offset={p.inlineBaseline ? 12 : 13} margin={10}
       onOpenChange={({open, reason}) => {
         if (p.actions && open) {
           clear()
@@ -100,7 +107,8 @@ export function CommandMenu(p: Row & {
         <Button testID={"details-" + p.suffix}
           accessibilityLabel={p.actions ? t("action") + " · " + p.item.installDir : t("details")}
           hasPopup={!!p.actions} expanded={p.actions ? visible() : undefined}
-          class={(p.actions ? "size-7" : "w-7 h-[23px]") + " items-center justify-center rounded focus-visible:outline"}
+          class={(p.actions ? "size-7" : "w-7 h-[23px]") + (p.inlineBaseline ? " mr-0.5 mt-[3px]" : "") +
+            " items-center justify-center rounded focus-visible:outline"}
           onMouseEnter={enter} onMouseLeave={leave}>
           <Image src={icon("more1")} class={visible() ? "size-[22px] tint-[#fdab1f]" : "size-[22px] tint-foreground"} />
         </Button>
@@ -117,13 +125,13 @@ export function CommandMenu(p: Row & {
         {!p.commandsFirst && actions()}
         <Button testID={"command-path-" + p.suffix} accessibilityLabel={t("commands.add")}
           ref={view => { if (p.commandsFirst) first = view }}
-          onPress={() => void togglePath(p.module, bin)} disabled={busy() || !commands.state() || commands.unavailable()} class={style}>
+          onPress={() => void togglePath(p.module, bin, p.item.installDir)} disabled={p.readOnly || busy() || !commands.state() || commands.unavailable()} class={style}>
           <Image src={icon(busy() ? "icon_refresh" : "select")}
-            class={"size-[17px] " + (busy() ? "animate-spin tint-white" : managed(bin) ? "tint-primary" : p.commandsFirst && p.item.inEnvironment ? "tint-success" : "tint-white/60")} />
+            class={"size-[17px] " + (busy() ? "animate-spin tint-white" : p.inAppEnvironment(p.item) ? "tint-primary" : p.commandsFirst && inherited(p.item) ? "tint-success" : "tint-white/60")} />
           <Text class="text-sm text-white">{t("commands.add")}</Text>
         </Button>
         <Button testID={"command-alias-" + p.suffix} accessibilityLabel={t("commands.alias")}
-          disabled={!commands.state() || commands.unavailable()} onPress={() => { close(); p.alias() }} class={style}>
+          disabled={p.readOnly || !commands.state() || (platform.os !== "windows" && commands.unavailable())} onPress={() => { close(); p.alias() }} class={style}>
           <Image src={icon("aliase")} class="size-[17px] tint-white" />
           <Text class="text-sm text-white">{t("commands.alias")}</Text>
         </Button>

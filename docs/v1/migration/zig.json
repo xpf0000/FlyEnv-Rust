@@ -17,24 +17,24 @@
       "LPL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/zig-pre.md",
-      "post": "docs/v1/reviews/zig-post.md"
+      "pre": "docs/v1/reviews/language-runtime/zig-pre.md",
+      "post": "docs/v1/reviews/language-runtime/zig-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -45,16 +45,52 @@
       {
         "stage": "post",
         "resolution": "ZIG1 的通过范围与待验见 zig-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/zig/parity.md 的 ZIG1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/zig.md"
+      "docs/v1/evidence/macos/zig.md",
+      "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+      "docs/v1/evidence/macos/language-runtime/zig/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/zig.md",
-        "command": "python3 -B tests/ui/verify-zig-projects.py --zig \"$STABLE\" \"$DEV\" --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/zig/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module zig --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.zig",
+    "assertions": {
+      "ZIG1.mac.forward": "PASSED",
+      "ZIG1.mac.reverse": "PASSED",
+      "zig.mac.core.entry": "PASSED",
+      "zig.mac.core.scope": "PASSED",
+      "zig.mac.ui.frame": "PASSED",
+      "zig.mac.ui.extras": "PASSED",
+      "zig.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Zig 语言组 19，按项目、服务、版本排列，多项目共用组控。",
+      "open": [],
+      "proof": {
+        "ZIG1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Zig 依次展示项目、服务、版本，三种宽度实窗都能返回项目。两个项目通过侧栏启停，也在经典托盘隐藏窗口后确认所属模块。",
+          "result": "PASSED"
+        },
+        "ZIG1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无 Rustup 或 SDKMAN 页签，无关服务保持各自 PID。项目行与已装表分别操作，未出现每份安装对应的服务开关。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -62,36 +98,43 @@
     "id": "ZIG2",
     "owner": "Zig 版本输出和扫描缓存",
     "source": [
-      "src/fork/module/Zig/index.ts"
+      "src/fork/module/Zig/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
+      "src/modules/Zig/Module.tsx",
       "crates/modules/interpreters/src/lib.rs",
       "crates/modules/interpreters/src/discovery.rs",
-      "crates/modules/interpreters/src/zig_release.rs"
+      "crates/modules/interpreters/src/zig_release.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/zig.md",
     "depends": [
       "ZIG1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/zig-pre.md",
-      "post": "docs/v1/reviews/zig-post.md"
+      "pre": "docs/v1/reviews/language-runtime/zig-pre.md",
+      "post": "docs/v1/reviews/language-runtime/zig-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -102,16 +145,54 @@
       {
         "stage": "post",
         "resolution": "ZIG2 的通过范围与待验见 zig-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/zig/parity.md 的 ZIG2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/zig.md"
+      "docs/v1/evidence/macos/zig.md",
+      "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+      "docs/v1/evidence/macos/language-runtime/zig/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/zig.md",
-        "command": "cargo test --locked --offline -p flyenv-interpreters --test zig -- --include-ignored --nocapture",
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module zig --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.zig",
+    "assertions": {
+      "ZIG2.mac.forward": "PASSED",
+      "ZIG2.mac.reverse": "PASSED",
+      "zig.mac.installations.coexist": "PASSED",
+      "zig.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "以 zig version 获取完整开发或稳定版本，保留开发后缀和构建标识。",
+      "open": [],
+      "proof": {
+        "ZIG2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实际 zig version 回读 0.17.1 和 0.18.0-dev.2034+ae71867f6。项目进程也分别报告完整版本，包含开发编号和构建标识。",
+          "result": "PASSED"
+        },
+        "ZIG2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "稳定版与开发版不能通过相同前缀互相替代，完整开发身份用于项目程序和目录。无关包和不可信链接不成为有效版本。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -127,7 +208,11 @@
       "crates/modules/interpreters/src/lib.rs",
       "crates/modules/interpreters/src/discovery.rs",
       "crates/modules/interpreters/src/zig_release.rs",
-      "crates/core/src/language_projects/run.rs"
+      "crates/core/src/language_projects/run.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/zig.md",
     "depends": [
@@ -135,24 +220,24 @@
       "LPE6"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/zig-pre.md",
-      "post": "docs/v1/reviews/zig-post.md"
+      "pre": "docs/v1/reviews/language-runtime/zig-pre.md",
+      "post": "docs/v1/reviews/language-runtime/zig-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -163,16 +248,53 @@
       {
         "stage": "post",
         "resolution": "ZIG3 的通过范围与待验见 zig-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/zig/parity.md 的 ZIG3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/zig.md"
+      "docs/v1/evidence/macos/zig.md",
+      "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+      "docs/v1/evidence/macos/language-runtime/zig/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/zig.md",
-        "command": "python3 -B tests/ui/verify-zig-projects.py --zig \"$STABLE\" \"$DEV\" --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/zig/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module zig --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.zig",
+    "assertions": {
+      "ZIG3.mac.forward": "PASSED",
+      "ZIG3.mac.reverse": "PASSED",
+      "zig.mac.service.direct": "PASSED",
+      "zig.mac.service.transition": "PASSED",
+      "zig.mac.service.consumers": "PASSED",
+      "zig.mac.project.runtime": "PASSED",
+      "zig.mac.tasks.owner": "PASSED",
+      "zig.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Zig 项目组控逐项目启停，保留选定运行时和多个独立项目。",
+      "open": [],
+      "proof": {
+        "ZIG3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "稳定版与开发版分别回读 zig version、工作目录和保持前台的 sleep PID。冷开可从侧栏启停，托盘与具名组另用受控监听项目验证。",
+          "result": "PASSED"
+        },
+        "ZIG3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "独立停止与重启不影响兄弟项目。应用退出后确认两个进程回收，重新打开不会直接把旧 PID 视为运行。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -190,31 +312,36 @@
       "crates/modules/interpreters/src/zig_release.rs",
       "crates/modules/interpreters/src/toolchain.rs",
       "crates/shared/src/archive/prefixed.rs",
-      "src/components/VersionManager/StaticTable.tsx"
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs"
     ],
     "acceptance": "docs/v1/modules/zig.md",
     "depends": [
       "ZIG2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/zig-pre.md",
-      "post": "docs/v1/reviews/zig-post.md"
+      "pre": "docs/v1/reviews/language-runtime/zig-pre.md",
+      "post": "docs/v1/reviews/language-runtime/zig-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -225,16 +352,56 @@
       {
         "stage": "post",
         "resolution": "ZIG4 的通过范围与待验见 zig-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/zig/parity.md 的 ZIG4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/zig.md"
+      "docs/v1/evidence/macos/zig.md",
+      "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+      "docs/v1/evidence/macos/language-runtime/zig/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/zig.md",
-        "command": "python3 -B tests/ui/verify-zig-static.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/zig/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module zig --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.zig",
+    "assertions": {
+      "ZIG4.mac.forward": "PASSED",
+      "ZIG4.mac.reverse": "PASSED",
+      "zig.mac.versions.catalog": "PASSED",
+      "zig.mac.versions.change": "PASSED",
+      "zig.mac.static.initial": "PASSED",
+      "zig.mac.static.partial": "PASSED",
+      "zig.mac.static.cancel": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "使用原行 URL 在实窗安装官方 0.17.1，验证归档 SHA256、展平结果和 zig version 后离线移除。开发版保留 URL 和完整标识。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "ZIG4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "使用原行 URL 在实窗安装官方 0.17.1，验证归档 SHA256、展平结果和 zig version 后离线移除。开发版保留 URL 和完整标识。",
+          "result": "PASSED"
+        },
+        "ZIG4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "更新进度按目标版本独立。损坏或被替换的受管目录不能借同名前缀删除另一版本，未通过所有权校验的链接不可用。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -251,31 +418,34 @@
       "crates/modules/interpreters/src/lib.rs",
       "crates/modules/interpreters/src/discovery.rs",
       "crates/modules/interpreters/src/zig_release.rs",
-      "crates/core/src/package_manager/catalog/port.rs"
+      "crates/core/src/package_manager/catalog/port.rs",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs"
     ],
     "acceptance": "docs/v1/modules/zig.md",
     "depends": [
       "ZIG1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/zig-pre.md",
-      "post": "docs/v1/reviews/zig-post.md"
+      "pre": "docs/v1/reviews/language-runtime/zig-pre.md",
+      "post": "docs/v1/reviews/language-runtime/zig-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -286,16 +456,51 @@
       {
         "stage": "post",
         "resolution": "ZIG5 的通过范围与待验见 zig-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/zig/parity.md 的 ZIG5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/zig.md"
+      "docs/v1/evidence/macos/zig.md",
+      "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+      "docs/v1/evidence/macos/language-runtime/zig/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/zig.md",
-        "command": "python3 -B tests/ui/verify-zig-projects.py --zig \"$STABLE\" \"$DEV\" --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/zig/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module zig --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.zig",
+    "assertions": {
+      "ZIG5.mac.forward": "PASSED",
+      "ZIG5.mac.reverse": "PASSED",
+      "zig.mac.packages.partial": "PASSED",
+      "zig.mac.packages.trust": "PASSED",
+      "zig.mac.upgrade.preview": "PASSED",
+      "zig.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "默认 Static，Brew 匹配 zig 和 zig@数字，Port 精确 zig，官网 ziglang.org/download/。",
+      "open": [],
+      "proof": {
+        "ZIG5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "版本窗口从 Static 切换 Homebrew 和 MacPorts，保留 Zig 官方下载入口。受控查询核对 zig 与版本化公式，Port 只按精确 zig 处理。",
+          "result": "PASSED"
+        },
+        "ZIG5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/zig/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无关端口和名称接近的包不能混入结果。独立来源的失败不会清除可用的另一表，也不将系统安装标为受管。",
+          "result": "PASSED"
+        }
       }
     }
   }

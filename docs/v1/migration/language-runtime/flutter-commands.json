@@ -1,0 +1,407 @@
+[
+  {
+    "id": "flutter.runtime-installations",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/base.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.runtime-installations。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.runtime-installations.mac.forward": "PASSED",
+      "flutter.runtime-installations.mac.reverse": "PASSED",
+      "flutter.mac.core.failure": "PASSED",
+      "flutter.mac.interaction.nested": "PASSED",
+      "flutter.mac.messages.error": "PASSED",
+      "flutter.mac.messages.lifetime": "PASSED",
+      "flutter.mac.installations.first": "PASSED",
+      "flutter.mac.installations.path": "PASSED",
+      "flutter.mac.installations.rows": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "首次进入已装页扫描，版本为文本，路径可开，应用环境高亮，备注、环境、别名和菜单随行工作。",
+      "open": [],
+      "proof": {
+        "flutter.runtime-installations.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "已装 Flutter 的路径与文本版号同属一个条目。实窗识别两份 SDK 夹具，确认受管环境、取消备注后未提交，核对别名菜单。项目页另测绑定真实 SDK 和自动选择。",
+          "result": "PASSED"
+        },
+        "flutter.runtime-installations.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "无效输出留在诊断分组，无法写成有效的 SDK 选择。重开后仅替换的候选再次启动探测，失联首选不静默改绑。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.general-commands",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Flutter/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.general-commands。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/General.tsx",
+      "src/modules/Flutter/GeneralState.ts",
+      "crates/modules/interpreters/src/flutter_commands.rs",
+      "crates/modules/interpreters/src/flutter_probe.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.general-commands.mac.forward": "PASSED",
+      "flutter.general-commands.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "16 个命令按选择执行，项目型命令验证目录与 pubspec.yaml，升级或切频道成功重读 SDK。保留输出末 120000 字。",
+      "open": [],
+      "proof": {
+        "flutter.general-commands.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实窗执行 channel-list。隔离进程经正式接口核对全部 16 项的程序、参数、目录、非零退出和输出末 120000 字符。成功的 SDK 变更才重新读 SDK。",
+          "result": "PASSED"
+        },
+        "flutter.general-commands.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "缺少项目或 pubspec 的项目命令不派发。普通命令和失败命令不额外更新 SDK，过长输出仅保留尾段。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.adb-device-actions",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Flutter/android.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.adb-device-actions。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/AndroidState.ts",
+      "src/modules/Flutter/AndroidToolchain.tsx",
+      "crates/modules/interpreters/src/flutter_android.rs",
+      "crates/modules/interpreters/src/flutter_commands.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.adb-device-actions.mac.forward": "PASSED",
+      "flutter.adb-device-actions.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "SDK 内 adb 优先，再用 PATH，devices -l 分类，设目标限本进程，支持断开、get-state 及 shell getprop。",
+      "open": [],
+      "proof": {
+        "flutter.adb-device-actions.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "隔离 SDK 的 adb 记录 devices -l、断开、get-state 和 shell getprop 的参数。区分可用、离线和未授权设备，命令只向指定序列号发送。",
+          "result": "PASSED"
+        },
+        "flutter.adb-device-actions.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "未选择目标时不伪造设备或写入系统配置。设备状态错误不改其他目标，SDK 中存在 adb 时不改用另一份 PATH 工具。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.android-quick-actions",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Flutter/android.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.android-quick-actions。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/AndroidState.ts",
+      "src/modules/Flutter/AndroidToolchain.tsx",
+      "crates/modules/interpreters/src/flutter_android.rs",
+      "crates/modules/interpreters/src/flutter_commands.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.android-quick-actions.mac.forward": "PASSED",
+      "flutter.android-quick-actions.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "快速 run、build apk、build appbundle 先验证项目与 pubspec，只有 run 可附 -d。",
+      "open": [],
+      "proof": {
+        "flutter.android-quick-actions.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "经正式接口在无设备、设备一和设备二三种选择下各执行 run、build apk、build appbundle。隔离 SDK 记录 9 组真实参数与目录，只有 run 附选中目标。",
+          "result": "PASSED"
+        },
+        "flutter.android-quick-actions.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两个构建命令均不附加运行设备参数。没有有效项目时不生成构建调用，报告复制和系统设置不作为构建前置步骤。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.android-shell-fix",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Flutter/android.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.android-shell-fix。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/AndroidState.ts",
+      "src/modules/Flutter/AndroidToolchain.tsx",
+      "crates/modules/interpreters/src/flutter_android.rs",
+      "crates/modules/interpreters/src/flutter_commands.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.android-shell-fix.mac.forward": "PASSED",
+      "flutter.android-shell-fix.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "macOS 修复 SDK 变量及 platform-tools 路径只写 .zshrc，按需补齐、去重，部分失败后仍反馈并刷新。",
+      "open": [],
+      "proof": {
+        "flutter.android-shell-fix.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "临时 HOME 配合独立应用目录。按缺项添加 SDK 环境与 platform-tools，逐行回读 command-env/profiles/.zshrc，再次执行字节一致。HOME 下的 .zshrc 不存在。",
+          "result": "PASSED"
+        },
+        "flutter.android-shell-fix.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "不写旁边的 .bashrc 和宿主 .zshrc。某项失败后保留已完成的设置，重读诊断，未把部分完成报告成全部成功。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

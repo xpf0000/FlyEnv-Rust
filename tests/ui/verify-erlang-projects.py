@@ -141,7 +141,7 @@ def catalogs(base, env):
 
 
 def verify(base, bins, shots):
-    home = base / "Library/Application Support/FlyEnv-Native-PoC"
+    home = base / "Library/Application Support/FlyEnv"
     owner = home / "erlang"
     owner.mkdir(parents=True)
     (owner / "initialized").touch()
@@ -218,7 +218,7 @@ def verify(base, bins, shots):
             if not zh:
                 steps(press("service-directories") + wait("add-scan-directory")
                       + shot("directories") + press("close-scan-directories")
-                      + press("select-" + key) + press("note-" + key)
+                      + f'expect(app.enabled("id:select-{key}")).toBe(false)\n' + press("note-" + key)
                       + f'await app.type("id:edit-note-{key}", "Local")\nawait app.submit("id:edit-note-{key}")\n'
                       + label("Local") + confirm + press("environment-" + key)
                       + f'await app.waitUntil(()=>app.accessibility("id:environment-{key}")?.label==="Environment variables set by FlyEnv",{{timeout:20000}})\n'
@@ -256,7 +256,7 @@ def verify(base, bins, shots):
             first, second = [response(row) for row in rows]
             assert first != second
             steps(press("project-logs-erlang-0") + wait("project-log-editor") + shot("log")
-                  + press("project-file-close") + press("project-restart-erlang-0") + running(0, True))
+                  + 'await app.keyboard.press("escape")\n'  + press("project-restart-erlang-0") + running(0, True))
             assert "Started erlang-0" in (owner / "project-logs/erlang-0.out.log").read_text()
             replacement = response(rows[0])
             assert replacement != first and response(rows[1]) == second

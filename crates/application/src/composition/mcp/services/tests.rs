@@ -390,3 +390,7 @@ fn desktop_same_bin_restart_cannot_replace_a_pending_mcp_stop() -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(target_os = "macos")]
+#[path = "roadrunner_tests.rs"]
+mod roadrunner;

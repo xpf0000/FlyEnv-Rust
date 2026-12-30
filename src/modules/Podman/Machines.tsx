@@ -104,7 +104,7 @@ function Right(p: { state: State; row: Machine }) {
             { value: "Image", title: label("common.label.image") }, { value: "Container", title: label("podman.Container") },
           ]} />
       </View>
-      <Refresh id="podman-machine-refresh" busy={busy()} disabled={state.panels.busy(state.tab(), name)}
+      <Refresh id="podman-machine-refresh" busy={state.panels.busy(state.tab(), name)} disabled={busy()}
         refresh={() => state.panels.refresh(state.tab(), p.row)} />
     </View>
     <View class="flex-1 min-h-0 min-w-0 overflow-hidden py-3 px-4">

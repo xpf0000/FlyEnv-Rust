@@ -1,9 +1,10 @@
 //! Explicit preview and commit of a copied Electron user.json.
-mod mapping;
+use super::mapping::{self, Change, Warning};
 mod transaction;
 
 use super::{FILE, Settings};
 use crate::visibility::{self, ModuleStartup, VisibilityItem};
+use flyenv_core::user_config;
 use flyenv_shared::{Error, Result, lock};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -29,22 +30,6 @@ pub(crate) struct Approval {
     token: String,
 }
 
-#[derive(Clone, Copy, PartialOrd, Ord, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-enum Warning {
-    UnsupportedLanguage,
-    InvalidPreference,
-    UnsupportedModules,
-    ExistingVisibility,
-}
-
-#[derive(Serialize)]
-struct Change {
-    field: &'static str,
-    from: String,
-    to: String,
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Preview {
@@ -66,6 +51,8 @@ struct Plan {
     picked: PathBuf,
     source: String,
     before: Snapshot,
+    desktop: bool,
+    revision: Option<String>,
     settings: Settings,
     visibility: visibility::Preferences,
 }
@@ -116,6 +103,7 @@ impl Import {
             let raw = read_copy(root, &input.path)?;
             let receipt = digest(&raw);
             let before = Snapshot::read(root)?;
+            let revision = user_config::revision(root)?;
             let mut target = super::get(root).map_err(|error| Error::new("settings", error))?;
             let mut visible = visibility::Preferences::read(root)?;
             if visible.imported_from(&receipt) {
@@ -144,6 +132,8 @@ impl Import {
                 picked: input.path,
                 source: receipt,
                 before,
+                desktop: user_config::supports(root),
+                revision,
                 settings: target,
                 visibility: visible,
             });
@@ -176,19 +166,33 @@ impl Import {
         visibility::locked(root, || {
             if digest(&read_copy(root, &plan.picked)?) != plan.source
                 || Snapshot::read(root)? != plan.before
+                || plan.desktop != user_config::supports(root)
             {
                 return Err(Error::new(
                     "importConflict",
                     "The backup or destination preferences changed after preview",
                 ));
             }
-            transaction::commit(
-                root,
-                plan.before,
-                &plan.settings,
-                &plan.visibility,
-                plan.source,
-            )?;
+            if plan.desktop {
+                user_config::with_revision(root, |data, revision| {
+                    if plan.revision.as_deref() != revision {
+                        return Err(Error::new(
+                            "importConflict",
+                            "The destination changed after preview",
+                        ));
+                    }
+                    super::desktop::apply(data, &plan.settings)?;
+                    plan.visibility.apply_to_user(data)
+                })?;
+            } else {
+                transaction::commit(
+                    root,
+                    plan.before,
+                    &plan.settings,
+                    &plan.visibility,
+                    plan.source,
+                )?;
+            }
             Ok(Committed {
                 settings: plan.settings,
                 startup: plan.visibility.startup(),

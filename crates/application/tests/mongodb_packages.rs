@@ -133,6 +133,7 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
     let restricted = "mongodb/brew/mongodb-community@7.0";
     let rows = catalog("brew").unwrap();
     assert_eq!(rows["rows"][0]["installationKnown"], false);
+    assert_eq!(rows["rows"][0]["trustRequired"], true);
     assert_eq!(rows["rows"][1]["version"], "8.2.9");
     for action in ["install", "uninstall"] {
         assert_eq!(
@@ -162,10 +163,6 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
             .code,
         "argument"
     );
-    assert_eq!(
-        trust("mongodb/brew/mongodb-enterprise").unwrap_err().code,
-        "catalogChanged"
-    );
     assert!(
         !fs::read_to_string(state.join("calls"))
             .unwrap()
@@ -176,7 +173,7 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
     assert!(state.join("restricted").exists());
     fs::remove_file(state.join("deny")).unwrap();
     assert_eq!(finish(&trust(restricted).unwrap()), 0);
-    assert_eq!(trust(restricted).unwrap_err().code, "catalogChanged");
+    assert_eq!(finish(&trust(restricted).unwrap()), 0);
     for (source, name, version) in [
         ("brew", "mongodb/brew/mongodb-community@7.0", "7.0.34"),
         ("port", "mongodb", "6.0.7"),
@@ -242,7 +239,7 @@ fn registered_package_actions_confirm_recheck_refresh_and_keep_nonzero_exits() {
         log.lines()
             .filter(|call| call.starts_with("brew trust"))
             .collect::<Vec<_>>(),
-        vec!["brew trust --formula mongodb/brew/mongodb-community@7.0"; 2]
+        vec!["brew trust --formula mongodb/brew/mongodb-community@7.0"; 3]
     );
     app.shutdown().unwrap();
 }

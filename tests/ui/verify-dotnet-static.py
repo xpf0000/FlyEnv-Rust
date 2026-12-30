@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 import time
 
 from native_window import live_window
+from runtime_archive import installed_receipt
 from node_window import application_environment, show_node_navigation
 
 
@@ -54,15 +55,24 @@ def verify(base, output, supplied):
             archive = cache / ("dotnet-" + target + ".tar.gz")
             if supplied.name != archive.name:
                 (cache / supplied.name).rename(archive)
+            # Mark only the app's private archive copy. Publication creates
+            # a fresh file and must leave the original cache metadata alone.
+            subprocess.run(["/usr/bin/xattr", "-w", "com.apple.quarantine",
+                            "0081;6652c900;FlyEnvTest;", archive], check=True)
         package = "package-" + target
         install = action(package, "Install .NET-" + target)
+        retry = action(package, "Retry .NET-" + target)
         uninstall = action(package, "Uninstall .NET-" + target)
         folder = owner / "packages" / ("dotnet-" + target)
         binary = folder / "dotnet"
         receipt = folder / ".flyenv-install.json"
         key = "select-poc-" + target
+        extracting = ('await app.waitFor("text:Installing 100%", {timeout:30000})\n'
+                      + action(package, "Cancel .NET-" + target))
         steps(install + shot("live-list") + press(package)
-              + (action(package, "Cancel .NET-" + target) + shot("downloading") if not supplied else ""))
+              + (action(package, "Cancel .NET-" + target) + shot("downloading") if not supplied else
+                 extracting + shot("cached") + press("tab-service") + press("tab-versions")
+                 + extracting + shot("reattached")))
         deadline = time.monotonic() + 660
         while not receipt.is_file() and time.monotonic() < deadline:
             time.sleep(.25)
@@ -71,7 +81,13 @@ def verify(base, output, supplied):
         archive = cache / ("dotnet-" + target + ".tar.gz")
         with archive.open("rb") as f:
             checksum = hashlib.file_digest(f, "sha256").hexdigest()
-        assert json.loads(receipt.read_text())["sha256"] == checksum
+        installed_receipt(receipt, binary, f"https://builds.dotnet.microsoft.com/dotnet/Sdk/{target}/dotnet-sdk-{target}-osx-arm64.tar.gz")
+        if supplied:
+            for path, marked in ((archive, True), (binary, False)):
+                attrs = subprocess.check_output(["/usr/bin/xattr", path], text=True).splitlines()
+                assert ("com.apple.quarantine" in attrs) == marked, (path, attrs)
+            with supplied.open("rb") as f:
+                assert hashlib.file_digest(f, "sha256").hexdigest() == checksum
         assert subprocess.check_output([binary, "--version"], env=env, cwd=base, timeout=8, text=True).strip() == target
         steps(uninstall + shot("installed") + press("tab-service") + wait(key) + shot("managed"))
     with socket.socket() as closed:
@@ -86,9 +102,22 @@ def verify(base, output, supplied):
                   + 'await app.paste("id:version-delete-input",{text:"Force Delete"})\n'
                   + shot("confirmed") + press("version-delete-confirm") + install
                   + press("tab-service")
-                  + 'await app.waitUntil(()=>app.texts().includes("No installed .NET version found."))\n'
+                  + 'await app.waitUntil(()=>app.texts().includes("No Data"))\n'
                   + f'expect(app.count("id:{key}")).toBe(0)\n' + shot("removed"))
             assert not folder.exists() and archive.is_file()
+            if supplied:
+                # Only corrupt the private copy. The cached catalog still
+                # admits the same release while the proxy is unreachable.
+                archive.write_bytes(b"invalid gzip")
+                steps(press("tab-versions") + install + press(package)
+                      + 'await app.waitFor("text:Error", {timeout:30000})\n' + retry + shot("failure"))
+                assert not archive.exists() and not folder.exists()
+                subprocess.run(["/bin/cp", "-c", str(supplied), str(archive)], check=True)
+                steps(press(package) + extracting + shot("retry") + press(package)
+                      + 'await app.waitFor("text:Cancelled", {timeout:45000})\n' + retry + shot("cancel"))
+                assert not folder.exists() and not list(folder.parent.glob(".transfer-*"))
+                with archive.open("rb") as saved:
+                    assert hashlib.file_digest(saved, "sha256").hexdigest() == checksum
     print(".NET", target, checksum, "used archive cache" if supplied else "downloaded online", "and removed offline", flush=True)
 
 

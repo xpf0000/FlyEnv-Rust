@@ -123,6 +123,26 @@ with tempfile.TemporaryDirectory(prefix="flyenv-meili-parity-") as private:
                 assert code == 200
                 document(port, key, add)
                 print(folder, version["pkgVersion"], "PID", child.pid, "created" if add else "reopened")
+        # Keep the original --config-file-path invocation. Neither 1.24.0 nor
+        # 1.51.0 consumes these two import options from a TOML alone.
+        with start(root, binary, root / folder, port, settings) as (_, ready):
+            assert ready
+            for kind in ("dump", "snapshot"):
+                code, task = api(port, f"/{kind}s", key=key, body={})
+                assert code == 202
+                deadline = time.monotonic() + 20
+                while time.monotonic() < deadline:
+                    code, result = api(port, f"/tasks/{task['taskUid']}", key=key)
+                    if code == 200 and result["status"] == "succeeded":
+                        break
+                    time.sleep(.1)
+                assert result["status"] == "succeeded"
+        for kind in ("dump", "snapshot"):
+            exported = next((root / folder / (kind + "s")).iterdir())
+            text = settings + f'import_{kind} = {json.dumps(str(exported))}\n'
+            with start(root, binary, root / f"{folder}-{kind}", port, text) as (_, ready):
+                assert ready and api(port, "/indexes", key=key)[1]["results"] == []
+                print(version["pkgVersion"], "TOML import_" + kind, "accepted with zero indexes")
     copy = root / "disposable-upgrade"
     subprocess.run(["/bin/cp", "-cR", root / "older", copy], check=True)
     marker = (copy / "data.ms/VERSION").read_bytes()

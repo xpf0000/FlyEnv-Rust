@@ -32,7 +32,7 @@ export function createEtcdModule(sessions: TerminalSessions) {
   }, current => {
     const client = new ModuleClient("etcd")
     const { list, provider, forgetRemoved } = serviceInstallationTable("etcd", "Etcd", client, current, {
-      switchVersion: bin => client.control("start", bin), bindRowStop: true,
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true,
     })
     const navigation = versionTabs(true)
     const catalogs = new PackageSources(platform.os, true, client, ["brew"])
@@ -80,7 +80,7 @@ export function createEtcdModule(sessions: TerminalSessions) {
     }
     return {
       page: () => <ModulePage id="etcd-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
-      service: {running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
+      service: {fetching: list.serviceBusy, running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
         toggle: list.toggleService},
       groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),

@@ -38,7 +38,7 @@ case "$work" in
 esac
 IFS= read -r expected < "$work/path"
 [ "$PATH" = "$expected" ] || exit 73
-[ "$https_proxy" = 'http://127.0.0.1:3128' ] || exit 74
+[ "$https_proxy" = 'http://127.0.0.1:3999' ] || exit 74
 case "$PATH" in
   "$HOME/node pack/bin:"*)
     [ "$npm_config_prefix" = "$HOME/node pack/bin" ] || exit 75
@@ -497,6 +497,11 @@ echo called >> "${0%/*}/probe-ran""#,
 fn exercise(root: &Path) {
     seed(root);
     let app = AppContext::open(root.join("data")).unwrap();
+    app.request(
+        "settings.patch",
+        r#"{"proxy":{"on":true,"proxy":"export https_proxy=http://127.0.0.1:3999 PATH=/invalid"}}"#,
+    )
+    .unwrap();
     let node = Fixture::new(&app, root, "node", "node");
     let py = Fixture::new(&app, root, "python", "python");
     let go = Fixture::new(&app, root, "golang", "go");

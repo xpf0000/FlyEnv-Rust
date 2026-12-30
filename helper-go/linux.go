@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"golang.org/x/sys/unix"
 	"helper-go/module"
+	"net"
 	"os"
 	"path/filepath"
 )
 
-func dispatchLinux(info TaskItem, p linuxPolicy) (interface{}, error) {
+func dispatchLinux(info TaskItem, p linuxPolicy, transport ...net.Conn) (interface{}, error) {
 	if info.Module == "helper" && len(info.Args) == 0 {
 		switch info.Function {
 		case "version":
@@ -58,6 +59,13 @@ func dispatchLinux(info TaskItem, p linuxPolicy) (interface{}, error) {
 			return nil, err
 		}
 		return refreshLinuxFTPUsers(p, req.Users)
+	case "host.commitSiteHosts":
+		if len(info.Args) != 1 {
+			break
+		}
+		siteMutation.Lock()
+		defer siteMutation.Unlock()
+		return commitSiteHosts(info.Args[0], p.DataRoot, linuxHosts)
 	case "host.readHosts", "host.replaceHostsContent", "host.syncManagedEntries", "host.clearManagedEntries":
 		return dispatchHosts(info, linuxHosts)
 	case "service.launchLowPort":
@@ -68,7 +76,8 @@ func dispatchLinux(info TaskItem, p linuxPolicy) (interface{}, error) {
 		if err := decodeUnix(info.Args[0], &req); err != nil {
 			return nil, err
 		}
-		return launchLinuxService(req, p)
+		req.ClientPID = info.ClientPid
+		return launchLinuxService(req, p, transport...)
 	case "tools.repairManagedPidDirectory":
 		if len(info.Args) != 0 {
 			break
@@ -83,6 +92,9 @@ func dispatchLinux(info TaskItem, p linuxPolicy) (interface{}, error) {
 		}
 		return true, f.Chmod(0755)
 	case "host.sslFindCertificate", "host.sslAddTrustedCert":
+		if len(info.Args) == 3 {
+			return dispatchLinuxSiteCA(info, p, filepath.Dir(linuxPolicyPath))
+		}
 		return dispatchUnixCA(info, p, filepath.Dir(linuxPolicyPath))
 	case "host.dnsRefresh":
 		if len(info.Args) != 0 {

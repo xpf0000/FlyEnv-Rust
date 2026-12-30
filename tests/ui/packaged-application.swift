@@ -52,6 +52,26 @@ let qdrantFixture: URL? = {
     guard CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host" else { return nil }
     let file = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
     let base = file.deletingLastPathComponent()
+    // Only allow the exact, generated search-engine documents under the
+    // runtime panel fixture. Never navigate to a real installation.
+    let searchFiles = [
+        "server/meilisearch/meilisearch.toml", "server/typesense/typesense-server.ini",
+        "server/zincsearch/zincsearch.env", "app/elasticsearch/v9.4.4/config/elasticsearch.yml",
+        "app/opensearch/2.19.0/config/opensearch.yml",
+    ]
+    let reveal = CommandLine.arguments[3] == "verify-finder-selection"
+    if reveal || ["verify-site-save-folder", "export-private-config"].contains(CommandLine.arguments[3]) {
+        for relative in searchFiles {
+            var root = reveal ? file : file.appendingPathComponent("document")
+            for _ in ("legacy/" + relative).split(separator: "/") { root.deleteLastPathComponent() }
+            guard isPrivateFixture(root, prefix: "flyenv-runtime-files-") else { continue }
+            let doc = root.appendingPathComponent("legacy/" + relative)
+            if (reveal ? doc : doc.deletingLastPathComponent()).path == file.path,
+               (try? doc.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true {
+                return root
+            }
+        }
+    }
     switch CommandLine.arguments[3] {
     case "import-private-config" where file.lastPathComponent == "Nginx-Input.conf",
          "export-private-config" where file.lastPathComponent == "Nginx-Export":
@@ -60,12 +80,34 @@ let qdrantFixture: URL? = {
         return isPrivateFixture(base, prefix: "flyenv-apache-delta-") ? base : nil
     case "export-private-config" where file.lastPathComponent == "Apache-Export":
         return isPrivateFixture(base, prefix: "flyenv-apache-delta-") ? base : nil
+    case "choose-search-ca" where file.lastPathComponent == "Runtime-CA":
+        return isPrivateFixture(base, prefix: "flyenv-runtime-files-") ? base : nil
+    case "verify-site-open-folder" where file.lastPathComponent == "Runtime-Input.ini",
+         "import-private-config" where file.lastPathComponent == "Runtime-Input.ini":
+        return isPrivateFixture(base, prefix: "flyenv-runtime-files-") ? base : nil
+    case "verify-site-save-folder" where isPrivateFixture(base, prefix: "flyenv-runtime-files-"),
+         "export-private-config" where isPrivateFixture(base, prefix: "flyenv-runtime-files-"):
+        guard ["Runtime-Export", "Runtime-Project"].contains(file.lastPathComponent)
+                || file.lastPathComponent.hasPrefix("flyenv-profile-") else { return nil }
+        return base
+    case "runtime-overwrite-Cancel", "runtime-overwrite-Replace":
+        let root = base.deletingLastPathComponent()
+        guard isPrivateFixture(root, prefix: "flyenv-runtime-files-"),
+              base.lastPathComponent == "Runtime-Export",
+              ["apache-custom.ini", "apache-custom.ps1", "apache-custom.conf", "apache-custom.yml", "apache-custom.env"].contains(file.lastPathComponent),
+              (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
+        return root
     case "cancel-open-panel", "cancel-save-panel":
+        if isPrivateFixture(file, prefix: "flyenv-runtime-files-") { return file }
         return isPrivateFixture(file, prefix: "flyenv-apache-delta-") || isPrivateFixture(file, prefix: "flyenv-nginx-panel-") ? file : nil
     case "import-private-config" where file.lastPathComponent == "Input.yaml",
          "export-private-config" where file.lastPathComponent == "Qdrant-Export":
         return isPrivateFixture(base, prefix: "qd-delta-") ? base : nil
     case "verify-finder-selection":
+        if file.lastPathComponent == "project.ini" && base.lastPathComponent == "Runtime-Project"
+           && isPrivateFixture(base.deletingLastPathComponent(), prefix: "flyenv-runtime-files-") {
+            return base.deletingLastPathComponent()
+        }
         let root = base.deletingLastPathComponent().deletingLastPathComponent()
         guard isPrivateFixture(root, prefix: "qd-delta-"),
               ["old copy/config/config.yaml", "app/qdrant/qdrant-1.18.3-start-out.log"]
@@ -78,6 +120,10 @@ let postgresPicker = CommandLine.arguments[3] == "choose-private-folder"
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
         .deletingLastPathComponent(), prefix: "flyenv-postgresql-goal-")
+let runtimeFolderPicker = CommandLine.arguments[3] == "choose-private-folder"
+    && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+        .deletingLastPathComponent(), prefix: "flyenv-runtime-files-")
 let flutterPicker = CommandLine.arguments[3] == "choose-private-folder"
     && CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
@@ -94,10 +140,18 @@ let phpProjectPicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-
         return false
     }
 }()
-let phpInstallFinder = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+let invalidInstallFinder = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && CommandLine.arguments[3] == "watch-finder-installation"
-    && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
-        .deletingLastPathComponent(), prefix: "flyenv-php-invalid-")
+    && ["flyenv-php-invalid-", "flyenv-search-issues-"].contains { prefix in
+        isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
+            .deletingLastPathComponent(), prefix: prefix)
+    }
+let runtimeClassicTray = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && CommandLine.arguments[3] == "choose-classic-tray-command"
+    && isPrivateFixture(URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+        .deletingLastPathComponent(), prefix: "flyenv-runtime-tray-")
+    && ["NodeJS", "Go", "Java", "Python", "Bun", "Deno", "Erlang", "Ruby", "Perl", ".NET",
+        "Swoole CLI", "RoadRunner", "Rust", "Zig", "Flutter"].contains(CommandLine.arguments[4])
 let phpClassicTray = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
     && CommandLine.arguments[3] == "choose-classic-tray-command"
     && CommandLine.arguments[4] == "PHP"
@@ -263,8 +317,14 @@ let imagePicker = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
             return false
         }
     }()
+let generalTrayHost = CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host"
+    && ((CommandLine.arguments[3] == "inspect-general-tray" && ["classic", "classic-zh", "modern"].contains(CommandLine.arguments[4]))
+        || (CommandLine.arguments[3] == "choose-classic-tray-command" && CommandLine.arguments[4] == "Show Main Window"))
+    && NSRunningApplication(processIdentifier: pid)?.executableURL?.resolvingSymlinksInPath()
+        == URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("target/debug/nsh-app-flyenv-native-macos-host").resolvingSymlinksInPath()
 guard let application = NSRunningApplication(processIdentifier: pid),
-      (qdrantFixture != nil || postgresPicker || flutterPicker || phpProjectPicker || phpInstallFinder || phpClassicTray || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || siteBackupPicker || sitePathPicker || siteFinder || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
+      (qdrantFixture != nil || postgresPicker || flutterPicker || runtimeFolderPicker || phpProjectPicker || invalidInstallFinder || runtimeClassicTray || phpClassicTray || generalTrayHost || llamaPicker || legacyPreferencesPicker || legacyVersionsPicker || legacySitesPicker || siteBackupPicker || sitePathPicker || siteFinder || legacyToolsPicker || base64Picker || jsonConverterPicker || imagePicker || sslPicker || qrPicker)
                     ? application.executableURL?.lastPathComponent == CommandLine.arguments[2]
                     : application.bundleIdentifier == CommandLine.arguments[2] else {
     fputs("The expected private packaged application was unavailable for PID \(pid).\n", stderr)
@@ -307,7 +367,7 @@ func findControl() -> AXUIElement? {
     return findElement(in: windows, children: children) { node in
         if attribute(node, "AXIdentifier") as? String == identifier { return true }
         if action == "wait-label" { return matchesLabel(node, identifier) }
-        if action == "press-combo", attribute(node, "AXRole") as? String == "AXComboBox" {
+        if ["press-combo", "end-language-menu"].contains(action), attribute(node, "AXRole") as? String == "AXComboBox" {
             return matchesLabel(node, identifier)
         }
         if action == "press-choice", attribute(node, "AXRole") as? String == "AXStaticText",
@@ -328,7 +388,7 @@ func findControl() -> AXUIElement? {
 func watchFinderInstallation() -> Int32 {
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     let fixture = folder.deletingLastPathComponent()
-    guard (isPrivateFixture(fixture) || phpInstallFinder),
+    guard (isPrivateFixture(fixture) || invalidInstallFinder),
           folder.lastPathComponent == "FlyEnv-Positive-replacement-" + fixture.lastPathComponent,
           let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
     else { return 6 }
@@ -542,11 +602,11 @@ func confirmPanel(accepting titles: [String], matching destination: (AXUIElement
 func choosePrivateFolder() -> Int32 {
     let requested = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let fixture = requested.deletingLastPathComponent()
-    guard postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || sitePathPicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
+    guard postgresPicker || flutterPicker || runtimeFolderPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || sitePathPicker || isPrivateFixture(fixture) || isPrivateFixture(fixture, prefix: "flyenv-release-rustfs-"),
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
-    if postgresPicker || flutterPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || sitePathPicker {
+    if postgresPicker || flutterPicker || runtimeFolderPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || sitePathPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
     }
@@ -554,7 +614,11 @@ func choosePrivateFolder() -> Int32 {
     let navigation = navigatePanel(to: requested, accepting: titles)
     guard navigation == 0 else { return navigation }
     guard confirmPanel(accepting: titles, matching: { panel in
-        findElement(in: [panel]) { matchesLabel($0, requested.lastPathComponent) } != nil
+        guard findElement(in: [panel], matching: { matchesLabel($0, requested.lastPathComponent) }) != nil else { return false }
+        if runtimeFolderPicker && requested.lastPathComponent.hasPrefix("FlyEnv-Positive-Search") {
+            return hasRuntimeWitness(panel, named: ".runtime-search-directory")
+        }
+        return true
     }) else { return 13 }
     print("Confirmed the exact private directory using the native AppKit chooser")
     return 0
@@ -730,9 +794,12 @@ func exportPrivateConfig() -> Int32 {
 }
 
 func decideConfigOverwrite() -> Int32 {
-    let identifier = base64Picker ? String(action.dropFirst("export-base64-".count))
+    let runtime = action.hasPrefix("runtime-overwrite-") && qdrantFixture != nil
+    let identifier = runtime ? String(action.dropFirst("runtime-overwrite-".count))
+        : base64Picker ? String(action.dropFirst("export-base64-".count))
         : qrPicker ? String(action.dropFirst("export-qr-".count)) : CommandLine.arguments[4]
-    let filename = base64Picker ? "base64.bin" : qrPicker ? "qr-code.png" : "nginx-custom.conf"
+    let filename = runtime ? URL(fileURLWithPath: CommandLine.arguments[4]).lastPathComponent
+        : base64Picker ? "base64.bin" : qrPicker ? "qr-code.png" : "nginx-custom.conf"
     guard ["Cancel", "Replace"].contains(identifier) else { return 6 }
     let confirmed = waitFor {
         guard let panel = filePanel(accepting: ["Replace"]),
@@ -757,6 +824,20 @@ func decideConfigOverwrite() -> Int32 {
     }
     print("Selected \(identifier) in the native overwrite prompt for \(filename)")
     return 0
+}
+
+// In column view the selected item's preview can hide its sibling list
+// from AXChildren. Inspect only the last two columns of the private sheet.
+func hasRuntimeWitness(_ panel: AXUIElement, named name: String) -> Bool {
+    let visible = ["AXChildren", "AXVisibleChildren", "AXVisibleRows", "AXSelectedRows"]
+    let witness: (AXUIElement) -> Bool = { matchesLabel($0, name) ||
+        (name == ".runtime-visible.ini" && matchesLabel($0, ".runtime-visible")) }
+    if findElement(in: [panel], children: visible, matching: witness) != nil { return true }
+    guard let browser = findElement(in: [panel], children: visible, matching: {
+        attribute($0, "AXRole") as? String == "AXBrowser"
+    }), let columns = attribute(browser, "AXColumns") as? [AXUIElement] else { return false }
+    return findElement(in: Array(columns.suffix(2)), children: visible + ["AXContents", "AXRows"],
+                       matching: witness) != nil
 }
 
 func openPrivateConfig() -> Int32 {
@@ -785,11 +866,17 @@ func openPrivateConfig() -> Int32 {
     let contents = ["AXChildren", "AXSheets", "AXContents", "AXRows", "AXColumns", "AXVisibleChildren"]
     var matchedFolder = false
     guard confirmPanel(accepting: titles, matching: { panel in
-        if sitePathPicker || legacySitesPicker {
+        if sitePathPicker || legacySitesPicker || isPrivateFixture(folder, prefix: "flyenv-runtime-files-") {
             // Go to Folder has already received and echoed the exact private
             // filename. Avoid enumerating every offscreen ancestor column.
             matchedFolder = panelShowsFolder(panel, folder)
             let visible = ["AXChildren", "AXVisibleChildren", "AXVisibleRows", "AXSelectedRows"]
+            if isPrivateFixture(folder, prefix: "flyenv-runtime-files-") {
+                guard matchedFolder else { return false }
+                if action != "choose-search-ca" && !hasRuntimeWitness(panel, named: ".runtime-visible.ini") {
+                    return false
+                }
+            }
             return matchedFolder && findElement(in: [panel], children: visible) {
                 matchesLabel($0, file.lastPathComponent)
                     || matchesLabel($0, file.deletingPathExtension().lastPathComponent)
@@ -825,7 +912,8 @@ func verifyFinderReveal() -> Int32 {
     AXUIElementSetMessagingTimeout(finderApp, 0.6)
     let previous = Set(attribute(finderApp, "AXWindows") as? [AXUIElement] ?? [])
     let marker = "FlyEnv-Finder-Witness-" + fixture.lastPathComponent
-    var pressed = false
+    // The language test presses its exact reveal control through the attached host.
+    var pressed = fixture.lastPathComponent.hasPrefix("flyenv-runtime-files-")
     let end = Date().addingTimeInterval(12)
     while Date() < end && !application.isTerminated {
         if !pressed {
@@ -1068,6 +1156,8 @@ func flyEnvStatusItem() -> AXUIElement? {
     guard waitFor({
         guard let menuBar = trayMenuBar() else { return false }
         item = findElement(in: [menuBar]) {
+            var owner: pid_t = 0
+            guard AXUIElementGetPid($0, &owner) == .success && owner == pid else { return false }
             let role = attribute($0, "AXRole") as? String
             return ["AXMenuBarItem", "AXButton"].contains(role ?? "") && matchesLabel($0, "FlyEnv")
         }
@@ -1077,7 +1167,7 @@ func flyEnvStatusItem() -> AXUIElement? {
 }
 
 func chooseClassicTrayCommand() -> Int32 {
-    guard phpClassicTray || ["Show Main Window", "显示主界面", "Redis", "Release Redis Archive Group"].contains(identifier),
+    guard runtimeClassicTray || phpClassicTray || ["Show Main Window", "显示主界面", "Redis", "Release Redis Archive Group"].contains(identifier),
           !hasVisibleMainWindow() else { return 6 }
     guard let item = flyEnvStatusItem() else {
         fputs("FlyEnv's status item was absent from the private app's AX extras menu bar.\n", stderr)
@@ -1138,10 +1228,146 @@ func verifyModernTrayRestore() -> Int32 {
     return 0
 }
 
+// Test only the copy under the private fixture root. WindowServer can report
+// a window's owner and size even if the app's AX tree omits its descendants.
+func verifyGeneralWindows() -> Int32 {
+    guard application.bundleIdentifier == "com.flyenv.native.poc",
+          let bundle = application.bundleURL?.resolvingSymlinksInPath(),
+          bundle.lastPathComponent == "Private Test.app",
+          isPrivateFixture(bundle.deletingLastPathComponent(), prefix: "flyenv-release-general-")
+    else { return 2 }
+
+    func owned(_ layer: Int) -> [CGRect] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        return list.compactMap { row in
+            guard row[kCGWindowOwnerPID as String] as? Int32 == pid,
+                  row[kCGWindowLayer as String] as? Int == layer,
+                  let bounds = row[kCGWindowBounds as String] as? [String: CGFloat] else { return nil }
+            return CGRect(dictionaryRepresentation: bounds as CFDictionary)
+        }
+    }
+
+    func panelOpen() -> Bool {
+        let popup = owned(3)
+        return popup.count == 1 && abs(popup[0].width - 270) < 1 && abs(popup[0].height - 435) < 1
+    }
+
+    func matches(_ state: String) -> Bool {
+        let normal = owned(0)
+        if state == "hidden" { return application.activationPolicy == .accessory && normal.isEmpty && owned(3).isEmpty }
+        guard application.activationPolicy == .regular, owned(3).isEmpty,
+              normal.filter({ $0.width >= 600 }).count == 1 else { return false }
+        if state == "visible" { return normal.count == 1 }
+        return state == "sheet" && normal.count == 2 && normal.contains { $0.width > 100 && $0.width < 600 }
+    }
+
+    if action == "general-state" {
+        guard waitFor({ matches(identifier) }) else {
+            fputs("Expected \(identifier), got policy \(application.activationPolicy.rawValue) and \(owned(0).map(\.size))\n", stderr)
+            return 6
+        }
+        print("PID \(pid) \(identifier), policy \(application.activationPolicy.rawValue), windows \(owned(0).map(\.size))")
+        return 0
+    }
+
+    if action == "general-overflow" {
+        guard matches("hidden"), ["14", "17"].contains(identifier), let count = Int(identifier),
+              let item = flyEnvStatusItem() else { return 6 }
+        func items(_ parent: AXUIElement) -> [AXUIElement] {
+            let children = attribute(parent, "AXChildren") as? [AXUIElement] ?? []
+            guard children.count == 1, attribute(children[0], "AXRole") as? String == "AXMenu" else { return [] }
+            let rows = attribute(children[0], "AXChildren") as? [AXUIElement] ?? []
+            return rows.filter { !(attribute($0, "AXTitle") as? String ?? "").isEmpty }
+        }
+        func labels(_ rows: [AXUIElement]) -> [String] {
+            rows.compactMap { attribute($0, "AXTitle") as? String }
+        }
+        let names = (1...count).map { String(format: "General Test %02d", $0) }
+        let top = ["Not Running"] + Array(names.prefix(14)) + (count > 14 ? ["More"] : []) + ["Show Main Window", "Exit"]
+        guard waitFor({
+            let rows = items(item)
+            guard labels(rows) == top else { return false }
+            return count == 14 || labels(items(rows[15])) == Array(names.dropFirst(14))
+        }) else { return 7 }
+        print("Verified 15 top-level controls, \(count - 14) in More, Show and Exit at the top level")
+        return 0
+    }
+
+    // These events only go to this test PID, never the frontmost process.
+    guard CGPreflightPostEventAccess() else { return 3 }
+    func key(_ code: CGKeyCode, shift: Bool = false) -> Bool {
+        guard !application.isTerminated,
+              let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else { return false }
+        for event in [down, up] {
+            event.flags = shift ? .maskShift : []
+            event.postToPid(pid)
+        }
+        Thread.sleep(forTimeInterval: 0.18)
+        return true
+    }
+
+    if action == "general-cancel" {
+        guard identifier == "sheet", matches("sheet"), key(53) else { return 6 }
+        return 0
+    }
+
+    guard action == "general-modern", ["dismiss", "show", "exit"].contains(identifier),
+          matches("hidden"), let item = flyEnvStatusItem(),
+          AXUIElementPerformAction(item, "AXPress" as CFString) == .success,
+          waitFor({ panelOpen() && owned(0).isEmpty }) else { return 7 }
+    print("PID \(pid) opened the 270 × 435 pt Modern panel")
+    Thread.sleep(forTimeInterval: 0.25)
+    if identifier == "dismiss" { return panelOpen() && key(53) ? 0 : 8 }
+
+    // With all services hidden, Tab backwards reaches Exit, then Show.
+    // The caller checks for the exit prompt to distinguish these commands.
+    for _ in 0..<(identifier == "exit" ? 1 : 2) {
+        guard panelOpen(), key(48, shift: true) else { return 8 }
+    }
+    return panelOpen() && key(49) ? 0 : 8
+}
+
+if generalTrayHost && action == "inspect-general-tray" {
+    guard let item = flyEnvStatusItem() else { exit(6) }
+    let children = attribute(item, "AXChildren") as? [AXUIElement] ?? []
+    if identifier == "classic" || identifier == "classic-zh" {
+        let commands = identifier == "classic" ? ["Show Main Window", "Exit"] : ["显示主界面", "退出"]
+        for title in commands {
+            guard findElement(in: children, matching: {
+                attribute($0, "AXRole") as? String == "AXMenuItem" && matchesLabel($0, title)
+            }) != nil else { exit(7) }
+        }
+        print("Host \(pid) classic menu with \(commands)")
+    } else {
+        guard children.isEmpty, AXUIElementPerformAction(item, "AXPress" as CFString) == .success else { exit(8) }
+        print("Host \(pid) modern status item pressed")
+    }
+    exit(0)
+}
+
+if action.hasPrefix("general-") { exit(verifyGeneralWindows()) }
 if action == "hide-private-main" { exit(hidePrivateMainWindow()) }
 if action == "choose-classic-tray-command" { exit(chooseClassicTrayCommand()) }
 if action == "open-modern-tray" { exit(openModernTray()) }
 if action == "verify-modern-tray-restore" { exit(verifyModernTrayRestore()) }
+if action == "end-language-menu" {
+    // The General dropdown virtualizes rows. End reveals both Chinese
+    // options without committing a selection. Only target the open list.
+    guard identifier == "Language", application.bundleIdentifier == "com.flyenv.native.poc",
+          CGPreflightPostEventAccess(), waitFor({
+              guard let menu = findControl() else { return false }
+              return attribute(menu, "AXRole") as? String == "AXComboBox"
+                  && attribute(menu, "AXExpanded") as? Bool == true
+          }),
+          let down = CGEvent(keyboardEventSource: nil, virtualKey: 119, keyDown: true),
+          let up = CGEvent(keyboardEventSource: nil, virtualKey: 119, keyDown: false)
+    else { exit(6) }
+    down.postToPid(pid)
+    up.postToPid(pid)
+    exit(0)
+}
 if action == "click-visible-choice" { exit(clickVisibleChoice()) }
 if action == "type-new-site-alias" { exit(typeNewSiteAlias()) }
 if action == "drag-private-window" { exit(dragPrivateWindow()) }
@@ -1150,13 +1376,16 @@ if action == "verify-finder-selection" { exit(verifyFinderReveal()) }
 if action == "watch-finder-installation" { exit(watchFinderInstallation()) }
 if action == "choose-private-folder" { exit(choosePrivateFolder()) }
 if ["export-private-config", "export-to-new-private-folder"].contains(action) { exit(exportPrivateConfig()) }
-if action == "decide-config-overwrite" { exit(decideConfigOverwrite()) }
+if action == "decide-config-overwrite" || (action.hasPrefix("runtime-overwrite-") && qdrantFixture != nil) {
+    exit(decideConfigOverwrite())
+}
 if action == "import-private-config" { exit(openPrivateConfig()) }
+if action == "choose-search-ca" && qdrantFixture != nil { exit(openPrivateConfig()) }
 if action == "import-private-legacy-preferences" && legacyPreferencesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-versions" && legacyVersionsPicker { exit(openPrivateConfig()) }
 if action == "export-private-sites" && siteBackupPicker { exit(exportPrivateConfig()) }
-if action == "verify-site-save-folder" && (siteBackupPicker || qrPicker) { exit(verifySiteFolder(open: false)) }
-if action == "verify-site-open-folder" && legacySitesPicker { exit(verifySiteFolder(open: true)) }
+if action == "verify-site-save-folder" && (siteBackupPicker || qrPicker || qdrantFixture != nil) { exit(verifySiteFolder(open: false)) }
+if action == "verify-site-open-folder" && (legacySitesPicker || qdrantFixture != nil) { exit(verifySiteFolder(open: true)) }
 if action == "import-site-tls-file" && sitePathPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-sites" && legacySitesPicker { exit(openPrivateConfig()) }
 if action == "import-private-legacy-tools" && legacyToolsPicker { exit(openPrivateConfig()) }
@@ -1246,6 +1475,11 @@ if action.hasPrefix("export-qr") && qrPicker {
 }
 if action == "export-private-image" && imagePicker { exit(exportPrivateConfig()) }
 
+if ["cancel-open-panel", "cancel-save-panel"].contains(action),
+   let fixture = qdrantFixture, isPrivateFixture(fixture, prefix: "flyenv-runtime-files-") {
+    _ = application.activate(options: [])
+    guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { exit(18) }
+}
 let deadline = Date().addingTimeInterval(14)
 while Date() < deadline && !application.isTerminated {
     if ["cancel-folder-panel", "cancel-open-panel", "cancel-save-panel"].contains(action),

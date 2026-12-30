@@ -4,19 +4,35 @@ import { loadSettings } from "../store/Preferences"
 import { fail } from "../core/Notification"
 import type { TerminalSessions } from "../components/Terminal/Sessions"
 
-export function bootstrap(modules: AppModules, sessions: TerminalSessions) {
+export interface DesktopStartup {
+  canUseData(): boolean
+  opened(): void
+  settingsLoaded?(): void
+}
+
+export function bootstrap(modules: AppModules, sessions: TerminalSessions, startup?: DesktopStartup) {
   let alive = true
   let sessionsActive = false
   const ready = () => !modules.visibility || modules.visibility.state() === "ready"
-  // Autostarted listeners can require approval even during visibility recovery.
-  for (const module of modules.all()) module.prewarm?.()
+  let prepared = false
+  const prepare = () => {
+    if (prepared || !alive) return
+    prepared = true
+    // Autostarted listeners can require approval even during visibility recovery.
+    for (const module of modules.all()) module.prewarm?.()
+    void loadSettings(() => alive, fail).then(() => {
+      if (alive) startup?.settingsLoaded?.()
+    }).catch(fail)
+  }
+  if (!startup || startup.canUseData()) prepare()
+  else effect(() => { if (startup.canUseData()) untracked(prepare) })
   void modules.visibility?.load()
-  void loadSettings(() => alive).catch(fail)
   effect(() => {
     if (!ready()) return
     if (!sessionsActive) {
       sessions.activate()
       sessionsActive = true
+      untracked(() => startup?.opened())
     }
     const selected = modules.selected()
     untracked(() => { void Promise.resolve(selected?.initialize?.()).catch(fail) })

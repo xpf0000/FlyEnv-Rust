@@ -1,9 +1,22 @@
 {
   "module": "elasticsearch",
-  "Selected": {"bin":"string"},
-  "Profile": {"enabled":"boolean","id":"string","directory":"string"},
+  "shared": "version-transfers",
+  "Selected": {
+    "bin": "string"
+  },
+  "Profile": {
+    "enabled": "boolean",
+    "id": "string",
+    "directory": "string"
+  },
   "operations": {
-    "documentTarget": {"args":"Selected","result":"Profile"},
-    "enableDevelopment": {"args":"Selected","result":"Profile"}
+    "documentTarget": {
+      "args": "Selected",
+      "result": "Profile"
+    },
+    "enableDevelopment": {
+      "args": "Selected",
+      "result": "Profile"
+    }
   }
 }

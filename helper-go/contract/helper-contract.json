@@ -1,7 +1,7 @@
 {
   "methods": [
     {"module":"host","function":"siteNetwork","args":[{"name":"request","type":"object"}],"return":"object","platform":"macos","privileged":true},
-    {"module":"host","function":"commitSiteHosts","args":[{"name":"request","type":"object"}],"return":"boolean","platform":"macos","privileged":true},
+    {"module":"host","function":"commitSiteHosts","args":[{"name":"request","type":"object"}],"return":"boolean","platform":"linux,macos","privileged":true},
     {"module":"host","function":"trustSiteAuthority","args":[{"name":"sha256","type":"string"}],"return":"boolean","platform":"macos","privileged":true},
     {
       "module": "ftp",
@@ -73,6 +73,11 @@
     {
       "module": "tools",
       "function": "writeFileByRoot",
+      "nativeVariants": [
+        {"platform":"windows","args":["fixedHostsPath","utf8Content","identityAndSha256"],"return":"changed|unchanged"},
+        {"platform":"windows","args":["privateTomcatFile","fixedTomcatRole","base64Content","identityAndSha256"],"return":"changed|unchanged"},
+        {"platform":"windows","args":["managedPhpFile","fixedPhpRole","base64Content","identityAndSha256","relativeCgi?"],"return":"changed|unchanged"}
+      ],
       "args": [
         {
           "name": "file",
@@ -91,6 +96,9 @@
     {
       "module": "tools",
       "function": "writeBufferBase64ByRoot",
+      "nativeVariants": [
+        {"platform":"windows","args":["pickedPreviewFile","selected-image","base64Preview","pickedFileStampOrCreate"],"return":"changed|unchanged"}
+      ],
       "args": [
         {
           "name": "file",
@@ -137,6 +145,12 @@
     {
       "module": "tools",
       "function": "readFileByRoot",
+      "nativeVariants": [
+        {"platform":"windows","args":["fixedHostsPath","hosts-v1"],"return":"identityAndBase64"},
+        {"platform":"windows","args":["privateTomcatFile","fixedTomcatRole","tomcat-v1"],"return":"identityAndBase64"},
+        {"platform":"windows","args":["managedPhpFile","fixedPhpRole","php-v1","relativeCgi?"],"return":"identityAndBase64"},
+        {"platform":"windows","args":["pickedTextFile","selected-text","pickedFileStamp"],"return":"identityAndBase64"}
+      ],
       "args": [
         {
           "name": "file",
@@ -466,6 +480,10 @@
     {
       "module": "host",
       "function": "sslAddTrustedCert",
+      "nativeVariants": [
+        {"platform":"linux","args":["siteAuthorityDirectory","fixedCertificateFile","derSha256"],"return":"boolean"},
+        {"platform":"windows","args":["siteAuthorityDirectory","fixedCertificateFile","derSha256"],"return":"boolean"}
+      ],
       "args": [
         {
           "name": "cwd",
@@ -484,6 +502,10 @@
     {
       "module": "host",
       "function": "sslFindCertificate",
+      "nativeVariants": [
+        {"platform":"linux","args":["siteAuthorityDirectory","fixedCommonName","derSha256"],"return":"execResult"},
+        {"platform":"windows","args":["siteAuthorityDirectory","fixedCommonName","derSha256"],"return":"boolean"}
+      ],
       "args": [
         {
           "name": "cwd",
@@ -566,6 +588,7 @@
     {
       "module": "service",
       "function": "launchLowPort",
+      "nativeVariant": {"platform":"linux","args":["nativeForegroundRequest"],"transport":"unix-rights","return":"number"},
       "args": [
         {
           "name": "request",

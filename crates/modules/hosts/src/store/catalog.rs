@@ -94,32 +94,43 @@ impl Sites {
         versions: &dyn Fn() -> Option<Arc<[Installation]>>,
     ) -> Result<String> {
         let _guard = lock(&self.edit)?;
-        let mut doc = self.read_for_preview()?;
+        let doc = self.read_for_preview()?;
         let ambiguous = doc.ambiguous_vhost_ids();
+        #[cfg(target_os = "macos")]
+        let index = vhost::desktop::Index::read(self)?;
+        let mut rows = doc.rows.clone();
         let catalog = std::sync::OnceLock::new();
-        for row in &mut doc.rows {
+        for row in &mut rows {
             if !id(row).is_some_and(|key| ambiguous.contains(&key.to_ascii_lowercase())) {
-                self.snapshot_overrides(row)?;
+                #[cfg(target_os = "macos")]
+                let active = match (&index, Site::from_row(row)) {
+                    (Some(idx), Some(site)) => idx.active(self, &doc, &site)?,
+                    _ => None,
+                };
+                #[cfg(not(target_os = "macos"))]
+                let active = None;
+                self.snapshot_overrides(row, active)?;
             }
             if is_web_site(row) && row["phpBin"].is_string() {
                 let list = catalog.get_or_init(versions);
                 portable_php(row, list.as_deref().unwrap_or_default());
             }
         }
-        serde_json::to_string(&doc.rows).map_err(|e| Error::new("sites", e))
+        serde_json::to_string(&rows).map_err(|e| Error::new("sites", e))
     }
 
-    #[cfg(any(target_os = "macos", test))]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows, test))]
     pub(crate) fn mappings_file(&self) -> Result<PathBuf> {
-        let root = self.application_root();
-        files::checked_private_file(&root.join("app.hosts.txt"), root)
+        let root = crate::registry::mappings_directory(self.application_root())?;
+        files::checked_private_file(&root.join("app.hosts.txt"), &root)
     }
 
     // The original _initHost keeps this file even with system writes off.
     // Keep the registration order here, independent of the Helper's DNS set.
     pub(crate) fn save_mappings(&self, rows: &[Value], ipv6: bool) -> Result<()> {
         let text = crate::system_hosts::entries_for_families(rows, ipv6)?;
-        let root = self.application_root();
+        let directory = crate::registry::mappings_directory(self.application_root())?;
+        let root = directory.as_path();
         let path = root.join("app.hosts.txt");
         if path.try_exists()? {
             let checked = files::checked_private_file(&path, root)?;

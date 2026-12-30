@@ -51,6 +51,15 @@ impl Publisher for ZincRelease {
     const BIN: &'static str = "zincsearch";
     const ARCHIVE: (Format, &'static str) = (Format::TarGz, "tar.gz");
 
+    const CACHED_ARCHIVE_PROGRESS: bool = true;
+
+    fn desktop_layout(version: &str) -> Option<(PathBuf, String)> {
+        Some((
+            Path::new(Self::BIN).join(version),
+            asset_filename(version, ARCH),
+        ))
+    }
+
     fn url(version: &str) -> String {
         SOURCE.url(version)
     }

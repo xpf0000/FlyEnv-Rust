@@ -20,7 +20,7 @@ registerMessages("phpDisabled", {
   success: ["Success", "操作成功"],
 })
 
-type Functions = { selected: string[]; candidates: string[] }
+type Functions = { selected: string[]; candidates: string[]; iniAvailable?: boolean }
 type Edit = { operation: "add" } | { operation: "edit" | "delete"; name: string }
 
 interface Props {
@@ -110,6 +110,7 @@ function CandidateDialog(p: {
 
 export function DisabledFunctions(p: Props) {
   const selected = signal<string[]>([])
+  const iniAvailable = signal(true)
   const candidates = signal<string[]>([])
   const search = signal("")
   const edit = signal<Edit | null>(null)
@@ -126,7 +127,13 @@ export function DisabledFunctions(p: Props) {
   })
   const toggle = (name: string, enabled: boolean) => {
     if (busy() || selectedSet().has(name) === enabled) return
-    selected.update(list => enabled ? [...list, name] : list.filter(item => item !== name))
+    selected.update(list => {
+      if (enabled) return [...list, name]
+      // Match the original array checkbox binding even for duplicate ini entries.
+      const next = [...list]
+      next.splice(next.indexOf(name), 1)
+      return next
+    })
   }
   let active = true
   cleanup(() => { active = false })
@@ -137,7 +144,8 @@ export function DisabledFunctions(p: Props) {
     try {
       const result = await p.read()
       if (active) {
-        selected.set([...new Set(result.selected)])
+        iniAvailable.set(result.iniAvailable !== false)
+        selected.set([...result.selected])
         candidates.set([...new Set(result.candidates)])
       }
     } catch (cause) {
@@ -148,7 +156,7 @@ export function DisabledFunctions(p: Props) {
   }
   // Candidate edits persist independently. Only Save changes this installation's php.ini.
   const save = async (next?: string[]) => {
-    if (busy() || loading() || problem()) return
+    if (busy() || loading() || problem() || (!next && !iniAvailable())) return
     busy.set(true)
     try {
       if (next) await p.saveCandidates(next)
@@ -187,7 +195,7 @@ export function DisabledFunctions(p: Props) {
           <Text class="text-sm text-primary-foreground">php.ini</Text>
         </Button>
         <Button testID={key("save")} accessibilityLabel={t("save")} class={primary}
-          disabled={disabled()} onPress={() => void save()}>
+          disabled={disabled() || !iniAvailable()} onPress={() => void save()}>
           <Text class="text-sm text-primary-foreground">{t("save")}</Text>
         </Button>
       </View>
@@ -214,7 +222,7 @@ export function DisabledFunctions(p: Props) {
             <If when={!rows().length && !problem()}><Empty label={t(loading() ? "loading" : "empty")} /></If>
             <If when={!!rows().length}>
               <List testID={key("list")} accessibilityLabel={label("title")} class="flex-1 min-h-0"
-                each={rows()} keyExtractor={name => name} estimatedItemSize={51.2}>
+                each={rows()} keyExtractor={(name, index) => name + "/" + index} estimatedItemSize={51.2}>
                 {name => <View class="flex-row items-center h-[51.2px] border-b border-border hover:bg-accent">
                   <Text class={font + " flex-1 min-w-0 px-3"} style={{ numberOfLines: 1 }}>{name()}</Text>
                   <View class="flex-1 items-center pr-[13px]">

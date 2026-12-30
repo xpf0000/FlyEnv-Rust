@@ -31,12 +31,13 @@ export function createCaddyModule(sessions: TerminalSessions) {
   return lazyService({
     typeFlag: "caddy", moduleType: "webServer", label: { en: "Caddy", zh: "Caddy" },
     icon: "caddy", asideIndex: 3, isService: true, isTray: true, platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "packageCatalog", "versions", "service", "check", "config", "logs"],
+    capabilities: ["installations", "packageCatalog", ...(platform.os === "macos" ? ["versions" as const] : []),
+      "service", "check", "config", "logs"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("caddy")
     const table = serviceInstallationTable("caddy", "Caddy", client, current, {
       selectFirst: true, bindRowStop: true, retryRestart: true, onError: messageError,
-      switchVersion: bin => client.control("start", bin),
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive),
     })
     const { list, provider } = table
     provider.keepColumns = true
@@ -120,6 +121,7 @@ export function createCaddyModule(sessions: TerminalSessions) {
     return {
       page: () => <ModulePage id="caddy-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
       service: {
+        fetching: list.serviceBusy,
         installed: () => !!list.installations().length,
         running: list.running,
         disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),

@@ -10,7 +10,8 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from search_window import show_search_navigation
 
 
 def api(port, path, key=None, data=None):
@@ -47,13 +48,10 @@ def main():
         base = Path(tmp).resolve()
         home = base / "app"
         home.mkdir()
-        show_node_navigation(home)
-        visibility = home / "module-visibility.json"
-        flags = json.loads(visibility.read_text())
-        flags["showItem"].update({"typesense": True, "node": False})
-        visibility.write_text(json.dumps(flags))
+        show_search_navigation(home, "typesense")
         env = application_environment(base, base / "fnm", base / "nvm")
         env["PATH"] = os.pathsep.join([*(str(p.parent) for p in bins), env["PATH"]])
+        env.update(HOME=str(base), ZDOTDIR=str(base), CFFIXED_USER_HOME=str(base))
         with socket.socket() as a, socket.socket() as b:
             a.bind(("127.0.0.1", 0))
             b.bind(("127.0.0.1", 0))
@@ -74,16 +72,16 @@ def main():
             with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
                 steps('await app.waitFor("id:nav-typesense")\nawait app.press("id:nav-typesense")\n'
                       'await app.waitFor("id:typesense-tabs")\nawait app.press("id:tab-service")\n'
-                      f'await app.waitFor("{select}",{{timeout:45000}})\nawait app.press("{select}")\n'
-                      f'await app.waitUntil(()=>app.accessibility("{select}")?.selected===true)\n'
+                      f'await app.waitFor("{select}",{{timeout:45000}})\n'
+                      f'expect(app.enabled("{select}")).toBe(false)\n'
                       'await app.press("id:tab-config")\nawait app.waitFor("id:typesense-config-editor")')
                 key = next(l.partition("=")[2].strip() for l in settings.read_text().splitlines() if l.startswith("api-key"))
                 config = (f"[server]\napi-key = <stored-api-key>\ndata-dir = index {index}\napi-port = {port}\n"
                           f"peering-port = {peer}\nthread-pool-size = 2\nenable-access-logging = true\n")
                 steps('await app.paste("id:typesense-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
                       'await app.paste("id:typesense-config-editor",{text:' + json.dumps(config) + '})\n'
-                      'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(v=>v.startsWith("Saved")))\n'
-                      'await app.press("id:notice-close")\n' + (shot("typesense-config.png") if index == 0 else "") +
+                      'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().includes("Success"))\n'
+                      'await app.press("id:message-close")\n' + (shot("typesense-config.png") if index == 0 else "") +
                       'await app.press("id:tab-service")\n' + action("start", "stop") +
                       (shot("typesense-service.png") if index == 0 else ""))
                 assert api(port, "/collections")[0] == 401
@@ -92,9 +90,9 @@ def main():
                 version = api(port, "/debug", key)[1]["version"]
                 assert api(port, "/collections", key, {"name": "proof", "fields": [{"name": "title", "type": "string"}]})[0] == 201
                 assert api(port, "/collections/proof/documents", key, {"id": "one", "title": "narwhal " + version})[0] == 201
-                steps('await app.press("id:tab-server")\nawait app.waitFor("id:typesense-server-log")\n'
+                steps('await app.press("id:tab-logs")\nawait app.waitFor("id:typesense-server-log")\n'
                       + (shot("typesense-server-log.png") if index == 0 else "") +
-                      'await app.press("id:tab-access")\nawait app.waitFor("id:typesense-access-log")\n'
+                      'expect(app.count("id:tab-access")).toBe(0)\n'
                       'await app.press("id:tab-service")\n' + action("stop", "start") + action("start", "stop"))
                 second = owner(port)
                 assert second and second != first and second == owner(peer)

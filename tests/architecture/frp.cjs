@@ -354,12 +354,12 @@ test("profile, proxy and certificate errors stay inside the active native sheet"
 })
 
 test("only manual FRP refresh bypasses the ordinary release cache and joins concurrent clicks", async () => {
-  const library = modules["../core/Module/ModuleStaticItem"] = load("core/Module/ModuleStaticItem")
-  modules["../core/Notification"] = modules["../../core/Notification"]
+  const library = modules["../../core/Module/ModuleStaticItem"] = load("core/Module/ModuleStaticItem")
   const operations = { catalog: async () => { events.push("cache"); return [{ version: "0.61.0" }] } }
-  modules["../components/VersionManager/ManagedArchiveSource"] = {
+  modules["./ManagedArchiveSource"] = {
     managedArchiveSource: () => ({ operations, source: new library.StaticController(operations) }),
   }
+  modules["../components/VersionManager/ParallelArchiveSource"] = load("components/VersionManager/ParallelArchiveSource")
   const { parallelArchiveSource } = load("plugins/ParallelArchiveSource")
   const { source } = parallelArchiveSource({}, {}, {
     name: version => version,

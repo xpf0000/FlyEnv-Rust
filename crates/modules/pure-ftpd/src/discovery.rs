@@ -30,7 +30,7 @@ pub(super) struct Installed {
 fn version(bin: &Path) -> Result<String> {
     let mut file = OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW_ANY)
+        .custom_flags(libc::O_NONBLOCK | crate::NOFOLLOW)
         .open(bin)?;
     let meta = file.metadata()?;
     if !meta.is_file() || meta.len() > 128 * 1024 * 1024 || meta.permissions().mode() & 0o111 == 0 {

@@ -124,11 +124,30 @@ def tomcat_import(base, env, helper, output, distribution):
         open_sites(step)
         step('await app.hover("id:site-project")\n' + press("site-project-tomcat") + wait("tc-add")
              + 'await app.waitUntil(()=>app.enabled("id:site-more"))\n')
+        def verify_export(enabled, frame):
+            step(press("site-more") + wait("site-export")
+                 + f'expect(app.enabled("id:site-export")).toBe({json.dumps(enabled)})\n'
+                 + screenshot(output, frame) + 'await app.keyboard.press("Escape")\n'
+                 + 'await app.waitUntil(()=>!app.shows("id:site-export"))\n')
+        verify_export(False, "tomcat-export-empty")
+        step(press("tc-add") + field("tc-domain", "first.test") + field("tc-root", folder)
+             + field("tc-http", port) + press("tc-save")
+             + 'await app.waitUntil(()=>!app.count("id:tc-save") && app.enabled("id:site-more"))\n')
+        rows = json.loads(store.read_text())
+        assert len(rows) == 1 and rows[0]["name"] == "first.test"
+        verify_export(True, "tomcat-export-first")
+        ident = str(rows[0]["id"])
+        step('app.onDialog(()=>"Confirm")\n' + press("tc-menu-" + ident) + press("tc-delete-" + ident)
+             + wait("site-table-empty") + 'await app.waitUntil(()=>app.enabled("id:site-more"))\n')
+        assert json.loads(store.read_text()) == []
+        verify_export(False, "tomcat-export-removed")
+        print("PASS Tomcat export immediately reflects the first add and the last removal")
         enter_import(step, helper, source)
         step(press("site-import-confirm") + wait("site-import-result") + press("site-import-cancel")
              + 'await app.waitUntil(()=>!app.count("id:site-import-dialog")&&app.enabled("id:tc-add"))\n')
         imported = json.loads(store.read_text())
         assert [str(r["id"]) for r in imported] == ["1731234567890", "park-fixture-0001"]
+        verify_export(True, "tomcat-export-imported")
         step(press("tc-add") + field("tc-domain", "after-import.test") + field("tc-root", folder)
              + field("tc-http", port) + press("tc-save")
              + 'await app.waitUntil(()=>!app.count("id:tc-save") && app.enabled("id:site-project"))\n'

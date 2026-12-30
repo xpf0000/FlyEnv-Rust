@@ -1,4 +1,4 @@
-"""Verify the Settings version importer through the macOS AppKit Open panels."""
+"""Verify the isolated version importer through the macOS AppKit Open panels."""
 import argparse
 import json
 import os
@@ -109,7 +109,7 @@ def verify(base, output, nginx):
     write_json(visibility, {"onboardingVersion": 1, "showItem": {"nginx": True}})
     write_json(target, {"dirs": [], "selected": "", "notes": {}})
 
-    with live_window("App.tsx", home, env=env, startup_timeout=900, background=False) as step:
+    with live_window("tests/ui/LegacyImportCapture.tsx", home, env=env, startup_timeout=900, background=False) as step:
         step(press("nav-nginx") + press("tab-service") + until_text("Stopped")
              + f'expect(app.count("id:service-version-{quote(selected, safe="")}")).toBe(0)\n')
         enter = press("nav-settings") + press("tab-base") + wait(IMPORT)

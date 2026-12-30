@@ -1,5 +1,8 @@
+import { platform } from "nsh"
+import { windowsPrivilege } from "../FlyEnvHelper/WindowsController"
+import { inWindowsPath, inWindowsBindings, keepPrevious, selectingWindowsPath } from "./WindowsPath"
 import { BackendError, request, type AliasRequest, type CommandEnvironment, type CommandPathRequest, type ProfileRequest } from "../../bridge"
-import { fail, notify } from "../../core/Notification"
+import { fail, messageSuccess, messageWarning, notify } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import { confirm } from "../UI"
 import { CommandStore } from "./CommandEnvironment"
@@ -19,12 +22,26 @@ registerMessages("commands", {
   saved: ["Saved. Open a new terminal to use the changes.", "已保存，请打开新终端使用。"],
   retry: ["Retry profile update", "重试更新终端配置"],
   partial: ["Selection saved. Profile update failed.", "已保存选择，终端配置更新失败。"],
+  windowsRefresh: ["Environment variables were saved, but the list could not be refreshed: {error}", "环境变量已保存，但列表刷新失败：{error}"],
   refresh: ["Saved, but could not refresh PATH.", "已保存，但刷新环境变量失败。"],
   invalid: ["Use letters, numbers, _, +, - or . and avoid a leading - or .", "请使用英文字母、数字、_、+、- 或 .，不能以 - 或 . 开头。"],
 })
 
 export const commands = new CommandStore(() => request<CommandEnvironment>("application.commandEnvironment"))
-export const managed = (bin: string) => commands.state()?.managed.includes(bin) ?? false
+const windows = platform.os==="windows"
+const listeners = new Set<()=>void>()
+export function onWindowsCommandChange(callback:()=>void) {
+  listeners.add(callback)
+  return () => { listeners.delete(callback) }
+}
+export function managed(bin:string,dir?:string,cli?:string) {
+  const list=commands.state()?.managed ?? []
+  return windows ? inWindowsBindings(list,bin,dir,cli) : list.includes(bin)
+}
+export function inherited(item:InstalledVersion) {
+  const values=commands.state()?.inherited
+  return windows && values ? inWindowsPath(values,item) : item.inEnvironment
+}
 export const aliasesFor = (bin: string) => commands.state()?.aliases.filter(a => a.bin === bin) ?? []
 export const aliasNames = (item: InstalledVersion) =>
   [...new Set([...aliasesFor(item.bin).map(a => a.name), ...(item.aliases ?? [])])].join(",")
@@ -43,13 +60,31 @@ type Mutation =
 
 async function save(bin: string, op: Mutation, allowed = () => true) {
   try {
-    const receipt = await commands.change(bin, async ({ revision, isolated }) => {
+    const receipt = await commands.change(bin, async before => {
+      const { revision, isolated }=before
+      if (windows && op.route!=="repairProfiles") {
+        if (!allowed()) return null
+        const response=await windowsPrivilege.command(
+          ()=>request<CommandEnvironment>("application."+op.route,{...op.data,revision,confirmed:true}),
+          choiceId=>request<CommandEnvironment>("application.resumeWindowsCommand",{choiceId}))
+        return keepPrevious(before,response)
+      }
       if (!allowed()) return null
       const target = op.route === "setCommandPath" ? t(op.data.enabled ? "commands.add" : "commands.remove") + " · " + bin + "\n" : ""
       if (!isolated && !(await confirm(t("commands.confirm"), target + t("commands.profiles")))) return null
       return request<CommandEnvironment>("application." + op.route, { ...op.data, revision, confirmed: !isolated })
     })
     if (!receipt) return false
+    if (windows) {
+      if (op.route==="setCommandPath") {
+        if (receipt.refreshError) messageWarning("",t("commands.windowsRefresh",{error:receipt.refreshError}))
+        else {
+          for (const callback of listeners) callback()
+          messageSuccess("success")
+        }
+      }
+      return true
+    }
     if (receipt.failures.length) notify("commands.partial", receipt.failures.join("\n"), true)
     else if (receipt.refreshError) notify("commands.refresh", receipt.refreshError, true)
     else notify(receipt.isolated ? "commands.isolated" : "commands.saved")
@@ -74,8 +109,10 @@ async function save(bin: string, op: Mutation, allowed = () => true) {
   }
 }
 
-export async function togglePath(module: string, bin: string) {
-  if (commands.state() && !commands.unavailable()) return save(bin, { route: "setCommandPath", data: { module, bin, enabled: !managed(bin) } })
+export async function togglePath(module: string, bin: string, dir?:string) {
+  const current=commands.state()
+  const enabled=windows ? !selectingWindowsPath(current?.managed??[],bin,dir) : !managed(bin)
+  if (current && !commands.unavailable()) return save(bin, { route: "setCommandPath", data: { module, bin, enabled } })
   return false
 }
 export function enablePathIfFree(module: string, bin: string, available: () => boolean) {

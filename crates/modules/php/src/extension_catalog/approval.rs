@@ -114,6 +114,7 @@ impl Provider for PhpModule {
         });
         if matches!(action, Action::Cleanup) {
             return Ok(Change {
+                brew_install_trust: None,
                 check,
                 after_success: None,
             });
@@ -129,6 +130,7 @@ impl Provider for PhpModule {
         // must never re-enable it, even if the filesystem changes later.
         if matches!(action, Action::Upgrade) && !present {
             return Ok(Change {
+                brew_install_trust: None,
                 check,
                 after_success: None,
             });
@@ -152,6 +154,8 @@ impl Provider for PhpModule {
         });
         let before = validate.clone();
         Ok(Change {
+            brew_install_trust: (source == PackageSource::Brew && matches!(action, Action::Install))
+                .then_some(TAP),
             check: Box::new(move || {
                 check()?;
                 before()

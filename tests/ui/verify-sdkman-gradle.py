@@ -37,6 +37,7 @@ sdk() {
     fi
     [ "$#" = 3 ] && [ "$3" = 8.14.3 ] && [ -f "$SDKMAN_DIR/private-manager" ] &&
         [ -t 0 ] && [ -t 1 ] && [ "$EUID" != 0 ] || return 63
+    [ "${https_proxy:-}" = http://127.0.0.1:3999 ] || return 81
     echo "$*" >> "$SDKMAN_DIR/commands"
     if [ -f "$SDKMAN_DIR/hold" ]; then
         # No external child. Ending the PTY must reap this shell while it waits.
@@ -111,8 +112,9 @@ def verify(base, screenshots):
     settings["showItem"].update(node=False, gradle=True)
     visibility.write_text(json.dumps(settings))
     env = application_environment(base, base / "fnm", base / "nvm")
+    env.pop("https_proxy", None)
     env.update(HOME=str(user), ZDOTDIR=str(user), CFFIXED_USER_HOME=str(user), SDKMAN_DIR=str(manager))
-    (home / "settings.json").write_text(json.dumps(dict(locale="en", theme="light", accent="#409eff")))
+    (home / "settings.json").write_text(json.dumps(dict(proxy=dict(on=True, proxy="export https_proxy=http://127.0.0.1:3999"), locale="en", theme="light", accent="#409eff")))
     enter = (press("nav-gradle") + wait("gradle-tabs") + press("tab-versions")
              + press("tab-sdkman") + wait("catalog-refresh"))
     button = "sdkman-gradle-change-8.14.3"
@@ -220,7 +222,7 @@ def verify(base, screenshots):
         assert (manager / "candidates/gradle/current").readlink() == Path("9.0.0")
         assert not (manager / "candidates/maven").exists()
 
-    (home / "settings.json").write_text(json.dumps(dict(locale="zh-CN", theme="dark", accent="#409eff")))
+    (home / "settings.json").write_text(json.dumps(dict(proxy=dict(on=True, proxy="export https_proxy=http://127.0.0.1:3999"), locale="zh-CN", theme="dark", accent="#409eff")))
     with live_window("App.tsx", home, env=env, startup_timeout=900) as steps:
         steps('await app.setViewport(900,800)\n' + enter + check + action("安装")
               + 'await app.waitFor("text:是否安装")\n' + shot("zh"))

@@ -1,18 +1,31 @@
 use super::*;
+#[cfg(unix)]
 use flyenv_core::web_panel::require_ipv4_listener;
 use flyenv_module_api::service::{Phase, ServiceStatus};
-use flyenv_platform::{command::check_active, process::OwnedProcess};
+use flyenv_platform::command::check_active;
+#[cfg(windows)]
+use flyenv_platform::discovery::windows::external_path;
+#[cfg(not(target_os = "linux"))]
+use flyenv_platform::process::OwnedProcess;
 use flyenv_shared::Error;
+#[cfg(unix)]
+use std::{os::unix::fs::symlink, process::Command};
+#[cfg(windows)]
+fn system_path(path: &Path) -> Result<String> {
+    let path = path
+        .to_str()
+        .ok_or_else(|| Error::new("path", "Expected a Windows Tomcat directory"))?;
+    Ok(external_path(path))
+}
 use std::{
     fs,
     net::{Ipv4Addr, TcpListener},
-    os::unix::fs::symlink,
-    process::Command,
     thread,
     time::{Duration, Instant},
 };
 
 pub(super) struct Launch {
+    pub(super) repair: Mutex<Option<site::Repair>>,
     pub(super) retired: Mutex<Vec<site::RetiredLeaf>>,
     bin: PathBuf,
     install: discovery::Distribution,
@@ -50,15 +63,26 @@ impl Runtime {
 
 impl Drop for Runtime {
     fn drop(&mut self) {
-        if let Ok(path) = self.verified()
-            && let Err(error) = fs::remove_dir_all(path)
-        {
-            eprintln!("Failed to remove Tomcat runtime: {error}");
+        if let Ok(path) = self.verified() {
+            #[cfg(windows)]
+            for name in ["logs", "webapps"] {
+                // Remove only the junction, never descend into the selected base.
+                let entry = path.join(name);
+                if let Err(error) = fs::remove_dir(&entry)
+                    && error.kind() != std::io::ErrorKind::NotFound
+                {
+                    return;
+                }
+            }
+            if let Err(error) = fs::remove_dir_all(path) {
+                eprintln!("Failed to remove Tomcat runtime: {error}");
+            }
         }
     }
 }
 
 impl Launch {
+    #[cfg(unix)]
     pub(super) fn matches_install(&self, bin: &Path) -> bool {
         self.bin == bin && self.install.matches()
     }
@@ -76,9 +100,9 @@ impl Launch {
         self.profile.join("logs/catalina.out")
     }
 
-    fn ready(&self, pid: u32) -> Result<()> {
+    fn ready(&self, owner: &OwnedService, pid: u32) -> Result<()> {
         for port in self.ports() {
-            require_ipv4_listener(pid, port)?;
+            listener(owner, pid, port)?;
         }
         Ok(())
     }
@@ -94,39 +118,63 @@ impl TomcatModule {
         let runtime = Runtime::create(&profile.join("temp"))?;
         let run = runtime.verified()?;
         self.snapshot_config(&profile, run)?;
+        let mut repair = None;
         if let Some(source) = &self.sites {
-            let catalog = source.read()?;
-            let sites = catalog.items;
             let logs = self.owner.path.join("site-logs");
-            for site in &sites {
-                self.owner
-                    .create_subdirectory(&Path::new("site-logs").join(site.id.to_string()))?;
-            }
-            let mut changes = site::prepare(&profile, run, &logs, &sites)?;
-            identity.verify()?;
-            if publish
-                && catalog.revision != "missing"
-                && let Err(error) = changes.apply(&profile)
-            {
-                changes.rollback(&profile)?;
+            let mut publication = None;
+            let mut prepare = |sites: &[site::Site], commit: bool| {
+                for site in sites {
+                    self.owner
+                        .create_subdirectory(&Path::new("site-logs").join(site.id.to_string()))?;
+                }
+                let changes = site::prepare(&profile, run, &logs, sites)?;
+                identity.verify()?;
+                if commit {
+                    publication.insert(changes).apply(&profile)?;
+                }
+                Ok(())
+            };
+            let result = if publish {
+                source.deploy(&mut prepare)
+            } else {
+                prepare(&source.read()?.items, false).map(|_| None)
+            };
+            if let Err(error) = result {
+                if let Some(mut changes) = publication {
+                    changes.rollback(&profile)?;
+                }
                 return Err(error);
             }
+            repair = result?.map(|(revision, id)| site::Repair::new(revision, id));
         }
         for name in ["bin", "temp", "work"] {
             fs::create_dir(run.join(name))?;
         }
         // Catalina falls back to the installed setenv.sh when the private base
         // has none. An owned script keeps that default isolated.
+        #[cfg(unix)]
         fs::write(
             run.join("bin/setenv.sh"),
             b"# FlyEnv's private launcher environment\n",
         )?;
+        #[cfg(windows)]
+        fs::write(
+            run.join("bin/setenv.bat"),
+            b"@rem Private Catalina environment\r\n",
+        )?;
         for name in ["logs", "webapps"] {
+            #[cfg(windows)]
+            flyenv_platform::windows_link::create(
+                &run.join(name),
+                &system_path(&profile.join(name))?,
+            )?;
+            #[cfg(unix)]
             symlink(profile.join(name), run.join(name))?;
         }
         let ports = server_xml::listeners(&fs::read_to_string(run.join("conf/server.xml"))?)?;
         server_xml::validate_web_xml(&fs::read_to_string(run.join("conf/web.xml"))?)?;
         Ok(Launch {
+            repair: Mutex::new(repair),
             retired: Default::default(),
             bin: bin.into(),
             install,
@@ -144,8 +192,11 @@ impl TomcatModule {
             owner.check_before_stop(action)?;
             #[cfg(target_os = "macos")]
             let signalled = owner.retry_graceful_stop()?;
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(windows)]
+            owner.stop_owned_job()?;
+            #[cfg(all(unix, not(target_os = "macos")))]
             let signalled = owner.begin_graceful_stop()?;
+            #[cfg(unix)]
             if !signalled {
                 owner.request_stop(|_| {
                     Err(Error::new("platform", "Tomcat requires Unix supervision"))
@@ -185,7 +236,9 @@ impl TomcatModule {
             return Err(Error::new("ownership", "Private Tomcat base changed"));
         }
         let run = plan.runtime.verified()?;
+        #[cfg(unix)]
         let receipt = run.join("launched.pid");
+        #[cfg(unix)]
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;
         }
@@ -200,23 +253,59 @@ impl TomcatModule {
                 omission: b"[Tomcat diagnostic omitted]\n",
             },
         )?;
-        let mut command = Command::new(&plan.bin);
-        command
-            .arg("run")
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin")
-            .env("LC_ALL", "C")
-            .env("JAVA_HOME", &plan.java.home)
-            .env("CATALINA_HOME", &plan.install.home)
-            .env("CATALINA_BASE", run)
-            .env("CATALINA_OPTS", "-Djava.net.preferIPv4Stack=true")
-            .env("HOME", run)
-            .current_dir(run);
+        #[cfg(windows)]
+        let command = {
+            use std::os::windows::process::CommandExt;
+            let system = flyenv_platform::windows_helper::system_directory()?;
+            let mut command = flyenv_platform::discovery::windows::probe(&system.join("cmd.exe"));
+            // The foreground batch shares the startup.bat launcher logic. No
+            // edit to the installed setclasspath.bat and no detached console.
+            command
+                .current_dir(system_path(&plan.install.home.join("bin"))?)
+                .env("JAVA_HOME", system_path(&plan.java.home)?)
+                .env("JRE_HOME", system_path(&plan.java.home)?)
+                .env("CATALINA_HOME", system_path(&plan.install.home)?)
+                .env("CATALINA_BASE", system_path(run)?)
+                .env("CATALINA_OPTS", "-Djava.net.preferIPv4Stack=true")
+                .raw_arg(r#"/d /s /v:off /c "set /p FLYENV_START= && call .\catalina.bat run""#);
+            command
+        };
+        #[cfg(unix)]
+        let command = {
+            let mut command = Command::new(&plan.bin);
+            command
+                .arg("run")
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin")
+                .env("LC_ALL", "C")
+                .env("JAVA_HOME", &plan.java.home)
+                .env("CATALINA_HOME", &plan.install.home)
+                .env("CATALINA_BASE", run)
+                .env("CATALINA_OPTS", "-Djava.net.preferIPv4Stack=true")
+                .env("HOME", run)
+                .current_dir(run);
+            command
+        };
         {
             let mut owner = lock(&self.service)?;
             owner.require_intent(*action)?;
             check_active()?;
             drop(reserved);
+            #[cfg(target_os = "linux")]
+            let child = {
+                use flyenv_platform::helper::low_port::{self, Engine};
+                low_port::start(
+                    Engine::Tomcat,
+                    plan.ports(),
+                    &command,
+                    &stdout,
+                    &stderr,
+                    &receipt,
+                )?
+            };
+            #[cfg(windows)]
+            let child = OwnedProcess::start_waiting_batch(command, stdout, stderr)?;
+            #[cfg(all(unix, not(target_os = "linux")))]
             let child = OwnedProcess::start_group(command, stdout, stderr, &receipt)?;
             owner.starting(&plan.bin);
             if let ServiceAction::RestartSaved { generation } = action {
@@ -226,7 +315,7 @@ impl TomcatModule {
             *lock(&self.active)? = Some(plan.clone());
             *lock(&self.output)? = Some(output);
         }
-        let until = Instant::now() + Duration::from_secs(25);
+        let until = Instant::now() + Duration::from_secs(if cfg!(windows) { 43 } else { 25 });
         loop {
             check_active()?;
             lock(&self.service)?.require_intent(*action)?;
@@ -239,19 +328,42 @@ impl TomcatModule {
                         .unwrap_or_else(|| "The Tomcat JVM exited; see Catalina Output".into()),
                 ));
             }
-            if let Ok(pid) = fs::read_to_string(&receipt)
+            #[cfg(windows)]
+            let running_pid = {
+                let owner = lock(&self.service)?;
+                plan.ports
+                    .http
+                    .first()
+                    .and_then(|port| owner.windows_listener(*port).ok().flatten())
+            };
+            #[cfg(unix)]
+            let running_pid = fs::read_to_string(&receipt)
                 .unwrap_or_default()
                 .trim()
                 .parse::<u32>()
+                .ok();
+            if let Some(pid) = running_pid
                 && pid > 1
-                && lock(&self.service)?.owns_group_member(pid)
-                && plan.ready(pid).is_ok()
             {
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*action)?;
-                if owner.observe("Tomcat")?.state == Phase::Starting {
+                #[cfg(unix)]
+                let owned = owner.owns_group_member(pid);
+                #[cfg(windows)]
+                let owned =
+                    plan.ports.http.first().is_some_and(|port| {
+                        owner.windows_listener(*port).ok().flatten() == Some(pid)
+                    });
+                if owned
+                    && plan.ready(&owner, pid).is_ok()
+                    && owner.observe("Tomcat")?.state == Phase::Starting
+                {
                     owner.ready(pid);
-                    return Ok(owner.observe("Tomcat")?);
+                    let state = owner.observe("Tomcat")?;
+                    if let Some(repair) = lock(&plan.repair)?.as_mut() {
+                        repair.bind_once(state.generation);
+                    }
+                    return Ok(state);
                 }
             }
             if Instant::now() >= until {
@@ -265,23 +377,56 @@ impl TomcatModule {
     }
 }
 
+fn listener(owner: &OwnedService, pid: u32, port: u16) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if let Some(verified) = owner.supervised_loopback_listener(pid, port) {
+        return if verified {
+            Ok(())
+        } else {
+            Err(Error::new(
+                "listen",
+                "Tomcat does not own the loopback listener",
+            ))
+        };
+    }
+    #[cfg(windows)]
+    if owner.windows_listener(port)? == Some(pid) {
+        return Ok(());
+    } else {
+        return Err(Error::new(
+            "listen",
+            "Tomcat does not own the loopback listener",
+        ));
+    }
+    #[cfg(target_os = "macos")]
+    let _ = owner;
+    #[cfg(unix)]
+    require_ipv4_listener(pid, port)
+}
+
 fn reserve(
+    owner: &OwnedService,
     ports: impl Iterator<Item = u16>,
     previous: Option<(&Launch, u32)>,
 ) -> Result<Vec<TcpListener>> {
     let mut reserved = Vec::new();
     for port in ports {
         if previous.is_some_and(|(plan, pid)| {
-            plan.ports().any(|existing| existing == port)
-                && require_ipv4_listener(pid, port).is_ok()
+            plan.ports().any(|existing| existing == port) && listener(owner, pid, port).is_ok()
         }) {
             continue;
         }
-        reserved.push(
-            TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|err| {
-                Error::new("listen", format!("Cannot bind 127.0.0.1:{port}: {err}"))
-            })?,
-        );
+        match TcpListener::bind((Ipv4Addr::LOCALHOST, port)) {
+            Ok(socket) => reserved.push(socket),
+            #[cfg(target_os = "linux")]
+            Err(e) if flyenv_platform::helper::low_port::denied(port, &e) => continue,
+            Err(err) => {
+                return Err(Error::new(
+                    "listen",
+                    format!("Cannot bind 127.0.0.1:{port}: {err}"),
+                ));
+            }
+        }
     }
     Ok(reserved)
 }
@@ -330,8 +475,14 @@ impl ServiceProvider for TomcatModule {
                 "A different Tomcat installation is running",
             ));
         }
+        // The Site editor follows the live installation even if the user is
+        // browsing another version. OwnedService already checked both the
+        // running binary and generation for RestartSaved.
         if !switching
-            && action != ServiceAction::StartVersion
+            && !matches!(
+                action,
+                ServiceAction::StartVersion | ServiceAction::RestartSaved { .. }
+            )
             && Path::new(&self.get_preferences()?.selected) != bin
         {
             return Err(Error::new("superseded", "Tomcat selection changed"));
@@ -346,7 +497,11 @@ impl ServiceProvider for TomcatModule {
             let _files = lock(&self.files)?;
             Arc::new(self.plan(bin, true)?)
         };
-        let reserved = reserve(plan.ports(), previous.as_deref().zip(old.pid))?;
+        let reserved = reserve(
+            &*lock(&self.service)?,
+            plan.ports(),
+            previous.as_deref().zip(old.pid),
+        )?;
         service_output::Capture::preflight(&plan.profile, &[&plan.log()])?;
         if previous.is_some() {
             self.stop(action)?;
@@ -362,8 +517,9 @@ impl ServiceProvider for TomcatModule {
                 }
                 if let Some(old_plan) = previous {
                     lock(&self.service)?.require_intent(action)?;
-                    let recovered = reserve(old_plan.ports(), None)
-                        .and_then(|ports| self.launch(old_plan, &mut action, ports));
+                    let reservation = reserve(&*lock(&self.service)?, old_plan.ports(), None);
+                    let recovered =
+                        reservation.and_then(|ports| self.launch(old_plan, &mut action, ports));
                     if recovered.is_ok() {
                         return Err(Error::new(
                             cause.code,

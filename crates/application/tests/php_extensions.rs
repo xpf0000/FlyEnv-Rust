@@ -177,11 +177,27 @@ fn check_admission(f: &Fixture, rows: &Value) {
 fn check_install(f: &Fixture, root: &Path, dir: &Path) -> Result<()> {
     let install = || f.call("php.relatedInstall", f.install(YAML));
     let library = dir.join("yaml.so");
-    fs::write(root.join("fail"), "")?;
+    fs::write(root.join("fail-extension-trust"), "")?;
+    let denied = f.finish(install()?, 9)?;
+    let brew = f.brew.display();
+    let line = format!(
+        "{brew} trust shivammathur/extensions && {brew} install --formula --verbose {YAML}"
+    );
+    assert_eq!(
+        denied["data"].as_str().unwrap().lines().next(),
+        Some(line.as_str())
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("mutations"))?.trim(),
+        "brew trust shivammathur/extensions"
+    );
+    assert!(denied["postprocessError"].is_null() && !library.exists());
+    fs::remove_file(root.join("fail-extension-trust"))?;
+    fs::write(root.join("fail-extension-install"), "")?;
     let failed = f.finish(install()?, 7)?;
     assert!(failed["postprocessError"].is_null());
     assert!(!library.exists() && !root.join("opt/yaml@8.4").exists());
-    fs::remove_file(root.join("fail"))?;
+    fs::remove_file(root.join("fail-extension-install"))?;
 
     fs::write(root.join("extensions-no-library"), "")?;
     let partial = f.finish(install()?, 0)?;
@@ -196,7 +212,7 @@ fn check_install(f: &Fixture, root: &Path, dir: &Path) -> Result<()> {
     assert!(!library.exists());
     assert_eq!(
         fs::read_to_string(root.join("mutations"))?.lines().count(),
-        2
+        5
     );
 
     // The user explicitly asks for a new install. An installed formula alone
@@ -312,12 +328,17 @@ fn php_extension_operations_use_one_confirmed_pty_and_preserve_copy_receipts() -
             .status()?;
         assert!(status.success());
         let changes = fs::read_to_string(root.join("mutations"))?;
+        let trust = "brew trust shivammathur/extensions";
         let install = format!("brew install --formula --verbose {YAML}");
         assert_eq!(
             changes.lines().collect::<Vec<_>>(),
             [
+                trust,
+                trust,
                 &install,
+                trust,
                 &install,
+                trust,
                 &install,
                 &format!("brew upgrade --formula --verbose {XDEBUG}"),
                 &format!("brew upgrade --formula --verbose {HTTP}"),

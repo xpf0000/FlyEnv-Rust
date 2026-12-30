@@ -1,81 +1,74 @@
-import { openUrl, signal, Text } from "nsh"
+import type { Installation } from "../../bridge"
+import { configDialogTools, logOpenHint, missingConfigMessage } from "../../components/Conf/FileTools"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import { Configuration } from "../../components/Conf"
 import { LogView } from "../../components/Log"
-import ModulePage from "../../components/ModulePage/Index"
-import ServiceManager from "../../components/ServiceManager/Index"
-import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { confirm, faint, IconButton } from "../../components/UI"
-import { lazyService } from "../../core/Module/LazyService"
+import type { TerminalSessions } from "../../components/Terminal/Sessions"
+import { confirm } from "../../components/UI"
+import { managedServicePages } from "../../components/VersionManager/ManagedService"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail, notify } from "../../core/Notification"
+import { lazyService } from "../../core/Module/LazyService"
+import { messageError as fail, messageSuccess } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
+import type { Operations } from "./Wire"
 
 registerMessages("typesense", {
-  server: ["Server log", "服务日志"], access: ["Access log", "访问日志"],
-  reload: ["Reload this log before clearing it.", "请重新加载该日志后再清空。"],
-  keyHint: ["Keep <stored-api-key> to retain the private key. To rotate it, replace the marker and save. File exports omit the key.", "保留 <stored-api-key> 即可沿用密钥。替换该标记并保存可更换密钥。导出的文件会隐藏密钥。"],
-  startup: ["Startup log", "启动日志"],
-  downloads: ["Typesense downloads", "Typesense 下载"],
+  cleanup: ["Typesense was removed. Some files remain.", "已移除 Typesense，仍有部分文件需要清理。"],
 })
-// Explicit file import and export use the private document's existing key.
+
+// Imports and exports must preserve the private key in the live document.
 const maskKeys = (text: string) => text.replace(/^([^\S\r\n]*api-key[^\S\r\n]*=)[^\r\n]*/gim, "$1 <stored-api-key>")
 
-export function createTypesenseModule() {
+export function createTypesenseModule(sessions: TerminalSessions) {
   return lazyService({
-    typeFlag: "typesense", moduleType: "searchEngine", label: {en: "Typesense", zh: "Typesense"},
-    icon: "typesense", asideIndex: 3, isService: true, isTray: true, platforms: ["macOS", "Linux"],
-    capabilities: ["installations", "service", "check", "config", "logs"],
+    loadingReason: "sidebarSwitch.loading",
+    sidebarColors: true,
+    typeFlag: "typesense", moduleType: "searchEngine", label: { en: "Typesense", zh: "Typesense" },
+    icon: "typesense", asideIcon: { size: 28, contain: true, expandedEndPadding: 10 }, asideIndex: 3,
+    isService: true, isTray: true, platforms: ["macOS", "Linux"],
+    capabilities: ["installations", "service", "check", "config", "logs", "versions", "packageCatalog", "terminal"],
   }, current => {
-    const client = new ModuleClient("typesense")
-    const {list, provider} = serviceInstallationTable("typesense", "Typesense", client, current, {
-      switchVersion: bin => client.control("start", bin),
+    const client = new ModuleClient<Installation, Operations>("typesense")
+    const pages = managedServicePages(client, current, {
+      module: "typesense", unrecognizedCandidate: true, label: "Typesense", executable: "typesense-server", homepage: "https://typesense.org/downloads",
+      brew: { sessions, tap: "typesense/tap", tapCommand: "typesense/homebrew-tap", tapAttempted: attempted => client.specific("brewInitiated", { attempted }) },
     })
-    const tab = signal("service")
-    const document = new DocumentController({
-      read: client.readConfig, save: list.saveWithRestart(client.saveConfig), fail,
-      discard: () => confirm(t("reload"), t("discard")), saved: file => notify("saved", file.path),
-    })
+    const { list, lifecycle } = pages
+    const dialogs = configDialogTools(client, "conf")
     const tools = {
-      ...client.configTools,
+      ...dialogs,
       importFile: async () => {
-        const text = await client.configTools.importFile()
+        const text = await dialogs.importFile()
         return text === null ? null : maskKeys(text)
       },
-      exportFile: (name: string, text: string) => client.configTools.exportFile(name, maskKeys(text)),
+      exportFile: (name: string, text: string) => dialogs.exportFile(name, maskKeys(text)),
     }
-    const logs = (["server", "access", "startup"] as const).map(kind => ({
-      id: kind, title: () => t("typesense." + kind), page: () =>
-        <LogView editorId={"typesense-" + kind + "-log"} label={t("typesense." + kind)}
-          read={cursor => client.readLog(kind, cursor)} reveal={() => client.revealLog(kind)}
-          clear={cursor => {
-            if (!cursor) throw new Error(t("typesense.reload"))
-            return client.clearLog(kind, cursor.id)
-          }} fail={fail} />,
-    }))
+    let draft: DocumentController | undefined
+    function Config() {
+      list.beginConfigEditor()
+      if (!draft || (!draft.dirty() && !draft.saving() && !draft.loading())) {
+        draft = new DocumentController({
+          read: client.readConfig, missingMessage: missingConfigMessage,
+          save: list.saveWithRestart(client.saveConfig), fail,
+          discard: () => confirm(t("reload"), t("discard")), saved: () => messageSuccess("success"),
+        })
+      }
+      return <Configuration onError={fail} searchRefresh={false} monacoLayout onExported={() => messageSuccess("success")}
+        editorId="typesense-config-editor" fileCard language="ini" document={draft} tools={tools} />
+    }
     const tabs = [
-      {id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} tools={() =>
-          <IconButton id="typesense-downloads" name="http" label={t("typesense.downloads")}
-            onPress={() => void openUrl("https://typesense.org/downloads").catch(fail)} />} />},
-      {id: "config", title: () => t("config"), page: () =>
-        <><Text class={"px-3 py-1 " + faint}>{t("typesense.keyHint")}</Text>
-        <Configuration editorId="typesense-config-editor" language="ini" document={document} tools={tools}
-          check={{disabled: () => !list.selected() || list.serviceBusy(), run: () => void list.serviceAction("check")}} /></>},
-      ...logs,
+      pages.serviceTab(), pages.versionTab,
+      { id: "config", title: () => t("config"), page: Config },
+      { id: "logs", title: () => t("managedService.log"), page: () =>
+        <LogView presentation="file" monacoLayout revealHint={logOpenHint} editorId="typesense-server-log" label={t("managedService.log")} fileCard
+          read={cursor => client.readLog("server", cursor)} reveal={() => client.revealLog("server")}
+          clear={cursor => client.clearConfirmedLog("server", cursor)} fail={fail} /> },
     ]
-    const scan = () => list.scan(false)
     return {
-      page: () => <ModulePage id="typesense-tabs" tabs={tabs} selected={tab()} onChange={tab.set} />,
-      service: {running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
-        disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
-        toggle: list.toggleService},
-      groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),
-      initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      monitor: list.serviceInUse, tick: () => { void list.refreshStatus() },
-      inUse: () => list.serviceInUse() || document.saving(), dirty: document.dirty,
-      refreshInstalled: () => { void list.refreshAfterChange() }, dispose: list.invalidate,
+      ...lifecycle,
+      page: pages.page(tabs),
+      inUse: () => lifecycle.inUse() || !!draft?.saving(),
+      dirty: () => !!draft?.dirty(),
     }
   })
 }

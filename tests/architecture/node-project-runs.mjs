@@ -209,3 +209,57 @@ current = false
 waiting.resolve(state("x", 1, 4362))
 await operation
 console.log("PASS disposed module ignores late row feedback")
+
+// LanguageProjects/ASide.vue records a primary port only when dispatching
+// a stopped row. The native wire uses zero for malformed legacy values.
+// It does not identify a port and must not hide another invalid project.
+const attempts = []
+const aside = new ProjectRuns({
+  statuses: async () => [state("started", 1, 8123)],
+  start: async id => {
+    attempts.push(id)
+    return state(id, 1, 8123 + attempts.length)
+  },
+  stop: async id => state(id, 2, null),
+}, () => true, error => assert.fail(error), undefined, true)
+await aside.refresh()
+assert.equal(await aside.runGroup([
+  project("started", 9000), project("next", 9000), project("duplicate", 9000),
+  project("firstLegacy", 0), project("secondLegacy", 0),
+  { ...project("scratch", 9001), isService: false }, project("last", 9001),
+], "start"), true)
+assert.deepEqual(attempts, ["next", "firstLegacy", "secondLegacy", "last"])
+console.log("PASS aside dispatch deduplicates only newly started projects by first primary port")
+
+// A save can have stopped the previous owner while the UI still shows
+// its PID. Only a fresh saved revision with an explicit terminal receipt
+// permits the user-initiated restart. No background start is allowed.
+let savedState = state("a", 1, 910)
+const editCalls = []
+const edits = new ProjectRuns({
+  statuses: async () => [savedState],
+  start: async () => assert.fail("sudo must not be sent to the foreground runner"),
+  stop: async () => assert.fail("the save already stopped the owner"),
+}, () => true, assert.fail, async (id, revision) => {
+  editCalls.push([id, revision])
+  if (revision === "stale") throw Error("conflict")
+  if (revision === "verified") savedState = state(id, 5, 912)
+  return true
+})
+await edits.refresh()
+const sudo = { ...project("a", 9010), isSudo: true }
+const receipt = { items: [sudo], revision: "new", terminalRestart: "a" }
+assert.equal(await edits.terminalAfterSave(sudo, {...receipt, terminalRestart:undefined}), undefined)
+assert.equal(await edits.terminalAfterSave(sudo, {...receipt, terminalRestart:"b"}), undefined)
+assert.equal(await edits.terminalAfterSave({...sudo, isSudo:false}, receipt), undefined)
+assert.equal(await edits.terminalAfterSave(sudo, {...receipt, items:[]}), undefined)
+assert.deepEqual(editCalls, [])
+savedState = state("a", 2, null)
+assert.equal(await edits.terminalAfterSave(sudo, receipt), "dispatched")
+assert.equal(edits.owned("a"), false)
+await assert.rejects(edits.terminalAfterSave(sudo, {...receipt, revision:"stale"}), /conflict/)
+assert.equal(edits.anyDispatch(), false)
+assert.equal(await edits.terminalAfterSave(sudo, {...receipt, revision:"verified"}), "running")
+assert.equal(edits.state("a").pid, 912)
+assert.deepEqual(editCalls,[["a","new"],["a","stale"],["a","verified"]])
+console.log("PASS explicit sudo edit receipt, stale PID refresh, rejected revisions, and verified vs dispatched")

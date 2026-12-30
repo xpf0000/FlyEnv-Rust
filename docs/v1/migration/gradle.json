@@ -15,24 +15,24 @@
     "acceptance": "docs/v1/modules/gradle.md",
     "depends": [],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/gradle-pre.md",
-      "post": "docs/v1/reviews/gradle-post.md"
+      "pre": "docs/v1/reviews/language-runtime/gradle-pre.md",
+      "post": "docs/v1/reviews/language-runtime/gradle-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -43,16 +43,52 @@
       {
         "stage": "post",
         "resolution": "GRD1 的通过范围与待验见 gradle-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/gradle/parity.md 的 GRD1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/gradle.md"
+      "docs/v1/evidence/macos/gradle.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/gradle.md",
-        "command": "python3 -B tests/ui/verify-gradle.py --gradle \"$GRADLE_A\" \"$GRADLE_B\" --java-home \"$JAVA_HOME\" --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/gradle/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module gradle --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.gradle",
+    "assertions": {
+      "GRD1.mac.forward": "PASSED",
+      "GRD1.mac.reverse": "PASSED",
+      "gradle.mac.core.entry": "PASSED",
+      "gradle.mac.core.scope": "PASSED",
+      "gradle.mac.ui.frame": "PASSED",
+      "gradle.mac.ui.extras": "PASSED",
+      "gradle.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Gradle 语言组 19，只有服务与版本两页，默认服务。",
+      "open": [],
+      "proof": {
+        "GRD1.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "从侧栏选择 Gradle 默认显示服务安装表，随后切到版本。三个尺寸原版和 Native 窗口均只含这两个主页签。",
+          "result": "PASSED"
+        },
+        "GRD1.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有项目、项目编辑与侧栏启停。SDKMAN 位于版本来源内，没有追加独立的顶层管理器页。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -60,34 +96,42 @@
     "id": "GRD2",
     "owner": "Gradle 扫描、JVM 和版本缓存",
     "source": [
-      "src/fork/module/Gradle/index.ts"
+      "src/fork/module/Gradle/index.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts"
     ],
     "implementation": [
-      "crates/modules/gradle/src/lib.rs"
+      "src/modules/Gradle/Module.tsx",
+      "crates/modules/gradle/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/java.rs"
     ],
     "acceptance": "docs/v1/modules/gradle.md",
     "depends": [
       "GRD1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/gradle-pre.md",
-      "post": "docs/v1/reviews/gradle-post.md"
+      "pre": "docs/v1/reviews/language-runtime/gradle-pre.md",
+      "post": "docs/v1/reviews/language-runtime/gradle-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -98,16 +142,54 @@
       {
         "stage": "post",
         "resolution": "GRD2 的通过范围与待验见 gradle-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/gradle/parity.md 的 GRD2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/gradle.md"
+      "docs/v1/evidence/macos/gradle.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/gradle.md",
-        "command": "cargo test --locked --offline -p flyenv-gradle --test gradle -- --include-ignored --nocapture",
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module gradle --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.gradle",
+    "assertions": {
+      "GRD2.mac.forward": "PASSED",
+      "GRD2.mac.reverse": "PASSED",
+      "gradle.mac.installations.coexist": "PASSED",
+      "gradle.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "扫描自定义、系统和 ~/.sdkman/candidates/gradle，排除 gradle-completion，以 --version 识别 Gradle。",
+      "open": [],
+      "proof": {
+        "GRD2.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "在系统路径、SDKMAN 及 AppKit 所选目录比较 --version。临时目录新增 7.10.1 后替换为 7.9.2，关窗后列表反映新路径。",
+          "result": "PASSED"
+        },
+        "GRD2.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "移除临时目录后对应行消失，未删安装。gradle-completion 不属于安装候选，模板与包名匹配分开。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -121,31 +203,33 @@
       "src/modules/Gradle/Module.tsx",
       "src/components/VersionManager/Index.tsx",
       "crates/modules/gradle/src/lib.rs",
-      "crates/core/src/command_env/profiles.rs"
+      "crates/core/src/command_env/profiles.rs",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/ServiceManager/CommandEnvironment.ts"
     ],
     "acceptance": "docs/v1/modules/gradle.md",
     "depends": [
       "GRD2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/gradle-pre.md",
-      "post": "docs/v1/reviews/gradle-post.md"
+      "pre": "docs/v1/reviews/language-runtime/gradle-pre.md",
+      "post": "docs/v1/reviews/language-runtime/gradle-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -156,16 +240,47 @@
       {
         "stage": "post",
         "resolution": "GRD3 的通过范围与待验见 gradle-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/gradle/parity.md 的 GRD3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/gradle.md"
+      "docs/v1/evidence/macos/gradle.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/gradle.md",
-        "command": "python3 -B tests/ui/verify-gradle.py --gradle \"$GRADLE_A\" \"$GRADLE_B\" --java-home \"$JAVA_HOME\" --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/gradle/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module gradle --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.gradle",
+    "assertions": {
+      "GRD3.mac.forward": "PASSED",
+      "GRD3.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "在安装表设置环境和别名，启动命令能定位所选 Gradle。",
+      "open": [],
+      "proof": {
+        "GRD3.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "真实 gradletest 别名执行返回绑定版本，受管目录指向所选根。两份私有 Shell 配置都只出现一个管理块和正确的 GRADLE_HOME。",
+          "result": "PASSED"
+        },
+        "GRD3.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "重开与切源后不添加第二个管理块。未改用户实际 Shell 文件，另一份 Gradle 仍可单独探测。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -181,31 +296,35 @@
       "crates/modules/gradle/src/lib.rs",
       "crates/modules/gradle/src/distributions.rs",
       "crates/core/src/download/managed_zip.rs",
-      "src/components/VersionManager/ManagedArchiveSource.ts"
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/http.rs",
+      "crates/core/src/download/task.rs"
     ],
     "acceptance": "docs/v1/modules/gradle.md",
     "depends": [
       "GRD2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/gradle-pre.md",
-      "post": "docs/v1/reviews/gradle-post.md"
+      "pre": "docs/v1/reviews/language-runtime/gradle-pre.md",
+      "post": "docs/v1/reviews/language-runtime/gradle-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -216,16 +335,57 @@
       {
         "stage": "post",
         "resolution": "GRD4 的通过范围与待验见 gradle-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/gradle/parity.md 的 GRD4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/gradle.md"
+      "docs/v1/evidence/macos/gradle.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/gradle.md",
-        "command": "python3 -B tests/ui/verify-gradle-static.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/gradle/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module gradle --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.gradle",
+    "assertions": {
+      "GRD4.mac.forward": "PASSED",
+      "GRD4.mac.reverse": "PASSED",
+      "gradle.mac.versions.catalog": "PASSED",
+      "gradle.mac.versions.change": "PASSED",
+      "gradle.mac.static.initial": "PASSED",
+      "gradle.mac.static.partial": "PASSED",
+      "gradle.mac.static.cancel": "PASSED",
+      "gradle.mac.tasks.owner": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "真实 9.4.1 ZIP 下载、校验和安装通过，SHA256 为 2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb，实际可执行文件可被发现。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "GRD4.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "真实 9.4.1 ZIP 下载、校验和安装通过，SHA256 为 2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb，实际可执行文件可被发现。",
+          "result": "PASSED"
+        },
+        "GRD4.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "切断来源后仍能经本地有效身份移除。未获受管回执的同名目录不能据版本号删除，安装失败不发起自动再次发布。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -239,31 +399,34 @@
       "src/modules/Gradle/Module.tsx",
       "src/components/VersionManager/Index.tsx",
       "crates/modules/gradle/src/lib.rs",
-      "crates/core/src/package_manager/catalog/port.rs"
+      "crates/core/src/package_manager/catalog/port.rs",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs"
     ],
     "acceptance": "docs/v1/modules/gradle.md",
     "depends": [
       "GRD1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/gradle-pre.md",
-      "post": "docs/v1/reviews/gradle-post.md"
+      "pre": "docs/v1/reviews/language-runtime/gradle-pre.md",
+      "post": "docs/v1/reviews/language-runtime/gradle-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -274,16 +437,51 @@
       {
         "stage": "post",
         "resolution": "GRD5 的通过范围与待验见 gradle-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/gradle/parity.md 的 GRD5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/gradle.md"
+      "docs/v1/evidence/macos/gradle.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/gradle.md",
-        "command": "python3 -B tests/ui/verify-gradle.py --gradle \"$GRADLE_A\" \"$GRADLE_B\" --java-home \"$JAVA_HOME\" --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/gradle/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module gradle --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.gradle",
+    "assertions": {
+      "GRD5.mac.forward": "PASSED",
+      "GRD5.mac.reverse": "PASSED",
+      "gradle.mac.packages.partial": "PASSED",
+      "gradle.mac.packages.trust": "PASSED",
+      "gradle.mac.upgrade.preview": "PASSED",
+      "gradle.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "版本页默认 Static，随后 Brew、Port 和 SDKMAN，Brew/Port 精确 gradle，官网 gradle.org/releases/。",
+      "open": [],
+      "proof": {
+        "GRD5.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "从 Static 进入 Homebrew、MacPorts、SDKMAN。实窗记录 Brew 的 /^gradle$/ 和 Port 的 ^gradle$ 精确查询，官网指向 Gradle releases。",
+          "result": "PASSED"
+        },
+        "GRD5.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "相似包没有作为 gradle 候选。包管理器失败与可用目录各自展示，切来源未触发隐式安装。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -301,7 +499,8 @@
       "crates/modules/sdkman/src/lib.rs",
       "crates/modules/sdkman/src/actions.rs",
       "crates/modules/sdkman/src/snapshot.rs",
-      "crates/modules/sdkman/src/catalog.rs"
+      "crates/modules/sdkman/src/catalog.rs",
+      "src/modules/Sdkman/Setup.tsx"
     ],
     "acceptance": "docs/v1/modules/gradle.md",
     "depends": [
@@ -309,24 +508,24 @@
       "GRD2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/gradle-pre.md",
-      "post": "docs/v1/reviews/gradle-post.md"
+      "pre": "docs/v1/reviews/language-runtime/gradle-pre.md",
+      "post": "docs/v1/reviews/language-runtime/gradle-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_special",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "runtime_first, erlang_visual",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
@@ -337,16 +536,52 @@
       {
         "stage": "post",
         "resolution": "GRD6 的通过范围与待验见 gradle-post.md。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/gradle/parity.md 的 GRD6。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/gradle.md"
+      "docs/v1/evidence/macos/gradle.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+      "docs/v1/evidence/macos/language-runtime/gradle/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/gradle.md",
-        "command": "python3 -B tests/ui/verify-sdkman-gradle.py --screenshots-dir \"$OUTPUT\"",
+        "artifact": "docs/v1/evidence/macos/language-runtime/gradle/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module gradle --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.gradle",
+    "assertions": {
+      "GRD6.mac.forward": "PASSED",
+      "GRD6.mac.reverse": "PASSED",
+      "gradle.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Gradle SDKMAN 终端实测取消活动操作、失败之后重试、部分刷新和重开。隔离的真实 SDKMAN 列出 9.4.1 已装且为当前版本。原版点击执行。保留 Native 既有确认和候选校验，安装和卸载均执行对应的 Gradle 候选。原版复制时将非 Java 误标为 maven。保留既有候选限定，剪贴板也指向 gradle，避免误装或卸载另一工具。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "GRD6.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Gradle SDKMAN 终端实测取消活动操作、失败之后重试、部分刷新和重开。隔离的真实 SDKMAN 列出 9.4.1 已装且为当前版本。",
+          "result": "PASSED"
+        },
+        "GRD6.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/gradle/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "已过期的选择不能派发新安装。成功的装卸不因随后查询失败而重做，Gradle 动作不刷新 Java 的项目列表。",
+          "result": "PASSED"
+        }
       }
     }
   }

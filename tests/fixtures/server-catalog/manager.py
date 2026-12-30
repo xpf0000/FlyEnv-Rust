@@ -65,6 +65,8 @@ elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
         assert (root / "franken-tapped").is_file()
         if (root / "untrusted").exists():
             sys.exit("Refusing to load formula from untrusted tap dunglas/frankenphp")
+        if (root / "franken-restricted").exists():
+            sys.exit("Error: Refusing to load formula dunglas/frankenphp/frankenphp from untrusted tap dunglas/frankenphp.")
         args[3] = "dunglas/frankenphp/frankenphp"
     if args[3:] == ["consul"]:
         assert (root / "tapped").is_file()
@@ -96,6 +98,8 @@ elif manager == "port" and args[0] == "clean":
     assert args == ["clean", "-v", args[-1]] and args[-1] in ports
     if (root / "fail-clean").exists():
         sys.exit(23)
+elif manager == "brew" and args == ["trust", "--formula", "dunglas/frankenphp/frankenphp"]:
+    (root / "franken-restricted").unlink(missing_ok=True)
 elif args[0] in {"install", "uninstall"}:
     action, name = args[0], args[-1]
     if manager == "brew":

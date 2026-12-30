@@ -10,16 +10,78 @@ use std::{
     time::{Duration, Instant},
 };
 
+// Index.vue uses the first line containing http_addr, even a comment.
+// Only a numeric port still owned by the running version may be opened.
+fn web_port(text: &str) -> Option<u16> {
+    let Some(line) = text.lines().find(|line| line.contains("http_addr")) else {
+        return Some(7700);
+    };
+    line.trim()
+        .rsplit('=')
+        .next()?
+        .rsplit(':')
+        .next()?
+        .replacen('"', "", 1)
+        .parse::<u16>()
+        .ok()
+        .filter(|port| *port != 0)
+}
+
+#[derive(Clone, Copy)]
+enum DirectorySource {
+    Desktop,
+    ForkDefault,
+}
+
 pub(super) struct Plan {
+    source: DirectorySource,
     bin: PathBuf,
     settings: settings::Settings,
     version: String,
     cwd: PathBuf,
+    config: PathBuf,
     revision: String,
     work: tempfile::TempDir,
 }
+// A certificate-protected endpoint may require the user's client key.
+// Match the actual executable of the supervised listener instead of
+// borrowing a service credential or sending a plaintext health request.
+#[cfg(target_os = "macos")]
+fn listener_executable(pid: u32) -> Result<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut buffer = [0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
+    // SAFETY: proc_pidpath receives a writable buffer of the declared length.
+    let count = unsafe {
+        libc::proc_pidpath(
+            pid as libc::pid_t,
+            buffer.as_mut_ptr().cast(),
+            buffer.len() as u32,
+        )
+    };
+    if count <= 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    let path = std::ffi::OsStr::from_bytes(&buffer[..count as usize]);
+    Ok(Path::new(path).canonicalize()?)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn listener_executable(pid: u32) -> Result<PathBuf> {
+    Ok(fs::canonicalize(format!("/proc/{pid}/exe"))?)
+}
+
 impl Plan {
     fn ready(&self, pid: u32) -> Result<()> {
+        if self.settings.tls {
+            flyenv_core::web_panel::require_ipv4_listener(pid, self.settings.port)?;
+            if listener_executable(pid)? != self.bin {
+                return Err(Error::new(
+                    "ownership",
+                    "Meilisearch listener executable changed",
+                ));
+            }
+            return Ok(());
+        }
         let mut http = owned_connection(pid, self.settings.port)?;
         http.write_all(b"GET /version HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n")?;
         if let Some(key) = &self.settings.key {
@@ -53,24 +115,25 @@ impl MeilisearchModule {
         {
             let mut service = lock(&self.service)?;
             service.check_before_stop(action)?;
-            service.request_stop(|_| {
-                Err(Error::new(
-                    "platform",
-                    "Meilisearch requires Unix supervision",
-                ))
-            })?;
+            if !service.begin_interrupt_stop()? {
+                service.request_stop(|_| {
+                    Err(Error::new(
+                        "platform",
+                        "Meilisearch requires Unix supervision",
+                    ))
+                })?;
+            }
         }
-        let until = Instant::now() + Duration::from_secs(8);
+        let until = Instant::now() + Duration::from_secs(10);
         loop {
             let status = self.status()?;
             if status.state != Phase::Stopping {
                 return Ok(status);
             }
             if Instant::now() >= until {
-                return Err(Error::new(
-                    "stopping",
-                    "Waiting for the Meilisearch server to exit",
-                ));
+                return Err(
+                    lock(&self.service)?.stop_timeout("Waiting for the Meilisearch server to exit")
+                );
             }
             thread::sleep(Duration::from_millis(35));
         }
@@ -91,12 +154,24 @@ impl MeilisearchModule {
         let plan = plan
             .as_ref()
             .ok_or_else(|| Error::new("ownership", "Meilisearch runtime is missing"))?;
+        if !plan.config.try_exists()? {
+            return Ok(None);
+        }
+        let file =
+            flyenv_core::user_config::read_server_config(&self.owner.path, "meilisearch.toml")?;
+        if file.path != plan.config || web_port(&file.text) != Some(plan.settings.port) {
+            return Ok(None);
+        }
         plan.ready(pid)?;
-        Ok(Some(format!("http://127.0.0.1:{}/", plan.settings.port)))
+        let scheme = if plan.settings.tls { "https" } else { "http" };
+        Ok(Some(format!(
+            "{scheme}://127.0.0.1:{}/",
+            plan.settings.port
+        )))
     }
     fn start(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
         self.verified_version(&plan.bin)?;
-        if self.working_dir(&plan.version)? != plan.cwd {
+        if self.start_directory(&plan.bin, &plan.version, plan.source)? != plan.cwd {
             return Err(Error::new(
                 "ownership",
                 "Meilisearch working directory changed",
@@ -118,10 +193,11 @@ impl MeilisearchModule {
             .env("MEILI_NO_ANALYTICS", "true")
             .arg("--config-file-path")
             .arg(work.join("meilisearch.toml"));
+        let root = self.files_root()?;
         let (capture, stdout, stderr) = output::Capture::open(
-            &self.owner.path,
-            &self.log_name(&plan.version, "out"),
-            &self.log_name(&plan.version, "error"),
+            &root,
+            &Self::log_name(&root, &plan.version, "out"),
+            &Self::log_name(&root, &plan.version, "error"),
             output::Filter {
                 secrets: plan.settings.key.clone().into_iter().collect(),
                 fields: &["--master-key", "master_key", "authorization:", "bearer "],
@@ -141,7 +217,10 @@ impl MeilisearchModule {
             *lock(&self.runtime)? = Some(plan.clone());
             *lock(&self.output)? = Some(capture);
         }
-        let until = Instant::now() + Duration::from_secs(8);
+        // ServiceStart keeps early exits in the current launch attempt for two
+        // seconds, including a process that briefly opens a listening socket.
+        let launched = Instant::now();
+        let until = launched + Duration::from_secs(8);
         loop {
             check_active()?;
             lock(&self.service)?.require_intent(*action)?;
@@ -154,7 +233,8 @@ impl MeilisearchModule {
                         .unwrap_or_else(|| "Meilisearch exited during startup; see its log".into()),
                 ));
             }
-            if let Ok(raw) = fs::read_to_string(&receipt)
+            if launched.elapsed() >= Duration::from_secs(2)
+                && let Ok(raw) = fs::read_to_string(&receipt)
                 && let Ok(pid) = raw.trim().parse::<u32>()
                 && pid > 1
                 && lock(&self.service)?.owns_group_member(pid)
@@ -170,7 +250,7 @@ impl MeilisearchModule {
             if Instant::now() >= until {
                 return Err(Error::new(
                     "ready",
-                    "Meilisearch did not confirm its authenticated listener",
+                    "Meilisearch did not confirm its local listener",
                 ));
             }
             thread::sleep(Duration::from_millis(40));
@@ -182,10 +262,12 @@ impl CheckProvider for MeilisearchModule {
         let _file = lock(&self.files)?;
         let version = self.verified_version(bin)?;
         let doc = settings::document(&self.file("meilisearch.toml")?.text)?;
-        let parsed = settings::Settings::parse(&doc)?;
-        parsed.check_paths(&self.working_dir(&version)?, &version)?;
+        let cwd = self.directory_for(bin, &version, DirectoryUse::Access)?;
+        let parsed = settings::Settings::parse_in(&doc, Some(&cwd))?;
+        parsed.check_paths(&cwd, &version)?;
+        let scheme = if parsed.tls { "https" } else { "http" };
         Ok(format!(
-            "Meilisearch {version} · http://127.0.0.1:{}/",
+            "Meilisearch {version} · {scheme}://127.0.0.1:{}/",
             parsed.port
         ))
     }
@@ -207,6 +289,38 @@ impl ServiceProvider for MeilisearchModule {
         Ok(state)
     }
     fn control(&self, action: ServiceAction, bin: Option<&Path>) -> Result<ServiceStatus> {
+        self.control_with_directory(action, bin, DirectorySource::Desktop)
+    }
+    fn start_from_mcp(&self, bin: &Path) -> Result<ServiceStatus> {
+        self.control_with_directory(
+            ServiceAction::StartVersion,
+            Some(bin),
+            DirectorySource::ForkDefault,
+        )
+    }
+}
+
+impl MeilisearchModule {
+    fn start_directory(
+        &self,
+        bin: &Path,
+        version: &str,
+        source: DirectorySource,
+    ) -> Result<PathBuf> {
+        // The fork prepares the default before considering any UI override.
+        let default = self.working_dir(version)?;
+        match source {
+            DirectorySource::Desktop => self.directory_for(bin, version, DirectoryUse::Access),
+            DirectorySource::ForkDefault => Ok(default),
+        }
+    }
+
+    fn control_with_directory(
+        &self,
+        action: ServiceAction,
+        bin: Option<&Path>,
+        source: DirectorySource,
+    ) -> Result<ServiceStatus> {
         let _op = OwnedService::operation(&self.service, &self.operation, action, bin)?;
         if action == ServiceAction::Stop {
             return self.stop(action);
@@ -236,10 +350,10 @@ impl ServiceProvider for MeilisearchModule {
             return Ok(old);
         }
         let version = self.verified_version(bin)?;
-        let cwd = self.working_dir(&version)?;
         let file = self.file("meilisearch.toml")?;
+        let cwd = self.start_directory(bin, &version, source)?;
         let mut doc = settings::document(&file.text)?;
-        let settings = settings::Settings::parse(&doc)?;
+        let settings = settings::Settings::parse_in(&doc, Some(&cwd))?;
         settings.check_paths(&cwd, &version)?;
         if matches!(action, ServiceAction::RestartSaved { .. })
             && old.state == Phase::Running
@@ -258,6 +372,9 @@ impl ServiceProvider for MeilisearchModule {
                     .map_err(|_| Error::new("listen", "Meilisearch listen port is unavailable"))?,
             )
         };
+        // Keep the private launcher's existing telemetry opt-out even when
+        // editing an old TOML that explicitly enables analytics.
+        doc["no_analytics"] = toml_edit::value(true);
         doc["http_addr"] = toml_edit::value(format!("127.0.0.1:{}", settings.port));
         let work = tempfile::Builder::new()
             .prefix("search-")
@@ -270,10 +387,12 @@ impl ServiceProvider for MeilisearchModule {
             .open(work.path().join("meilisearch.toml"))?
             .write_all(doc.to_string().as_bytes())?;
         let plan = Arc::new(Plan {
+            source,
             bin: bin.into(),
             settings,
             cwd,
             version,
+            config: file.path,
             revision: file.revision,
             work,
         });
@@ -327,4 +446,13 @@ impl ServiceProvider for MeilisearchModule {
         lock(&self.service)?.failed(failure.message.clone());
         Err(failure)
     }
+}
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[test]
+fn listener_is_bound_to_the_actual_process_executable() {
+    assert_eq!(
+        listener_executable(std::process::id()).unwrap(),
+        std::env::current_exe().unwrap().canonicalize().unwrap()
+    );
 }

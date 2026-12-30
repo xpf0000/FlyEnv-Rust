@@ -33,3 +33,14 @@ test("RoadRunner discovers the new directory while retaining an explicit preset"
   expect(explicit.launchRevision).toBe("new")
   expect(explicit.runCommand).toBe("rr serve -c rr.yml -w .")
 })
+
+test("Changing a RoadRunner config prepends the new binding and keeps previous project files", () => {
+  const path = "/tmp/演示"
+  const originals = [{ name: "RoadRunner", path: path + "/old.yaml" }, { name: "My app", path: path + "/app.yml" }]
+  const script = path + "/new.yaml"
+  const next = forSave({ ...newProject(), path, launchPreset: "existing", launchScript: script, configPath: originals })
+  expect(next.configPath).toEqual([{ name: "RoadRunner", path: script }, ...originals])
+  expect(forSave(next).configPath).toEqual(next.configPath)
+  expect(selectPreset(next, "custom").configPath).toEqual([originals[1]])
+  expect(roadRunnerServeCommand("D:\\work\\one", "D:\\work\\one\\etc\\rr.yaml")).toBe("rr serve -c etc/rr.yaml -w .")
+})

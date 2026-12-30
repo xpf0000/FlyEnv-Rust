@@ -1,0 +1,48 @@
+{
+  "Empty": {},
+  "Transfer": {
+    "version": "string"
+  },
+  "TransferState": [
+    "idle",
+    "downloading",
+    "verifying",
+    "installing",
+    "installed",
+    "cancelled",
+    "error"
+  ],
+  "Progress": {
+    "state": "TransferState",
+    "version": "string",
+    "bytes": "uint53",
+    "total": "uint53?",
+    "speed": "number",
+    "percent": "number?",
+    "error": "string?",
+    "sha256": "string?",
+    "warning": "string?",
+    "metadataSource": "string?"
+  },
+  "LocalRelease": {
+    "version": "string",
+    "url": "string",
+    "installed": "boolean",
+    "managed": "boolean",
+    "removalIdentity?": "string"
+  },
+  "operations": {
+    "transfers": {
+      "args": "Empty",
+      "result": "Progress[]"
+    },
+    "cancelTransfer": {
+      "args": "Transfer",
+      "result": "Progress"
+    },
+    "localReleases": {
+      "args": "Empty",
+      "result": "LocalRelease[]"
+    }
+  }
+}

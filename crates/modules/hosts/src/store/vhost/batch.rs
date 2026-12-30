@@ -11,6 +11,8 @@ struct Written {
 pub(in crate::store) struct Batch<'a> {
     sites: &'a Sites,
     written: Vec<Written>,
+    #[cfg(target_os = "macos")]
+    active: Option<desktop::Edit>,
 }
 
 pub(super) fn rewrite_name(id: &str) -> PathBuf {
@@ -61,6 +63,8 @@ impl<'a> Batch<'a> {
         Self {
             sites,
             written: Vec::new(),
+            #[cfg(target_os = "macos")]
+            active: None,
         }
     }
 
@@ -86,9 +90,12 @@ impl<'a> Batch<'a> {
         Ok(())
     }
 
-    pub(super) fn initialize(&mut self, row: &Value) -> Result<()> {
+    pub(super) fn initialize(&mut self, row: &Value, skip: Option<Engine>) -> Result<()> {
         let site = site_from(row)?;
         for engine in ENGINES {
+            if skip == Some(engine) {
+                continue;
+            }
             let name = engine.relative(&site.id)?;
             if self.sites.optional_vhost(&name)?.is_some() {
                 continue;
@@ -121,16 +128,34 @@ impl<'a> Batch<'a> {
 
     pub(in crate::store) fn registration(
         &mut self,
+        _doc: &Document,
         before: Option<&Value>,
         row: &Value,
     ) -> Result<()> {
         let site = site_from(row)?;
         let old = before.and_then(Site::from_row);
+        #[cfg(target_os = "macos")]
+        let included = if let Some(active) =
+            desktop::Edit::select(self.sites, _doc, old.as_ref(), Some(&site))?
+        {
+            let original = old
+                .as_ref()
+                .ok_or_else(|| Error::new("conflict", "Site appeared during registration"))?;
+            self.active.insert(active).update(original, &site)?;
+            true
+        } else {
+            false
+        };
+        #[cfg(not(target_os = "macos"))]
+        let included = false;
         let mut rebuild = old
             .as_ref()
             .is_none_or(|prev| prev.draft.use_ssl != site.draft.use_ssl || prev.legacy_review);
         let mut current = Vec::new();
         for engine in ENGINES {
+            if included && engine == Engine::Nginx {
+                continue;
+            }
             let name = engine.relative(&site.id)?;
             let file = self.sites.optional_vhost(&name)?;
             if before.is_none() && file.is_some() {
@@ -142,12 +167,14 @@ impl<'a> Batch<'a> {
         let rewrite_changed = old
             .as_ref()
             .is_some_and(|s| s.draft.nginx_rewrite != site.draft.nginx_rewrite);
-        self.rewrite(&site, rewrite_changed)?;
+        if !included {
+            self.rewrite(&site, rewrite_changed)?;
+        }
         // The original generates Caddy, FrankenPHP, Nginx, Apache in this
         // order, and uses Apache, Nginx, Caddy, FrankenPHP for regular edits.
         if rebuild {
-            current.rotate_left(2);
-        } else {
+            current.rotate_left(if included { 1 } else { 2 });
+        } else if !included {
             current.swap(0, 1);
         }
         for (engine, name, file) in current {
@@ -171,8 +198,38 @@ impl<'a> Batch<'a> {
         Ok(())
     }
 
-    pub(in crate::store) fn commit(mut self) {
+    #[cfg(target_os = "macos")]
+    pub(in crate::store) fn remove(&mut self, doc: &Document, row: &Value) -> Result<()> {
+        if let Some(site) = Site::from_row(row)
+            && let Some(active) = desktop::Edit::select(self.sites, doc, Some(&site), None)?
+        {
+            self.active.insert(active).remove()?;
+        }
+        Ok(())
+    }
+
+    pub(in crate::store) fn check(&self) -> Result<()> {
+        #[cfg(target_os = "macos")]
+        if let Some(active) = &self.active {
+            active.check(self.sites)?;
+        }
+        Ok(())
+    }
+
+    pub(in crate::store) fn rollback(&mut self, _error: &mut Error) {
+        #[cfg(target_os = "macos")]
+        if let Some(active) = &mut self.active {
+            active.rollback(_error);
+        }
+    }
+
+    pub(in crate::store) fn commit(mut self) -> Result<()> {
         self.written.clear();
+        #[cfg(target_os = "macos")]
+        if let Some(active) = &mut self.active {
+            active.commit()?;
+        }
+        Ok(())
     }
 }
 

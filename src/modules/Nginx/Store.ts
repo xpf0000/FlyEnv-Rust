@@ -6,7 +6,7 @@ import { nginx, type Installation } from "./Api"
 import type { SelectedIdentity } from "./Wire"
 import { fail as notifyFailure, messageError, notify } from "../../core/Notification"
 import { InstalledController } from "../../core/Module/ModuleInstalledItem"
-import { checkScanDirectories } from "../../core/Module/VersionPreferences"
+import { checkScanDirectories, noteKey, type NoteIdentity } from "../../core/Module/VersionPreferences"
 
 const emptyProfile: NginxPreferences = { dirs: [], notes: {}, selected: "" }
 export const profile = signal<NginxPreferences>(emptyProfile)
@@ -74,11 +74,16 @@ export function selectVersion(bin: string) {
   selected.set(bin)
   void persistProfile(saved => ({ ...saved, selected: bin }), true).catch(() => {})
 }
-export function saveNote(bin: string, value: string) {
+export function getNote(bin: string, row?: NoteIdentity) {
+  const notes = profile().notes
+  return notes[noteKey("nginx", notes, bin, row)] ?? ""
+}
+export function saveNote(bin: string, value: string, row?: NoteIdentity) {
   return persistProfile(saved => {
     const notes = { ...saved.notes }, text = value.trim().slice(0, 200)
-    if (text) notes[bin] = text
-    else delete notes[bin]
+    const key = noteKey("nginx", notes, bin, row)
+    if (text) notes[key] = text
+    else delete notes[key]
     return { ...saved, notes }
   })
 }
@@ -124,12 +129,12 @@ export function serviceFailure(err: unknown) {
 // single-flight action. A failed stop must leave the old selection intact.
 const lifecycle = new NginxLifecycle(() => new Error(t("nginxTimeout")), serviceFailure)
 let generation = 0
-async function startInstallation(bin: string, bound = false): Promise<Service> {
+async function startInstallation(bin: string, bound = false, interactive = true): Promise<Service> {
   const owner = generation
   const previous = service()
   if (previous?.state === "running" && previous.bin === bin && previous.pid) return previous
   if (previous?.state === "running" && previous.bin) {
-    const stopped = await lifecycle.guard(nginx.stopVersion(previous.bin))
+    const stopped = await lifecycle.guard(nginx.stopVersion(previous.bin, interactive))
     if (stopped.state !== "stopped" || stopped.error) throw new Error(stopped.error || t("waitService"))
     // Polling may replace the snapshot during graceful shutdown. Only a
     // different operation or a replacement master supersedes this request.
@@ -141,15 +146,15 @@ async function startInstallation(bin: string, bound = false): Promise<Service> {
   }
   if (!installations().some(item => item.bin === bin && item.version)) throw new Error(t("wrongBinary"))
   if (selected() !== bin || profile().selected !== bin) selectVersion(bin)
-  return bound ? nginx.startVersion(bin) : nginx.control("start", bin)
+  return bound ? nginx.startVersion(bin, interactive) : nginx.control("start", bin, interactive)
 }
 
 // The module owns its binary selection, service controller and persisted profile.
 export const installed = new InstalledController<Installation>({
   scan: (force) => nginx.scanReport(profile().dirs, force),
   status: nginx.status,
-  control: (action, bin) => action === "start" ? lifecycle.guard(startInstallation(bin)) : nginx.control(action, bin),
-  startVersion: bin => lifecycle.guard(startInstallation(bin, true)),
+  control: (action, bin, interactive) => action === "start" ? lifecycle.guard(startInstallation(bin, false, interactive)) : nginx.control(action, bin, interactive),
+  startVersion: (bin, interactive) => lifecycle.guard(startInstallation(bin, true, interactive)),
   stopVersion: nginx.stopVersion,
   restartSaved: nginx.restartSaved,
   check: { run: nginx.check, checked: (output) => notify("checkOk", output) },

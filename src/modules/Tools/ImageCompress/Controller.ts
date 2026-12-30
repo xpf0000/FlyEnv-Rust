@@ -1,3 +1,4 @@
+import { exportPreview as savePreview } from "../../../bridge/SelectedFiles"
 import { signal } from "nsh"
 import { FlyEnv } from "flyenv-native"
 import { fail, notify } from "../../../core/Notification"
@@ -214,10 +215,11 @@ export function createImageController(client: ToolClient) {
     if (selection?.[0]) await render(key, kind, format, selection[0])
   }
   async function exportPreview(value: ImagePreview) {
-    const path = await choose(() => FlyEnv.chooseSavePath("flyenv-compress-test." + value.result.format))
+    const path = await choose(() => FlyEnv.chooseSavePath("flyenv-compress-test." + value.result.format, value.previewId))
     if (!path) return
     try {
-      await client.specific("imageCompressExport", { path, previewId: value.previewId })
+      const saved = await savePreview(() => client.specific("imageCompressExport", { path, previewId: value.previewId }))
+      if (!saved) return
       void FlyEnv.showImageCompressOutput(path, false).catch(fail)
     } catch (cause) { error.set(message(cause)) }
   }

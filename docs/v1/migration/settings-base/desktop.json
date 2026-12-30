@@ -1,0 +1,449 @@
+[
+  {
+    "id": "SGB11",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/AI/index.vue",
+      "src/render/components/FloatBtn/index.vue",
+      "src/render/components/AI/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Index.tsx",
+      "src/app/FloatingActions.tsx",
+      "src/store/FloatingActions.ts",
+      "src/components/SiteForm.tsx",
+      "src/components/LanguageProjects/ProjectEditor.tsx",
+      "src/components/Assistant.tsx",
+      "App.tsx"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "persisted preferences",
+      "assistant drawer"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "助手显隐、空会话问候、抽屉和内存会话。",
+      "open": [
+        "未迁移独立的 AI 模型和全部任务。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB12",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/Tool/index.vue",
+      "src/render/components/Tools/flowButton.vue",
+      "src/render/components/Main.vue"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Index.tsx",
+      "src/app/FloatingActions.tsx",
+      "src/store/FloatingActions.ts",
+      "src/components/SiteForm.tsx",
+      "src/components/LanguageProjects/ProjectEditor.tsx",
+      "src/app/Composition.ts",
+      "App.tsx"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "persisted preferences",
+      "registered tools workspace"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "工具显隐和 90% 抽屉使用已注册工具所有者。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "工具显隐和 90% 抽屉使用已注册工具所有者。"
+    }
+  },
+  {
+    "id": "SGB13",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/AutoUpdate/index.vue",
+      "src/render/store/app.ts",
+      "src/fork/module/App/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Index.tsx",
+      "crates/application/src/settings.rs",
+      "src/store/Preferences.ts",
+      "App.tsx",
+      "src/app/AutoUpdate.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "desktop startup",
+      "NSH packaged updater",
+      "release feed"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md",
+      "docs/v1/evidence/macos/settings-base/packaged.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base/packaged.md",
+        "command": "python3 -B tests/ui/verify-packaged-general.py --app \"$APP\"",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "开关关闭无请求。测试副本使用 NSH 回环签名清单，匹配新版时打开提示框，Esc 后只保留主窗口。未配置原生源时无清单请求。",
+      "open": [
+        "原生清单尚未指定，未请求真实发布源、下载链接或验证更新传输代理。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB14",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/AutoLanch/index.vue",
+      "src/main/core/AppNodeFn.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Startup.tsx",
+      "src/modules/Setup/General/Login.ts",
+      "src/modules/Setup/AutoStartService.tsx",
+      "src/components/FlyEnvHelper/WindowsController.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "OS login item",
+      "Windows privilege controller",
+      "persisted preferences"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "node --experimental-transform-types tests/architecture/settings-base.mjs",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "macOS 挂载回显系统，登录项设置返回成功才保存。Windows 复用权限分支。",
+      "open": [
+        "未改真实登录项。Linux XDG 文件名和权限沿用 NSH。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB15",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/AutoStartService/index.vue",
+      "src/render/components/Aside/groupService.ts",
+      "src/render/components/Aside/Index.vue"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Startup.tsx",
+      "src/modules/Setup/AutoStartService.tsx",
+      "src/modules/StartupGroup/AutoStart.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "group startup owner",
+      "helper readiness",
+      "saved service selection"
+    ],
+    "strategy": "REUSE",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-tray-lifecycle.py --redis \"$(command -v redis-server)\" --with-auto-start",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "从通用打开自动启动服务后，默认组启动私有 Redis。重开得到新进程，关闭不停止运行中服务，下一次再重开未启动。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "从通用打开自动启动服务后，默认组启动私有 Redis。重开得到新进程，关闭不停止运行中服务，下一次再重开未启动。"
+    }
+  },
+  {
+    "id": "SGB16",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/AutoHide/index.vue",
+      "src/render/store/app.ts",
+      "src/main/core/IPCHandler.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Index.tsx",
+      "src/app/Tray.ts",
+      "src/app/Bootstrap.ts",
+      "App.tsx",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "desktop startup",
+      "native window",
+      "tray and Dock"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md",
+      "docs/v1/evidence/macos/settings-base/packaged.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base/packaged.md",
+        "command": "python3 -B tests/ui/verify-packaged-general.py --app \"$APP\"",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "偏好加载后仅隐藏一次。启用时主窗隐藏，macOS 切至 accessory。两种托盘均可恢复主窗和 regular 策略。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "与原版的主窗及 Dock 隐藏、显示调用对应。本地包核对 AppKit 激活策略、同进程窗口数量和退出反例。开发宿主另核对开关本身不触发隐藏。"
+    }
+  },
+  {
+    "id": "SGB17",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/TrayStyle/index.vue",
+      "src/main/ui/TrayManager.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Startup.tsx",
+      "src/app/Tray.ts",
+      "src/app/TrayPanel.tsx",
+      "src/store/Preferences.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "persisted preferences",
+      "tray and panel"
+    ],
+    "strategy": "REUSE",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "FIXTURE_VERIFIED",
+      "linux": "FIXTURE_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md",
+      "docs/v1/evidence/windows/settings-base.md",
+      "docs/v1/evidence/linux/settings-base.md",
+      "docs/v1/evidence/macos/settings-base/packaged.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base/packaged.md",
+        "command": "python3 -B tests/ui/verify-settings-tray.py && python3 -B tests/ui/verify-packaged-general.py --app \"$APP\"",
+        "exitCode": 0
+      },
+      "windows": {
+        "artifact": "docs/v1/evidence/windows/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "实窗连续切换样式和语言并回读系统菜单。同值未重写，重复按状态项关闭现代面板。测试窗口实测失焦关闭。本地包核对 15 和 18 项、显示和退出取消。",
+      "open": [
+        "沿用既有 NSH 托盘。macOS 现代样式次键打开原生菜单，未单独处理双击。Windows 失焦时序未实测。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB18",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/FlyEnvHelper/index.vue",
+      "src/render/components/Setup/WindowsElevationMethod/index.vue"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Index.tsx",
+      "src/components/FlyEnvHelper/Index.tsx",
+      "src/components/FlyEnvHelper/Windows.tsx"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "helper owner",
+      "Windows privilege controller"
+    ],
+    "strategy": "REUSE",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "FIXTURE_VERIFIED",
+      "linux": "FIXTURE_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md",
+      "docs/v1/evidence/windows/settings-base.md",
+      "docs/v1/evidence/linux/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      },
+      "windows": {
+        "artifact": "docs/v1/evidence/windows/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "平台末行沿用已有 Helper 与提权控制器。",
+      "open": [
+        "未执行实际提权安装。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  }
+]

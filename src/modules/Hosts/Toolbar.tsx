@@ -2,7 +2,7 @@ import { cleanup, effect, platform, signal, Text, View, windowSize } from "nsh"
 import { Button, HoverCard, Popover, Switch, Tooltip } from "nsh/base"
 import { button, font, Glyph } from "../../components/UI"
 import { SiteRefresh, SiteSpinner, siteShadow, type SiteToolbarSlot } from "../../components/SiteTable"
-import { fail, notify } from "../../core/Notification"
+import { fail, messageError, messageSuccess, messageWarning } from "../../core/Notification"
 import { t } from "../../lang"
 import { hasActiveLicense } from "../../store/License"
 import type { createSiteNetwork } from "./SiteNetwork"
@@ -73,21 +73,28 @@ export function SiteToolbar(p: {
     < 698 + (p.tomcat ? 20 : 0) + (p.controls.total() >= 3 ? 22 : 0)
   const shortDns = () => toolsWidth() < 104
   const saving = p.network.busy
-  const locked = () => p.disabled || saving()
+  // An import synchronizes only the Hosts switches. Keep the other
+  // toolbar actions available while it waits for permission.
+  const locked = () => p.disabled || p.network.changing()
+  const switchesLocked = () => p.disabled || saving()
   const change = async (key: "ipv6" | "writeHosts") => {
-    if (locked()) return
+    if (switchesLocked()) return
     const before = state()
     if (!before) return
     try {
       const {enabled, ipv6, writeHosts, revision} = before
       const result = await p.network.configure({enabled, ipv6, writeHosts, revision, [key]: !before[key]})
-      if (result.error) notify(undefined, result.error, true)
-      else if (result[key] !== before[key]) notify("sites.hostsSaved")
-    } catch (cause) { fail(cause) }
+      if (result.preferencesError !== undefined && result[key] !== before[key]) {
+        messageWarning("", t("sites.hostsAppliedPreferencesFailed", {error: result.preferencesError}))
+      } else if (result.error) messageError(result.error, "")
+      else if (result[key] !== before[key]) messageSuccess("success")
+    } catch (cause) {
+      messageError((cause instanceof Error && cause.message) || t("helper.hostsSaveFailed"), "")
+    }
   }
   const refresh = async () => {
     // DNS reads the same registration file. A rejected load owns its error.
-    if (await p.controls.refresh() && platform.os === "macos" && !p.network.busy())
+    if (await p.controls.refresh() && ["macos","windows","linux"].includes(platform.os) && !p.network.busy())
       await p.network.status().catch(fail)
   }
   function Setting(q: { name: "ipv6" | "writeHosts"; label: string }) {
@@ -99,7 +106,7 @@ export function SiteToolbar(p: {
       <View class="w-10 h-8 justify-center">
         <Switch testID={q.name === "ipv6" ? "site-enable-ipv6" : "site-enable-hosts"}
           accessibilityLabel={q.name === "ipv6" ? q.label : text("writeHosts")}
-          checked={!!state()?.[q.name]} disabled={locked() || !state()} onChange={() => void change(q.name)}
+          checked={!!state()?.[q.name]} disabled={switchesLocked() || !state()} onChange={() => void change(q.name)}
           class="justify-center disabled:opacity-60"
           trackClass="h-5 w-10 p-0.5 rounded-full bg-site-switch checked:bg-primary transition-colors"
           thumbClass="size-4 rounded-full bg-knob transition-transform checked:translate-x-5" />
@@ -169,7 +176,7 @@ export function SiteToolbar(p: {
       class={control + (compact() ? "px-1.5" : "px-[15px]")}>
       <Text class={font}>{text("openHosts")}</Text>
     </Button>
-    <If when={platform.os === "macos"}>
+    <If when={["macos","windows","linux"].includes(platform.os)}>
       <View class="ml-2"><Setting name="writeHosts" label={text("enable")} /></View>
       <If when={!!state()?.writeHosts}><Setting name="ipv6" label="IPv6" /></If>
     </If>

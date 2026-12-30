@@ -1,0 +1,556 @@
+[
+  {
+    "id": "SGB01",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/Common.vue",
+      "src/render/components/Setup/Index.vue",
+      "src/render/style/index.scss"
+    ],
+    "implementation": [
+      "src/modules/Setup/Index.tsx",
+      "src/modules/Setup/Layout.tsx",
+      "src/modules/Setup/General/Index.tsx",
+      "src/modules/Setup/General/Fields.tsx",
+      "src/components/UI/Fields.tsx",
+      "src/app/layout/Main.tsx",
+      "src/app/layout/Aside.tsx"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "settings navigation",
+      "application layout",
+      "platform"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "FIXTURE_VERIFIED",
+      "linux": "FIXTURE_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md",
+      "docs/v1/evidence/windows/settings-base.md",
+      "docs/v1/evidence/linux/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      },
+      "windows": {
+        "artifact": "docs/v1/evidence/windows/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "六签、两列和底部半行已按同状态窗口测量。原生附加的导入入口和配色项已离开通用页。",
+      "open": [
+        "保留现有壳层与活动记录入口，软件版本导入暂时没有正式窗口入口。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB02",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/LangSet/index.vue",
+      "src/lang/catalog.ts",
+      "src/render/core/LanguageService.ts",
+      "src/main/core/LanguageCoordinator.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Appearance.tsx",
+      "src/store/Preferences.ts",
+      "crates/application/src/settings.rs",
+      "crates/application/src/settings/language.rs",
+      "src/lang/index.ts",
+      "crates/application/src/settings/locales.json",
+      "src/modules/Setup/General/Messages.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "language repository",
+      "preferences",
+      "bootstrap",
+      "desktop menus"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "按原序列出 34 种内置语言，准备资源后串行提交偏好，失败保留原语言。",
+      "open": [
+        "跨模块未映射到原版键的短文案仍可能回退。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB03",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/LangSet/setup.ts",
+      "src/main/core/LanguageRepository.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Appearance.tsx",
+      "src/store/Preferences.ts",
+      "crates/application/src/settings/language.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "language repository",
+      "desktop file manager"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py && python3 -B tests/ui/verify-settings-language-folder.py",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "按原码排除内置目录，保留 zh-CN 等自定义别名并按码排序。刷新失败保留最后成功的文本。点击文件夹打开当前配置下的 lang，只补缺失模板。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "在正式窗口核对自定义项排序、别名和缺失标签。Finder 四次返回预期目录，中文和法语环境分别补齐 zh 和 en，已有修改不变，禁止链接写入。"
+    }
+  },
+  {
+    "id": "SGB04",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/Theme/index.vue",
+      "src/render/util/Theme.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Appearance.tsx",
+      "src/store/Preferences.ts",
+      "crates/application/src/settings.rs",
+      "src/theme/index.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "system color scheme",
+      "persisted preferences"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "原生主题信号区分首次默认和显式系统主题。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "原生主题信号区分首次默认和显式系统主题。"
+    }
+  },
+  {
+    "id": "SGB05",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/ProxySet/index.vue",
+      "src/shared/EnvSync.ts",
+      "src/main/core/ServerManager.ts",
+      "src/fork/util/Axios.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Proxy.tsx",
+      "crates/application/src/settings.rs",
+      "crates/application/src/settings/proxy.rs",
+      "crates/core/src/download/network.rs",
+      "crates/core/src/download/task.rs",
+      "crates/application/src/admission.rs",
+      "crates/core/src/package_manager/catalog/operation.rs",
+      "crates/core/src/package_manager/catalog/installation.rs",
+      "crates/core/src/package_manager/catalog/upgrade.rs",
+      "crates/core/src/package_manager/homebrew/upgrade.rs",
+      "crates/core/src/package_manager/catalog/mod.rs",
+      "crates/core/src/download/http.rs"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "per-profile network configuration",
+      "download clients",
+      "package manager jobs"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "cargo test --locked -p flyenv-application --lib settings::proxy::",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "读取开启的代理并传到应用网络上下文，下载线程和安装进程继承。",
+      "open": [
+        "仅注入受控代理变量，未遍历每个外部客户端和非 HTTP 代理。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB06",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/ProxySet/index.vue",
+      "src/shared/installProxyEnv.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Proxy.tsx",
+      "src/modules/Setup/General/ProxyCommand.ts",
+      "src/store/Preferences.ts",
+      "crates/application/src/settings.rs"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "proxy patch persistence",
+      "desktop clipboard"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "FIXTURE_VERIFIED",
+      "linux": "FIXTURE_VERIFIED"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md",
+      "docs/v1/evidence/windows/settings-base.md",
+      "docs/v1/evidence/linux/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      },
+      "windows": {
+        "artifact": "docs/v1/evidence/windows/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      },
+      "linux": {
+        "artifact": "docs/v1/evidence/linux/settings-base.md",
+        "command": "nsh test tests/ui/GeneralPlatforms.test.tsx",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "两行独立草稿、确认、取消与系统复制，快设支持 shell 和 PowerShell。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "两行独立草稿、确认、取消与系统复制，快设支持 shell 和 PowerShell。"
+    }
+  },
+  {
+    "id": "SGB07",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/BrewSrc/index.vue",
+      "src/fork/module/Brew/index.ts",
+      "static/sh/macOS/brew-src.sh"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Sources.tsx",
+      "crates/application/src/settings/sources/brew.rs",
+      "crates/application/src/settings/sources/brew.json",
+      "crates/platform/src/macos_login.rs",
+      "crates/core/src/download/network.rs"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "Homebrew discovery",
+      "shell profiles",
+      "local Git remotes"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "cargo test --locked -p flyenv-application --lib settings::sources::brew::",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "本机只读识别，验证六个源。正式入口使用隔离的启动文件和三个临时 Git 仓库切换清华源、重开及恢复默认。",
+      "open": [
+        "未改个人 Homebrew，保留配置链接与写入保护。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB08",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/MacPortsSrc/index.vue",
+      "src/fork/module/MacPorts/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Sources.tsx",
+      "src/modules/Setup/General/MacPorts.ts",
+      "crates/application/src/settings/sources/macports.rs",
+      "crates/application/src/settings/sources/macports.json"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "MacPorts installation",
+      "preview files"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "允许同源。识别当前源，生成两份只读快照，可单独调整高度。预览保留空位，点击终端按钮后挂载终端。跨页预览和超时受测。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "允许同源。识别当前源，生成两份只读快照，可单独调整高度。预览保留空位，点击终端按钮后挂载终端。跨页预览和超时受测。"
+    }
+  },
+  {
+    "id": "SGB09",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/MacPortsSrc/Controller.ts",
+      "src/render/components/Setup/MacPortsSrc/TerminalApply.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Sources.tsx",
+      "src/modules/Setup/General/MacPorts.ts",
+      "crates/application/src/settings/sources/macports.rs",
+      "src/components/Terminal/Session.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "MacPorts preview",
+      "terminal owner",
+      "per-file install receipts"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "FIXTURE_VERIFIED",
+      "windows": "N/A",
+      "linux": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "cargo test --locked -p flyenv-application --lib settings::sources::macports::",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "终端绑定快照。独立回执、异常退出、重读和保留日志。",
+      "open": [
+        "隔离安装和真实非提权 PTY 已测，未操作系统配置和 sudo。"
+      ],
+      "origin": "UNRESOLVED",
+      "change": "INTERNAL",
+      "proof": {}
+    }
+  },
+  {
+    "id": "SGB10",
+    "owner": "Settings / General",
+    "source": [
+      "src/render/components/Setup/ForceStart/index.vue",
+      "src/main/core/ServerManager.ts"
+    ],
+    "implementation": [
+      "src/modules/Setup/General/Index.tsx",
+      "crates/application/src/settings.rs",
+      "src/store/Preferences.ts"
+    ],
+    "acceptance": "docs/v1/modules/settings-base.md",
+    "acceptanceTarget": "settings.base",
+    "depends": [
+      "persisted preferences"
+    ],
+    "strategy": "ADAPT",
+    "status": "IN_PROGRESS",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/settings-base-pre.md",
+      "post": "docs/v1/reviews/settings-base-post.md"
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/settings-base.md"
+    ],
+    "findings": [],
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/settings-base.md",
+        "command": "python3 -B tests/ui/verify-settings-base.py",
+        "exitCode": 0
+      }
+    },
+    "parity": {
+      "actual": "只保存强制启动偏好，不新增进程终止动作。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "proof": {},
+      "equivalence": "只保存强制启动偏好，不新增进程终止动作。"
+    }
+  }
+]

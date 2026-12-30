@@ -64,6 +64,7 @@ function Probe() {
                 </Button>
               </View>
               <ExtensionTable source={source()} rows={rows()} busy={busy()} blocked={blocked()}
+                enabled={row => row.name === "redis"}
                 upgrade={row => row.name === "redis" ? {
                   identity: { bin: "/brew", prefix: "/", cellar: "/Cellar", arch: "arm64" },
                   formula: row.libName, tap: "shivammathur/extensions", installedVersions: ["5", "6"],

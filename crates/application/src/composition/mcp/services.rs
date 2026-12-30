@@ -1,6 +1,8 @@
 //! Adapters for MCPTools.ts at c39c72d. Inventory, service ownership and
 //! transfers stay with the module providers shared with the desktop.
 mod lifecycle;
+#[cfg(all(test, target_os = "macos"))]
+mod search_engines;
 #[cfg(test)]
 mod tests;
 mod versions;
@@ -225,7 +227,7 @@ fn list_services(
 
 fn running(module: &dyn SoftwareModule) -> Result<Vec<ServiceStatus>> {
     let mut states = module
-        .service()
+        .mcp_service()
         .map(|provider| provider.owned_statuses())
         .transpose()?
         .unwrap_or_default();

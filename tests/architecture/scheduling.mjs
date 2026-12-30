@@ -48,9 +48,9 @@ globalThis.fixture = {
   },
 }
 const fixtures = {
-  nsh: "export const {signal, effect, cleanup, untracked} = globalThis.fixture; export const platform = { os: 'macos' }",
+  nsh: "export const {signal, effect, cleanup, untracked} = globalThis.fixture; export const platform = { os: 'macos' }; export const localeSettings = () => ({languages:['en-US']})",
   "nsh/i18n": "export const setLocale = (value) => globalThis.fixture.locales.push(value)",
-  "../lang/index": "export const locale = globalThis.fixture.signal('en')",
+  "../lang/index": "export const locale = globalThis.fixture.signal('en'); export const languagePack = globalThis.fixture.signal()",
   "../theme/index": "export const accents = {blue:'#409eff'}; export const applyAppearance = (_, accent) => accent",
   "../bridge": "export const request = async (...args) => globalThis.fixture.request?.(...args) ?? {}",
   "../store/Preferences": "export const loadSettings = async () => {}",
@@ -112,8 +112,12 @@ const features = Array.from({length: 64}, (_, i) => lazyService({
 }))
 const registry = new AppModules("macOS", features)
 assert.equal(constructed, 0)
-bootstrap(registry, { activate() {}, dispose() {}, tick() {}, needsObservation: () => false })
+let startupCommits = 0
+bootstrap(registry, { activate() {}, dispose() {}, tick() {}, needsObservation: () => false }, {
+  canUseData: () => true, opened() {}, settingsLoaded() { startupCommits++ },
+})
 await settle()
+assert.equal(startupCommits, 1)
 assert.deepEqual([constructed, scans, statusRequests, clocks.size], [1, 1, 1, 0])
 clock()
 console.log(JSON.stringify({ registered: 64, initialConstructed: constructed, initialScans: scans, initialStatus: statusRequests, idleClocks: clocks.size }))
@@ -171,6 +175,7 @@ controller.invalidate()
 deliver([{bin: "obsolete"}])
 assert.equal(await removed, false)
 assert.deepEqual(controller.installations(), [])
+assert.equal(startupCommits, 1, "module changes and polling must not replay startup settings")
 for (const stop of cleanups) stop()
 console.log("PASS concurrent activation, retry, stale disposal, coalesced refresh, hidden exit and idle teardown")
 
@@ -313,11 +318,23 @@ const preferences = await import("../../src/store/Preferences.ts")
 const { settings, saveSettings } = preferences
 const callsToSettings = []
 fixture.locales = []
+// The native settings.patch handler reads the latest file under its lock,
+// merges only submitted fields and returns the complete committed snapshot.
+const initial = { locale: "en", theme: "system", accent: "#409eff" }
+let stored = initial
 fixture.request = (route, args) => new Promise((resolve, reject) => {
   callsToSettings.push({ route, args, resolve, reject })
 })
+function commit(request, expected) {
+  assert.equal(request.route, "settings.patch")
+  assert.deepEqual(request.args, expected)
+  const editorConfig = expected.editorConfig && {
+    ...preferences.defaultEditor, ...stored.editorConfig, ...expected.editorConfig,
+  }
+  stored = { ...stored, ...expected, ...(editorConfig ? { editorConfig } : {}) }
+  request.resolve(stored)
+}
 
-const initial = { locale: "en", theme: "system", accent: "#409eff" }
 const initialized = preferences.loadSettings(() => true)
 await settle()
 callsToSettings.shift().resolve(initial)
@@ -329,28 +346,26 @@ await settle()
 assert.deepEqual(settings(), initial, "Pending appearance changes must not replace committed values")
 assert.deepEqual(fixture.locales, [])
 const rejected = callsToSettings.shift()
-assert.deepEqual(rejected.args, { ...initial, locale: "zh-CN" })
+assert.equal(rejected.route, "settings.patch")
+assert.deepEqual(rejected.args, { locale: "zh-CN" })
 rejected.reject(Error("settings locked"))
 await failedLanguage
 await settle()
 const darkWrite = callsToSettings.shift()
-assert.deepEqual(darkWrite.args, { ...initial, theme: "dark" })
-darkWrite.resolve(darkWrite.args)
+commit(darkWrite, { theme: "dark" })
 await dark
-assert.deepEqual(settings(), darkWrite.args)
+assert.deepEqual(settings(), { ...initial, theme: "dark" })
 
 const chinese = saveSettings({ locale: "zh-CN" })
 const tray = saveSettings({ trayStyle: "classic" })
 await settle()
 const chineseWrite = callsToSettings.shift()
-assert.deepEqual(chineseWrite.args, { ...darkWrite.args, locale: "zh-CN" })
-assert.deepEqual(settings(), darkWrite.args)
-chineseWrite.resolve(chineseWrite.args)
+assert.deepEqual(settings(), { ...initial, theme: "dark" })
+commit(chineseWrite, { locale: "zh-CN" })
 await chinese
 await settle()
 const trayWrite = callsToSettings.shift()
-assert.deepEqual(trayWrite.args, { ...chineseWrite.args, trayStyle: "classic" })
-trayWrite.resolve(trayWrite.args)
+commit(trayWrite, { trayStyle: "classic" })
 await tray
 assert.deepEqual(fixture.locales, ["en", "zh-CN", "zh-CN"])
 
@@ -366,10 +381,9 @@ priorRead.resolve(initial)
 await loading
 await settle()
 const accentWrite = callsToSettings.shift()
-assert.deepEqual(accentWrite.args, { ...trayWrite.args, accent: "#07855c" })
-accentWrite.resolve(accentWrite.args)
+commit(accentWrite, { accent: "#07855c" })
 await green
-assert.deepEqual(settings(), accentWrite.args)
+assert.deepEqual(settings(), { locale: "zh-CN", theme: "dark", trayStyle: "classic", accent: "#07855c" })
 console.log("PASS appearance transactions merge only committed settings and release the queue after failure")
 
 const recovering = await import("../../src/store/Preferences.ts?recover-load")
@@ -380,7 +394,8 @@ callsToSettings.shift().reject(Error("settings unreadable"))
 await readFailure
 await settle()
 const failedRead = callsToSettings.shift()
-assert.equal(failedRead.route, "settings.get", "A failed startup read must not permit a blind settings write")
+assert.equal(failedRead.route, "settings.patch", "A failed startup read must not permit a blind settings replacement")
+assert.deepEqual(failedRead.args,{accent:"#07855c"})
 failedRead.reject(Error("settings unreadable"))
 await refusedEdit
 assert.deepEqual(recovering.settings(), initial)
@@ -388,15 +403,11 @@ assert.deepEqual(recovering.settings(), initial)
 const restored = { locale: "zh-CN", theme: "dark", accent: "#aa6520", trayStyle: "classic" }
 const recoveredEdit = recovering.saveSettings({ accent: "#07855c" })
 await settle()
-const recoveryRead = callsToSettings.shift()
-assert.equal(recoveryRead.route, "settings.get")
-recoveryRead.resolve(restored)
-await settle()
+stored = restored
 const recoveryWrite = callsToSettings.shift()
-assert.deepEqual(recoveryWrite.args, { ...restored, accent: "#07855c" })
-recoveryWrite.resolve(recoveryWrite.args)
+commit(recoveryWrite, { accent: "#07855c" })
 await recoveredEdit
-assert.deepEqual(recovering.settings(), recoveryWrite.args)
+assert.deepEqual(recovering.settings(), { ...restored, accent: "#07855c" })
 console.log("PASS failed startup settings read blocks blind writes and recovers the disk baseline")
 
 const themeWrite = saveSettings({ editorConfig: { theme: "hc-black" } })
@@ -404,21 +415,34 @@ const badSize = assert.rejects(saveSettings({ editorConfig: { fontSize: 25 } }),
 const lineWrite = saveSettings({ editorConfig: { lineHeight: 1.75 } })
 await settle()
 const themeRequest = callsToSettings.shift()
-assert.deepEqual(themeRequest.args.editorConfig, {theme:"hc-black", fontSize:16, lineHeight:2})
-themeRequest.resolve(themeRequest.args)
+commit(themeRequest, {editorConfig:{theme:"hc-black"}})
 await themeWrite
 await settle()
 const sizeRequest = callsToSettings.shift()
-assert.deepEqual(sizeRequest.args.editorConfig, {theme:"hc-black", fontSize:25, lineHeight:2})
+assert.deepEqual(sizeRequest.args, {editorConfig:{fontSize:25}})
 sizeRequest.reject(Error("locked"))
 await badSize
 await settle()
 const lineRequest = callsToSettings.shift()
-assert.deepEqual(lineRequest.args.editorConfig, {theme:"hc-black", fontSize:16, lineHeight:1.75})
-lineRequest.resolve(lineRequest.args)
+commit(lineRequest, {editorConfig:{lineHeight:1.75}})
 await lineWrite
-assert.deepEqual(settings().editorConfig, lineRequest.args.editorConfig)
+assert.deepEqual(settings().editorConfig, {theme:"hc-black", fontSize:16, lineHeight:1.75})
 console.log("PASS editor changes merge field by field and ignore rejected saves")
+
+const onLaunch = saveSettings({autoLaunch: true})
+const onGroup = saveSettings({autoStartService: true})
+await settle()
+assert.equal(callsToSettings.length, 1)
+assert.equal(settings().autoLaunch, undefined)
+commit(callsToSettings.shift(), {autoLaunch: true})
+await onLaunch
+await settle()
+assert.equal(settings().autoStartService, undefined)
+commit(callsToSettings.shift(), {autoStartService: true})
+await onGroup
+assert.deepEqual(settings(), {...restored, accent:"#07855c", editorConfig:{theme:"hc-black",fontSize:16,lineHeight:1.75},
+  autoLaunch:true, autoStartService:true})
+console.log("PASS login and automatic startup patches remain independent and publish committed values only")
 
 const { editorMetrics } = await import("../../src/theme/EditorMetrics.ts")
 for (const [fontSize, lineHeight, size, height] of [
@@ -432,7 +456,10 @@ console.log("PASS macOS Monaco defaults, fractions, clamps and multiplier bounda
 fixtures["../../bridge"] = fixtures["../bridge"]
 fixtures["../../lang/index"] = 'export const t = key => key'
 fixtures["../../core/Notification"] = 'export const fail = error => globalThis.fixture.errors.push(error.message); export const notify = () => {}'
-const { serviceInstallationTable } = await import("../../src/components/ServiceManager/Installations.ts")
+const { serviceInstallationTable, installationTable } = await import("../../src/components/ServiceManager/Installations.ts")
+const { runtimePreferences } = await import("./runtime-preferences.mjs")
+await runtimePreferences(installationTable, fixture, settle)
+
 async function deletionCase(selected, survivors, expected, scenario) {
   const deleted = "/managed/etcd"
   const notes = { [deleted]: "remove", "/a": "A", "/b": "B" }
@@ -440,7 +467,9 @@ async function deletionCase(selected, survivors, expected, scenario) {
   fixture.errors = []
   let resumeChoice, rejectChoice = scenario === "write failure"
   fixture.request = async (route, values) => {
-    if (route === "etcdPreferences.save") {
+    if (route === "etcdPreferences.saveChecked") {
+      assert.deepEqual(values.expected, disk)
+      values = values.value
       if (values.selected === "/b" && scenario === "new choice")
         await new Promise(resolve => { resumeChoice = resolve })
       if (values.selected === "/a" && rejectChoice) {
@@ -498,3 +527,31 @@ await deletionCase("/managed/etcd", ["/a", "/b"], "/b", "new choice")
 await deletionCase("/managed/etcd", ["/a"], "/a", "scan failure")
 await deletionCase("/managed/etcd", ["/a"], "/a", "write failure")
 console.log("PASS deletion reselects the first surviving installation after a fresh scan and preserves other notes across reopen")
+
+
+for (const interactive of [false, true]) {
+  const calls = []
+  let disk = { selected:"/old", dirs:[], notes:{} }
+  fixture.request = async (route, input) => {
+    if (route === "mongodbPreferences.saveChecked") {
+      assert.deepEqual(input.expected, disk)
+      disk = input.value
+    } else assert.equal(route,"mongodbPreferences.get")
+    return structuredClone(disk)
+  }
+  const { list } = serviceInstallationTable("mongodb","MongoDB",{
+    scanReport: async () => ({items:["/old","/new"].map(bin=>({bin,version:"1"})),issues:[],error:null}),
+    status: async () => ({state:"running",bin:disk.selected,pid:30}),
+  }, () => true, {
+    async switchVersion(bin, prompt) {
+      calls.push([bin, prompt])
+      return {state:"running",bin,pid:30}
+    },
+  })
+  assert(await list.scan())
+  list.service.set({state:"running",bin:"/old",pid:20})
+  assert(await list.serviceAction("start","/new",false,interactive))
+  assert.deepEqual(calls,[["/new",interactive]])
+  assert.equal(disk.selected,"/new")
+}
+console.log("PASS switching a running version retains the group permission intent")

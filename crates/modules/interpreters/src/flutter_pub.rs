@@ -77,19 +77,34 @@ pub(super) fn search(req: Search) -> Result<Results> {
     request_io(async {
         let client = &client()?;
         let data = fetch(client, url).await?;
-        let names: Vec<_> = data["packages"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|p| field(&p["package"]))
-            .filter(|n| !n.is_empty())
-            .collect();
-        let total = names.len();
-        // Preserve search ranking and keep entries whose detail request failed.
-        let results = stream::iter(names.into_iter().take(25))
-            .map(|name| async move {
-                let result: Result<_> = async { fetch(client, package_url(&name)?).await }.await;
-                let data = result.unwrap_or_default();
+        Ok(details(&data, |url| fetch(client, url)).await)
+    })
+}
+
+const DETAIL_LIMIT: usize = 25;
+const PARALLEL: usize = if cfg!(windows) { 6 } else { DETAIL_LIMIT };
+
+async fn details<F: Future<Output = Result<Value>>>(
+    data: &Value,
+    request: impl Fn(Url) -> F,
+) -> Results {
+    let names: Vec<_> = data["packages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| field(&p["package"]))
+        .filter(|n| !n.is_empty())
+        .collect();
+    let total = names.len();
+    // Preserve search ranking and keep entries whose detail request failed.
+    let results = stream::iter(names.into_iter().take(DETAIL_LIMIT))
+        .map(|name| {
+            let request = &request;
+            async move {
+                let data = match package_url(&name) {
+                    Ok(url) => request(url).await.unwrap_or_default(),
+                    Err(_) => Value::Null,
+                };
                 let spec = &data["latest"]["pubspec"];
                 Entry {
                     name,
@@ -98,12 +113,12 @@ pub(super) fn search(req: Search) -> Result<Results> {
                     homepage: field(&spec["homepage"]),
                     repository: field(&spec["repository"]),
                 }
-            })
-            .buffered(6)
-            .collect()
-            .await;
-        Ok(Results { total, results })
-    })
+            }
+        })
+        .buffered(PARALLEL)
+        .collect()
+        .await;
+    Results { total, results }
 }
 fn parse_versions(data: &Value) -> Versions {
     Versions {
@@ -130,6 +145,60 @@ pub(super) fn versions(req: Package) -> Result<Versions> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn first_25_start_together_keep_search_order_and_failed_rows() -> Result<()> {
+        use std::{cell::Cell, task::Poll};
+        assert!(search(Search { query: "  ".into() })?.results.is_empty());
+        let data = serde_json::json!({"packages":(0..27)
+            .map(|n|serde_json::json!({"package":format!("pkg{n}")})).collect::<Vec<_>>()});
+        request_io(async {
+            let started = Cell::new(0);
+            let ready = Cell::new(false);
+            let waiters = std::cell::RefCell::new(Vec::new());
+            let mut pending = std::pin::pin!(details(&data, |url| {
+                let number = started.get();
+                started.set(number + 1);
+                assert_eq!(
+                    url.as_str(),
+                    format!("https://pub.dev/api/packages/pkg{number}")
+                );
+                let gate = &ready;
+                let waiting = &waiters;
+                std::future::poll_fn(move |cx| {
+                    if !gate.get() {
+                        waiting.borrow_mut().push(cx.waker().clone());
+                        return Poll::Pending;
+                    }
+                    if number == 5 {
+                        return Poll::Ready(Err(Error::new("network", "fixture")));
+                    }
+                    Poll::Ready(Ok(serde_json::json!({"latest":{
+                        "version":format!("{number}.0.0"),"pubspec":{"description":" package "}
+                    }})))
+                })
+            }));
+            assert!(futures_util::poll!(pending.as_mut()).is_pending());
+            assert_eq!(started.get(), 25);
+            ready.set(true);
+            for waker in waiters.borrow_mut().drain(..) {
+                waker.wake();
+            }
+            let result = pending.await;
+            assert_eq!(result.total, 27);
+            assert_eq!(result.results.len(), 25);
+            for (i, entry) in result.results.iter().enumerate() {
+                assert_eq!(entry.name, format!("pkg{i}"));
+                if i == 5 {
+                    assert!(entry.latest.is_empty() && entry.description.is_empty());
+                } else {
+                    assert_eq!(entry.latest, format!("{i}.0.0"));
+                    assert_eq!(entry.description, "package");
+                }
+            }
+            Ok(())
+        })
+    }
     #[test]
     fn rejects_paths_and_keeps_first_eighty() {
         assert!(package_url("../search").is_err());

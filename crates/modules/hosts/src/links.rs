@@ -6,6 +6,7 @@ use flyenv_shared::{Error, Result};
 use qrcode::{Color, QrCode};
 use serde::Deserialize;
 
+#[cfg(any(target_os = "macos", test))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Target {
@@ -141,6 +142,7 @@ pub(super) fn show_in_finder(root: std::path::PathBuf) -> Result<bool> {
     Ok(true)
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn template_root(sites: &Sites) -> Result<std::path::PathBuf> {
     let path = sites.application_root().join("NginxRewriteTemplate");
     if !path.try_exists()?
@@ -158,6 +160,7 @@ pub(crate) fn template_root(sites: &Sites) -> Result<std::path::PathBuf> {
     Ok(path)
 }
 
+#[cfg(target_os = "macos")]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct RewriteTarget {
@@ -166,10 +169,12 @@ pub(super) struct RewriteTarget {
     site: Option<crate::store::rewrite::Registration>,
 }
 
+#[cfg(target_os = "macos")]
 fn rewrite_file(sites: &Sites, name: &str) -> Result<std::path::PathBuf> {
     sites.unregistered_rewrite(name)
 }
 
+#[cfg(target_os = "macos")]
 pub(super) fn open_templates(sites: &Sites, target: RewriteTarget) -> Result<bool> {
     let mut command = std::process::Command::new("/usr/bin/open");
     if target.site.is_some() || target.name.is_some() {
@@ -208,6 +213,7 @@ pub(super) fn open_templates(sites: &Sites, target: RewriteTarget) -> Result<boo
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn template_directory_is_fixed_and_rejects_links() {
         let temp = tempfile::tempdir().unwrap();
@@ -278,6 +284,16 @@ mod tests {
             "http://shop.test/",
         ] {
             assert!(qr(&sites, request(href, false)).is_err(), "{href}");
+        }
+        // A site can be edited while the card is open. A stale preview is
+        // never sufficient authority to generate the download.
+        for export in [false, true] {
+            let mut stale = request("http://shop.test", export);
+            stale.revision = "stale".into();
+            assert!(qr(&sites, stale).is_err());
+            let mut unrelated = request("http://shop.test", export);
+            unrelated.id = "8".into();
+            assert!(qr(&sites, unrelated).is_err());
         }
         assert!(registered(&sites, "8", &target.revision).is_err());
         assert!(registered(&sites, "7", "stale").is_err());

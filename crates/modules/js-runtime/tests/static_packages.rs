@@ -5,6 +5,7 @@ use flyenv_platform::version_cache::VersionCache;
 use std::{
     fs,
     path::Path,
+    process::Command,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -21,7 +22,7 @@ fn module(root: &Path, runtime: Runtime) -> JsRuntimeModule {
 }
 
 fn check_bunx(package: &Path, home: &Path) {
-    use std::{os::unix::fs::PermissionsExt, process::Command};
+    use std::os::unix::fs::PermissionsExt;
     let alias = package.join("bunx");
     assert_eq!(fs::read_link(&alias).unwrap(), Path::new("bun"));
     let tools = home.join("node_modules/.bin");
@@ -63,12 +64,13 @@ fn admission_is_catalog_scoped_and_requires_confirmation() {
 #[test]
 #[ignore = "Reads both live feeds and cancels after receiving a ZIP prefix"]
 fn cancelling_a_live_transfer_discards_corrupt_and_partial_files() {
-    for (runtime, target) in [(Runtime::Bun, "1.3.14"), (Runtime::Deno, "2.9.9")] {
+    for runtime in [Runtime::Bun, Runtime::Deno] {
         let temp = tempfile::tempdir().unwrap();
         let m = module(temp.path(), runtime);
         let versions = m.versions().unwrap();
         let list = versions.catalog().unwrap();
-        let release = list.iter().find(|row| row.version == target).unwrap();
+        let release = list.first().expect("live catalog contains a macOS release");
+        let target = release.version.as_str();
         println!("{} releases, {}", list.len(), release.url);
         let id = runtime.id();
         let cache = temp.path().join(format!("{id}/cache/{id}-{target}.zip"));
@@ -79,13 +81,18 @@ fn cancelling_a_live_transfer_discards_corrupt_and_partial_files() {
         loop {
             let state = versions.progress().unwrap();
             if state.bytes > 0 {
+                assert_eq!(state.state, TransferState::Downloading);
                 assert_eq!(state.metadata_source, None);
                 println!("{} bytes from {:?}", state.bytes, state.metadata_source);
                 versions.cancel().unwrap();
                 break;
             }
             assert!(
-                state.state == TransferState::Downloading && Instant::now() < deadline,
+                (state.state == TransferState::Downloading
+                    || (state.state == TransferState::Installing
+                        && state.bytes == 0
+                        && state.percent == Some(100.0)))
+                    && Instant::now() < deadline,
                 "{state:?}"
             );
             std::thread::sleep(Duration::from_millis(5));
@@ -105,8 +112,14 @@ fn cancelling_a_live_transfer_discards_corrupt_and_partial_files() {
 }
 
 #[test]
-#[ignore = "Requires FLYENV_BUN_ZIP (1.3.14), FLYENV_DENO_ZIP (2.9.9) and live metadata access"]
-fn cached_install_reopen_discover_and_confirm_removal() {
+#[ignore = "Requires FLYENV_BUN_ZIP (1.3.14), FLYENV_DENO_ZIP (2.9.9)"]
+fn cached_install_reopen_discover_and_confirm_removal() -> std::io::Result<()> {
+    const ATTRIBUTE: &str = "com.apple.quarantine";
+    let attributes = |file: &Path| -> std::io::Result<String> {
+        let output = Command::new("/usr/bin/xattr").arg(file).output()?;
+        assert!(output.status.success(), "{output:?}");
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    };
     for (runtime, target, archive) in [
         (Runtime::Bun, "1.3.14", "FLYENV_BUN_ZIP"),
         (Runtime::Deno, "2.9.9", "FLYENV_DENO_ZIP"),
@@ -126,8 +139,28 @@ fn cached_install_reopen_discover_and_confirm_removal() {
                 .unwrap()
         };
         let m = module(&home, runtime);
+        // The live feed replaces patch releases. Keep this offline cache fixture
+        // matched to the exact archives and exercise live discovery separately.
+        fs::create_dir_all(cache.parent().unwrap()).unwrap();
+        fs::write(
+            cache
+                .parent()
+                .unwrap()
+                .join(flyenv_core::download::github_release::CACHE),
+            serde_json::to_vec(&[target]).unwrap(),
+        )
+        .unwrap();
         assert!(!row(&m).installed);
-        fs::copy(std::env::var_os(archive).unwrap(), &cache).unwrap();
+        fs::copy(std::env::var_os(archive).unwrap(), &cache)?;
+        // Only mark the cached copy in this private root. A freshly decoded
+        // file has independent metadata. Neither path needs an xattr removal.
+        assert!(
+            Command::new("/usr/bin/xattr")
+                .args(["-w", ATTRIBUTE, "0081;6652c900;FlyEnvTest;"])
+                .arg(&cache)
+                .status()?
+                .success()
+        );
         let versions = m.versions().unwrap();
         versions.install(target).unwrap();
         let deadline = Instant::now() + Duration::from_secs(90);
@@ -136,6 +169,7 @@ fn cached_install_reopen_discover_and_confirm_removal() {
             if state.state == TransferState::Installed {
                 println!("{id} {state:?}");
                 assert_eq!(state.bytes, 0);
+                assert_eq!(state.percent, Some(100.0));
                 assert_eq!(state.metadata_source, None);
                 assert_eq!(state.sha256, None);
                 break;
@@ -167,6 +201,12 @@ fn cached_install_reopen_discover_and_confirm_removal() {
                     && i.install_dir == package
                     && i.source == "PoC")
         );
+        assert!(attributes(&cache)?.lines().any(|name| name == ATTRIBUTE));
+        assert!(
+            !attributes(&package.join(id))?
+                .lines()
+                .any(|name| name == ATTRIBUTE)
+        );
         let token = row(&m).removal_identity.unwrap();
         if runtime == Runtime::Bun {
             check_bunx(&package, &home);
@@ -184,4 +224,5 @@ fn cached_install_reopen_discover_and_confirm_removal() {
         assert_eq!(installed.installation_revision(), 1);
         assert!(versions.uninstall_confirmed(target, Some(&token)).is_err());
     }
+    Ok(())
 }

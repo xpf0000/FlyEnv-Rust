@@ -60,15 +60,17 @@ await app.press("id:tab-brew")''')
 ''' + nginx_brew_table() + '''
 app.onDialog(()=>"Cancel")
 await app.press("id:change-brew-nginx")
-expect(app.count("id:terminal-hide")).toBe(0)''')
+expect(app.count("id:brew-task-terminal")).toBe(0)''')
         assert "brew install" not in calls.read_text()
         assert "brew info --json --formula nginx" in calls.read_text()
         assert "brew tap" not in calls.read_text()
         (managers/"nginx-install-fails").touch()
         step('''app.onDialog(()=>"Confirm")
 await app.press("id:change-brew-nginx")
-await app.waitFor("id:terminal-hide")
-await app.press("id:terminal-hide")''')
+await app.waitFor("id:brew-task-terminal")
+expect(app.count("id:terminal-hide")).toBe(0)
+await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:30000})
+await app.press("id:brew-task-end")''')
         deadline = time.monotonic()+20
         while not (managers/"failed-pty").exists():
             assert time.monotonic()<deadline

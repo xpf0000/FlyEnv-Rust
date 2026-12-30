@@ -17,10 +17,10 @@ export function createRubyModule(sessions: TerminalSessions, openLicense: () => 
     asideIndex: 19,
     isService: true,
     isTray: true,
-    platforms: ["macOS"],
+    platforms: ["macOS", "Windows"],
     capabilities: ["installations", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, windowsInstalled: true,
     title: () => t("ruby.title"),
     runtimeLabel: () => t("ruby.bind"),
     catalogSessions: sessions,

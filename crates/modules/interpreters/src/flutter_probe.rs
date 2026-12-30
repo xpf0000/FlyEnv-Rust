@@ -9,59 +9,26 @@ use flyenv_platform::{
 };
 use flyenv_shared::{Error, Result, directory_batch::DirectoryBatch};
 use regex::Regex;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::{
     collections::HashSet,
-    env, io,
+    env,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::Command,
-    sync::LazyLock,
     time::Duration,
 };
 
-const TIMEOUT: Duration = Duration::from_secs(15);
+// The SDK serializes --version, --machine and doctor on its startup lock.
+// A cold macOS SDK can spend more than 15s there. ScanPermit still caps the
+// entire installed list at the caller's deadline, including queue time.
+const TIMEOUT: Duration = if cfg!(target_os = "macos") {
+    Duration::from_secs(30)
+} else {
+    Duration::from_secs(15)
+};
 
-pub(super) fn parse(line: &str) -> Option<String> {
-    static VERSION: LazyLock<std::result::Result<Regex, regex::Error>> =
-        LazyLock::new(|| Regex::new(r"Flutter\s+([0-9]+(?:\.[0-9]+){1,4})"));
-    VERSION
-        .as_ref()
-        .ok()?
-        .captures(line)
-        .map(|c| c[1].to_owned())
-}
-
-// Flutter is a launcher script. An SDK upgrade need not change that script.
-#[derive(Serialize, Deserialize)]
-pub(super) struct Cached {
-    pub(super) version: String,
-    pub(super) metadata: Vec<Option<Fingerprint>>,
-}
-
-pub(super) fn metadata(bin: &Path) -> Result<Vec<Option<Fingerprint>>> {
-    let Some(root) = bin
-        .parent()
-        .filter(|d| d.ends_with("bin"))
-        .and_then(Path::parent)
-    else {
-        return Ok(Vec::new());
-    };
-    [
-        "bin/cache/flutter.version.json",
-        "bin/cache/flutter_tools.snapshot",
-        "bin/internal/engine.version",
-        "version",
-        ".git/HEAD",
-    ]
-    .iter()
-    .map(|p| match Fingerprint::read(&root.join(p)) {
-        Ok(id) => Ok(Some(id)),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(e.into()),
-    })
-    .collect()
-}
+pub(super) use super::flutter_version::{Cached, metadata, parse};
 
 fn configure(command: &mut Command) -> &mut Command {
     command
@@ -86,7 +53,7 @@ pub(super) fn probe(
                 && metadata(bin).is_ok_and(|id| id == item.metadata)
         },
         |_| -> Result<Cached> {
-            let out = permit.command_output(configure(&mut command).arg("--version"), TIMEOUT)?;
+            let out = permit.isolated_output(configure(&mut command).arg("--version"), TIMEOUT)?;
             let version = Runtime::Flutter.parse(out)?;
             // The first invocation can create the version file.
             Ok(Cached {
@@ -104,23 +71,21 @@ fn roots(
 ) -> Result<Vec<PathBuf>> {
     let mut dirs = Vec::new();
     if let Some(root) = env::var_os("FLUTTER_ROOT")
-        .map(PathBuf::from)
+        .map(|value| match value.to_str() {
+            Some(text) => PathBuf::from(text.trim()),
+            None => PathBuf::from(value),
+        })
         .filter(|p| p.is_absolute())
     {
         dirs.push(root);
     }
-    let mut apps = Vec::new();
-    if let Some(root) = env::var_os("FLYENV_DATA_ROOT").map(PathBuf::from) {
-        apps.push(root.join("app"));
-    }
     if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
         dirs.extend(["development/flutter", "flutter"].map(|sub| home.join(sub)));
-        apps.extend(["Library/PhpWebStudy/app", "Library/FlyEnv/app"].map(|sub| home.join(sub)));
     }
     dirs.extend(["/opt/flutter", "/usr/local/flutter"].map(PathBuf::from));
     dirs.extend_from_slice(custom);
-    for app in apps {
-        if let Ok(entries) = batch.listing(&app, || permit.check()) {
+    if let Ok(paths) = flyenv_platform::paths::ServerPaths::current() {
+        if let Ok(entries) = batch.listing(&paths.app, || permit.check()) {
             let mut legacy = entries
                 .directories()
                 .filter(|path| {
@@ -220,7 +185,7 @@ impl InterpreterModule {
     }
 
     pub(super) fn flutter_location(&self) -> Result<Location> {
-        self.with_scan_owner(|| {
+        self.scans.with_owner(|| {
             let batch = DirectoryBatch::default();
             let packages = self.projects.root().join("packages");
             // As in _resolveFlutterBinInfo, a PATH match needs neither an SDK
@@ -429,6 +394,38 @@ mod tests {
         assert_eq!(fallback.engine_revision, "a1b2");
         assert_eq!(fallback.dart_version, "3.12.2");
         assert_eq!(fallback.build_date, "2026-05-02 10:20");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "models the startup lock during Flutter doctor on a cold SDK"]
+    fn cold_doctor_lock_can_clear_during_the_scan_budget() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let bin = root.join("flutter");
+        fs::write(
+            &bin,
+            r#"#!/bin/sh
+test "$*" = "--version" || exit 3
+echo 'Waiting for another flutter command to release the startup lock...' >&2
+/bin/sleep 16
+echo 'Flutter 3.50.4 • channel stable'
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        let cache = VersionCache::new(root.join("cache"));
+        let control = ScanControl::default();
+        let permit = control.start().unwrap();
+        let (row, _) = probe(
+            &cache,
+            &permit,
+            &bin,
+            "flutter/--version/1",
+            Command::new(&bin),
+        )
+        .unwrap();
+        assert_eq!(row.version, "3.50.4");
     }
 
     #[test]

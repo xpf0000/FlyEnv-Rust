@@ -2,10 +2,13 @@ import { cleanup, computed, Scroll, signal, Text, View, windowSize } from "nsh"
 import { Sheet } from "nsh/base"
 import { Action, confirm, font, Glyph, IconButton } from "../../components/UI"
 import { SiteRefresh } from "../../components/SiteTable"
+import { BackendError } from "../../bridge"
 import { t } from "../../lang"
-import { formGroup, formHeading, Setting } from "./SiteForm"
+import { formGroup, formHeading, Setting } from "../../components/SiteForm"
 import { siteText as text } from "./lang"
-import type { SiteDnsRequest, SiteDnsStatus } from "./Wire"
+import type { SiteDnsRequest, SiteDnsStatus, SiteResolver } from "./Wire"
+
+type Reveal = (rule: SiteResolver) => Promise<boolean>
 
 export interface SiteDnsActions {
   status(): Promise<SiteDnsStatus>
@@ -22,7 +25,7 @@ export function dnsPending(state: SiteDnsStatus) {
     || state.domains.some(domain => !installed.has(domain))
 }
 
-export function SiteDns(p: { actions: SiteDnsActions; close(): void }) {
+export function SiteDns(p: { actions: SiteDnsActions; reveal: Reveal; close(): void }) {
   const status = signal<SiteDnsStatus | undefined>(undefined)
   const loading = signal(false)
   const saving = signal(false)
@@ -148,7 +151,7 @@ export function SiteDns(p: { actions: SiteDnsActions; close(): void }) {
               </If>
             </View>
           </View>
-          <Rules status={status()!} />
+          <Rules status={status()!} reveal={p.reveal} disabled={busy()} />
         </If>
       </View></Scroll>
     </View>
@@ -157,7 +160,29 @@ export function SiteDns(p: { actions: SiteDnsActions; close(): void }) {
 
 // Keep required and installed sets distinct, but only display each name once.
 // A stale resolver is still visible after the last matching site is removed.
-function Rules(p: {status: SiteDnsStatus}) {
+function Rules(p: {status: SiteDnsStatus; reveal: Reveal; disabled: boolean}) {
+  const locating = signal("")
+  const problem = signal<{domain:string; revision:string; message:string} | undefined>(undefined)
+  let current = true
+  cleanup(() => { current = false })
+  const locate = async (domain: string) => {
+    if (p.disabled || locating()) return
+    const { revision } = p.status
+    locating.set(domain)
+    problem.set(undefined)
+    try {
+      if (!await p.reveal({domain, revision})) throw new Error()
+    } catch (error) {
+      if (!current || revision !== p.status.revision) return
+      const message = error instanceof BackendError && error.code === "siteResolverMissing"
+        ? t("sites.dnsMissing", {path:error.message})
+        : error instanceof BackendError && error.code === "siteResolverChanged"
+          ? text("networkChanged") : text("dnsRevealFailed")
+      problem.set({domain, revision, message})
+    } finally {
+      if (current) locating.set("")
+    }
+  }
   const groups = computed(() => {
     const { domains, installed, conflicts } = p.status
     const needed = new Set(domains), active = new Set(installed), occupied = new Set(conflicts)
@@ -181,7 +206,20 @@ function Rules(p: {status: SiteDnsStatus}) {
             <View class="flex-1" />
             <Text class="text-sm text-muted-foreground tabular-nums">{group().names.length}</Text>
           </View>
-          <Text testID={"site-dns-" + group().id} class="select-text text-sm leading-6 font-mono text-foreground">{group().names.join("\n")}</Text>
+          <View testID={"site-dns-" + group().id}>
+            <Each of={group().names} key={name => name}>{name => <View>
+              <View class="min-h-8 flex-row items-center gap-2">
+                <Text class="min-w-0 flex-1 select-text text-sm leading-6 font-mono text-foreground">{name()}</Text>
+                <IconButton id={"site-dns-reveal-" + name()} name="FolderOpened" size={16}
+                  label={t("sites.dnsReveal", {domain:name()})} loading={locating() === name()}
+                  disabled={p.disabled || !!locating()} onPress={() => void locate(name())} />
+              </View>
+              <If when={problem()?.domain === name() && problem()?.revision === p.status.revision}>
+                <Text testID="site-dns-reveal-error" accessibilityLiveRegion="assertive"
+                  class="select-text text-sm leading-5 text-destructive">{problem()?.message}</Text>
+              </If>
+            </View>}</Each>
+          </View>
         </View>
       }</Each>
     </View>

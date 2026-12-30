@@ -107,20 +107,29 @@ pub fn command_output(command: &mut Command, timeout: Duration) -> io::Result<Ou
     command_output_checked(command, timeout, check_active)
 }
 
+/// A bounded OS inventory with the same cancellation and deadline as other commands.
+pub fn command_output_with_limit(
+    command: &mut Command,
+    timeout: Duration,
+    limit: u64,
+) -> io::Result<Output> {
+    supervised_output(command, Some(timeout), false, limit, None, check_active)
+}
+
 pub(crate) fn command_output_checked(
     command: &mut Command,
     timeout: Duration,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
-    supervised_output(command, timeout, false, OUTPUT_LIMIT, None, check)
+    supervised_output(command, Some(timeout), false, OUTPUT_LIMIT, None, check)
 }
 
 /// Large local catalog responses retain the same deadline, cancellation and process ownership.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub fn catalog_output(command: &mut Command, timeout: Duration) -> io::Result<Output> {
     supervised_output(
         command,
-        timeout,
+        Some(timeout),
         false,
         16 * 1024 * 1024,
         None,
@@ -135,10 +144,18 @@ pub fn isolated_output(
     timeout: Duration,
     check: impl Fn() -> io::Result<()>,
 ) -> io::Result<Output> {
-    supervised_output(command, timeout, true, OUTPUT_LIMIT, None, || {
+    supervised_output(command, Some(timeout), true, OUTPUT_LIMIT, None, || {
         check_active()?;
         check()
     })
+}
+
+/// The Helper renderer stops waiting after five minutes. The Unix system
+/// prompt remains owned until the user answers or the application shuts
+/// down. Keep the isolated environment, output cap and EOF supervisor.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) fn helper_authorization(command: &mut Command) -> io::Result<Output> {
+    supervised_output(command, None, true, OUTPUT_LIMIT, None, check_active)
 }
 
 /// Preserve the supervisor's separate EOF control pipe while giving the tool
@@ -151,7 +168,7 @@ pub(crate) fn isolated_file_input(
 ) -> io::Result<Output> {
     supervised_output(
         command,
-        timeout,
+        Some(timeout),
         true,
         OUTPUT_LIMIT,
         Some(input),
@@ -161,7 +178,7 @@ pub(crate) fn isolated_file_input(
 
 fn supervised_output(
     command: &mut Command,
-    timeout: Duration,
+    timeout: Option<Duration>,
     isolated: bool,
     limit: u64,
     input: Option<&std::fs::File>,
@@ -235,7 +252,7 @@ exit $?
         .stdout(stdout.try_clone()?)
         .stderr(stderr.try_clone()?)
         .spawn()?;
-    let deadline = Instant::now() + timeout;
+    let deadline = timeout.map(|duration| Instant::now() + duration);
     let outcome = (|| loop {
         check()?;
         if stdout.metadata()?.len().max(stderr.metadata()?.len()) > limit {
@@ -247,7 +264,7 @@ exit $?
         if finished(&mut child)? {
             return Ok(());
         }
-        if Instant::now() >= deadline {
+        if deadline.is_some_and(|end| Instant::now() >= end) {
             return Err(io::Error::new(io::ErrorKind::TimedOut, "Command timed out"));
         }
         thread::sleep(Duration::from_millis(15));
@@ -295,6 +312,31 @@ exit $?
 #[cfg(all(test, unix))]
 mod isolated_tests {
     use super::*;
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn a_pending_helper_prompt_is_still_cancelled_at_shutdown() -> io::Result<()> {
+        let ready = tempfile::tempdir()?;
+        let started = ready.path().join("ready");
+        let owner = Cancellation::default();
+        let token = owner.clone();
+        let mut command = Command::new("/bin/sh");
+        command
+            .args(["-c", r#"echo ready > "$1"; exec /bin/sleep 15"#, "prompt"])
+            .arg(&started);
+        let job = thread::spawn(move || token.run(|| helper_authorization(&mut command)));
+        let end = Instant::now() + Duration::from_secs(4);
+        while !started.exists() && !job.is_finished() && Instant::now() < end {
+            thread::sleep(Duration::from_millis(10));
+        }
+        owner.cancel();
+        let result = job
+            .join()
+            .map_err(|_| io::Error::other("prompt worker failed"))?;
+        assert_eq!(std::fs::read_to_string(started)?.trim(), "ready");
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::Interrupted);
+        Ok(())
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn private_file_reaches_stdin_without_losing_timeout_or_cancellation() {

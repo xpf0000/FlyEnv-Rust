@@ -13,7 +13,7 @@ use reqwest::{Client, Response};
 use std::{
     fs::{self, File},
     io::Write,
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -46,33 +46,77 @@ fn tag(version: &str) -> String {
     format!("{version}.{revision}")
 }
 
-fn create(path: &Path, bytes: &[u8]) -> Result<()> {
-    File::create_new(path)?.write_all(bytes)?;
-    Ok(())
+// Installed runtimes may have been edited since publication. Recreate a
+// missing companion atomically. Never follow a link, replace a user file
+// or trigger a download while scanning. Staged archives still require that
+// the generated configuration and executable names are unoccupied.
+fn runtime_file(
+    root: &Path,
+    name: &str,
+    published: bool,
+    guard: &impl Fn() -> Result<()>,
+    write: impl FnOnce(&mut File) -> Result<()>,
+) -> Result<()> {
+    let path = root.join(name);
+    if published {
+        match path.symlink_metadata() {
+            Ok(_) => return checked_private_file(&path, root).map(|_| ()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    flyenv_core::files::create_private_file(root, name, guard, write)
 }
 
-fn runtime_files(root: &Path, destination: &Path) -> Result<()> {
+pub(super) fn runtime_files(
+    root: &Path,
+    destination: &Path,
+    guard: impl Fn() -> Result<()>,
+) -> Result<()> {
+    let published = root == destination;
     let cert = destination.join("cacert.pem");
     let path = cert
         .to_str()
         .filter(|path| !path.contains(['"', '\n', '\r']))
         .ok_or_else(|| Error::new("path", cert.display()))?;
-    let ini = include_str!("swoole.ini").replace("${certFile}", path);
-    create(&root.join("php.ini"), ini.as_bytes())?;
-    create(
-        &root.join("php-fpm.conf"),
-        include_bytes!("swoole-fpm.conf"),
-    )?;
-    let php = root.join("php");
-    std::io::copy(
-        &mut File::open(root.join("swoole-cli"))?,
-        &mut File::create_new(&php)?,
-    )?;
-    fs::set_permissions(php, fs::Permissions::from_mode(0o755))?;
-    Ok(())
+    runtime_file(root, "php", published, &guard, |file| {
+        let bin = checked_private_file(&root.join("swoole-cli"), root)?;
+        std::io::copy(&mut File::open(bin)?, file)?;
+        file.set_permissions(fs::Permissions::from_mode(0o755))?;
+        Ok(())
+    })?;
+    runtime_file(root, "php.ini", published, &guard, |file| {
+        let ini = include_str!("swoole.ini").replace("${certFile}", path);
+        Ok(file.write_all(ini.as_bytes())?)
+    })?;
+    runtime_file(root, "php-fpm.conf", published, &guard, |file| {
+        Ok(file.write_all(include_bytes!("swoole-fpm.conf"))?)
+    })
 }
 
 async fn companion(http: &Client, root: &Path, name: &str, url: &str) -> Result<()> {
+    let destination = root.join(name);
+    match fs::symlink_metadata(&destination) {
+        Ok(before) => {
+            checked_private_file(&destination, root)?;
+            if name == "composer" {
+                // Only the private installation tree is passed here. Permissions
+                // are applied to the verified open file, never on a later scan.
+                let file = File::open(&destination)?;
+                let current = file.metadata()?;
+                if current.nlink() != 1
+                    || !current.is_file()
+                    || (before.dev(), before.ino()) != (current.dev(), current.ino())
+                {
+                    return Err(Error::new("ownership", "Bundled Composer changed"));
+                }
+                file.set_permissions(fs::Permissions::from_mode(0o755))?;
+            }
+            return Ok(());
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
     let response = http
         .get(url)
         .timeout(Duration::from_secs(60))
@@ -104,9 +148,39 @@ async fn companion(http: &Client, root: &Path, name: &str, url: &str) -> Result<
         file.as_file()
             .set_permissions(fs::Permissions::from_mode(0o755))?;
     }
-    file.persist_noclobber(root.join(name))
+    file.persist_noclobber(destination)
         .map_err(|error| error.error)?;
     Ok(())
+}
+
+// These are independent optional resources. A Composer error must not
+// prevent the CA request, and the installer reports both as one warning.
+async fn prepare_companions(
+    http: &Client,
+    root: &Path,
+    composer_url: &str,
+    ca_url: &str,
+) -> Result<()> {
+    let composer = companion(http, root, "composer", composer_url).await;
+    let ca = companion(http, root, "cacert.pem", ca_url).await;
+    match (composer, ca) {
+        (Ok(()), Ok(())) => Ok(()),
+        (Err(first), Err(second)) => Err(Error::new(
+            "resource",
+            format!(
+                "Composer: {}\ncacert.pem: {}",
+                first.message, second.message
+            ),
+        )),
+        (Err(error), _) => Err(Error::new(
+            "resource",
+            format!("Composer: {}", error.message),
+        )),
+        (_, Err(error)) => Err(Error::new(
+            "resource",
+            format!("cacert.pem: {}", error.message),
+        )),
+    }
 }
 
 // The archive extractor rejects links, duplicate names and escaping paths.
@@ -160,6 +234,7 @@ pub(super) fn recover(owner: &flyenv_shared::managed::ManagedDirectory) -> Resul
 }
 
 impl Publisher for SwooleCli {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const STAGING_MARKER: Option<&'static str> = Some(STAGING);
     const BIN: &'static str = "swoole-cli";
     const ARCHIVE: (Format, &'static str) = (Format::TarXz, "tar.xz");
@@ -179,17 +254,20 @@ impl Publisher for SwooleCli {
         staging: &tempfile::TempDir,
         _: &str,
     ) -> Result<tempfile::TempDir> {
-        unpack_cancellable(archive, staging, Format::TarXz, 512 * 1024 * 1024, || {
+        let tree = unpack_cancellable(archive, staging, Format::TarXz, 512 * 1024 * 1024, || {
             ctx.ensure_active()
-        })
+        })?;
+        // The common publisher checks the assigned executable before verify.
+        ctx.ensure_active()?;
+        promote_binary(tree.path())?;
+        Ok(tree)
     }
     fn root(tree: &Path, _: &str) -> PathBuf {
         tree.to_owned()
     }
     fn verify(ctx: &InstallContext, root: &Path, _version: &str) -> Result<()> {
         ctx.ensure_active()?;
-        promote_binary(root)?;
-        runtime_files(root, ctx.destination())
+        runtime_files(root, ctx.destination(), || ctx.ensure_active())
     }
 
     fn prepare(ctx: &InstallContext, bin: &Path, _: &Path) -> Result<Option<String>> {
@@ -197,37 +275,18 @@ impl Publisher for SwooleCli {
             .parent()
             .ok_or_else(|| Error::new("path", bin.display()))?;
         let http = client()?;
-        runtime()?.block_on(ctx.cancellable(async {
-            let composer = companion(
-                &http,
-                root,
-                "composer",
-                "https://getcomposer.org/download/latest-stable/composer.phar",
-            )
-            .await;
-            let ca = companion(&http, root, "cacert.pem", "https://curl.se/ca/cacert.pem").await;
-            match (composer, ca) {
-                (Ok(()), Ok(())) => Ok(()),
-                (Err(first), Err(second)) => Err(Error::new(
-                    "resource",
-                    format!(
-                        "Composer: {}\ncacert.pem: {}",
-                        first.message, second.message
-                    ),
-                )),
-                (Err(error), _) => Err(Error::new(
-                    "resource",
-                    format!("Composer: {}", error.message),
-                )),
-                (_, Err(error)) => Err(Error::new(
-                    "resource",
-                    format!("cacert.pem: {}", error.message),
-                )),
-            }
-        }))?;
+        runtime()?.block_on(ctx.cancellable(prepare_companions(
+            &http,
+            root,
+            "https://getcomposer.org/download/latest-stable/composer.phar",
+            "https://curl.se/ca/cacert.pem",
+        )))?;
         Ok(None)
     }
 }
+
+#[cfg(test)]
+mod companion_tests;
 
 #[cfg(test)]
 mod tests {
@@ -239,6 +298,33 @@ mod tests {
     };
     use flyenv_platform::version_cache::VersionCache;
     use std::{sync::Arc, time::Instant};
+
+    #[test]
+    fn existing_companions_are_checked_without_making_a_request() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().canonicalize().unwrap();
+        let http = client().unwrap();
+        let rt = runtime().unwrap();
+        for name in ["composer", "cacert.pem"] {
+            let file = root.join(name);
+            fs::write(&file, "existing").unwrap();
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).unwrap();
+            rt.block_on(companion(&http, &root, name, "never requested"))
+                .unwrap();
+            assert_eq!(fs::read_to_string(&file).unwrap(), "existing");
+            assert_eq!(
+                fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+                if name == "composer" { 0o755 } else { 0o640 }
+            );
+            fs::remove_file(&file).unwrap();
+            std::os::unix::fs::symlink("absent", &file).unwrap();
+            assert!(
+                rt.block_on(companion(&http, &root, name, "never requested"))
+                    .is_err()
+            );
+            assert!(file.is_symlink());
+        }
+    }
 
     #[test]
     fn interrupted_download_only_reclaims_private_staging() {
@@ -256,6 +342,167 @@ mod tests {
         recover(&owner).unwrap();
         assert!(!marked.exists());
         assert!(unknown.is_dir() && link.is_symlink());
+    }
+
+    #[test]
+    fn cancelled_repair_keeps_completed_files_and_discards_pending_copy() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        fs::write(root.join("swoole-cli"), "source").unwrap();
+        let result = runtime_files(&root, &root, || {
+            if root.join("php").exists() && fs::read_dir(&root)?.count() > 2 {
+                return Err(Error::new("cancelled", "scan expired"));
+            }
+            Ok(())
+        });
+        assert_eq!(result.unwrap_err().code, "cancelled");
+        assert_eq!(fs::read(root.join("php")).unwrap(), b"source");
+        assert_eq!(fs::read_dir(root).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn swap_before_commit_cannot_publish_into_a_replacement_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().canonicalize().unwrap();
+        let root = base.join("assigned");
+        let moved = base.join("moved");
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("swoole-cli"), "source").unwrap();
+        let result = runtime_files(&root, &root, || {
+            if !moved.exists() && fs::read_dir(&root)?.count() > 1 {
+                fs::rename(&root, &moved)?;
+                fs::create_dir(&root)?;
+                fs::write(root.join("swoole-cli"), "foreign")?;
+            }
+            Ok(())
+        });
+        assert!(result.is_err());
+        for (dir, expected) in [(root, "foreign"), (moved, "source")] {
+            assert_eq!(
+                fs::read_to_string(dir.join("swoole-cli")).unwrap(),
+                expected
+            );
+            assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+        }
+    }
+
+    #[test]
+    fn nested_package_is_published_before_probe_and_only_missing_runtime_files_are_repaired() {
+        use std::process::Command;
+
+        let root = tempfile::tempdir().unwrap();
+        let app = InterpreterModule::new(
+            Runtime::SwooleCli,
+            root.path(),
+            Arc::new(VersionCache::new(root.path().join("cache"))),
+            Arc::default(),
+            Arc::new(|| Ok(false)),
+        )
+        .unwrap();
+        let owner = root.path().canonicalize().unwrap().join("swoole-cli");
+        let cache = owner.join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        fs::write(cache.join(github_release::CACHE), r#"["5.1.8"]"#).unwrap();
+        let source = app.versions().unwrap();
+        let files = root.path().join("input");
+        fs::create_dir_all(files.join("wrapper")).unwrap();
+        fs::write(
+            files.join("wrapper/swoole-cli"),
+            "#!/bin/sh\necho 'Swoole 5.1.8 (cli)'\n",
+        )
+        .unwrap();
+        for name in ["cacert.pem", "composer"] {
+            fs::write(files.join(name), "existing").unwrap();
+        }
+        let archive = cache.join("swoole-cli-5.1.8.tar.xz");
+        assert!(
+            Command::new("/usr/bin/tar")
+                .env("LC_ALL", "C")
+                .env("COPYFILE_DISABLE", "1")
+                .arg("-cJf")
+                .arg(&archive)
+                .arg("-C")
+                .arg(&files)
+                .args(["wrapper", "composer", "cacert.pem"])
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        // Check the actual installation path (including the generic executable
+        // check), not only the binary promotion helper.
+        source.catalog().unwrap();
+        source.install("5.1.8").unwrap();
+        let begin = Instant::now();
+        loop {
+            let status = source.progress().unwrap();
+            if status.state == TransferState::Installed {
+                break;
+            }
+            assert!(
+                !matches!(
+                    status.state,
+                    TransferState::Cancelled | TransferState::Error
+                ) && begin.elapsed() < Duration::from_secs(15),
+                "{status:?}"
+            );
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        let dir = owner.join("packages/swoole-cli-5.1.8");
+        let bin = dir.join("swoole-cli");
+        assert_eq!(
+            fs::read(&bin).unwrap(),
+            fs::read(files.join("wrapper/swoole-cli")).unwrap()
+        );
+        let php = dir.join("php");
+        let ini = dir.join("php.ini");
+        let fpm = dir.join("php-fpm.conf");
+        fs::write(&ini, "; user edits\n").unwrap();
+        fs::remove_file(&fpm).unwrap();
+        fs::remove_file(&php).unwrap();
+        assert_eq!(
+            dir.join("composer")
+                .metadata()
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o755
+        );
+        fs::remove_file(dir.join("composer")).unwrap();
+        let rows = app.scan(&[]).unwrap();
+        assert!(
+            rows.iter()
+                .any(|row| row.bin == bin && row.version == "5.1.8")
+        );
+        assert_eq!(fs::read(&php).unwrap(), fs::read(&bin).unwrap());
+        assert_eq!(php.metadata().unwrap().permissions().mode() & 0o777, 0o755);
+        assert_eq!(fs::read_to_string(&ini).unwrap(), "; user edits\n");
+        assert!(fpm.is_file());
+        assert!(!dir.join("composer").exists());
+        fs::write(&php, "custom").unwrap();
+        fs::remove_file(&ini).unwrap();
+        app.scan(&[]).unwrap();
+        assert_eq!(fs::read_to_string(&php).unwrap(), "custom");
+        assert!(
+            fs::read_to_string(&ini)
+                .unwrap()
+                .contains(dir.join("cacert.pem").to_str().unwrap())
+        );
+        let outside = root.path().join("outside");
+        fs::write(&outside, "keep").unwrap();
+        fs::remove_file(&php).unwrap();
+        std::os::unix::fs::symlink(&outside, &php).unwrap();
+        assert!(runtime_files(&dir, &dir, || Ok(())).is_err());
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "keep");
+        fs::remove_file(&php).unwrap();
+        fs::write(
+            &bin,
+            "#!/bin/sh\necho 'Swoole 5.1.8 (cli)'\necho replaced\n",
+        )
+        .unwrap();
+        assert!(!app.scan(&[]).unwrap().iter().any(|row| row.bin == bin));
+        assert!(!php.exists());
     }
 
     #[test]

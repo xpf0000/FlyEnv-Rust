@@ -48,7 +48,7 @@ fn version(arg: &str, output: Output) -> Result<String> {
 pub(super) fn detect(permit: &ScanPermit<'_>, command: impl Fn() -> Command) -> Result<String> {
     probe(
         || Ok(permit.check()?),
-        |arg| Ok(permit.command_output(command().arg(arg), Duration::from_secs(5))?),
+        |arg| Ok(permit.isolated_output(command().arg(arg), Duration::from_secs(5))?),
     )
 }
 
@@ -71,7 +71,7 @@ pub(super) fn probe(
         .map_err(|last| Error::new(last.code, format!("{}\n{}", first.message, last.message)))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use crate::{InterpreterModule, Runtime};
@@ -107,6 +107,7 @@ mod tests {
         write(
             r#"if [ "$1" = "--version" ]; then echo "rr v9.9"; exit 1; fi
 if [ ! -f ready ]; then exit 2; fi
+if [ -n "$CARGO_MANIFEST_DIR" ]; then exit 47; fi
 echo 1.2
 echo "RoadRunner version v2025.1.15" >&2"#,
         );
@@ -119,11 +120,25 @@ echo "RoadRunner version v2025.1.15" >&2"#,
         )
         .unwrap();
         let scan = || {
-            app.scan(std::slice::from_ref(&dir))
-                .unwrap()
+            // The aggregate scan may fail when this is the only available
+            // installation. Assert the same per-binary result on both hosts.
+            let report = app
+                .scan_report_in_batch(std::slice::from_ref(&dir), &Default::default())
+                .unwrap();
+            let target = bin.clone();
+            let version = report
+                .items
                 .into_iter()
-                .find(|row| row.bin == bin)
-                .map(|row| row.version)
+                .find(|row| row.bin == target)
+                .map(|row| row.version);
+            assert_eq!(
+                report
+                    .issues
+                    .iter()
+                    .any(|issue| issue.bin == target && issue.error.code == "probe"),
+                version.is_none()
+            );
+            version
         };
         assert_eq!(scan(), None);
         fs::write(dir.join("ready"), "").unwrap();

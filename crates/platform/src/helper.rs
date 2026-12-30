@@ -1,4 +1,4 @@
-//! Original FlyEnv macOS Helper. A signed call uses one socket and is never replayed.
+//! Original FlyEnv Unix Helper. Never replay a possibly dispatched operation.
 use flyenv_shared::{Error, Result};
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
@@ -20,9 +20,17 @@ use std::{
 };
 use zeroize::Zeroizing;
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub mod low_port;
+pub mod maintenance;
+
+type Channels<'a> = Option<&'a [std::os::fd::BorrowedFd<'a>]>;
+
 const LIMIT: usize = 1024 * 1024;
 const CHECK: Duration = Duration::from_secs(3);
-const REQUEST: Duration = Duration::from_secs(125);
+const REQUEST: Duration = Duration::from_secs(if cfg!(target_os = "macos") { 125 } else { 30 });
 
 pub struct Endpoint {
     socket: PathBuf,
@@ -143,7 +151,13 @@ impl<'a, T: Serialize> Request<'a, T> {
 impl Endpoint {
     pub fn system() -> Self {
         Self {
+            #[cfg(target_os = "linux")]
+            socket: "/run/flyenv-helper/helper.sock".into(),
+            #[cfg(target_os = "linux")]
+            key: "/etc/flyenv-helper/client.key".into(),
+            #[cfg(target_os = "macos")]
             socket: "/private/var/run/flyenv-helper/helper.sock".into(),
+            #[cfg(target_os = "macos")]
             key: "/Library/Application Support/FlyEnv/Helper/client.key".into(),
             // SAFETY: getuid has no arguments or failure mode.
             account: unsafe { libc::getuid() },
@@ -166,6 +180,7 @@ impl Endpoint {
     /// Distinguish a clean first installation from an unreachable or
     /// unrecognized service. Never treat failed authentication as permission
     /// to replace a previously enrolled Helper.
+    #[cfg(target_os = "macos")]
     pub fn installation_absent(&self) -> bool {
         [
             self.socket.clone(),
@@ -177,19 +192,39 @@ impl Endpoint {
     }
 
     fn secret(&self) -> Result<Zeroizing<[u8; 32]>> {
+        #[cfg(target_os = "linux")]
+        let nofollow = libc::O_NOFOLLOW;
+        #[cfg(target_os = "macos")]
+        let nofollow = libc::O_NOFOLLOW_ANY;
         let mut file = File::options()
             .read(true)
-            .custom_flags(libc::O_NOFOLLOW_ANY | libc::O_NONBLOCK | libc::O_CLOEXEC)
+            .custom_flags(nofollow | libc::O_NONBLOCK | libc::O_CLOEXEC)
             .open(&self.key)
-            .map_err(|_| unavailable())?;
+            .map_err(|e| {
+                Error::new(
+                    if e.kind() == io::ErrorKind::NotFound {
+                        "helper_key_missing"
+                    } else {
+                        "helper_key_invalid"
+                    },
+                    "FlyEnv Helper key unavailable",
+                )
+            })?;
+        #[cfg(target_os = "linux")]
+        let key_mode = linux::key_mode(&file, self)?;
+        #[cfg(target_os = "macos")]
+        let key_mode = 0o600;
         let meta = file.metadata().map_err(|_| unavailable())?;
         if !meta.is_file()
             || meta.uid() != self.owner
             || meta.nlink() != 1
-            || meta.mode() & 0o777 != 0o600
+            || meta.mode() & 0o777 != key_mode
             || meta.len() != 32
         {
-            return Err(unavailable());
+            return Err(Error::new(
+                "helper_key_invalid",
+                "Invalid FlyEnv Helper key",
+            ));
         }
         let mut secret = Zeroizing::new([0; 32]);
         file.read_exact(&mut *secret).map_err(|_| unavailable())?;
@@ -211,11 +246,16 @@ impl Endpoint {
         let socket = Socket::new(Domain::UNIX, Type::STREAM, None)?;
         socket.connect_timeout(&SockAddr::unix(&self.socket)?, CHECK)?;
         let stream = UnixStream::from(OwnedFd::from(socket));
-        let (mut uid, mut gid) = (0, 0);
-        // SAFETY: connected socket remains open and both output pointers are writable.
-        let rc = unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) };
-        if rc != 0 || uid != self.owner {
-            return Err(unavailable());
+        #[cfg(target_os = "linux")]
+        linux::verify_peer(&stream, self.owner)?;
+        #[cfg(target_os = "macos")]
+        {
+            let (mut uid, mut gid) = (0, 0);
+            // SAFETY: connected socket remains open and both output pointers are writable.
+            let rc = unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) };
+            if rc != 0 || uid != self.owner {
+                return Err(unavailable());
+            }
         }
         let pid = crate::process::local_peer_pid(&stream)?;
         if pid == 0 {
@@ -234,46 +274,163 @@ impl Endpoint {
         args: &[T],
         expected: Option<u32>,
     ) -> Result<(u32, Value)> {
-        let secret = self.secret()?;
-        let (mut stream, pid) = self.connect().map_err(|_| unavailable())?;
+        self.send(module, function, args, expected, module != "helper", None)
+    }
+
+    fn send<T: Serialize>(
+        &self,
+        module: &'static str,
+        function: &'static str,
+        args: &[T],
+        expected: Option<u32>,
+        retry_signature: bool,
+        channels: Channels<'_>,
+    ) -> Result<(u32, Value)> {
+        let secret = self.secret().map_err(|e| {
+            if module == "helper" {
+                e
+            } else {
+                unavailable().with_cause_code(e.cause_code.unwrap_or(e.code))
+            }
+        })?;
+        let (mut stream, pid) = self
+            .connect()
+            .map_err(|_| unavailable().with_cause_code("helper_pipe_unreachable"))?;
         if expected.is_some_and(|wanted| wanted != pid) {
-            return Err(unavailable());
+            return Err(unavailable().with_cause_code("helper_health_invalid"));
         }
         let (key, bytes) = Request::signed(&secret, module, function, args)?;
-        if module == "ftp" && function == "start" {
+        if (module == "ftp" && function == "start") || channels.is_some() {
             crate::command::check_active()?;
         }
         let timeout = if module == "helper" { CHECK } else { REQUEST };
         let mut sent = false;
-        let unknown = || Error::new("helperUncertain", "No confirmed Helper result");
-        let reply = exchange(&mut stream, &bytes, timeout, &mut sent)
-            .map_err(|_| if sent { unknown() } else { unavailable() })?;
+        let unknown = || {
+            if module == "helper" {
+                Error::new(
+                    "helper_execution_failed",
+                    "Invalid helper response payload or key",
+                )
+            } else {
+                Error::new("helperUncertain", "No confirmed Helper result")
+            }
+        };
+        let reply = exchange(&mut stream, &bytes, timeout, &mut sent, channels).map_err(|e| {
+            if !sent || (module == "helper" && e.kind() != io::ErrorKind::InvalidData) {
+                unavailable().with_cause_code("helper_pipe_unreachable")
+            } else {
+                unknown()
+            }
+        })?;
         if reply.key != key {
             return Err(unknown());
         }
         match (reply.code, reply.data, reply.msg) {
             (0, Some(data), None) => Ok((pid, data)),
+            // The Go server returns this exact error before dispatch. Reload
+            // the key once, and never cross a service restart on this retry.
+            (1, None, Some(msg)) if msg == "invalid signature" && module != "helper" => {
+                if retry_signature {
+                    self.send(module, function, args, Some(pid), false, channels)
+                } else {
+                    Err(unavailable().with_cause_code("helper_signature_invalid"))
+                }
+            }
             (1, None, Some(msg)) => Err(Error::new("helperRejected", msg)),
             _ => Err(unknown()),
         }
     }
-    pub fn health(&self, versions: &[u64]) -> Result<(u32, Value)> {
-        let (pid, version) = self.call::<Value>("helper", "version", &[], None)?;
+    fn version(&self, versions: &[u64]) -> Result<(u32, Value)> {
+        let (pid, version) = self
+            .call::<Value>("helper", "version", &[], None)
+            .map_err(|error| probe_error(error, false))?;
         if !version.as_u64().is_some_and(|v| versions.contains(&v)) {
-            return Err(unavailable());
+            return Err(Error::new(
+                "helper_version_mismatch",
+                "Helper version does not match FlyEnv",
+            ));
         }
-        let (_, health) = self.call::<Value>("helper", "health", &[], Some(pid))?;
+        Ok((pid, version))
+    }
+
+    fn probe(&self, versions: &[u64]) -> Result<u32> {
+        // AppHelperCheck on Linux validates the signed version reply only.
+        #[cfg(target_os = "linux")]
+        let result = self.version(versions);
+        #[cfg(target_os = "macos")]
+        let result = self.health(versions);
+        result.map(|(pid, _)| pid)
+    }
+
+    /// Pin the next operation to the checked process. Only an unavailable
+    /// helper can request installation. Invalid replies are execution errors.
+    pub fn business_peer(&self, versions: &[u64]) -> Result<u32> {
+        self.probe(versions).map_err(Self::business_error)
+    }
+
+    /// The site editor also needs the authenticated data-root binding.
+    #[cfg(target_os = "macos")]
+    pub fn business_health(&self, versions: &[u64]) -> Result<(u32, Value)> {
+        self.health(versions).map_err(Self::business_error)
+    }
+
+    fn business_error(e: Error) -> Error {
+        match e.code {
+            // A health probe rejected by the roots policy must not ask the
+            // user to reinstall. Fork Helper.routeUnavailableHelper excludes
+            // this reason on Unix. Keep the rejection and its diagnostic.
+            "helperUnavailable" | "helper_acl_invalid" => e,
+            "helper_key_missing"
+            | "helper_key_invalid"
+            | "helper_signature_invalid"
+            | "helper_version_mismatch"
+            | "helper_health_invalid" => unavailable().with_cause_code(e.code),
+            _ => Error::new(
+                "helper_execution_failed",
+                "Could not validate the FlyEnv Helper response",
+            ),
+        }
+    }
+
+    pub fn health(&self, versions: &[u64]) -> Result<(u32, Value)> {
+        let (pid, version) = self.version(versions)?;
+        let (_, health) = self
+            .call::<Value>("helper", "health", &[], Some(pid))
+            .map_err(|error| probe_error(error, true))?;
         if health["healthy"] != true
             || health["version"] != version
             || health["policyVersion"] != version
             || health["policyUID"] != self.account
             || health["pid"] != pid
         {
-            return Err(unavailable());
+            return Err(Error::new(
+                "helper_health_invalid",
+                "FlyEnv Helper identity or policy mismatch",
+            ));
         }
         Ok((pid, health))
     }
 }
+fn probe_error(error: Error, health: bool) -> Error {
+    if error.code != "helperRejected" {
+        return error;
+    }
+    let diagnostic = error.message.to_ascii_lowercase();
+    let code = if diagnostic.contains("signature") {
+        "helper_signature_invalid"
+    } else if health {
+        "helper_health_invalid"
+    } else if ["allow-roots", "trusted roots", "allowed roots"]
+        .iter()
+        .any(|needle| diagnostic.contains(needle))
+    {
+        "helper_acl_invalid"
+    } else {
+        "helper_execution_failed"
+    };
+    Error::new(code, error.message)
+}
+
 // A closing Darwin peer can make setsockopt(SO_RCVTIMEO) return EINVAL
 // even with a complete reply queued. Poll to the same deadline through EOF.
 fn ready(stream: &UnixStream, events: libc::c_short, deadline: Instant) -> io::Result<()> {
@@ -329,7 +486,12 @@ fn exchange(
     mut request: &[u8],
     timeout: Duration,
     sent: &mut bool,
+    channels: Channels<'_>,
 ) -> io::Result<Reply> {
+    #[cfg(not(target_os = "linux"))]
+    let _ = channels;
+    #[cfg(target_os = "linux")]
+    let mut channels = channels;
     let deadline = Instant::now() + timeout;
     stream.set_nonblocking(true)?;
     while !request.is_empty() {
@@ -347,10 +509,19 @@ fn exchange(
         if n == 0 {
             break;
         }
+        #[cfg(target_os = "linux")]
+        if response.is_empty() && &buffer[..n] == b"F" {
+            let files = channels.take().ok_or(io::ErrorKind::InvalidData)?;
+            low_port::transfer_files(stream, files, deadline)?;
+            continue;
+        }
         if response.len() + n > 2 * LIMIT {
             return Err(io::ErrorKind::InvalidData.into());
         }
         response.extend_from_slice(&buffer[..n]);
+    }
+    if response.is_empty() {
+        return Err(io::ErrorKind::UnexpectedEof.into());
     }
     serde_json::from_slice(&response).map_err(|_| io::ErrorKind::InvalidData.into())
 }
@@ -385,7 +556,7 @@ fn deadline_distinguishes_unsent_and_unacknowledged() -> io::Result<()> {
     for (timeout, expected) in [(Duration::ZERO, false), (Duration::from_millis(50), true)] {
         let mut sent = false;
         assert!(matches!(
-            exchange(&mut stream, b"{}", timeout, &mut sent),
+            exchange(&mut stream, b"{}", timeout, &mut sent, None),
             Err(e) if e.kind() == io::ErrorKind::TimedOut
         ));
         assert_eq!(sent, expected);

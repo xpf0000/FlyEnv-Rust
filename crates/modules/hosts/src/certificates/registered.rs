@@ -7,6 +7,7 @@ use x509_cert::ext::pkix::{SubjectAltName, name::GeneralName};
 
 pub(crate) struct Authority {
     pub fingerprint: String,
+    #[cfg(any(test, target_os = "macos"))]
     pub der: Vec<u8>,
 }
 
@@ -102,28 +103,34 @@ pub(crate) fn check(owner: &ManagedDirectory, site: &Site) -> Result<Option<Auth
     }
     let leaf = SiteCredentials::read(work, &site.draft.cert, &site.draft.key, "FlyEnv")?;
     check_names(&leaf.chain, &names)?;
-    fs::write(work.join("ca.crt"), root.chain)?;
-    fs::write(work.join("site.crt"), leaf.chain)?;
-    openssl(
-        work,
-        &[
-            "verify",
-            "-purpose",
-            "sslserver",
-            "-check_ss_sig",
-            "-CAfile",
-            "ca.crt",
-            "-CApath",
-            ".",
-            "site.crt",
-        ],
-        "verify the registered automatic certificate",
-    )?;
+    #[cfg(windows)]
+    windows::verify(&leaf.chain, &root.chain)?;
+    #[cfg(unix)]
+    {
+        fs::write(work.join("ca.crt"), root.chain)?;
+        fs::write(work.join("site.crt"), leaf.chain)?;
+        openssl(
+            work,
+            &[
+                "verify",
+                "-purpose",
+                "sslserver",
+                "-check_ss_sig",
+                "-CAfile",
+                "ca.crt",
+                "-CApath",
+                ".",
+                "site.crt",
+            ],
+            "verify the registered automatic certificate",
+        )?;
+    }
     Ok(Some(Authority {
         fingerprint: authority.fingerprint,
+        #[cfg(any(test, target_os = "macos"))]
         der,
     }))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;

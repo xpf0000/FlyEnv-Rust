@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMON = ROOT / "contracts/bridge.json"
 FEATURES = ROOT / "src/modules"
 SHARED = {
+    "version-transfers": ROOT / "src/components/VersionManager/TransferWire.ts",
     "ai-cli": ROOT / "src/bridge/AiCliWire.ts",
     "language-projects": ROOT / "src/components/LanguageProjects/Wire.ts",
     "mysql-family": ROOT / "src/bridge/MySQLFamilyWire.ts",
@@ -29,7 +30,7 @@ def ts_type(kind):
         return ts_type(kind[:-2]) + "[]"
     if kind == "uint53|string":
         return "number | string"
-    return "number" if kind in ("uint53", "u32") else kind
+    return "number" if kind in ("uint53", "u32", "u16") else kind
 
 
 def render(schema, inherited=(), base=None):
@@ -93,7 +94,7 @@ def validate(schema, kind, value, location):
         return
     if kind == "number" and type(value) in (float, int) and math.isfinite(value):
         return
-    if kind in ("u32", "uint53") and type(value) is int and 0 <= value <= (LIMIT if kind == "uint53" else 2**32-1):
+    if kind in ("u16", "u32", "uint53") and type(value) is int and 0 <= value <= (LIMIT if kind == "uint53" else 2**int(kind[1:])-1):
         return
     raise ValueError(f"{location}: expected {kind}, got {value!r}")
 
@@ -161,6 +162,15 @@ def main():
                        check=True, cwd=ROOT, env={**os.environ, "FLYENV_WIRE_SAMPLES": str(path)})
         data = json.loads(path.read_text())
         if os.name == "posix":
+            features["hosts"]["operations"].pop("trustSiteCertificate")
+            # Exercise the Windows-only SDK registration through its real
+            # module callback and a private Shell installation double.
+            created_path = Path(temp) / "created-project.json"
+            subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-core", "--lib",
+                            "sdk_creation_survives_shell_cancellation_without_granting_a_directory"],
+                           check=True, cwd=ROOT,
+                           env={**os.environ, "FLYENV_CREATED_PROJECT_WIRE_SAMPLES": str(created_path)})
+            data["modules"]["flutter"].update(json.loads(created_path.read_text()))
             private = (
                 ("hosts", "private_peer_wire_samples", "FLYENV_HOSTS_WIRE_SAMPLES"),
                 ("cron", "private_cron_route_wire_samples", "FLYENV_CRON_WIRE_SAMPLES"),
@@ -176,17 +186,26 @@ def main():
                 features["hosts"]["operations"].pop(name)
             features["cron"]["operations"].pop("systemTasks")
         if sys.platform == "darwin":
+            observed = Path(temp) / "php-document-state.json"
+            subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-php", "--lib",
+                            "windows_document_observation_never_requests_protected_contents"],
+                           check=True, cwd=ROOT, env={**os.environ, "FLYENV_PHP_DOCUMENT_WIRE_SAMPLES": str(observed)})
+            data["modules"]["php"].update(json.loads(observed.read_text()))
             path = Path(temp) / "llama-cpp-private.json"
             subprocess.run(["cargo", "test", "--locked", "-p", "flyenv-llama-cpp", "--lib",
                             "private_llama_wire_samples"], check=True, cwd=ROOT,
                            env={**os.environ, "FLYENV_LLAMA_WIRE_SAMPLES": str(path)})
             data["modules"]["llama-cpp"] = json.loads(path.read_text())
         else:
+            if sys.platform != "win32":
+                features["php"]["operations"].pop("documentState")
             features.pop("llama-cpp")
             hosts = features["hosts"]
             for name in ("previewLegacySites", "cancelLegacySites", "applyLegacySites", "siteCertificateStatus",
-                         "siteServices", "siteRewriteFiles", "siteRewriteTemplate", "revealSiteAuthority"):
+                         "siteServices", "siteRewriteFiles", "siteRewriteTemplate"):
                 hosts["operations"].pop(name)
+            if sys.platform not in ("linux", "win32"):
+                hosts["operations"].pop("revealSiteAuthority")
             for name in (
                 "LegacySiteSource",
                 "LegacySiteToken",
@@ -218,7 +237,7 @@ def main():
                 validate(feature, spec[field], operations[op][field], owner + "." + op + "." + field)
     if args.self_test:
         for name, changes in [("Service", {"pid":"123"}), ("Download", {"state":"publishing"}),
-                              ("TerminalOpened", {"id":2**53}), ("TerminalBatch", {"extra":True}),
+                              ("TerminalOpened", {"id":2**53}), ("MacPortsApply", {"rows":65536}), ("TerminalBatch", {"extra":True}),
                               ("Installation", {"components":{"runtime": 12}}), ("InstalledQuery", {"mode":"silent"}), ("InstalledList", {"state":"success"}),
                               ("LogCursor", {"offset":-1}), ("ConfigFile", {"revision":None}),
                               ("AppPreferences", {"trayStyle":"unrecognized"})]:

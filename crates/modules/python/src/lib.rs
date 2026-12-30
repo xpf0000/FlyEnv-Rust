@@ -13,7 +13,7 @@ use flyenv_module_api::{
     service::{Installation, InstallationScan},
 };
 use flyenv_platform::{
-    discovery::{DiscoveryLayout, discover_with_layout, version_components},
+    discovery::version_components,
     discovery_env::DiscoveryEnvironment,
     scan::{self, ScanControl},
     version_cache::VersionCache,
@@ -26,6 +26,10 @@ use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+
+/// Tool/path.ts::fetchPATH resolves these commands in the original env/python slot.
+#[cfg(target_os = "macos")]
+pub const DESKTOP_SHIMS: [&str; 2] = ["python", "python3"];
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "python",
@@ -49,6 +53,15 @@ pub struct PythonModule {
     preferences_lock: Mutex<()>,
 }
 impl PythonModule {
+    #[cfg(windows)]
+    pub fn with_windows_shell(
+        mut self,
+        install: Option<flyenv_core::language_projects::StartShell>,
+    ) -> Self {
+        self.projects.set_windows_shell(install);
+        self
+    }
+
     #[cfg(target_os = "macos")]
     pub fn with_scaffold_verifier(
         mut self,
@@ -74,7 +87,8 @@ impl PythonModule {
                 include_str!("../../../../contracts/python-templates.json"),
                 terminals,
             ),
-            projects: LanguageProjects::with_entitlement(owner, entitlement),
+            projects: LanguageProjects::with_entitlement(owner, entitlement)
+                .with_runtime_defaults(),
             cache,
             environment,
             scans: Default::default(),
@@ -108,6 +122,68 @@ fn parse((ok, output): (bool, String)) -> Result<String> {
         .map(str::to_owned)
         .ok_or_else(|| Error::new("version", "Executable did not report a Python version"))
 }
+#[cfg(windows)]
+fn windows_version(
+    bin: &Path,
+    permit: Option<&flyenv_platform::scan::ScanPermit<'_>>,
+) -> Result<String> {
+    use flyenv_platform::discovery::windows::{probe, version_output};
+    let mut command = probe(bin);
+    command.arg("--version");
+    let timeout = std::time::Duration::from_secs(5);
+    let output = version_output(match permit {
+        Some(scan) => scan.command_output(&mut command, timeout)?,
+        None => flyenv_platform::command::command_output(&mut command, timeout)?,
+    });
+    parse((
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+    ))
+}
+
+#[cfg(target_os = "macos")]
+fn macos_version(bin: &Path, permit: Option<&scan::ScanPermit<'_>>) -> Result<String> {
+    let mut command = std::process::Command::new(bin);
+    command.arg("--version");
+    if let Some(parent) = bin.parent() {
+        command.current_dir(parent);
+    }
+    let timeout = std::time::Duration::from_secs(5);
+    let output = match permit {
+        Some(permit) => {
+            let output = permit.command_output(&mut command, timeout)?;
+            if !output.status.success() {
+                // Keep a concurrent removal distinct from an unusable interpreter.
+                bin.metadata()?;
+                return Err(std::io::Error::other(format!(
+                    "Version command exited with {}",
+                    output.status
+                ))
+                .into());
+            }
+            output
+        }
+        None => flyenv_platform::command::command_output(&mut command, timeout)?,
+    };
+    let output = scan::merge_version_streams(output);
+    parse((
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+    ))
+}
+#[cfg(target_os = "macos")]
+fn current_version(bin: &Path) -> Result<String> {
+    macos_version(bin, None)
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn current_version(bin: &Path) -> Result<String> {
+    parse(flyenv_platform::process::version_output(bin, "--version")?)
+}
+#[cfg(windows)]
+fn current_version(bin: &Path) -> Result<String> {
+    windows_version(bin, None)
+}
+
 impl InstallationProvider for PythonModule {
     fn needs_python_shims(&self) -> bool {
         true
@@ -127,33 +203,74 @@ impl InstallationProvider for PythonModule {
         dirs: &[PathBuf],
         batch: &DirectoryBatch,
     ) -> Result<InstallationScan> {
+        self.scans.with_owner(|| self.discover(dirs, batch))
+    }
+}
+
+impl PythonModule {
+    fn discover_binding(&self, bin: &Path) -> Result<()> {
+        self.scans.with_owner(|| {
+            if !lock(&self.verified)?.contains_key(bin) {
+                self.environment.generation();
+                self.discover(&self.get_preferences()?.dirs, &Default::default())?
+                    .verified()?;
+            }
+            Ok(())
+        })
+    }
+
+    fn discover(&self, dirs: &[PathBuf], batch: &DirectoryBatch) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
-        let roots = [(
-            Path::new("/opt/local/Library/Frameworks/Python.framework/Versions"),
-            "MacPorts",
-        )];
-        let layout = DiscoveryLayout {
-            name: "python",
-            formula: "python",
-            alternatives: if cfg!(unix) {
-                &["libexec/bin/python", "bin/python3"]
-            } else {
-                &[]
-            },
-            system_roots: if cfg!(target_os = "macos") {
-                &roots
-            } else {
-                &[]
-            },
+        #[cfg(windows)]
+        let candidates = flyenv_platform::discovery::windows::installations(
+            "python.exe",
+            dirs,
+            self.projects.installation_root()?,
+            &permit,
+            batch,
+        )?;
+        #[cfg(not(windows))]
+        let candidates = {
+            use flyenv_platform::discovery::{DiscoveryLayout, discover_with_layout};
+            let roots = [(
+                Path::new("/opt/local/Library/Frameworks/Python.framework/Versions"),
+                "MacPorts",
+            )];
+            let layout = DiscoveryLayout {
+                name: "python",
+                formula: "python",
+                alternatives: if cfg!(unix) {
+                    &["libexec/bin/python", "bin/python3"]
+                } else {
+                    &[]
+                },
+                system_roots: if cfg!(target_os = "macos") {
+                    &roots
+                } else {
+                    &[]
+                },
+            };
+            discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)?
         };
         let mut report = InstallationScan::default();
-        for row in discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)? {
+        for row in candidates {
             let version = self.cache.version(
                 &row.bin,
-                "python/--version/1",
+                if cfg!(windows) {
+                    "python/windows/--version/1"
+                } else if cfg!(target_os = "macos") {
+                    "python/--version/2"
+                } else {
+                    "python/--version/1"
+                },
                 || permit.check(),
                 |v| release(v).is_some(),
+                #[cfg(target_os = "macos")]
+                |p| macos_version(p, Some(&permit)),
+                #[cfg(not(any(windows, target_os = "macos")))]
                 |p| parse(permit.version_output(p, "--version")?),
+                #[cfg(windows)]
+                |p| windows_version(p, Some(&permit)),
             );
             report.record(
                 Installation {
@@ -170,13 +287,18 @@ impl InstallationProvider for PythonModule {
                 version,
             );
         }
-        report
-            .items
-            .sort_by_key(|r| std::cmp::Reverse(release(&r.version)));
+        // Python/index.ts chooses the first valid candidate for each home
+        // before ordering releases. A failed sibling must not shadow it.
         let mut directories = std::collections::BTreeSet::new();
         report
             .items
-            .retain(|r| directories.insert(r.install_dir.clone()));
+            .retain(|row| directories.insert(row.install_dir.clone()));
+        report
+            .issues
+            .retain(|issue| directories.insert(issue.install_dir.clone()));
+        report
+            .items
+            .sort_by_key(|r| std::cmp::Reverse(release(&r.version)));
         let mut verified = lock(&self.verified)?;
         permit.check()?;
         *verified = report
@@ -187,18 +309,50 @@ impl InstallationProvider for PythonModule {
         Ok(report)
     }
 }
+impl PythonModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(self.projects.root()).with_entries(
+            &self.verified,
+            |_, row| (&row.0, &row.1),
+            |a, b| a == b,
+        )
+    }
+}
+
 impl VersionPreferencesProvider for PythonModule {
+    fn versioned_notes(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(self.projects.root())
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.preferences_lock)?;
-        version_preferences::save(self.projects.root(), value, |bin| {
-            Ok(lock(&self.verified)?.contains_key(bin))
-        })
+        self.desktop_preferences()
+            .save(value, |bin| self.known(bin))
     }
 }
 impl ProjectRuntime for PythonModule {
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo_in_groups(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn interactive_sudo_on_edit(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn project_pid_file(&self) -> bool {
+        true
+    }
+    #[cfg(target_os = "macos")]
+    fn restart_on_full_edit(&self) -> bool {
+        true
+    }
     fn project_editor(&self) -> Option<flyenv_core::language_projects::ProjectEditor> {
         Some(flyenv_core::language_projects::ProjectEditor::PyCharm)
     }
@@ -212,12 +366,11 @@ impl ProjectRuntime for PythonModule {
     fn verify<'a>(&self, project: &'a LanguageProject) -> Result<&'a Path> {
         let bin = Path::new(&project.bin_bin);
         if !lock(&self.verified)?.contains_key(bin) {
-            self.scan(&self.get_preferences()?.dirs)?;
+            self.discover_binding(bin)?;
         }
         if self.known(bin)?.0 != project.bin_version
             || bin.canonicalize()? != bin
-            || parse(flyenv_platform::process::version_output(bin, "--version")?)?
-                != project.bin_version
+            || current_version(bin)? != project.bin_version
         {
             return Err(Error::new(
                 "selection",
@@ -287,6 +440,28 @@ fn python_shebang(line: &str) -> Option<(&str, Option<&str>)> {
     let name = Path::new(program).file_name()?.to_str()?;
     Some((name, (!arguments.is_empty()).then_some(arguments)))
 }
+fn port_python_installed(version: &str) -> bool {
+    // Python/index.ts portinfo takes the first two parts of the catalog
+    // version. The port name can be an alias and may contain other digits.
+    let mut parts = version.split('.');
+    let Some(major) = parts.next() else {
+        return false;
+    };
+    let Some(minor) = parts.next() else {
+        return false;
+    };
+    if [major, minor]
+        .into_iter()
+        .any(|part| part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return false;
+    }
+    Path::new("/opt/local/Library/Frameworks/Python.framework/Versions")
+        .join(format!("{major}.{minor}"))
+        .join("Python")
+        .exists()
+}
+
 impl SoftwareModule for PythonModule {
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
@@ -297,7 +472,10 @@ impl SoftwareModule for PythonModule {
     fn package_catalog(&self) -> Option<CatalogSpec> {
         Some(CatalogSpec {
             package: "python",
-            port_package: None,
+            port_package: Some(flyenv_module_api::package_catalog::PortQuery {
+                installed_release: Some(port_python_installed),
+                .."python".into()
+            }),
             brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Versioned,
             row_actions: true,
             official_brew: None,

@@ -1,6 +1,6 @@
 import { platform, signal } from "nsh"
 import type {
-  BrewFormulaSnapshot, BrewUpgradeCatalog, CatalogProgram, PackageCatalog, PackageManagers, PackageRow,
+  BrewFormulaSnapshot, BrewUpgradeCatalog, CatalogPart, CatalogProgram, PackageCatalog, PackageManagers, PackageRow,
 } from "../../bridge"
 
 export type Manager = "brew" | "port"
@@ -8,7 +8,7 @@ export type Source = "static" | Manager
 
 interface Provider {
   packageManagers(): Promise<PackageManagers>
-  packageCatalog(source: Manager): Promise<PackageCatalog>
+  packageCatalog(source: Manager, part?: CatalogPart): Promise<PackageCatalog>
   brewUpdates?(managerPath: string, names: string[]): Promise<BrewUpgradeCatalog>
 }
 
@@ -20,15 +20,8 @@ export function platformSources(os: string, hasStatic: boolean): Source[] {
 }
 
 // A copied command may contain a private prefix with spaces or a quote.
-function shellArgument(value: string) {
+export function shellArgument(value: string) {
   return /^[a-zA-Z0-9_@%+=:,./-]+$/.test(value) ? value : "'" + value.replaceAll("'", "'\\''") + "'"
-}
-
-export function trustCommand(row: PackageRow, tap?: string, program?: CatalogProgram) {
-  if (!tap || !program?.path || program.elevated || row.installationKnown || row.version ||
-      !row.name.startsWith(tap + "/") || !/^[a-z0-9_.+-]+\/[a-z0-9_.+-]+\/[a-z0-9][a-z0-9_.+@-]*$/i.test(row.name))
-    return ""
-  return shellArgument(program.path) + " trust --formula " + row.name
 }
 
 export function packageCommand(source: Manager, row: PackageRow, program?: CatalogProgram) {
@@ -79,6 +72,7 @@ export class BrewUpdates {
   private sequence = 0
   private readonly rows = signal(new Map<string, BrewFormulaSnapshot>())
   readonly error = signal("")
+  readonly loading = signal(false)
 
   constructor(private readonly read: NonNullable<Provider["brewUpdates"]>) {}
 
@@ -88,6 +82,7 @@ export class BrewUpdates {
 
   clear() {
     this.sequence++
+    this.loading.set(false)
     this.rows.set(new Map())
     this.error.set("")
   }
@@ -101,6 +96,7 @@ export class BrewUpdates {
     this.clear()
     const sequence = this.sequence
     if (!path || !names.length) return true
+    this.loading.set(true)
     try {
       const result = await this.read(path, names)
       // An older caller still gets its own result, without publishing it.
@@ -118,6 +114,8 @@ export class BrewUpdates {
       if (sequence === this.sequence)
         this.error.set(error instanceof Error ? error.message : String(error))
       return false
+    } finally {
+      if (sequence === this.sequence) this.loading.set(false)
     }
   }
 }
@@ -125,11 +123,13 @@ export class BrewUpdates {
 export class ManagerCatalog {
   readonly data = signal<PackageCatalog | null>(null)
   readonly loading = signal(false)
+  readonly fetching = () => this.loading() || !!this.updates?.loading()
   readonly error = signal<{ code: string; message: string } | null>(null)
   private request?: Promise<boolean>
   private followup?: Promise<boolean>
   private disposed = false
-  constructor(private readonly read: () => Promise<PackageCatalog>, readonly updates?: BrewUpdates) {}
+  constructor(private readonly read: () => Promise<PackageCatalog>, readonly updates?: BrewUpdates,
+    readonly tap?: ManagerCatalog) {}
 
   load(force = false): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false)
@@ -142,6 +142,9 @@ export class ManagerCatalog {
         })
       return this.followup
     }
+    // A missing or slow optional tap cannot delay the formula list, and the
+    // prompt can appear while brew info is still pending.
+    if (this.tap) void this.tap.load(force)
     if (!force && this.error()) return Promise.resolve(false)
     const cached = this.data()
     if (!force && cached) return this.loadUpdates(cached)
@@ -178,6 +181,7 @@ export class ManagerCatalog {
   }
   dispose() {
     this.disposed = true
+    this.tap?.dispose()
     this.updates?.clear()
   }
 }
@@ -208,17 +212,19 @@ export class PackageSources {
     private readonly provider: Provider,
     managers?: readonly Manager[],
     brewOrder: "catalog" | "availableVersion" = "catalog",
+    independentTap = false,
   ) {
     this.options = platformSources(os, hasStatic).filter(source => source === "static" || !managers || managers.includes(source))
     if (hasStatic || this.options.length === 1) this.selected.set(this.options[0])
     const updates = os === "macos" && provider.brewUpdates
       ? new BrewUpdates((path, names) => provider.brewUpdates!(path, names))
       : undefined
+    const tap = independentTap ? new ManagerCatalog(() => provider.packageCatalog("brew", "tap")) : undefined
     this.brew = new ManagerCatalog(async () => {
-      const catalog = await provider.packageCatalog("brew")
+      const catalog = await provider.packageCatalog("brew", tap ? "formulae" : undefined)
       if (brewOrder === "catalog") return catalog
       return { ...catalog, rows: [...catalog.rows].sort((a, b) => releaseKey(b.version) - releaseKey(a.version)) }
-    }, updates)
+    }, updates, tap)
     this.port = new ManagerCatalog(() => provider.packageCatalog("port"))
   }
   async load(source: Manager, force = false) {

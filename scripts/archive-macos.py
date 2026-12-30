@@ -1,9 +1,9 @@
 """Archive a signed NSH release and its native plugin worker."""
 import argparse
 import json
-import os
 from pathlib import Path
 import platform
+import plistlib
 import shutil
 import subprocess
 import tempfile
@@ -30,10 +30,9 @@ def build_worker():
 
 def build_site_helper(directory):
     binary = directory / "flyenv-helper"
-    subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-o", binary, "."],
-                   cwd=ROOT / "helper-go", check=True,
-                   env={**os.environ, "CGO_ENABLED": "1", "GOOS": "darwin",
-                        "GOARCH": {"arm64": "arm64", "x86_64": "amd64"}[platform.machine()]})
+    arch = {"arm64": "arm64", "x86_64": "amd64"}[platform.machine()]
+    subprocess.run(["/bin/sh", "build-darwin.sh", arch, binary],
+                   cwd=ROOT / "helper-go", check=True)
     subprocess.run(["codesign", "--force", "--sign", "-", "--identifier",
                     "flyenv-helper", binary], check=True)
     verify(binary)
@@ -44,27 +43,80 @@ def verify(path):
     subprocess.run(["codesign", "--verify", "--deep", "--strict", path], check=True)
 
 
+def verify_native(binary, role):
+    if binary.is_symlink() or not binary.is_file():
+        raise ValueError(f"Expected a regular {role} file")
+    architectures = subprocess.check_output(["lipo", "-archs", binary], text=True).split()
+    if platform.machine() not in architectures:
+        raise ValueError(f"The {role} must support the native CPU architecture")
+
+
 def verify_input(app):
     verify(app)
     info = subprocess.check_output(
         ["codesign", "-dv", "--verbose=4", app], stderr=subprocess.STDOUT, text=True)
     if "Signature=adhoc" not in info.splitlines():
         raise ValueError("This local archive workflow only supports ad hoc NSH signatures")
+    # The worker build, default Go target, notices and zip all use the native
+    # CPU. Check the actual application target before staging any nested code.
+    contents = app / "Contents"
+    properties = contents / "Info.plist"
+    if contents.is_symlink() or properties.is_symlink() or (contents / "MacOS").is_symlink():
+        raise ValueError("Expected local application resources")
+    executable = plistlib.loads(properties.read_bytes()).get("CFBundleExecutable")
+    if not isinstance(executable, str) or not executable or Path(executable).name != executable:
+        raise ValueError("Expected a local application executable")
+    verify_native(contents / "MacOS" / executable, "application")
 
 
-def embed_worker(bundle, worker):
+def verify_site_helper(binary):
+    # An ad hoc signature is sufficient only for this local archive. The
+    # production installer independently pins the issuer and team of both files.
+    verify_native(binary, "site helper")
+    subprocess.run(["codesign", "--verify", "--strict", "--all-architectures",
+                    "-R", '=identifier "flyenv-helper"', binary], check=True)
+
+
+def embed_site_helper(bundle, site_helper):
+    destination = bundle / "Contents/Resources/helper/flyenv-helper"
+    if (any(folder.is_symlink() for folder in destination.parents[:3])
+            or destination.exists() or destination.is_symlink()):
+        raise ValueError("Unexpected site helper path")
+    verify_site_helper(site_helper)
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    # Like afterPack, keep the input unchanged and ship an executable without
+    # inherited quarantine attributes, even for an externally signed helper.
+    shutil.copyfile(site_helper, destination)
+    subprocess.run(["/usr/bin/xattr", "-dr", "com.apple.quarantine", destination], check=True)
+    destination.chmod(0o755)
+    verify_site_helper(destination)
+
+
+def helpers_directory(bundle):
     helpers = bundle / "Contents/Helpers"
     if helpers.parent.is_symlink() or helpers.is_symlink():
         raise ValueError("The NSH bundle must use a local Helpers directory")
     helpers.mkdir(exist_ok=True)
-    binary = helpers / WORKER
+    return helpers
+
+
+def embed_helper_prompt(bundle):
+    prompt = helpers_directory(bundle) / "FlyEnv.app"
+    if prompt.exists() or prompt.is_symlink():
+        raise ValueError("The Helper authorization applet is already present in the NSH input")
+    subprocess.run(["/bin/sh", ROOT / "crates/platform/src/elevation/prompt/build.sh",
+                    prompt.absolute(), "production"], check=True)
+    verify_native(prompt / "Contents/MacOS/applet", "Helper prompt")
+    verify(prompt)
+
+
+def embed_worker(bundle, worker):
+    binary = helpers_directory(bundle) / WORKER
     if binary.exists() or binary.is_symlink():
         raise ValueError("The plugin worker is already present in the NSH input")
     if worker.is_symlink() or not worker.is_file() or not worker.stat().st_mode & 0o111:
         raise ValueError("Expected an executable worker from the locked workspace")
-    architectures = subprocess.check_output(["lipo", "-archs", worker], text=True).split()
-    if platform.machine() not in architectures:
-        raise ValueError("The plugin worker must support the native CPU architecture")
+    verify_native(worker, "plugin worker")
     shutil.copyfile(worker, binary)
     binary.chmod(0o755)
     # Sign nested code first. Re-seal only the staging copy of the NSH app.
@@ -92,14 +144,8 @@ def archive(dist, worker=None, site_helper=None):
         subprocess.run(["ditto", app, bundle], check=True)
         if site_helper is None:
             site_helper = build_site_helper(stage.parent)
-        verify(site_helper)
-        destination = bundle / "Contents/Resources/helper/flyenv-helper"
-        if (destination.parent.parent.is_symlink() or destination.parent.is_symlink()
-                or destination.exists() or destination.is_symlink() or site_helper.is_symlink()):
-            raise ValueError("Unexpected site helper path")
-        destination.parent.mkdir(exist_ok=True, parents=True)
-        shutil.copy2(site_helper, destination)
-        verify(destination)
+        embed_site_helper(bundle, site_helper)
+        embed_helper_prompt(bundle)
         info = bundle / "Contents/Info.plist"
         if info.is_symlink() or not info.is_file():
             raise ValueError("Expected a local application property list")

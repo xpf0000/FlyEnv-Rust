@@ -43,7 +43,10 @@ const (
 	// v48: Unix hosts cleanup removes the managed block's line ending to prevent blank-line growth.
 	// v49: Unix directories accept user-managed ownership, modes and ACLs.
 	// v50: Windows environment values accept junctions and preserve literal percent paths.
-	Helper_Version   = 51
+	// v51: macOS site management. v52: Linux supervised services, protected
+	// site hosts/CA and Windows checked hosts. The installed Darwin
+	// protocol remains v51 and its existing policies are unchanged.
+	Helper_Version   = platformHelperVersion
 	Role_Path        = "/tmp/flyenv.role"
 	Role_Path_Back   = "/usr/local/share/FlyEnv/flyenv.role"
 	Key_Path_Unix    = "/usr/local/share/FlyEnv/flyenv-helper.key"
@@ -836,7 +839,7 @@ func (a *AppHelper) handleClient(conn net.Conn) {
 		)
 
 		if runtime.GOOS == "linux" {
-			result, execErr = dispatchLinux(info, installedLinuxPolicy)
+			result, execErr = dispatchLinux(info, installedLinuxPolicy, conn)
 		} else if runtime.GOOS == "darwin" {
 			result, execErr = dispatchDarwin(info, installedDarwinPolicy)
 		} else {
@@ -867,7 +870,11 @@ func (a *AppHelper) handleClient(conn net.Conn) {
 						result, execErr = a.Tool.ProcessListWin()
 					}
 				case "writeFileByRoot":
-					if len(info.Args) == 2 {
+					if runtime.GOOS == "windows" && (len(info.Args) == 4 || len(info.Args) == 5) {
+						result, execErr = checkedWindowsDocument(info.Args, true, peer.PID)
+					} else if runtime.GOOS == "windows" && len(info.Args) == 3 {
+						result, execErr = checkedWindowsHosts(info.Args, true)
+					} else if len(info.Args) == 2 {
 						if file, ok := info.Args[0].(string); ok {
 							if content, ok := info.Args[1].(string); ok {
 								result, execErr = a.Tool.WriteFileByRoot(file, content)
@@ -881,7 +888,9 @@ func (a *AppHelper) handleClient(conn net.Conn) {
 						execErr = fmt.Errorf("writeFileByRoot expects 2 arguments, got %d", len(info.Args))
 					}
 				case "writeBufferBase64ByRoot":
-					if len(info.Args) == 2 {
+					if runtime.GOOS == "windows" && len(info.Args) == 4 {
+						result, execErr = checkedPickedDocument(info.Args, true, peer.PID)
+					} else if len(info.Args) == 2 {
 						if file, ok := info.Args[0].(string); ok {
 							if content, ok := info.Args[1].(string); ok {
 								result, execErr = a.Tool.WriteBufferBase64ByRoot(file, content)
@@ -922,7 +931,15 @@ func (a *AppHelper) handleClient(conn net.Conn) {
 					}
 					result, execErr = a.Tool.EnsureFlyEnvDataDirectory(dataDirectory)
 				case "readFileByRoot":
-					if len(info.Args) == 1 {
+					if runtime.GOOS == "windows" && (len(info.Args) == 3 || len(info.Args) == 4) {
+						if info.Args[1] == "selected-text" {
+							result, execErr = checkedPickedDocument(info.Args, false, peer.PID)
+						} else {
+							result, execErr = checkedWindowsDocument(info.Args, false, peer.PID)
+						}
+					} else if runtime.GOOS == "windows" && len(info.Args) == 2 {
+						result, execErr = checkedWindowsHosts(info.Args, false)
+					} else if len(info.Args) == 1 {
 						if file, ok := info.Args[0].(string); ok {
 							result, execErr = a.Tool.ReadFileByRoot(file)
 						} else {
@@ -1252,6 +1269,12 @@ func (a *AppHelper) handleClient(conn net.Conn) {
 			case "host":
 				switch info.Function {
 				case "sslAddTrustedCert":
+					// The three-argument native variant names the registered
+					// authority and its fingerprint. Keep older callers intact.
+					if runtime.GOOS == "windows" && len(info.Args) == 3 {
+						result, execErr = windowsSiteAuthority(info)
+						break
+					}
 					// SslAddTrustedCert(cwd, caName string) (bool, error)
 					if len(info.Args) == 2 {
 						if cwd, ok := info.Args[0].(string); ok {
@@ -1271,6 +1294,12 @@ func (a *AppHelper) handleClient(conn net.Conn) {
 					}
 
 				case "sslFindCertificate":
+					// The three-argument native variant names the registered
+					// authority and its fingerprint. Keep older callers intact.
+					if runtime.GOOS == "windows" && len(info.Args) == 3 {
+						result, execErr = windowsSiteAuthority(info)
+						break
+					}
 					// SslFindCertificate(cwd string, commonName ...string) (string, string, error)
 					if len(info.Args) >= 1 && len(info.Args) <= 2 { // commonName 是可选的，但 cwd 是必需的
 						if cwd, ok := info.Args[0].(string); ok {

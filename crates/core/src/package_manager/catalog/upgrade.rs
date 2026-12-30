@@ -296,9 +296,11 @@ fn installed(bin: &Path) -> Result<Vec<Value>> {
 fn read_one(identity: &Identity, formula: &str, stable: Option<&str>) -> Result<Snapshot> {
     let bin = &identity.bin;
     let cancel = Cancellation::current().unwrap_or_default();
+    let network = crate::download::NetworkProfile::current();
     let (info, outdated) = std::thread::scope(|scope| -> Result<_> {
-        let info =
-            scope.spawn(|| cancel.run(|| query(bin, &["info", "--json=v2", "--formula", formula])));
+        let info = scope.spawn(|| {
+            network.run(|| cancel.run(|| query(bin, &["info", "--json=v2", "--formula", formula])))
+        });
         let outdated = query(bin, &["outdated", "--json=v2", "--formula", formula]);
         let items = info
             .join()

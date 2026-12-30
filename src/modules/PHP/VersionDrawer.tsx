@@ -1,4 +1,5 @@
 import { Text, View, windowSize, type JSX } from "nsh"
+import { MessageLayer } from "../../components/UI/MessageLayer"
 import { Button, Sheet } from "nsh/base"
 import { Glyph } from "../../components/UI"
 import { t } from "../../lang"
@@ -22,6 +23,7 @@ export function VersionDrawer(p: { panel: VersionPanel; close(): void }) {
         </Button>
       </View>
       <Page />
+      <MessageLayer modal />
     </View>
   </Sheet>
 }

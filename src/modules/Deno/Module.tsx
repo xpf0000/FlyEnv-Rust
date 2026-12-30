@@ -18,10 +18,10 @@ export function createDenoModule(sessions: TerminalSessions, openLicense: () => 
     asideIndex: 19,
     isService: true,
     isTray: true,
-    platforms: ["macOS"],
+    platforms: ["macOS", "Windows"],
     capabilities: ["installations", "versions", "packageCatalog", "projectServices", "config", "logs", "terminal"],
   }, {
-    openLicense,
+    openLicense, windowsInstalled: true,
     title: () => t("deno.title"),
     runtimeLabel: () => t("deno.bind"),
     catalogSessions: sessions,

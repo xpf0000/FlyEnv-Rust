@@ -13,6 +13,11 @@ export function managedArchiveSource(name: string, label: string, client: Client
   layout?: {
     prefix?: string
     executable?: string
+    /** Runtime sources keep a populated catalog when revisited. Verify the exact
+     * disk receipt locally when opening their removal confirmation. */
+    localRemoval?: ModuleClient["removalIdentity"]
+    refreshOnTransferEnd?: boolean
+    display?(version: string): { name: string; displayVersion?: string }
     current?(): boolean
     onError?: StaticOperations["fail"]
     matches?(directory: string, bin: string, version: string): boolean
@@ -36,24 +41,38 @@ export function managedArchiveSource(name: string, label: string, client: Client
     return list.installations().find(matches) ??
       list.issues().find(matches)
   }
+  const noteIdentity = (item: NonNullable<ReturnType<typeof managed>>) => "version" in item ? item :
+    { ...item, version: provider.issueVersion?.(item), unverified: true }
+  let confirmed: { version: string; token: string; row: ReturnType<typeof noteIdentity> } | undefined
   const operations: StaticOperations = {
-    // Rust rechecks the local files even on a one-hour catalog cache hit.
-    refreshOnEnter: true,
-    catalog: async () => (await client.catalog()).map(row => ({ ...row, name: label + "-" + row.version })),
+    refreshOnEnter: !layout?.localRemoval,
+    refreshOnTransferEnd: layout?.refreshOnTransferEnd,
+    catalog: async () => (await client.catalog()).map(row => ({
+      ...row, ...(layout?.display?.(row.version) ?? { name: label + "-" + row.version }),
+    })),
     watch: client.watchDownload, download: client.download, cancel: client.cancel,
     confirmUninstall: async (version, identity) => {
       // Project pages may open the source tab before the installed table.
       if (!managed(version, identity)) await list.scan(false)
       const item = managed(version, identity)
       if (!item) throw new Error(t("versionDelete.changed"))
-      return removal.ask(item, provider.notes!.get(item.bin), async () => {
+      const row = noteIdentity(item)
+      const answer = await removal.ask(item, provider.notes!.get(item.bin, row), async () => {
+        if (layout?.localRemoval) return !!identity && await layout.localRemoval(version) === identity
         const row = (await client.catalog()).find(candidate => candidate.version === version)
         return !!identity && row?.removalIdentity === identity
       })
+      if (layout?.localRemoval) confirmed = answer && identity ? { version, token: identity, row } : undefined
+      return answer
     },
     uninstall: async args => {
+      const snapshot = confirmed
+      confirmed = undefined
       const item = managed(args.version, args.removalIdentity)
       if (!item || ("serviceBusy" in list && list.serviceBusy()) || !args.removalIdentity) throw new Error(t("versionDelete.changed"))
+      if (layout?.localRemoval && (!snapshot || snapshot.token !== args.removalIdentity ||
+        snapshot.version !== args.version || snapshot.row.bin !== item.bin || snapshot.row.installDir !== item.installDir))
+        throw new Error(t("versionDelete.changed"))
       // Rust verifies the confirmation snapshot before stopping and again before removal.
       const result = await client.uninstall(args).finally(() => {
         if (layout?.current?.() === false) return
@@ -61,7 +80,7 @@ export function managedArchiveSource(name: string, label: string, client: Client
       })
       if (layout?.current?.() === false) return
       if (result.warning) notify(name + ".cleanup", result.warning, true)
-      await forgetRemoved(item.bin).catch(fail)
+      await forgetRemoved(item.bin, snapshot?.row ?? noteIdentity(item)).catch(fail)
     },
     refreshInstalled: list.refreshAfterChange,
     installedWarning: message => notify("installed", message),

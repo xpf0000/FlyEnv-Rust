@@ -117,12 +117,17 @@ fn official_toolchains_cancel_reopen_and_remove() {
             loop {
                 let state = source.progress().unwrap();
                 if state.bytes > 0 {
+                    assert_eq!(state.state, TransferState::Downloading);
                     source.cancel().unwrap();
                     println!("cancel after {} bytes", state.bytes);
                     break;
                 }
                 assert!(
-                    state.state == TransferState::Downloading && Instant::now() < deadline,
+                    (state.state == TransferState::Downloading
+                        || (state.state == TransferState::Installing
+                            && state.bytes == 0
+                            && state.percent == Some(100.0)))
+                        && Instant::now() < deadline,
                     "{state:?}"
                 );
                 std::thread::sleep(Duration::from_millis(5));
@@ -142,6 +147,8 @@ fn official_toolchains_cancel_reopen_and_remove() {
                 loop {
                     let state = source.progress().unwrap();
                     if state.state == TransferState::Installing {
+                        assert_eq!(state.percent, Some(100.0));
+                        assert_eq!(state.bytes, 0);
                         std::thread::sleep(Duration::from_millis(200));
                         source.cancel().unwrap();
                         m.shutdown().unwrap();
@@ -179,6 +186,9 @@ fn official_toolchains_cancel_reopen_and_remove() {
                         v, state.bytes, state.sha256
                     );
                     assert_eq!(state.bytes == 0, cached);
+                    if cached {
+                        assert_eq!(state.percent, Some(100.0));
+                    }
                     assert_eq!(state.sha256, None);
                     break;
                 }

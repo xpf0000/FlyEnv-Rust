@@ -8,9 +8,14 @@
       "src/render/components/Java/Index.vue"
     ],
     "implementation": [
+      "src/modules/Java/Module.tsx",
       "crates/modules/java/src/lib.rs",
       "crates/platform/src/java.rs",
-      "src/modules/Java/Module.tsx"
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/java.md",
     "depends": [
@@ -19,23 +24,73 @@
       "scoped JAVA_HOME"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/java-pre.md"
+      "pre": "docs/v1/reviews/language-runtime/shared-2-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-2-post.md"
     },
     "evidence": [
-      "docs/v1/evidence/macos/java-projects.md"
+      "docs/v1/evidence/macos/java-projects.md",
+      "docs/v1/evidence/macos/language-runtime/java/parity.md",
+      "docs/v1/evidence/macos/language-runtime/java/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "command": "python3 tests/ui/verify-java-projects.py --java-home JDK21 JDK25 --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/java-projects.md"
+        "artifact": "docs/v1/evidence/macos/language-runtime/java/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module java --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.java",
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/java/parity.md 的 java.bound-foreground-projects。"
+      }
+    ],
+    "assertions": {
+      "java.bound-foreground-projects.mac.forward": "PASSED",
+      "java.bound-foreground-projects.mac.reverse": "PASSED",
+      "java.mac.service.direct": "PASSED",
+      "java.mac.service.transition": "PASSED",
+      "java.mac.service.consumers": "PASSED",
+      "java.mac.project.runtime": "PASSED",
+      "java.mac.tasks.owner": "PASSED",
+      "java.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Java 项目可选择系统或指定安装。运行时按选定工具链和项目目录执行命令或文件，分开记录输出，停止当前服务。",
+      "open": [],
+      "proof": {
+        "java.bound-foreground-projects.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Java 实窗运行 25.0.4.1 和 21.0.2 两项服务，分别回报自己的 JAVA_HOME、目录和环境，输出进入相应日志。",
+          "result": "PASSED"
+        },
+        "java.bound-foreground-projects.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/java/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "两个进程的 PID 和监听端口不同，关闭时检查服务回收。同版本不同厂商的安装、识别与删除另用两个发行包复核。",
+          "result": "PASSED"
+        }
       }
     }
   }

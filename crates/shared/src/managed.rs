@@ -64,21 +64,7 @@ impl ManagedDirectory {
     }
 
     pub fn create_subdirectory(&self, relative: &Path) -> Result<PathBuf> {
-        let mut path = self.path.clone();
-        for segment in relative.components() {
-            let Component::Normal(name) = segment else {
-                return Err(Error::new("outsideRoot", relative.display()));
-            };
-            path.push(name);
-            if path.is_symlink() {
-                return Err(Error::new("outsideRoot", relative.display()));
-            }
-            fs::create_dir_all(&path)?;
-            if !path.canonicalize()?.starts_with(&self.path) {
-                return Err(Error::new("outsideRoot", relative.display()));
-            }
-        }
-        Ok(path)
+        create_subdirectory_in(&self.path, relative)
     }
 
     pub fn initialized(&self) -> Result<bool> {
@@ -94,6 +80,26 @@ impl ManagedDirectory {
         }
         Ok(())
     }
+}
+
+/// Create a relative directory below a canonical application-owned root.
+/// The shared desktop server tree has no per-module lease file.
+pub fn create_subdirectory_in(root: &Path, relative: &Path) -> Result<PathBuf> {
+    let mut path = root.to_path_buf();
+    for segment in relative.components() {
+        let Component::Normal(name) = segment else {
+            return Err(Error::new("outsideRoot", relative.display()));
+        };
+        path.push(name);
+        if path.is_symlink() {
+            return Err(Error::new("outsideRoot", relative.display()));
+        }
+        fs::create_dir_all(&path)?;
+        if !path.canonicalize()?.starts_with(root) {
+            return Err(Error::new("outsideRoot", relative.display()));
+        }
+    }
+    Ok(path)
 }
 
 #[cfg(test)]

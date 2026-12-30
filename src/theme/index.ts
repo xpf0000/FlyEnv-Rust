@@ -13,8 +13,14 @@ function editorColors(choice: EditorTheme) {
   const base = choice === "vs-light" || choice === "hc-light" ? light : dark
   const tokens = Object.fromEntries(Object.entries(base)
     .filter(([name]) => name === "editor" || name.startsWith("log-")))
-  if (choice === "hc-black") return { ...tokens, editor: "#000000", "log-text": "#ffffff", "log-number": "#ffffff" }
-  if (choice === "hc-light") return { ...tokens, editor: "#ffffff", "log-text": "#292929" }
+  if (choice === "hc-black") return {
+    ...tokens, editor: "#000000", "log-text": "#ffffff", "log-number": "#ffffff",
+    "log-line-number": "#ffffff", "log-current-number": "#f38518",
+  }
+  if (choice === "hc-light") return {
+    ...tokens, editor: "#ffffff", "log-text": "#292929",
+    "log-line-number": "#292929", "log-current-number": "#006bbd",
+  }
   return tokens
 }
 
@@ -25,8 +31,30 @@ export function applyAppearance(theme: ColorScheme, choice: string, appFont?: st
     (/^#[0-9a-f]{6}$/i.test(choice) ? choice : accents.blue)
   const { light, dark } = themeTokens.cssVars
   const overrides = editorColors(editor)
+  // Element Plus mixes the accent with its solid button background.
+  // A translucent hover would let the colored settings panel show through.
+  function helperButton(base: typeof light, opacity: number) {
+    const color = accent === accents.blue ? base.primary : accent
+    const background = base["onboarding-card"]
+    return "#" + [1, 3, 5].map(i => Math.round(parseInt(color.slice(i, i + 2), 16) * opacity
+      + parseInt(background.slice(i, i + 2), 16) * (1 - opacity)).toString(16).padStart(2, "0")).join("")
+  }
+  // XTerm paints the selection color directly. AppKit and GTK in NSH
+  // 0.8.1 blend the tint at 30% over the terminal's card background.
+  function helperSelectionTint(base: typeof light) {
+    const target = base["helper-terminal-selection"]
+    return "#" + [1, 3, 5].map(i => {
+      const fill = parseInt(target.slice(i, i + 2), 16)
+      const background = parseInt(base.card.slice(i, i + 2), 16)
+      const tint = Math.round((fill - .7 * background) / .3)
+      return Math.max(0, Math.min(255, tint)).toString(16).padStart(2, "0")
+    }).join("")
+  }
   const colors = (base: typeof light) => ({
     ...base,
+    "helper-button-hover": helperButton(base, .1),
+    "helper-button-edge": helperButton(base, .3),
+    "helper-terminal-selection": helperSelectionTint(base),
     ...overrides,
     primary: accent === accents.blue ? base.primary : accent,
     ring: accent,

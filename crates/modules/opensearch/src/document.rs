@@ -13,6 +13,7 @@ pub(super) struct Target {
     log: String,
     ca_cert: PathBuf,
     ca_key: PathBuf,
+    cached_dev_mode: bool,
 }
 
 fn scalar<'a>(text: &'a str, key: &str) -> Option<&'a str> {
@@ -28,10 +29,37 @@ impl discovery::Install {
         Ok(format!("{:x}", Sha256::digest(input)))
     }
     pub(super) fn log_files(&self) -> Result<Vec<(String, PathBuf)>> {
-        let yml = self.config.join(CONFIGS[0]);
+        Self::logs_at(&self.home, &self.config)
+    }
+
+    // Logs.vue uses the YAML location, independent of the wrapper that the
+    // service starts. The launcher's preflight still checks its own log files.
+    fn display_layout(&self, name: &str) -> Result<(PathBuf, PathBuf)> {
+        let brew = self.install_dir.join("libexec");
+        let primary = brew.join("config").join(name);
+        let home = if primary.is_symlink() || primary.try_exists()? {
+            brew
+        } else {
+            self.install_dir.clone()
+        };
+        let config = home.join("config");
+        let config = if config.try_exists()? || config.is_symlink() {
+            config.canonicalize()?
+        } else {
+            config
+        };
+        Ok((home, config))
+    }
+    fn displayed_logs(&self) -> Result<Vec<(String, PathBuf)>> {
+        let (home, config) = self.display_layout(CONFIGS[0])?;
+        Self::logs_at(&home, &config)
+    }
+
+    fn logs_at(home: &Path, config: &Path) -> Result<Vec<(String, PathBuf)>> {
+        let yml = config.join(CONFIGS[0]);
         let text = if yml.try_exists()? {
-            files::checked_private_file(&yml, &self.config)?;
-            files::read_config(&yml, &self.config)?.text
+            files::checked_private_file(&yml, config)?;
+            files::read_config(&yml, config)?.text
         } else {
             String::new()
         };
@@ -40,8 +68,8 @@ impl discovery::Install {
             return Err(Error::new("path", "Invalid OpenSearch cluster name"));
         }
         let logs = scalar(&text, "path.logs")
-            .map(|path| self.home.join(path))
-            .unwrap_or_else(|| self.home.join("logs"));
+            .map(|path| home.join(path))
+            .unwrap_or_else(|| home.join("logs"));
         let logs = if logs.try_exists()? {
             logs.canonicalize()?
         } else {
@@ -62,24 +90,13 @@ impl discovery::Install {
     }
     pub(super) fn documents(&self, logs: bool) -> Result<Vec<(String, PathBuf)>> {
         if logs {
-            self.log_files()
+            self.displayed_logs()
         } else {
             CONFIGS
                 .iter()
                 .map(|name| {
-                    let primary = self.config.join(name);
-                    if !primary.is_symlink()
-                        && !primary.try_exists()?
-                        && self.home.ends_with("libexec")
-                        && let Some(parent) = self.home.parent()
-                        && parent.join("bin/opensearch") == self.bin
-                    {
-                        let fallback = parent.join("config");
-                        if fallback.join(name).try_exists()? {
-                            return Ok((name.to_string(), fallback.canonicalize()?.join(name)));
-                        }
-                    }
-                    Ok((name.to_string(), primary))
+                    let (_, config) = self.display_layout(name)?;
+                    Ok((name.to_string(), config.join(name)))
                 })
                 .collect()
         }
@@ -94,20 +111,31 @@ impl OpenSearchModule {
             .path
             .parent()
             .ok_or_else(|| Error::new("path", "Invalid managed path"))?;
-        let mut dir = root.join("CA");
-        let managed = root.join("hosts/certificates/authority");
-        if !dir.join("FlyEnv-Root-CA.crt").is_file() && managed.join("FlyEnv-Root-CA.crt").is_file()
-        {
-            dir = managed;
-        }
+        let dir = if let Some(paths) = flyenv_platform::paths::ServerPaths::for_profile(root)? {
+            // Config.vue starts from BaseDir even before a CA has been
+            // created. Only an explicit TLS action reads these files.
+            paths.server.join("CA")
+        } else {
+            let private = root.join("CA");
+            let managed = root.join("hosts/certificates/authority");
+            if !private.join("FlyEnv-Root-CA.crt").is_file()
+                && managed.join("FlyEnv-Root-CA.crt").is_file()
+            {
+                managed
+            } else {
+                private
+            }
+        };
         Ok(Target {
             id: install.id()?,
             log: install
-                .log_files()
+                .displayed_logs()
                 .map(|files| files[0].0.clone())
                 .unwrap_or_default(),
             ca_cert: dir.join("FlyEnv-Root-CA.crt"),
             ca_key: dir.join("FlyEnv-Root-CA.key"),
+            cached_dev_mode: desktop::cached(&self.owner.path, &install.install_dir)
+                .unwrap_or(false),
         })
     }
     fn selected_file(&self, key: &str, logs: bool) -> Result<(String, PathBuf, PathBuf)> {
@@ -120,6 +148,9 @@ impl OpenSearchModule {
             entries.find(|(name, _)| format!("{id}:{name}") == key)
         }
         .ok_or_else(|| Error::new("superseded", "OpenSearch document selection changed"))?;
+        if !logs {
+            files::check_editor_path(&path)?;
+        }
         let root = path
             .parent()
             .ok_or_else(|| Error::new("path", "Missing document directory"))?

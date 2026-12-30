@@ -1,35 +1,63 @@
 //! Per-runtime discovery and project bindings for the shared language project runner.
-#![cfg(target_os = "macos")]
+#[cfg(target_os = "macos")]
 mod discovery;
+#[cfg(any(target_os = "macos", windows))]
 mod dotnet_probe;
+#[cfg(target_os = "macos")]
 mod dotnet_release;
+#[cfg(target_os = "macos")]
 mod flutter_android;
+#[cfg(target_os = "macos")]
 mod flutter_archive;
+#[cfg(target_os = "macos")]
 mod flutter_commands;
+#[cfg(any(target_os = "macos", windows))]
 mod flutter_files;
+#[cfg(target_os = "macos")]
 mod flutter_probe;
+#[cfg(any(target_os = "macos", windows))]
 mod flutter_project;
+#[cfg(any(target_os = "macos", windows))]
 mod flutter_pub;
+#[cfg(target_os = "macos")]
 mod flutter_release;
+#[cfg(any(target_os = "macos", windows))]
+mod flutter_version;
+#[cfg(any(target_os = "macos", windows))]
 mod roadrunner_probe;
+#[cfg(any(target_os = "macos", windows))]
 mod roadrunner_project;
+#[cfg(target_os = "macos")]
 mod roadrunner_release;
+#[cfg(target_os = "macos")]
+mod roadrunner_service;
+#[cfg(target_os = "macos")]
 mod rust_release;
+#[cfg(target_os = "macos")]
 mod rust_roots;
+#[cfg(target_os = "macos")]
 mod rustup;
+#[cfg(target_os = "macos")]
 mod rustup_actions;
+#[cfg(any(target_os = "macos", windows))]
 mod swoole_probe;
+#[cfg(any(target_os = "macos", windows))]
 mod swoole_project;
+#[cfg(target_os = "macos")]
 mod swoole_release;
+#[cfg(target_os = "macos")]
 mod toolchain;
+#[cfg(target_os = "macos")]
 mod zig_release;
 
+#[cfg(target_os = "macos")]
 use flyenv_core::{
     language_projects::{
         LanguageProject, LanguageProjects, ProjectEditor, ProjectEntitlement, ProjectRuntime,
     },
     version_preferences,
 };
+#[cfg(target_os = "macos")]
 use flyenv_module_api::{
     module::{
         ConfigProvider, InstallationProvider, LogProvider, ModuleManifest, ModuleOperation,
@@ -39,12 +67,15 @@ use flyenv_module_api::{
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::ServiceStatus,
 };
+#[cfg(target_os = "macos")]
 use flyenv_platform::{
     discovery_env::DiscoveryEnvironment,
     scan::ScanControl,
     version_cache::{Fingerprint, VersionCache},
 };
+#[cfg(target_os = "macos")]
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+#[cfg(target_os = "macos")]
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -52,6 +83,7 @@ use std::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(target_os = "macos")]
 pub enum Runtime {
     Ruby,
     Perl,
@@ -63,6 +95,7 @@ pub enum Runtime {
     DotNet,
     Rust,
 }
+#[cfg(target_os = "macos")]
 impl Runtime {
     pub const fn id(self) -> &'static str {
         match self {
@@ -78,6 +111,7 @@ impl Runtime {
         }
     }
 }
+#[cfg(target_os = "macos")]
 pub mod ruby {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -92,6 +126,7 @@ pub mod ruby {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod flutter {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -106,6 +141,7 @@ pub mod flutter {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod roadrunner {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -120,6 +156,7 @@ pub mod roadrunner {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod swoole_cli {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -134,6 +171,7 @@ pub mod swoole_cli {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod zig {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -149,6 +187,7 @@ pub mod zig {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod dotnet {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -164,6 +203,7 @@ pub mod dotnet {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod rust {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -179,6 +219,7 @@ pub mod rust {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod erlang {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -193,6 +234,7 @@ pub mod erlang {
         ],
     };
 }
+#[cfg(target_os = "macos")]
 pub mod perl {
     use super::ModuleManifest;
     pub const MANIFEST: ModuleManifest = ModuleManifest {
@@ -208,6 +250,7 @@ pub mod perl {
     };
 }
 
+#[cfg(target_os = "macos")]
 struct Installed {
     version: String,
     dir: PathBuf,
@@ -215,21 +258,23 @@ struct Installed {
     flutter_metadata: Option<Vec<Option<Fingerprint>>>,
 }
 
+#[cfg(target_os = "macos")]
 pub struct InterpreterModule {
     runtime: Runtime,
     android: flutter_android::Android,
+    standalone: roadrunner_service::Services,
     flutter_action: Mutex<()>,
     projects: Arc<LanguageProjects>,
     archive: Option<Box<dyn toolchain::Archive>>,
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
-    scan_owner: Mutex<()>,
     verified: Mutex<BTreeMap<PathBuf, Installed>>,
     preferences_lock: Mutex<()>,
     rustup_catalog: rustup::Catalog,
     rustup_actions: Option<rustup_actions::Actions>,
 }
+#[cfg(target_os = "macos")]
 impl InterpreterModule {
     pub fn new(
         runtime: Runtime,
@@ -247,13 +292,18 @@ impl InterpreterModule {
                 lease: Arc::clone(&owner.lease),
             },
             entitlement,
-        );
+        )
+        .with_runtime_defaults();
         if runtime == Runtime::SwooleCli {
             swoole_release::recover(&owner)?;
-            projects = projects.with_row_preparation(swoole_project::prepare);
+            projects = projects
+                .with_row_preparation(swoole_project::prepare)
+                .with_quick_environment();
         }
         if runtime == Runtime::RoadRunner {
-            projects = projects.with_row_preparation(roadrunner_project::prepare);
+            projects = projects
+                .with_row_preparation(roadrunner_project::prepare)
+                .with_quick_environment();
         }
         let projects = Arc::new(projects);
         let archive = match runtime {
@@ -283,12 +333,12 @@ impl InterpreterModule {
                 Default::default()
             },
             flutter_action: Default::default(),
+            standalone: Default::default(),
             projects,
             archive,
             cache,
             environment,
             scans: Default::default(),
-            scan_owner: Default::default(),
             verified: Default::default(),
             preferences_lock: Default::default(),
             rustup_catalog: Default::default(),
@@ -297,18 +347,33 @@ impl InterpreterModule {
     }
 }
 
-impl VersionPreferencesProvider for InterpreterModule {
-    fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(self.projects.root())
-    }
-    fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
-        let _guard = lock(&self.preferences_lock)?;
-        version_preferences::save(self.projects.root(), value, |bin| {
-            self.known(bin).map(|_| true)
-        })
+#[cfg(target_os = "macos")]
+impl InterpreterModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(self.projects.root()).with_entries(
+            &self.verified,
+            |_, row| (&row.version, &row.dir),
+            |a, b| a == b,
+        )
     }
 }
 
+#[cfg(target_os = "macos")]
+impl VersionPreferencesProvider for InterpreterModule {
+    fn versioned_notes(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
+    fn get_preferences(&self) -> Result<VersionPreferences> {
+        self.desktop_preferences().read()
+    }
+    fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
+        let _guard = lock(&self.preferences_lock)?;
+        self.desktop_preferences()
+            .save(value, |bin| self.known(bin))
+    }
+}
+
+#[cfg(target_os = "macos")]
 impl InterpreterModule {
     pub fn with_rustup_terminals(
         mut self,
@@ -323,9 +388,29 @@ impl InterpreterModule {
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg(target_os = "macos")]
 struct EmptyRequest {}
 
+#[cfg(target_os = "macos")]
 impl ProjectRuntime for InterpreterModule {
+    fn interactive_sudo(&self) -> bool {
+        true
+    }
+    fn interactive_sudo_in_groups(&self) -> bool {
+        true
+    }
+    fn interactive_sudo_on_edit(&self) -> bool {
+        true
+    }
+    fn project_pid_file(&self) -> bool {
+        !matches!(self.runtime, Runtime::RoadRunner | Runtime::SwooleCli)
+    }
+    fn primary_port_only(&self) -> bool {
+        matches!(self.runtime, Runtime::RoadRunner | Runtime::SwooleCli)
+    }
+    fn restart_on_full_edit(&self) -> bool {
+        true
+    }
     fn known(&self, bin: &Path) -> Result<(String, PathBuf)> {
         if let Some(actions) = &self.rustup_actions {
             actions.guard_binding(bin)?;
@@ -360,9 +445,6 @@ impl ProjectRuntime for InterpreterModule {
         }
         Ok(bin)
     }
-    fn interactive_sudo(&self) -> bool {
-        matches!(self.runtime, Runtime::RoadRunner | Runtime::SwooleCli)
-    }
     fn save_project_config(
         &self,
         row: &LanguageProject,
@@ -390,7 +472,9 @@ impl ProjectRuntime for InterpreterModule {
     }
     fn aliases(&self, _: &LanguageProject) -> &[&str] {
         match self.runtime {
-            Runtime::Flutter => &["flutter", "dart"],
+            // A private alias always execs the verified launcher. Resolve the SDK's
+            // separate dart executable through the bin directory already on PATH.
+            Runtime::Flutter => &["flutter"],
             Runtime::Ruby => &["ruby"],
             Runtime::Perl => &["perl"],
             Runtime::Erlang => &["erl"],
@@ -403,7 +487,11 @@ impl ProjectRuntime for InterpreterModule {
     }
 }
 
+#[cfg(target_os = "macos")]
 impl SoftwareModule for InterpreterModule {
+    fn mcp_service(&self) -> Option<&dyn flyenv_module_api::module::ServiceProvider> {
+        (self.runtime == Runtime::RoadRunner).then_some(self)
+    }
     fn managed_files(
         &self,
         version: Option<&str>,
@@ -509,6 +597,7 @@ impl SoftwareModule for InterpreterModule {
                 // Erlang/portinfo checks this same launcher for every OTP package.
                 // Its emulator banner is an ERTS version, not the package version.
                 installed: match self.runtime {
+                    Runtime::Perl => Some(|name| Path::new("/opt/local/bin").join(name).exists()),
                     Runtime::Zig => Some(|_| Path::new("/opt/local/bin/zig").exists()),
                     Runtime::Erlang => {
                         Some(|_| Path::new("/opt/local/lib/erlang/bin/erl").exists())
@@ -543,7 +632,7 @@ impl SoftwareModule for InterpreterModule {
         Some(self.projects.as_ref())
     }
     fn shutdown(&self) -> Result<()> {
-        let stopped = self.projects.shutdown();
+        let stopped = self.projects.shutdown().and(self.standalone.shutdown());
         if let Some(archive) = &self.archive {
             archive.shutdown()?;
         }
@@ -553,6 +642,7 @@ impl SoftwareModule for InterpreterModule {
         self.projects.owned_statuses()
     }
     fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        use flutter_project::ProjectCommands;
         let mut operations = self.projects.operations(self);
         if self.runtime == Runtime::Flutter {
             operations.extend([
@@ -615,6 +705,7 @@ impl SoftwareModule for InterpreterModule {
 }
 
 #[test]
+#[cfg(target_os = "macos")]
 fn managed_files_roadrunner_and_swoole_only_use_bound_paths() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?;
@@ -664,3 +755,6 @@ fn managed_files_roadrunner_and_swoole_only_use_bound_paths() -> Result<()> {
     assert!(!root.join("log").exists());
     Ok(())
 }
+
+#[cfg(any(windows, all(test, target_os = "macos")))]
+pub mod windows;

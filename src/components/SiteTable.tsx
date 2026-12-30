@@ -20,6 +20,7 @@ export function SiteEmptyRow() {
 export interface SiteToolbarSlot {
   (controls: {
     total(): number
+    hasSites?(): boolean
     loading(): boolean
     disabled(): boolean
     add(): void

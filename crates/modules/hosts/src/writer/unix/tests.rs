@@ -132,6 +132,28 @@ impl Peer {
 }
 
 #[test]
+fn manual_save_distinguishes_changed_text_from_a_replaced_file_before_dispatch() {
+    let peer = Peer::new();
+    let path = peer.root.join("hosts-fixture");
+    let changed = peer.prepare(Action::Replace, Some("proposed"));
+    fs::write(&path, "external").unwrap();
+    let error = peer.writer.commit(&peer.sites, &changed.id).err().unwrap();
+    assert_eq!(error.code, "hostsChanged");
+    assert_eq!(error.message, "hosts changed; reload before saving");
+    let replaced = peer.prepare(Action::Replace, Some("proposed"));
+    fs::rename(&path, peer.root.join("previous")).unwrap();
+    fs::write(&path, "external").unwrap();
+    let error = peer.writer.commit(&peer.sites, &replaced.id).err().unwrap();
+    assert_eq!(error.code, "hostsChanged");
+    assert_eq!(
+        error.message,
+        "hosts file was replaced; reload before saving"
+    );
+    assert_eq!(peer.content(), "external");
+    assert!(peer.events().is_empty());
+}
+
+#[test]
 fn private_peer_confirmation_cancel_expiry_conflict_and_concurrent_consumption() {
     let peer = Peer::new();
     peer.add("isolated.test", 18111);
@@ -604,4 +626,38 @@ fn shutdown_does_not_clear_a_replacement_inode_after_an_unknown_receipt() {
     assert_eq!(peer.writer.shutdown().unwrap_err().code, "hostsChanged");
     assert_eq!(peer.content(), current);
     assert_eq!(peer.events().iter().filter(|op| *op == "clear").count(), 1);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn after_install_publishes_only_owned_hosts_without_consuming_an_editor_or_resolver_action() {
+    let peer = Peer::new();
+    peer.add("ready.test", 18193);
+    let before = peer.content();
+    let config = peer.root.join("site-network.json");
+    let data = r#"{"enabled":true,"writeHosts":true,"ipv6":false}"#;
+    fs::write(&config, data).unwrap();
+    let ticket = peer.prepare(Action::Replace, Some("unrelated"));
+    peer.writer.after_install(&peer.sites, true, None).unwrap();
+    assert_eq!(peer.events(), ["sync", "dnsRefresh"]);
+    assert!(peer.content().contains("127.0.0.1     ready.test"));
+    assert!(!peer.content().contains("::1     ready.test"));
+    assert!(peer.writer.cancel(&ticket.id).unwrap());
+    assert_eq!(fs::read_to_string(config).unwrap(), data);
+    peer.writer.after_install(&peer.sites, true, None).unwrap();
+    assert_eq!(peer.events(), ["sync", "dnsRefresh", "sync"]);
+    let expected = peer.content();
+    let foreign = expected.replace("ready.test", "manual.test");
+    fs::write(peer.root.join("hosts-fixture"), &foreign).unwrap();
+    assert!(peer.writer.after_install(&peer.sites, false, None).is_err());
+    assert_eq!(peer.content(), foreign);
+    fs::write(peer.root.join("hosts-fixture"), &expected).unwrap();
+    peer.writer.after_install(&peer.sites, false, None).unwrap();
+    assert_eq!(peer.content(), before);
+    assert_eq!(
+        peer.events(),
+        ["sync", "dnsRefresh", "sync", "clear", "dnsRefresh"]
+    );
+    peer.writer.shutdown().unwrap();
+    assert_eq!(peer.content(), before);
 }

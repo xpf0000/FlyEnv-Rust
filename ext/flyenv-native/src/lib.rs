@@ -1,8 +1,8 @@
 mod base64_file;
 mod highlight;
-mod tomcat;
-#[cfg(target_os = "macos")]
 mod http_serve_drop;
+mod panels;
+mod tomcat;
 use flyenv_application::AppContext;
 use nsh_core::prelude::*;
 use serde_json::json;
@@ -15,6 +15,12 @@ use std::{
 pub struct PickedProjectFile {
     pub path: String,
     pub selection: String,
+}
+
+#[derive(Debug, Clone, Copy, PropEnum)]
+pub enum DockVisibility {
+    Hidden,
+    Visible,
 }
 
 /// NSH transport and event subscription for the registered application context.
@@ -77,6 +83,34 @@ async fn export_qr(destination: std::path::PathBuf, response: String) -> Result<
 
 #[module]
 impl FlyEnv {
+    /// The standalone window can remain accessible from the tray while hidden.
+    pub fn set_dock_visibility(visibility: DockVisibility) {
+        #[cfg(target_os = "macos")]
+        {
+            use objc2::MainThreadMarker;
+            use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
+            let apply = move |mtm| {
+                let app = NSApplication::sharedApplication(mtm);
+                let policy = match visibility {
+                    DockVisibility::Hidden => NSApplicationActivationPolicy::Accessory,
+                    DockVisibility::Visible => NSApplicationActivationPolicy::Regular,
+                };
+                let _ = app.setActivationPolicy(policy);
+            };
+            if let Some(mtm) = MainThreadMarker::new() {
+                apply(mtm);
+            } else {
+                dispatch2::DispatchQueue::main().exec_async(move || {
+                    if let Some(mtm) = MainThreadMarker::new() {
+                        apply(mtm);
+                    }
+                });
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = visibility;
+    }
+
     /// Read the first dropped file or ask for a single file.
     pub async fn import_base64_file(path: Option<String>) -> Result<Option<String>, String> {
         let path = if let Some(path) = path {
@@ -144,7 +178,7 @@ impl FlyEnv {
     }
 
     /// The renderer supplies only the registered wrapper ID.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     pub async fn reveal_alias(id: String) -> Result<(), String> {
         let path = blocking(move || {
             context()?
@@ -157,7 +191,7 @@ impl FlyEnv {
     }
 
     /// Resolve the saved CLI through its verified wrapper, never a raw UI path.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     pub async fn reveal_alias_interpreter(id: String) -> Result<(), String> {
         let path = blocking(move || {
             context()?
@@ -167,6 +201,18 @@ impl FlyEnv {
         .await
         .map_err(|e| failure("worker", e))??;
         reveal_path(path).await.map_err(|e| failure("reveal", e))
+    }
+
+    /// Initialize missing translation templates and open the profile language directory.
+    pub async fn open_language_directory(locale: String) -> Result<(), String> {
+        let path = blocking(move || {
+            context()?
+                .language_directory(&locale)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))??;
+        open_path(path).await.map_err(|e| failure("open", e))
     }
 
     /// Only a row discovered by this module may resolve an installation directory.
@@ -218,10 +264,10 @@ impl FlyEnv {
     pub async fn choose_service_data_directory(
         module_id: String,
         bin: String,
+        show_hidden: Option<bool>,
     ) -> Result<Option<String>, String> {
-        let Some(folder) = pick_paths(nsh_core::file_dialog::OpenDialog::folders())
-            .await?
-            .and_then(|paths| paths.into_iter().next())
+        let Some(folder) =
+            panels::open(nsh_core::file_dialog::OpenDialog::folders(), show_hidden).await?
         else {
             return Ok(None);
         };
@@ -236,10 +282,12 @@ impl FlyEnv {
     }
 
     /// Grant only the selected module permission to create a new project here.
-    pub async fn choose_creation_directory(module_id: String) -> Result<Option<String>, String> {
-        let Some(folder) = pick_paths(nsh_core::file_dialog::OpenDialog::folders())
-            .await?
-            .and_then(|paths| paths.into_iter().next())
+    pub async fn choose_creation_directory(
+        module_id: String,
+        show_hidden: Option<bool>,
+    ) -> Result<Option<String>, String> {
+        let Some(folder) =
+            panels::open(nsh_core::file_dialog::OpenDialog::folders(), show_hidden).await?
         else {
             return Ok(None);
         };
@@ -254,19 +302,25 @@ impl FlyEnv {
     }
 
     /// Return the directory explicitly picked for a project registration.
-    pub async fn choose_project_directory() -> Result<Option<String>, String> {
-        Ok(pick_paths(nsh_core::file_dialog::OpenDialog::folders())
-            .await?
-            .and_then(|paths| paths.into_iter().next())
-            .map(|path| path.to_string_lossy().into_owned()))
+    pub async fn choose_project_directory(
+        show_hidden: Option<bool>,
+    ) -> Result<Option<String>, String> {
+        Ok(
+            panels::open(nsh_core::file_dialog::OpenDialog::folders(), show_hidden)
+                .await?
+                .map(|path| path.to_string_lossy().into_owned()),
+        )
     }
 
     /// A launch setting needs a path, never a config or log editing grant.
-    pub async fn choose_project_launch_file() -> Result<Option<String>, String> {
-        Ok(pick_paths(nsh_core::file_dialog::OpenDialog::files())
-            .await?
-            .and_then(|paths| paths.into_iter().next())
-            .map(|path| path.to_string_lossy().into_owned()))
+    pub async fn choose_project_launch_file(
+        show_hidden: Option<bool>,
+    ) -> Result<Option<String>, String> {
+        Ok(
+            panels::open(nsh_core::file_dialog::OpenDialog::files(), show_hidden)
+                .await?
+                .map(|path| path.to_string_lossy().into_owned()),
+        )
     }
 
     /// Save the fixed memory rules only to the destination selected in this dialog.
@@ -289,19 +343,50 @@ impl FlyEnv {
     }
 
     /// Return the chosen destination without creating or overwriting it.
-    pub async fn choose_save_path(filename: String) -> Result<Option<String>, String> {
+    pub async fn choose_save_path(
+        filename: String,
+        preview_id: Option<String>,
+    ) -> Result<Option<String>, String> {
         let name = std::path::Path::new(&filename)
             .file_name()
             .and_then(|value| value.to_str())
             .ok_or_else(|| "Invalid filename".to_owned())?;
         let dialog = nsh_core::file_dialog::SaveDialog::new().file_name(name.to_owned());
-        Ok(pick_save_path(dialog)
-            .await?
-            .map(|path| path.to_string_lossy().into_owned()))
+        let chosen = pick_save_path(dialog).await?;
+        #[cfg(windows)]
+        if let (Some(path), Some(preview)) = (&chosen, preview_id.as_deref()) {
+            context()?.remember_preview_destination(path, preview);
+        }
+        #[cfg(not(windows))]
+        let _ = preview_id;
+        Ok(chosen.map(|path| path.to_string_lossy().into_owned()))
+    }
+
+    /// Resume a single previously selected file, never a supplied path.
+    pub async fn resume_selected_file(
+        ticket: String,
+        cancel: bool,
+    ) -> Result<Option<String>, String> {
+        #[cfg(windows)]
+        return blocking(move || {
+            context()?
+                .resume_selected_file(&ticket, cancel)
+                .map_err(|e| failure(e.code, e.message))
+        })
+        .await
+        .map_err(|e| failure("worker", e))?;
+        #[cfg(not(windows))]
+        {
+            let _ = (ticket, cancel);
+            Err(failure("unsupported_capability", "Windows selected file"))
+        }
     }
 
     /// A file setting stores only the path. Selection grants no read or write access.
-    pub async fn choose_config_path(current: String) -> Result<Option<String>, String> {
+    pub async fn choose_config_path(
+        current: String,
+        show_hidden: Option<bool>,
+    ) -> Result<Option<String>, String> {
         let mut dialog = nsh_core::file_dialog::OpenDialog::files();
         let path = std::path::Path::new(&current);
         if path.is_absolute()
@@ -309,9 +394,8 @@ impl FlyEnv {
         {
             dialog = dialog.directory(parent);
         }
-        Ok(pick_paths(dialog)
+        Ok(panels::open(dialog, show_hidden)
             .await?
-            .and_then(|paths| paths.into_iter().next())
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
@@ -350,8 +434,24 @@ impl FlyEnv {
     }
 
     /// A directory setting stores only the path picked in the folder dialog.
-    pub async fn choose_config_directory(current: String) -> Result<Option<String>, String> {
+    pub async fn choose_config_directory(
+        current: String,
+        show_hidden: Option<bool>,
+    ) -> Result<Option<String>, String> {
         let mut dialog = nsh_core::file_dialog::OpenDialog::folders();
+        let path = std::path::Path::new(&current);
+        if path.is_absolute() {
+            dialog = dialog.directory(path);
+        }
+        Ok(panels::open(dialog, show_hidden)
+            .await?
+            .map(|path| path.to_string_lossy().into_owned()))
+    }
+
+    /// A deployment can be either a WAR or a directory. Return only the
+    /// selection, without granting the project editor access to its contents.
+    pub async fn choose_config_entry(current: String) -> Result<Option<String>, String> {
+        let mut dialog = nsh_core::file_dialog::OpenDialog::files_and_folders();
         let path = std::path::Path::new(&current);
         if path.is_absolute() {
             dialog = dialog.directory(path);
@@ -367,10 +467,10 @@ impl FlyEnv {
         module_id: String,
         project: String,
         kind: String,
+        show_hidden: Option<bool>,
     ) -> Result<Option<PickedProjectFile>, String> {
-        let Some(file) = pick_paths(nsh_core::file_dialog::OpenDialog::files())
-            .await?
-            .and_then(|p| p.into_iter().next())
+        let Some(file) =
+            panels::open(nsh_core::file_dialog::OpenDialog::files(), show_hidden).await?
         else {
             return Ok(None);
         };
@@ -390,9 +490,13 @@ impl FlyEnv {
     }
 
     /// Ask the user to choose an existing directory for this module’s scan preferences.
-    pub async fn choose_scan_directory(module_id: String) -> Result<Option<String>, String> {
-        let paths = pick_paths(nsh_core::file_dialog::OpenDialog::folders()).await?;
-        let Some(path) = paths.and_then(|paths| paths.into_iter().next()) else {
+    pub async fn choose_scan_directory(
+        module_id: String,
+        show_hidden: Option<bool>,
+    ) -> Result<Option<String>, String> {
+        let Some(path) =
+            panels::open(nsh_core::file_dialog::OpenDialog::folders(), show_hidden).await?
+        else {
             return Ok(None);
         };
         blocking(move || {
@@ -462,9 +566,10 @@ impl FlyEnv {
     }
 
     /// Import from a file explicitly chosen in the system picker.
-    pub async fn import_config() -> Result<Option<String>, String> {
-        let picked = pick_paths(nsh_core::file_dialog::OpenDialog::files()).await?;
-        let Some(path) = picked.and_then(|paths| paths.into_iter().next()) else {
+    pub async fn import_config(show_hidden: Option<bool>) -> Result<Option<String>, String> {
+        let Some(path) =
+            panels::open(nsh_core::file_dialog::OpenDialog::files(), show_hidden).await?
+        else {
             return Ok(None);
         };
         blocking(move || {
@@ -480,26 +585,50 @@ impl FlyEnv {
     /// Choose source images or directories for the image compression tool.
     pub async fn choose_image_compress_paths(batch: bool) -> Result<Vec<String>, String> {
         use nsh_core::file_dialog::{FileFilter, OpenDialog};
-        let filter = FileFilter::new("Images", ["jpeg", "jpg", "png", "webp", "avif", "gif", "tiff", "heif"]);
-        let dialog = if batch { OpenDialog::files_and_folders().multiple(true) } else { OpenDialog::files() };
-        Ok(pick_paths(dialog.filter(filter)).await?.unwrap_or_default().into_iter()
-            .map(|path| path.to_string_lossy().into_owned()).collect())
+        let filter = FileFilter::new(
+            "Images",
+            ["jpeg", "jpg", "png", "webp", "avif", "gif", "tiff", "heif"],
+        );
+        let dialog = if batch {
+            OpenDialog::files_and_folders().multiple(true)
+        } else {
+            OpenDialog::files()
+        };
+        Ok(pick_paths(dialog.filter(filter))
+            .await?
+            .unwrap_or_default()
+            .into_iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect())
     }
 
     /// Image watermarks can also use SVG artwork.
     pub async fn choose_image_watermark() -> Result<Option<String>, String> {
         use nsh_core::file_dialog::{FileFilter, OpenDialog};
-        let filter = FileFilter::new("Images", ["jpeg", "jpg", "png", "webp", "avif", "gif", "tiff", "heif", "svg"]);
-        Ok(pick_paths(OpenDialog::files().filter(filter)).await?.and_then(|paths| paths.into_iter().next())
+        let filter = FileFilter::new(
+            "Images",
+            [
+                "jpeg", "jpg", "png", "webp", "avif", "gif", "tiff", "heif", "svg",
+            ],
+        );
+        Ok(pick_paths(OpenDialog::files().filter(filter))
+            .await?
+            .and_then(|paths| paths.into_iter().next())
             .map(|path| path.to_string_lossy().into_owned()))
     }
 
     /// Open a batch destination or reveal an exported image.
     pub async fn show_image_compress_output(path: String, directory: bool) -> Result<(), String> {
         let path = std::path::PathBuf::from(path);
-        if !path.is_absolute() { return Err("Expected an absolute image path".to_owned()); }
-        if directory { open_path(path).await } else { reveal_path(path).await }
-            .map_err(|error| failure("reveal", error))
+        if !path.is_absolute() {
+            return Err("Expected an absolute image path".to_owned());
+        }
+        if directory {
+            open_path(path).await
+        } else {
+            reveal_path(path).await
+        }
+        .map_err(|error| failure("reveal", error))
     }
 
     /// Open structured text with the original JSON Converter's file filter.
@@ -555,31 +684,14 @@ impl FlyEnv {
     }
 
     /// Export the supplied draft snapshot to the user's chosen destination.
-    pub async fn export_config(suggested_name: String, text: String) -> Result<bool, String> {
-        // This hint supplies a basename only. The system dialog owns destination selection.
-        let name = suggested_name
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or("config.conf");
-        let source = std::path::Path::new(name);
-        let ext = source
-            .extension()
-            .and_then(|s| s.to_str())
-            .unwrap_or("conf");
-        let stem = source
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("config");
-        // AppKit appends the filter extension to the name field when saving.
-        let filename = if cfg!(target_os = "macos") {
-            format!("{stem}-custom")
-        } else {
-            format!("{stem}-custom.{ext}")
-        };
-        let dialog = nsh_core::file_dialog::SaveDialog::new()
-            .file_name(filename)
-            .filter(nsh_core::file_dialog::FileFilter::new("Config File", [ext]));
-        let Some(path) = pick_save_path(dialog).await? else {
+    pub async fn export_config(
+        suggested_name: String,
+        text: String,
+        filter_extension: Option<String>,
+        show_hidden: Option<bool>,
+    ) -> Result<bool, String> {
+        let dialog = panels::config_dialog(&suggested_name, filter_extension.as_deref());
+        let Some(path) = panels::save(dialog, show_hidden).await? else {
             return Ok(false);
         };
         blocking(move || {
@@ -653,9 +765,9 @@ impl FlyEnv {
     /// Execute one application request off the UI thread and return its serialized result.
     pub async fn request(route: String, body: String) -> Result<String, String> {
         blocking(move || {
-            context()?
-                .request(&route, &body)
-                .map_err(|e| failure(e.code, e.message))
+            context()?.request(&route, &body).map_err(|error| {
+                serde_json::to_string(&error).unwrap_or_else(|_| failure(error.code, error.message))
+            })
         })
         .await
         .map_err(|e| failure("worker", e))?
@@ -666,6 +778,6 @@ impl FlyEnv {
 fn native(registry: &mut Registry) {
     registry.setup(highlight::register).module::<FlyEnv>();
     registry.module::<tomcat::TomcatPanel>();
-    #[cfg(target_os = "macos")]
+    // The shared bundle imports the component before it selects a page.
     registry.register::<http_serve_drop::HttpServeDrop>();
 }

@@ -4,6 +4,14 @@
 
 ## 当前源码入口
 
+[语言和运行时](v1/modules/language-runtime.md)按原版 language 组对照 16 个正式入口，PHP 与 PHP-FPM 由原工作包负责。共用 [LanguageProjects](../src/components/LanguageProjects/Module.tsx) 和 [Rust 项目实现](../crates/core/src/language_projects/mod.rs)，独立行为由各模块提供。Java 的 Maven 仍在第四页，Gradle 只有服务和版本。见[原版清单与补审](v1/reviews/language-runtime-parity-pre.md)及[实机复现](v1/evidence/macos/language-runtime/README.md)。
+
+原版 `src/render/components/Setup/{Index,Common}.vue` 对应 [通用设置](../src/modules/Setup/General/Index.tsx)、[页签布局](../src/modules/Setup/Layout.tsx)、[语言与偏好](../src/store/Preferences.ts)和 [Rust 设置](../crates/application/src/settings.rs)。启动自动检查见 [AutoUpdate](../src/app/AutoUpdate.ts)，启动隐藏与托盘见 [Tray](../src/app/Tray.ts)，工具、助手见[浮动按钮](../src/app/FloatingActions.tsx)。[18 个正反验收项](v1/modules/settings-base.md) 记录了发布源、平台和原生旧入口差异。
+
+原版 `src/render/App.vue`、`src/fork/module/Host/index.ts` 的启动写入对应 [桌面初始化](../src/app/Composition.ts) 和 [站点发布](../crates/modules/hosts/src/split_dns.rs)。`src/render/components/Host/Hosts.vue` 对应 [系统 Hosts](../src/modules/Hosts/SystemHosts.tsx)。站点 [FlyEnv DNS](../src/modules/Hosts/SiteDns.tsx) 的定位操作经 [Rust 校验规则](../crates/modules/hosts/src/split_dns/resolver.rs) 后在访达选中实际文件。见[用户指定差异和回归](v1/modules/hosts-startup-editor-dns.md)。
+
+原版 `src/render/components/Setup/FlyEnvHelper`、`WindowsElevationMethod`、`components/FlyEnvHelper` 与 `src/render/store/helper.ts` 对应[设置、授权和终端](../src/components/FlyEnvHelper/)。原版 `src/main/core/AppHelper.ts`、`src/shared/Sudo.ts` 和 `src/helper-go` 对应 [Unix 安装与检查](../crates/application/src/helper.rs)、[Windows 权限选择](../crates/application/src/windows_privilege.rs)、[平台适配](../crates/platform/src/)和[常驻程序](../helper-go/)。各模块在各自的操作入口申请权限。见[逐项迁移与未验范围](v1/modules/helper.md)及 [macOS](v1/evidence/macos/helper.md)、[Linux](v1/evidence/linux/helper.md)、[Windows](v1/evidence/windows/helper.md) 记录。
+
 原版 `src/render/components/Tools/SSLMake/Index.vue` 对应 [SSL证书工具](../src/modules/Tools/SSLMake.tsx) 和 [本地签发](../crates/modules/tools/src/ssl.rs)。[macOS 验收](v1/modules/sslmake.md)
 
 | 第一轮 PoC 位置 | 当前实现 |

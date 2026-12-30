@@ -60,6 +60,14 @@ expect(box("copy-trust-command").y).toBe(box("reveal-authority").y)
 """ + press("site-ssl-tips") + press("site-check-trust") + wait("site-trust-result") + shot("diagnostic")
              + 'await app.keyboard.press("Escape")\nawait app.wait(450)\n'
                'expect(app.count("id:site-ssl-help")).toBe(0)\nexpect(app.count("id:site-save")).toBe(1)\n')
+        # Manual mode with a blank pair must keep the drawer open. There
+        # must be no registration, trust prompt or follow-up server action.
+        step(press("site-auto-tls") + wait("site-certificate") + wait("site-key")
+             + 'await app.paste("id:site-certificate",{text:"   "})\n'
+             + 'let dialogs=0\napp.onDialog(()=>{dialogs++;return "Cancel"})\n'
+             + press("site-save") + 'await app.wait(600)\nexpect(dialogs).toBe(0)\n'
+             + 'expect(app.count("id:site-certificate")).toBe(1)\n'
+             + 'expect(app.count("id:site-save")).toBe(1)\n')
         assert not (home / "hosts/certificates/authority/FlyEnv-Root-CA.crt").exists()
         assert json.loads(store.read_text()) == rows
 

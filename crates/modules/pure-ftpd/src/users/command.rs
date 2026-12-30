@@ -41,9 +41,12 @@ pub(super) fn tool(install_dir: &Path) -> Result<PathBuf> {
     }
     let mut header = [0; 16];
     file.read_exact(&mut header)?;
-    let native = header[..4] == [0xcf, 0xfa, 0xed, 0xfe] && header[12..16] == [2, 0, 0, 0];
-    let fat = matches!(&header[..4], [0xca, 0xfe, 0xba, 0xbe | 0xbf]);
-    if !native && !fat {
+    #[cfg(target_os = "macos")]
+    let native = (header[..4] == [0xcf, 0xfa, 0xed, 0xfe] && header[12..16] == [2, 0, 0, 0])
+        || matches!(&header[..4], [0xca, 0xfe, 0xba, 0xbe | 0xbf]);
+    #[cfg(target_os = "linux")]
+    let native = header.starts_with(b"\x7fELF");
+    if !native {
         return Err(unavailable());
     }
     Ok(exe)

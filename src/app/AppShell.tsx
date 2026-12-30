@@ -5,7 +5,7 @@ import { SessionChooser } from "../components/Terminal/Presentation"
 import { Onboarding } from "./Onboarding/Index"
 import { Empty } from "../components/UI/index"
 import { t } from "../lang/index"
-import { bootstrap } from "./Bootstrap"
+import { bootstrap, type DesktopStartup } from "./Bootstrap"
 import Aside from "./layout/Aside"
 import Main from "./layout/Main"
 import { Activity } from "./layout/Notifications"
@@ -14,6 +14,7 @@ import { AppLogDrawer } from "./layout/AppLog"
 
 export default function AppShell(p: {
   modules: AppModules
+  startup?: DesktopStartup
   groupPower?: GroupPower
   sessions: TerminalSessions
   requestExit: () => Promise<void>
@@ -36,7 +37,7 @@ export default function AppShell(p: {
       if (opened && p.modules.activeId() === id) p.sessions.hide()
     })
   }
-  bootstrap(p.modules, p.sessions)
+  bootstrap(p.modules, p.sessions, p.startup)
   let warmed = false
   effect(() => {
     if (warmed || (p.modules.visibility && p.modules.visibility.state() !== "ready")) return

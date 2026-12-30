@@ -2,20 +2,27 @@
 import { cleanup, Image, reduceMotion, Scroll, signal, Text, View } from "nsh"
 import { AlertDialog, Button, Input } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
-import { BackendError, type Installation } from "../../bridge"
+import type { Installation } from "../../bridge"
+import { configDialogTools, logOpenHint, missingConfigMessage } from "../../components/Conf/FileTools"
 import { Configuration } from "../../components/Conf"
 import { LogView } from "../../components/Log"
-import { Action, button, confirm, Empty, panel, Segments, Toggle } from "../../components/UI"
+import { CardAppearance, RaisedCard } from "../../components/UI/ModuleCard"
+import { Action, confirm, Empty, Segments, Toggle } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { fail, notify } from "../../core/Notification"
+import { messageError as fail, messageSuccess } from "../../core/Notification"
 import { t } from "../../lang"
 import { tr } from "./lang"
 import { createSettings, type Client, type Runtime } from "./Settings"
 import type { Target } from "./Wire"
 
 const names = ["opensearch.yml", "jvm.options", "log4j2.properties"]
-const description = "text-xs leading-4 text-foreground opacity-60"
+const heading = "text-sm h-[24.5px] leading-[24.5px] text-helper-heading"
+const description = "text-xs leading-4 text-helper-heading opacity-60"
+const tlsButton = "group self-start flex-row gap-1.5 h-8 items-center justify-center rounded px-[15px] " +
+  "border border-form-border bg-card hover:border-helper-button-edge hover:bg-helper-button-hover " +
+  "disabled:border-helper-popover-border disabled:bg-card focus-visible:ring-2 focus-visible:ring-ring"
+const tlsText = "text-sm font-medium text-dialog-foreground group-hover:text-primary"
 type Settings = ReturnType<typeof createSettings>
 type Binding = ReturnType<Settings["bind"]>
 
@@ -38,69 +45,71 @@ function CAInput(p: { field: "caCert" | "caKey"; settings: Settings }) {
   cleanup(() => { active = false })
   async function chooseCA() {
     try {
-      const selected = await FlyEnv.chooseCertificatePath(path(), cert ? "crt" : "key")
+      const selected = await FlyEnv.chooseConfigPath("")
       if (active && selected) path.set(selected)
     } catch (error) { if (active) fail(error) }
   }
   return <View class="flex-row h-8 items-center">
-    <View class="h-8 px-5 justify-center rounded-l border border-r-0 border-input bg-muted">
-      <Text class="text-sm text-muted-foreground">{label()}</Text>
+    <View class="h-8 min-w-[91px] pl-[19px] pr-5 justify-center rounded-l border border-r-0 border-form-border bg-dropdown-focus">
+      <Text class="text-sm text-message-info">{label()}</Text>
     </View>
     <Input testID={"opensearch-" + p.field} accessibilityLabel={label()} value={path()}
       autoCorrect={false} autoCapitalize="none" placeholder={label()} onChange={e => path.set(e.value)}
-      class="flex-1 min-w-0 h-8 px-[11px] text-sm text-foreground border border-input focus:border-primary" />
+      class="flex-1 min-w-0 h-8 px-2.5 text-sm text-dialog-foreground bg-card placeholder:text-message-close border border-form-border hover:border-form-border-hover focus:border-primary" />
     <Button testID={"opensearch-choose-" + p.field} accessibilityLabel={label()} onPress={() => void chooseCA()}
-      class="w-11 h-8 justify-center items-center rounded-r border border-l-0 border-input bg-muted hover:bg-accent">
-      <Text class="text-sm text-muted-foreground">…</Text>
+      class="w-11 h-8 justify-center items-center rounded-r border border-l-0 border-form-border bg-dropdown-focus">
+      <Text class="text-sm font-medium text-message-info">…</Text>
     </Button>
   </View>
 }
 
 function Common(p: { settings: Settings; binding: Binding }) {
   const { settings, binding } = p
-  return <Scroll testID="opensearch-common" class="min-h-0 flex-1">
-    <View class="p-6">
+  return <View class="min-h-0 flex-1 p-6">
+    <Scroll testID="opensearch-common" class="min-h-0 flex-1">
       <View class="flex-row items-center gap-3 p-2">
-        <Toggle id="opensearch-dev-mode" label={tr("devMode")} preference checked={binding.dev()}
+        <Toggle id="opensearch-dev-mode" label={tr("devMode")} elementPlus preference checked={binding.dev()}
           disabled={binding.blocked()} onChange={() => void binding.apply(!binding.dev())} />
         <View class="flex-1 min-w-0">
-          <Text class="text-sm leading-[22.5px] text-foreground">{tr("devMode")}</Text>
+          <Text class={heading}>{tr("devMode")}</Text>
           <Text class={description}>{tr("devModeDesc")}</Text>
         </View>
       </View>
       <View class="gap-3 p-2">
-        <Text class="text-sm leading-[22.5px] text-foreground">{tr("tlsTitle")}</Text>
+        <Text class={heading}>{tr("tlsTitle")}</Text>
         <Text class={description}>{tr("tlsDescription")}</Text>
         <CAInput settings={settings} field="caCert" />
         <CAInput settings={settings} field="caKey" />
-        <Button class={button + " self-start flex-row gap-1 h-8 px-[15px] border border-input bg-card"}
+        <Button class={tlsButton + " min-w-[133px]"}
           testID="opensearch-tls" accessibilityLabel={tr("tlsConfigure")} disabled={binding.tlsDisabled()}
           onPress={() => void binding.configure()}>
           <If when={settings.tlsApplying()}>
-            <Image src={icon("Loading")} class={"size-3.5 tint-foreground" + (reduceMotion() ? "" : " animate-spin")} />
+            <Image src={icon("Loading")} class={"size-3.5 tint-dialog-foreground" + (reduceMotion() ? "" : " animate-spin")} />
           </If>
-          <Text class="text-sm text-foreground">{tr("tlsConfigure")}</Text>
+          <Text class={binding.tlsDisabled() && !settings.tlsApplying()
+            ? "text-sm font-medium text-disabled dark:text-white/50" : tlsText}>{tr("tlsConfigure")}</Text>
         </Button>
         <Text class={description}>{tr("tlsStopFirst")}</Text>
         <If when={!!binding.tlsResult()}>
           <View class="gap-2">
-            <Text class="text-xs leading-4 text-foreground select-text">{tr("tlsInitialization")}</Text>
-            <Text class="text-xs leading-4 text-foreground select-text">{tr("tlsBackup") + ": " + binding.tlsResult()?.backup}</Text>
-            <Button class={button + " self-start h-8 px-[15px] border border-input bg-card"}
+            <Text class="text-xs leading-4 text-helper-heading select-text">{tr("tlsInitialization")}</Text>
+            <Text class="text-xs leading-4 text-helper-heading select-text">{tr("tlsBackup") + ": " + binding.tlsResult()?.backup}</Text>
+            <Button class={tlsButton + " min-w-[118px]"}
               testID="opensearch-tls-directory" accessibilityLabel={tr("tlsOpenDirectory")} onPress={() => void binding.openDirectory()}>
-              <Text class="text-sm text-foreground">{tr("tlsOpenDirectory")}</Text>
+              <Text class={tlsText}>{tr("tlsOpenDirectory")}</Text>
             </Button>
           </View>
         </If>
       </View>
-    </View>
-  </Scroll>
+    </Scroll>
+  </View>
 }
 
 export function createDocuments(client: Client, list: Runtime, save: Client["saveConfig"]) {
   const settings = createSettings(client, list, confirmRestart)
   const documents = signal(new Map<string, DocumentController>())
   function Editor(p: { row: Installation; target: Target; name: string }) {
+    list.beginConfigEditor()
     const { row, target, name } = p
     const kind = target.id + ":" + name
     const index = names.indexOf(name)
@@ -108,28 +117,29 @@ export function createDocuments(client: Client, list: Runtime, save: Client["sav
     if (!document) {
       document = new DocumentController({
         read: () => client.readConfig(kind),
-        missingMessage: error => error instanceof BackendError && error.code === "missing" ? t("missing") : undefined,
+        missingMessage: missingConfigMessage,
         save: (text, revision) => list.current()?.bin === row.bin ? save(text, revision) : client.saveConfig(text, revision),
         discard: () => confirm(t("reload"), t("discard")),
-        saved: file => notify("saved", file.path),
+        saved: () => messageSuccess("success"),
         fail,
       })
       documents.set(new Map([...documents()].filter(([, item]) =>
         item.dirty() || item.saving() || item.loading())).set(kind, document))
     }
-    const binding = settings.bind(row, document)
-    const tools = client.configToolsFor(kind)
+    const binding = settings.bind(row, document, target.cachedDevMode)
+    const tools = configDialogTools(client, name.split(".").pop()!, kind)
     if (index === 0) void binding.refresh()
-    return <Configuration editorId={"opensearch-config-" + index} document={document}
+    return <RaisedCard><Configuration onError={fail} searchRefresh={false} monacoLayout onExported={() => messageSuccess("success")}
+        editorId={"opensearch-config-" + index} document={document}
       userFile={{ reloadNeeded: () => false }} language={index === 0 ? "yaml" : undefined}
       tools={{ ...tools, setMode: common => { void binding.refresh(); return tools.setMode(common) } }}
       commonPending={() => index === 0 && binding.blocked()}
-      common={index === 0 ? () => <Common binding={binding} settings={settings} /> : undefined} />
+      common={index === 0 ? () => <Common binding={binding} settings={settings} /> : undefined} /></RaisedCard>
   }
-  function Log(p: { target: Target }) {
-    const { id, log } = p.target
-    const kind = id + ":" + log
-    return <LogView editorId="opensearch-log" label={log} missingFile={!log}
+  function Log(p: { target?: Target }) {
+    const log = p.target?.log ?? ""
+    const kind = p.target ? p.target.id + ":" + log : ""
+    return <LogView presentation="file" monacoLayout revealHint={logOpenHint} editorId="opensearch-log" label={log} missingFile={!log}
       read={cursor => client.readLog(kind, cursor)} reveal={() => client.revealLog(kind)}
       clear={cursor => client.clearConfirmedLog(kind, cursor)} fail={fail} />
   }
@@ -142,7 +152,7 @@ export function createDocuments(client: Client, list: Runtime, save: Client["sav
       try {
         const value = await client.specific("documentTarget", { bin: p.row.bin })
         if (!active) return
-        settings.defaults(value)
+        if (p.name) settings.defaults(value)
         target.set(value)
       } catch (cause) {
         if (active) error.set(cause instanceof Error ? cause.message : String(cause))
@@ -166,16 +176,19 @@ export function createDocuments(client: Client, list: Runtime, save: Client["sav
     </Each>
   }
   function Config() {
+    settings.enterConfig()
     const name = signal(names[0])
-    return <View class={panel}>
-      <View class="h-[61.5px] justify-center px-3 border-b border-border">
+    return <View class={CardAppearance().panel}>
+      <View class={"h-[61.5px] justify-center px-[11px] pt-0.5 border-b " + CardAppearance().divider}>
         <Segments joined onCard id="opensearch-config-files" value={name()}
           items={names.map(value => ({ value, title: value }))} onChange={value => name.set(value)} />
       </View>
-      <View class="flex-1 min-h-0 p-2"><File name={name()} /></View>
+      <View class="flex-1 min-h-0 overflow-hidden p-2"><File name={name()} /></View>
     </View>
   }
-  function Logs() { return <File /> }
+  function Logs() {
+    return <If when={!!list.current()} else={<Log />}><File /></If>
+  }
   return {
     Config, Logs,
     dirty: () => [...documents().values()].some(item => item.dirty()),

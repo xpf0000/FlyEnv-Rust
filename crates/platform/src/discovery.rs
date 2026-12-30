@@ -24,7 +24,7 @@ fn candidate(path: &Path, mode: Candidates) -> Option<PathBuf> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if matches!(mode, Candidates::Commands(_)) && meta.permissions().mode() & 0o111 == 0 {
+        if !matches!(mode, Candidates::Documents) && meta.permissions().mode() & 0o111 == 0 {
             return None;
         }
     }
@@ -55,18 +55,37 @@ fn listing(
     }
 }
 
+mod version_order;
+use version_order::VersionOrder;
+
+struct Coverage {
+    depth: usize,
+    visit: Option<usize>,
+}
+
 struct Search<'a, 'p> {
     mode: Candidates,
     name: &'a str,
     alternatives: &'a [&'a str],
     bins: BTreeMap<PathBuf, &'static str>,
+    order: Option<VersionOrder>,
     permit: &'a ScanPermit<'p>,
     batch: &'a DirectoryBatch,
-    checked: BTreeMap<(PathBuf, bool), usize>,
+    checked: BTreeMap<(PathBuf, bool), Coverage>,
 }
 
 impl Search<'_, '_> {
     fn walk(&mut self, root: &Path, source: &'static str, depth: usize) -> io::Result<()> {
+        self.visit(root, source, depth, None)
+    }
+
+    fn visit(
+        &mut self,
+        root: &Path,
+        source: &'static str,
+        depth: usize,
+        parent: Option<usize>,
+    ) -> io::Result<()> {
         self.permit.check()?;
         let Ok(real) = root.canonicalize() else {
             return Ok(());
@@ -83,11 +102,23 @@ impl Search<'_, '_> {
             return Ok(());
         }
         let identity = (real, restricted);
-        if self
-            .checked
-            .get(&identity)
-            .is_some_and(|covered| *covered >= depth)
-        {
+        let previous = self.checked.get(&identity);
+        let visit = self.order.as_mut().map(|order| {
+            let id = order.enter(
+                previous.and_then(|entry| entry.visit),
+                parent,
+                source,
+                depth,
+            );
+            if previous.is_none()
+                && let Some(other) = self.checked.get(&(identity.0.clone(), !restricted))
+                && let Some(earlier) = other.visit
+            {
+                order.same_directory(earlier, id);
+            }
+            id
+        });
+        if previous.is_some_and(|entry| entry.depth >= depth) {
             self.batch.record_walk_skip();
             return Ok(());
         }
@@ -110,17 +141,26 @@ impl Search<'_, '_> {
                 if restricted && !trusted_system_path(&bin) {
                     continue;
                 }
+                if let (Some(order), Some(id)) = (&mut self.order, visit) {
+                    order.found(id, &bin);
+                }
                 self.bins.entry(bin).or_insert(source);
-                self.checked.insert(identity, usize::MAX);
+                self.checked.insert(
+                    identity,
+                    Coverage {
+                        depth: usize::MAX,
+                        visit,
+                    },
+                );
                 return Ok(());
             }
         }
         if depth == 0 {
-            self.checked.insert(identity, depth);
+            self.checked.insert(identity, Coverage { depth, visit });
         } else if let Some(children) = listing(self.batch, root, self.permit)? {
-            self.checked.insert(identity, depth);
+            self.checked.insert(identity, Coverage { depth, visit });
             for child in children.directories() {
-                self.walk(child, source, depth - 1)?;
+                self.visit(child, source, depth - 1, visit)?;
             }
         }
         Ok(())
@@ -139,24 +179,15 @@ fn trusted_system_path(real: &Path) -> bool {
     })
 }
 
-#[cfg(not(target_os = "macos"))]
-fn legacy_roots() -> Vec<PathBuf> {
-    let mut roots: Vec<_> = env::var_os("FLYENV_DATA_ROOT")
-        .map(PathBuf::from)
-        .into_iter()
-        .collect();
-    #[cfg(target_os = "linux")]
-    if let Some(config) = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-    {
-        roots.push(config.join("FlyEnv"));
-    }
-    #[cfg(windows)]
-    if let Some(portable) = env::var_os("PORTABLE_EXECUTABLE_DIR").map(PathBuf::from) {
-        roots.extend(["FlyEnv-Data", "PhpWebStudy-Data"].map(|s| portable.join(s)));
-    }
-    roots
+/// The original scanner and the verified selection writer must agree on
+/// single-file installations as well as nested bin and sbin layouts.
+pub fn installation_directory(bin: &Path) -> &Path {
+    let parent = bin.parent().unwrap_or(bin);
+    parent
+        .ancestors()
+        .find(|ancestor| ancestor.ends_with("bin") || ancestor.ends_with("sbin"))
+        .and_then(Path::parent)
+        .unwrap_or(parent)
 }
 
 fn existing_aliases(
@@ -267,6 +298,27 @@ pub fn discover_with_layout(
     discover_with_port_binaries(layout, managed, custom, permit, environment, batch, None)
 }
 
+/// versionFilterSame reverses first encounters before the stable version
+/// sort. Only providers using that sequence opt in to this tie order.
+pub fn discover_for_version_sort(
+    layout: DiscoveryLayout<'_>,
+    managed: Option<&Path>,
+    custom: &[PathBuf],
+    permit: &ScanPermit<'_>,
+    environment: &DiscoveryEnvironment,
+    batch: &DirectoryBatch,
+) -> io::Result<Vec<Candidate>> {
+    discover_candidates(
+        layout,
+        managed,
+        custom,
+        permit,
+        environment,
+        batch,
+        Candidates::VersionCommands,
+    )
+}
+
 /// Some MacPorts interpreters share a bin directory without an unversioned link.
 pub fn discover_with_port_binaries(
     layout: DiscoveryLayout<'_>,
@@ -312,6 +364,7 @@ pub fn discover_documents(
 #[derive(Clone, Copy)]
 enum Candidates {
     Commands(Option<fn(&str) -> bool>),
+    VersionCommands,
     Documents,
 }
 
@@ -326,7 +379,7 @@ fn discover_candidates(
 ) -> io::Result<Vec<Candidate>> {
     let versioned = match mode {
         Candidates::Commands(filter) => filter,
-        Candidates::Documents => None,
+        Candidates::VersionCommands | Candidates::Documents => None,
     };
     let DiscoveryLayout {
         name: binary_name,
@@ -344,15 +397,13 @@ fn discover_candidates(
         checked: BTreeMap::new(),
         batch,
         bins: BTreeMap::new(),
+        order: matches!(mode, Candidates::VersionCommands).then(VersionOrder::default),
         permit,
     };
-    #[cfg(target_os = "macos")]
     let roots: Vec<_> = crate::paths::ServerPaths::current()
         .into_iter()
         .map(|paths| paths.run.clone())
         .collect();
-    #[cfg(not(target_os = "macos"))]
-    let roots = legacy_roots();
     if let Some(packages) = managed
         && let Some(entries) = listing(batch, packages, permit)?
     {
@@ -376,15 +427,23 @@ fn discover_candidates(
     let directories = path.directories(|| permit.check())?;
     #[cfg(unix)]
     {
-        for cellar in environment.roots_after_observation(permit)?.iter() {
+        let cellars = if search.order.is_some() {
+            environment.version_roots_after_observation(permit)?
+        } else {
+            environment.roots_after_observation(permit)?
+        };
+        for cellar in cellars.iter() {
             let Some(formulas) = listing(batch, cellar, permit)? else {
                 continue;
             };
             for dir in formulas.directories() {
-                if dir
-                    .file_name()
-                    .is_some_and(|n| n.to_string_lossy().contains(formula))
-                {
+                let matches = if search.order.is_some() {
+                    dir.to_string_lossy().contains(formula)
+                } else {
+                    dir.file_name()
+                        .is_some_and(|n| n.to_string_lossy().contains(formula))
+                };
+                if matches {
                     let Some(versions) = listing(batch, dir, permit)? else {
                         continue;
                     };
@@ -397,7 +456,20 @@ fn discover_candidates(
         for (root, source) in system_roots {
             search.walk(root, source, 1)?;
         }
-        search.walk(Path::new("/opt/local"), "MacPorts", 1)?;
+        if search.order.is_some() {
+            // Version.ts visits /usr/local only via a matching parent,
+            // an explicit root, or the first command on PATH.
+            for dir in ["/", "/opt", "/opt/local", "/usr"] {
+                let source = if dir == "/opt/local" {
+                    "MacPorts"
+                } else {
+                    "System"
+                };
+                search.walk(Path::new(dir), source, 1)?;
+            }
+        } else {
+            search.walk(Path::new("/opt/local"), "MacPorts", 1)?;
+        }
         if let Some(accept) = versioned
             && let Some(entries) = listing(batch, Path::new("/opt/local/bin"), permit)?
         {
@@ -414,8 +486,10 @@ fn discover_candidates(
                 }
             }
         }
-        for dir in ["/", "/opt", "/usr", "/usr/local"] {
-            search.walk(Path::new(dir), "System", 1)?;
+        if search.order.is_none() {
+            for dir in ["/", "/opt", "/usr", "/usr/local"] {
+                search.walk(Path::new(dir), "System", 1)?;
+            }
         }
     }
     let mut active = None;
@@ -423,34 +497,58 @@ fn discover_candidates(
         permit.check()?;
         if let Some(bin) = candidate(&dir.join(&name), Candidates::Commands(None)) {
             active.get_or_insert_with(|| bin.clone());
-            search.bins.entry(bin).or_insert("PATH");
+            if search.order.is_some() {
+                // which returns the first command. Its resolved parent is
+                // searched by the same rules as a custom installation.
+                if let Some(parent) = bin.parent() {
+                    search.walk(parent, "PATH", 1)?;
+                }
+                if cfg!(unix) {
+                    break;
+                }
+            } else {
+                search.bins.entry(bin).or_insert("PATH");
+            }
         }
     }
     for dir in custom {
         search.walk(dir, "Custom", 1)?;
     }
     let mut aliases = existing_aliases(&roots, &name, versioned, batch, permit)?;
-    Ok(search
-        .bins
-        .into_iter()
-        .map(|(bin, source)| {
-            let parent = bin.parent().unwrap_or(&bin);
-            let install_dir = parent
-                .ancestors()
-                .find(|ancestor| ancestor.ends_with("bin") || ancestor.ends_with("sbin"))
-                .and_then(Path::parent)
-                .unwrap_or(parent)
-                .to_owned();
-            Candidate {
-                in_path: active.as_ref() == Some(&bin),
-                in_environment: directories.contains(parent),
-                aliases: aliases.remove(&bin).unwrap_or_default(),
-                bin,
-                install_dir,
-                source,
-            }
-        })
-        .collect())
+    let candidate = |(bin, source): (PathBuf, &'static str)| {
+        let parent = bin.parent().unwrap_or(&bin);
+        let install_dir = installation_directory(&bin).to_owned();
+        Candidate {
+            in_path: active.as_ref() == Some(&bin),
+            in_environment: directories.contains(parent),
+            aliases: aliases.remove(&bin).unwrap_or_default(),
+            bin,
+            install_dir,
+            source,
+        }
+    };
+    Ok(if let Some(order) = search.order {
+        order
+            .finish(search.bins)
+            .into_iter()
+            .map(candidate)
+            .collect()
+    } else {
+        search.bins.into_iter().map(candidate).collect()
+    })
+}
+
+/// Extract a dotted release number from a command banner. The caller decides
+/// which stream, exit statuses and labels its tool accepts.
+pub fn version_in_banner<'a>(output: &'a str, label: &str) -> Option<&'a str> {
+    output.match_indices(label).find_map(|(index, _)| {
+        let tail = &output[index + label.len()..];
+        let number = tail
+            .split(|ch: char| !ch.is_ascii_digit() && ch != '.')
+            .next()?
+            .trim_end_matches('.');
+        version_components(number).map(|_| number)
+    })
 }
 
 pub fn version_components(version: &str) -> Option<Vec<u32>> {
@@ -465,10 +563,60 @@ pub fn version_components(version: &str) -> Option<Vec<u32>> {
     parts.filter(|p| (2..=5).contains(&p.len()))
 }
 
+/// The desktop comparator treats missing trailing numeric segments as zero.
+/// Leave the actual version string and the validation grammar unchanged.
+pub fn padded_version_key(version: &str) -> Option<[u32; 5]> {
+    let parts = version_components(version)?;
+    let mut key = [0; 5];
+    key[..parts.len()].copy_from_slice(&parts);
+    Some(key)
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::os::unix::fs::{PermissionsExt, symlink};
+
+    #[test]
+    fn custom_alias_ranks_as_first_seen_but_keeps_its_verified_source() {
+        let folder = tempfile::tempdir().unwrap();
+        let app = folder.path().join("app");
+        let other = folder.path().join("other");
+        for dir in [app.join("a"), other.clone()] {
+            fs::create_dir_all(&dir).unwrap();
+            let bin = dir.join("meilisearch");
+            fs::write(&bin, "").unwrap();
+            fs::set_permissions(bin, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let alias = folder.path().join("alias");
+        symlink(&app, &alias).unwrap();
+        let control = crate::scan::ScanControl::default();
+        let permit = control.start().unwrap();
+        let batch = DirectoryBatch::default();
+        let mut search = Search {
+            mode: Candidates::VersionCommands,
+            name: "meilisearch",
+            alternatives: &[],
+            permit: &permit,
+            batch: &batch,
+            checked: BTreeMap::new(),
+            bins: BTreeMap::new(),
+            order: Some(VersionOrder::default()),
+        };
+        search.walk(&app, "FlyEnv", 2).unwrap();
+        search.walk(&alias, "Custom", 1).unwrap();
+        search.walk(&other, "Custom", 1).unwrap();
+        search.walk(&app.join("a"), "Custom", 1).unwrap();
+        let a = app.join("a/meilisearch").canonicalize().unwrap();
+        let b = other.join("meilisearch").canonicalize().unwrap();
+        assert_eq!(search.bins.len(), 2);
+        assert_eq!(search.bins[&a], "FlyEnv");
+        assert_eq!(search.bins[&b], "Custom");
+        assert_eq!(
+            search.order.unwrap().finish(search.bins),
+            [(b, "Custom"), (a, "FlyEnv")]
+        );
+    }
 
     #[test]
     fn visited_directory_preserves_source_depth_and_separate_module_rules() {
@@ -495,6 +643,7 @@ mod tests {
                 batch: &batch,
                 checked: BTreeMap::new(),
                 bins: BTreeMap::new(),
+                order: None,
             };
             search.walk(&alias, "FlyEnv", 0).unwrap();
             assert!(search.bins.is_empty());
@@ -515,3 +664,5 @@ mod tests {
         assert!(stats.walk_skips >= 4);
     }
 }
+
+pub mod windows;

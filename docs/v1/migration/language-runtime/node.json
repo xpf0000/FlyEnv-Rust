@@ -1,0 +1,266 @@
+[
+  {
+    "id": "node.runtime-entry",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Nodejs/Index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 node.runtime-entry。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/app/Composition.ts",
+      "src/components/LanguageProjects/Module.tsx"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "node_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.runtime-entry.mac.forward": "PASSED",
+      "node.runtime-entry.mac.reverse": "PASSED",
+      "node.mac.core.entry": "PASSED",
+      "node.mac.core.scope": "PASSED",
+      "node.mac.ui.frame": "PASSED",
+      "node.mac.ui.extras": "PASSED",
+      "node.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "NodeJS 语言组 17，有托盘项目组控，按项目、服务、版本、.npmrc、新建排列。",
+      "open": [],
+      "proof": {
+        "node.runtime-entry.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "侧栏 NodeJS 进入项目、服务、版本、.npmrc 与新建。隐藏主窗口后经典托盘以 NodeJS 名称启停对应项目，实测目录、环境及 PID。",
+          "result": "PASSED"
+        },
+        "node.runtime-entry.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "项目开关无须把条目当作运行时守护进程。两个真实项目可绑定不同 Node，进入不同页签未改另一个项目的选择。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.runtime-installations",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/ServiceManager/base.vue",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts",
+      "src/fork/module/Node/index.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/releases.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/releases.md 的 node.runtime-installations。"
+      },
+      {
+        "stage": "post",
+        "resolution": "失败行保留真实错误与退出状态，刷新可恢复，项目不能选失败版本。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "crates/platform/src/paths.rs",
+      "crates/modules/node/src/probe.rs",
+      "crates/platform/src/scan.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/node-pre.md",
+      "post": "docs/v1/reviews/language-runtime/node-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "node_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.runtime-installations.mac.forward": "PASSED",
+      "node.runtime-installations.mac.reverse": "PASSED",
+      "node.mac.interaction.nested": "PASSED",
+      "node.mac.installations.first": "PASSED",
+      "node.mac.installations.path": "PASSED",
+      "node.mac.installations.rows": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "首次进入已装页扫描，版本为文本，路径可开，应用环境高亮，备注、环境、别名和菜单随行工作。",
+      "open": [],
+      "proof": {
+        "node.runtime-installations.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "node-installed 在窗口扫描到 v24.14.0 和 v22.14.0，原选择保留，旧备注可改并在重开后读回。",
+          "result": "PASSED"
+        },
+        "node.runtime-installations.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/releases.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "破损偏好时不以空值覆盖，恢复后可重读。窄窗中菜单仍可达，坏行有诊断和备注但没有可用的 PATH 凭据。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "node.runtime-note-removal",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Nodejs/default/setup.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/installations.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/installations.md 的 node.runtime-note-removal。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/ServiceManager/Note.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/core/Module/ModuleStaticItem.ts",
+      "src/modules/Nodejs/Versions/State.ts",
+      "src/modules/Nodejs/Versions/Index.tsx"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "node.runtime-note-removal.mac.forward": "PASSED",
+      "node.runtime-note-removal.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "使用官方 Node 24.14.0 与 22.14.0 安装包，切回 24 后卸载 22。用户确认后读取 preferences，目标完整键已移除，重开后仍如此。只有受管安装的确认目标通过所有权检查且成功移除后才清理其备注。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "node.runtime-note-removal.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "使用官方 Node 24.14.0 与 22.14.0 安装包，切回 24 后卸载 22。用户确认后读取 preferences，目标完整键已移除，重开后仍如此。",
+          "result": "PASSED"
+        },
+        "node.runtime-note-removal.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/installations.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消时四个备注全在。提交后保留同路径旧版、同版本另一根和当前版本三项，当前 24 的可执行文件与受管链接均完好。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

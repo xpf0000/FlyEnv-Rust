@@ -16,6 +16,7 @@ use std::{
 };
 
 pub(super) trait Archive: VersionProvider {
+    fn listed(&self, version: &str) -> Result<bool>;
     fn owns(&self, root: &Path, bin: &Path) -> bool;
     fn lease(&self, bin: &Path) -> Result<Arc<()>>;
     fn revision(&self) -> u64;
@@ -44,6 +45,9 @@ pub(super) fn create<P: Publisher>(
 }
 
 impl<P: Publisher> Archive for Toolchain<P> {
+    fn listed(&self, version: &str) -> Result<bool> {
+        self.packages.listed(version)
+    }
     fn owns(&self, root: &Path, bin: &Path) -> bool {
         Packages::<P>::owned_bin(root, bin)
     }
@@ -71,6 +75,9 @@ impl<P: Publisher> Archive for Toolchain<P> {
 impl<P: Publisher> VersionProvider for Toolchain<P> {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         self.packages.catalog(&self.owner)
+    }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        self.packages.removal_identity(&self.owner, version)
     }
     fn install(&self, version: &str) -> Result<Progress> {
         self.packages.install(&self.owner, version)

@@ -24,12 +24,15 @@ impl ConsulModule {
         }
         Ok(install.major().to_owned())
     }
-    pub(super) fn config_path(&self, major: &str) -> PathBuf {
-        self.owner.path.join(format!("consul-{major}.json"))
+    pub(super) fn config_path(&self, major: &str) -> Result<PathBuf> {
+        flyenv_core::user_config::server_config_path(
+            &self.owner.path,
+            &format!("consul-{major}.json"),
+        )
     }
     pub(super) fn raw(&self, major: &str) -> Result<ConfigFile> {
-        let live = self.config_path(major);
-        if !live.try_exists()? && !live.is_symlink() {
+        let live = self.config_path(major)?;
+        if live.parent() == Some(&self.owner.path) && !live.try_exists()? && !live.is_symlink() {
             for path in [live.with_extension("default"), live.clone()] {
                 if path.try_exists()? || path.is_symlink() {
                     files::checked_private_file(&path, &self.owner.path)?;
@@ -40,8 +43,10 @@ impl ConsulModule {
                 file.persist_noclobber(path).map_err(|e| e.error)?;
             }
         }
-        files::checked_private_file(&live, &self.owner.path)?;
-        let mut doc = files::read_config(&live, &self.owner.path)?;
+        let mut doc = flyenv_core::user_config::read_server_config(
+            &self.owner.path,
+            &format!("consul-{major}.json"),
+        )?;
         doc.revision = format!("{major}:{}", doc.revision);
         Ok(doc)
     }
@@ -58,15 +63,21 @@ impl ConsulModule {
         if !path.try_exists()? && !path.is_symlink() {
             return Ok(None);
         }
-        files::checked_private_file(&path, &self.owner.path)?;
-        Ok(Some(files::read_config(&path, &self.owner.path)?.text))
+        let base = path
+            .parent()
+            .ok_or_else(|| Error::new("ownership", "Missing configuration directory"))?;
+        files::checked_private_file(&path, base)?;
+        Ok(Some(files::read_config(&path, base)?.text))
     }
     pub(super) fn console_url(&self, bin: &Path) -> Result<String> {
         let _guard = lock(&self.files)?;
         let install = self.verified_installation(bin)?;
-        let path = self.config_path(install.major());
-        let port = files::checked_private_file(&path, &self.owner.path)
-            .and_then(|p| files::read_config(&p, &self.owner.path))
+        let path = self.config_path(install.major())?;
+        let base = path
+            .parent()
+            .ok_or_else(|| Error::new("ownership", "Missing configuration directory"))?;
+        let port = files::checked_private_file(&path, base)
+            .and_then(|p| files::read_config(&p, base))
             .ok()
             .and_then(|doc| serde_json::from_str::<serde_json::Value>(&doc.text).ok())
             .and_then(|v| settings::port_number(&v["ports"]["http"]))
@@ -121,8 +132,12 @@ impl ConfigProvider for ConsulModule {
             .filter(|(t, _)| *t == major)
             .ok_or_else(|| Error::new("conflict", "The Consul configuration target changed"))?;
         settings::validated(text)?;
-        let mut doc =
-            files::save_private_config(&self.config_path(&major), &self.owner.path, text, digest)?;
+        let mut doc = flyenv_core::user_config::save_server_config(
+            &self.owner.path,
+            &self.config_path(&major)?,
+            text,
+            digest,
+        )?;
         doc.revision = format!("{target}:{}", doc.revision);
         Ok(doc)
     }

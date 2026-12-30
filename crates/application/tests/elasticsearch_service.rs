@@ -57,8 +57,42 @@ fn api(port: u16, method: &str, path: &str, body: Option<Value>) -> (u16, Value)
 #[test]
 #[ignore = "two real Elasticsearch bin/elasticsearch installations (FLYENV_TEST_ELASTICSEARCH_BINS)"]
 fn two_development_nodes_keep_their_indexes_and_exact_jvm_owners() {
+    let code = tempfile::tempdir().unwrap();
     let bins = std::env::split_paths(&std::env::var_os("FLYENV_TEST_ELASTICSEARCH_BINS").unwrap())
-        .map(|p| p.canonicalize().unwrap())
+        .enumerate()
+        .map(|(i, p)| {
+            // A code-only fixture exercises explicit development mode. Never start against
+            // an administrator's existing distribution configuration, plugins or data.
+            let p = p.canonicalize().unwrap();
+            let distribution = p.parent().unwrap().parent().unwrap();
+            let dest = code.path().canonicalize().unwrap().join(i.to_string());
+            fs::create_dir(&dest).unwrap();
+            for item in [
+                "bin",
+                "lib",
+                "modules",
+                if cfg!(target_os = "macos") {
+                    "jdk.app"
+                } else {
+                    "jdk"
+                },
+            ] {
+                let mut copy = std::process::Command::new("/bin/cp");
+                copy.arg(if cfg!(target_os = "macos") {
+                    "-cR"
+                } else {
+                    "-R"
+                });
+                assert!(
+                    copy.arg(distribution.join(item))
+                        .arg(dest.join(item))
+                        .status()
+                        .unwrap()
+                        .success()
+                );
+            }
+            dest.join("bin/elasticsearch")
+        })
         .collect::<Vec<_>>();
     assert_eq!(bins.len(), 2);
     let dirs = bins.iter().map(|p| p.parent().unwrap()).collect::<Vec<_>>();
@@ -279,5 +313,114 @@ fn two_development_nodes_keep_their_indexes_and_exact_jvm_owners() {
                 .unwrap()
                 .is_dir()
         );
+    }
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+#[ignore = "requires real FLYENV_TEST_ELASTICSEARCH_BINS and the isolated macOS TLS fixture"]
+fn selected_distributions_keep_their_tls_realm_and_reopen_their_own_indexes() {
+    use std::{
+        io::Write,
+        path::Path,
+        process::{Command, Stdio},
+        time::{Duration, Instant},
+    };
+    let root = tempfile::tempdir().unwrap();
+    let profile = root.path().canonicalize().unwrap();
+    let app = AppContext::open(profile.clone()).unwrap();
+    let fixture = || {
+        let mut python = Command::new("python3");
+        python.arg("-B").arg(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../tests/parity/elasticsearch-auth-fixture.py"),
+        );
+        python
+    };
+    for installation in
+        std::env::split_paths(&std::env::var_os("FLYENV_TEST_ELASTICSEARCH_BINS").unwrap())
+    {
+        let source = installation.canonicalize().unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let workspace = temp.path().canonicalize().unwrap();
+        let output = fixture()
+            .arg("prepare")
+            .arg(source.parent().unwrap().parent().unwrap())
+            .arg(&workspace)
+            .stderr(Stdio::inherit())
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let access: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let dist = workspace.join("0");
+        let bin = dist.join("bin/elasticsearch");
+        let scan = call(&app, "elasticsearch.scan", json!({"dirs":[dist]}));
+        let version = scan
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["bin"] == json!(bin))
+            .expect("distribution")["version"]
+            .as_str()
+            .unwrap();
+        call(
+            &app,
+            "elasticsearchPreferences.save",
+            json!({"selected":bin,"dirs":[dist],"notes":{}}),
+        );
+        let args = json!({"bin":bin});
+        let target = call(&app, "elasticsearch.ext.documentTarget", args.clone());
+        assert_eq!(target["directory"], json!(dist));
+        let id = target["id"].as_str().unwrap();
+        let doc = call(
+            &app,
+            "elasticsearch.configRead",
+            json!({"target":format!("{id}:elasticsearch.yml")}),
+        );
+        let original = fs::read_to_string(dist.join("config/elasticsearch.yml")).unwrap();
+        assert_eq!(doc["text"], original);
+        let accounts = fs::read(dist.join("config/users")).unwrap();
+        for mode in ["create", "read"] {
+            let start = Instant::now();
+            let state = call(&app, "elasticsearch.start", args.clone());
+            assert!(start.elapsed() >= Duration::from_secs(5));
+            assert_eq!(state["state"], "running");
+            let mut child = fixture()
+                .arg(mode)
+                .arg(&dist)
+                .arg(state["pid"].to_string())
+                .arg(version)
+                .stdin(Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(&output.stdout)
+                .unwrap();
+            assert!(child.wait().unwrap().success());
+            let log = call(
+                &app,
+                "elasticsearch.logs",
+                json!({"kind":format!("{id}:elasticsearch.log")}),
+            );
+            assert!(!log["text"].as_str().unwrap().is_empty());
+            assert_eq!(
+                call(&app, "elasticsearch.stop", json!({}))["state"],
+                "stopped"
+            );
+            for name in ["http", "transport"] {
+                assert!(
+                    TcpStream::connect(("127.0.0.1", access[name].as_u64().unwrap() as u16))
+                        .is_err()
+                );
+            }
+            assert_eq!(
+                fs::read_to_string(dist.join("config/elasticsearch.yml")).unwrap(),
+                original
+            );
+            assert!(fs::read(dist.join("config/users")).unwrap() == accounts);
+        }
     }
 }

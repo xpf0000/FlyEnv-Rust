@@ -251,6 +251,8 @@ impl Scaffolder {
 
     fn command(&self, req: &Request, recipe: Recipe) -> Result<CommandSpec> {
         let mut vars = Environment::new();
+        #[cfg(target_os = "macos")]
+        vars.extend(crate::download::proxy_environment());
         for key in ["BASH_ENV", "ENV", "CDPATH"] {
             vars.insert(key.into(), String::new());
         }

@@ -146,15 +146,19 @@ def main():
                     tls.bind(("127.0.0.1", 0))
                     secure = str(tls.getsockname()[1])
                 assert secure != port
-                step(click("site-project") + 'await app.press("text:Tomcat Projects")\n'
-                     + click("tc-add") + fill("domain", "drawer.test") + fill("root", folder)
+                step(enter_tomcat()
+                     + click("tc-add") + fill("domain", "https://Drawer.test:8443/page") + fill("root", folder)
                      + fill("http", port)
-                     + 'expect(app.texts().includes("Automatic SSL")).toBe(false)\n'
+                     + 'expect(app.texts().includes("Auto SSL Certificates")).toBe(false)\n'
                      + click("tc-ssl") + fill("https", secure)
                      + click("tc-save")
+                     + 'await app.wait(450)\nexpect(app.value("id:tc-domain")).toBe("drawer.test")\n'
+                     + 'expect(app.texts().some(s=>s.includes("Missing Tomcat certificate or key"))).toBe(false)\n'
+                     + shot("missing-key"))
+                assert (registry.read_bytes() if registry.exists() else None) == before
+                step(fill("cert", base / "absent.crt") + fill("key", base / "absent.key") + click("tc-save")
                      + 'await app.waitUntil(()=>app.texts().some(s=>s.includes("Missing Tomcat certificate or key")))\n'
-                     + shot("missing-key")
-                     + 'for(const label of ["Rewrite","SSL","Automatic SSL"]) expect(app.texts().includes(label)).toBe(true)\n'
+                     + 'for(const label of ["Tomcat rewrite","SSL","Auto SSL Certificates"]) expect(app.texts().includes(label)).toBe(true)\n'
                      + 'expect(app.count("id:site-dns-close")).toBe(0)\n'
                      + click("tc-auto") + 'await app.waitUntil(()=>!app.count("id:tc-cert"))\n'
                      + 'await app.setViewport(800,600)\nawait app.wait(500)\n'

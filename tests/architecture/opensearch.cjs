@@ -20,8 +20,10 @@ const modules = {
     },
   },
   "../../core/Notification": {
-    notify: (_, text) => notices.push(text),
-    fail: error => notices.push(error.message),
+    showHelperNotice: show => show(),
+    messageError: error => notices.push(error?.message ?? error),
+    messageSuccess: key => notices.push(modules["../../lang"].t(key)),
+    messageWarning: key => notices.push(modules["../../lang"].t(key)),
   },
 }
 function load(name) {
@@ -63,12 +65,13 @@ function setup(operations = {}) {
   const list = {
     current: () => state.row, service: () => state.service, serviceBusy: () => state.busy,
     refreshStatus: async () => true,
+    restartSaved: (bin, generation) => request("restart", { bin, generation }),
   }
   const request = (name, args) => {
     calls.push([name, args])
     return operations[name](args)
   }
-  const client = { specific: request, restartSaved: (bin, generation) => request("restart", { bin, generation }) }
+  const client = { specific: request }
   const dashboards = createDashboards(client, () => runningVersion(state.service, [row], state.busy),
     async address => { launches.push(address); return { opened: true } })
   const settings = createSettings(client, list, async () => { state.prompts++; return state.confirm })
@@ -165,8 +168,40 @@ test("progress resets only idle timer, both hard limits and idle expiry cancel a
     await tick()
     assert.equal(notices.at(-1), "dashboardsReadyTimeout")
     assert.equal(calls.at(-1)[0], "stopDashboards")
+    assert.equal(calls.filter(([name]) => name === "stopDashboards").length, 1)
     assert.equal(launches.length, 0)
     assert.equal(timers.size, 0)
+  }
+})
+
+test("expired or cancelled requests never stop a replacement dashboard", async () => {
+  for (const prepare of [true, false]) {
+    const deadlines = { poll: 1000, idle: 120000, limit: prepare ? 960000 : 390000 }
+    for (const event of ["idle", "limit", "poll", "dispose"]) {
+      const delayed = Promise.withResolvers()
+      const { calls, dashboards, launches, state } = setup({
+        prepareDashboards: async () => prepare ? delayed.promise : "generation",
+        openDashboards: () => delayed.promise,
+        stopDashboards: async () => true,
+      })
+      const op = dashboards.open()
+      await tick()
+      assert.equal(calls.at(-1)[0], prepare ? "prepareDashboards" : "openDashboards")
+      if (event === "dispose") {
+        dashboards.dispose()
+      } else {
+        // A PID can be reused, so a new generation alone must fence off cleanup.
+        state.service = { ...service, generation: service.generation + 1 }
+        await fire(deadlines[event])
+      }
+      await op
+      delayed.resolve(prepare ? "late" : url)
+      await tick()
+      assert.equal(calls.some(([name]) => name === "stopDashboards"), false)
+      assert.deepEqual(launches, [])
+      assert.equal(dashboards.opening(), false)
+      assert.equal(timers.size, 0)
+    }
   }
 })
 
@@ -254,11 +289,17 @@ test("TLS requires stopped selection, merges duplicate submissions, protects sna
   state.service = { state: "stopped" }
   settings.caKey.set("")
   assert.ok(binding.tlsDisabled())
+  settings.caKey.set("  ")
+  assert.ok(!binding.tlsDisabled())
   settings.caKey.set("/custom.key")
   settings.defaults({ caCert: "", caKey: "" })
   assert.ok(!binding.tlsDisabled())
   const pending = binding.configure()
   settings.caKey.set("/changed.key")
+  settings.enterConfig()
+  settings.defaults({ caCert: "/next.crt", caKey: "/next.key" })
+  assert.equal(settings.caCert(), "/next.crt")
+  assert.equal(settings.caKey(), "/next.key")
   assert.ok(settings.busy() && binding.blocked())
   assert.equal(pending, settings.bind(row, doc).configure())
   await binding.apply(true)
@@ -317,6 +358,14 @@ test("HTTPS preflight and TLS errors use the original bilingual notices without 
     const unavailable = backend("dashboardsHomebrewVersionUnavailable", "No bottle")
     assert.match(operationError(unavailable, "dashboardsOpenFailed", "3.9.0"), /3\.9\.0/)
     assert.equal(operationError(unavailable, "dashboardsOpenFailed"), "No bottle")
+    const missing = backend("dashboardsBackendUnavailable", "OpenSearch returned HTTP 200 without a version number")
+    assert.equal(operationError(missing, "dashboardsOpenFailed"), language
+      ? "无法连接正在运行的 OpenSearch 后端（HTTP 200）。"
+      : "The running OpenSearch backend could not be reached (HTTP 200).")
+    const wrong = backend("dashboardsVersionMismatch", "Dashboards version 2.0.0 does not match OpenSearch version 3.9.0.")
+    assert.equal(operationError(wrong, "dashboardsOpenFailed"), language
+      ? "Dashboards 版本 2.0.0 与 OpenSearch 版本 3.9.0 不匹配。"
+      : "Dashboards version 2.0.0 does not match OpenSearch version 3.9.0.")
     const invalidDN = backend("tlsIdentityInvalid", "plugins.security.nodes_dn must be a list of strings")
     assert.ok(operationError(invalidDN, "tlsFailed").includes(invalidDN.message))
     for (const code of ["dashboardsVersionMismatch", "dashboardsStartTimeout", "dashboardsStopPartial",

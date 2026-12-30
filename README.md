@@ -4,7 +4,7 @@ FlyEnv 基础界面与 Nginx 模块的原生迁移验证。桌面 UI 使用 Nati
 
 模块开发从[接入手册](docs/architecture/ADDING-A-MODULE.md)和[开发验证表](docs/DEVELOPMENT.md)进入。当前业务边界和各阶段实证见[架构索引](docs/architecture/README.md)，首次技术选型的报告归档在[历史文档索引](docs/README.md)。
 
-本机发行包可直接解压后打开；新检出请使用下方打包命令生成。[macOS arm64 ZIP](dist/FlyEnv-Native-PoC-macOS-arm64.zip) · [签名与校验值](docs/evidence/macos-release.txt)
+本机发行包可直接解压后打开；新检出请使用下方打包命令生成。[macOS arm64 ZIP](dist/FlyEnv-Native-PoC-macOS-arm64.zip) · [本轮帮助程序归档与校验值](docs/v1/evidence/macos/helper-package.md) · [早期发行记录](docs/evidence/macos-release.txt)
 
 ## 开发与启动
 
@@ -31,9 +31,33 @@ nsh package --target macos -o dist
 python3 scripts/archive-macos.py
 ```
 
-macOS 归档还需要 Go 1.24.5 或兼容版本及 macOS SDK。脚本默认从本仓库的 [helper-go](helper-go/README.md) 编译常驻帮助程序。开发归档使用 ad hoc 签名。正式安装要求应用和 Helper 均有原团队的 Developer ID 签名，可用 `--site-helper` 指定已签名的本地构建。
+需要更小的 macOS 包时，在仓库根运行 `sh scripts/package-macos-compact.sh`。默认输出到 `dist/compact/`，也可传入独立输出目录。脚本对主程序和插件进程使用体积优先优化、全程序链接优化和符号剥离，保留 Rust 异常展开。Go 帮助程序省去调试信息。签名前请用 `otool -L` 核对各可执行文件的系统依赖。脚本只做本地 ad hoc 签名，不提交公证。
+
+如需压缩已附票的 arm64 应用，可在包含应用、许可和迁移工具的分发目录运行下面的命令。打包端使用支持 `--arm64` 的 xz，解压端可直接用 macOS 自带的 tar。归档后应在新目录解压并复核签名、票据及文件内容。
+
+```sh
+set -o pipefail
+COPYFILE_DISABLE=1 /usr/bin/tar -cf - --no-mac-metadata --no-xattrs --no-acls \
+  "FlyEnv Native PoC.app" Licenses "Migration Tools" \
+  | xz -T1 -c --arm64 --lzma2=preset=7e,dict=16MiB > ../FlyEnv-macOS-arm64.tar.xz
+```
+
+macOS 归档还需要 Go 1.24.5 或兼容版本及 macOS SDK。脚本默认从本仓库的 [helper-go](helper-go/README.md) 编译本机架构的常驻帮助程序，也可用 `--site-helper` 指定已签名的构建。这两种方式都会生成 ad hoc 签名的本地应用。归档同时使用 macOS 自带的 `osacompile` 构建[授权提示小程序](docs/v1/modules/helper-macos-prompt.md)。正式安装要求应用、提示小程序和帮助程序均有原团队的 Developer ID 签名。仅替换帮助程序不能满足该条件。
 
 使用 `dist/FlyEnv-Native-PoC-macOS-arm64.zip` 解包后的应用进行本机发行验收。NSH 生成的 `dist/FlyEnv Native PoC.app` 是归档输入。归档脚本验证其 ad hoc 签名，按锁文件构建 FlyEnv 自有的 Release 插件进程，在临时副本内先签名进程再签名应用，验证两者后生成 ZIP。原输入保持不变。归档内的 `Licenses` 收录 FlyEnv 许可证、Rust 依赖清单、独立的插件进程依赖清单和可用的许可证文本。源码图标和原版素材的授权见 [FlyEnv BSD 许可证](docs/LICENSE-FlyEnv.txt)。本地发行与 Apple Developer ID 签名、公证及商店发布是独立步骤。
+
+### Linux 和 Windows 帮助程序归档
+
+使用 Go 编译与桌面程序同一架构的帮助程序。原生 runner 先由 NSH 生成，以下脚本读取原始归档并生成独立副本。路径按实际输出替换。
+
+```sh
+nsh package --target linux
+python3 scripts/archive-linux.py "$LINUX_TAR_GZ" --target aarch64-unknown-linux-gnu
+nsh package --target windows --name FlyEnv
+python3 scripts/archive-windows.py "$WINDOWS_ZIP" --target x86_64-pc-windows-msvc
+```
+
+设置中的帮助程序行负责手动修复。需要权限的 Windows 操作可选择帮助程序或 UAC。使用独立配置调试时不会接管默认目录的系统权限。已验证范围与限制见 [帮助程序工作包](docs/v1/modules/helper.md)。
 
 ## 使用
 
@@ -47,15 +71,17 @@ Homebrew 的版本检测运行 brew --version。版本库还会读取配方、�
 
 ## 数据与隔离
 
-可设置绝对路径 FLYENV_POC_HOME，便于隔离实机测试。Rust 偏好和运行状态的默认根在 macOS 的 ~/Library/Application Support/FlyEnv-Native-PoC、Windows 的 %LOCALAPPDATA%/FlyEnv-Native-PoC，Linux 的 XDG_DATA_HOME/FlyEnv-Native-PoC（默认 ~/.local/share/FlyEnv-Native-PoC）。
+正常启动会复用旧版正式目录。替换应用前请先退出旧版，让它释放 IndexedDB 和 localStorage 的文件锁。首启会在窗口加载前自动转换旧版前端数据，无需运行导出脚本。原数据库保留，已转入的条目不会在下次启动时重复导入。具体范围见[旧数据与首启](docs/v1/modules/desktop-storage.md)。
 
-- settings.json 存储语言、外观和主题色。nginx-preferences.json 存储扫描目录、备注与选中路径。
+- macOS 的用户配置和浏览器数据优先使用已存在的 `~/Library/Application Support/PhpWebStudy`，其余使用同级的 `FlyEnv`。继续读写原 `user.json`，只改相应字段。独立测试可指定绝对路径 `FLYENV_POC_HOME`，此时不接入正式用户配置和浏览器数据。
+- Linux 使用 `$XDG_CONFIG_HOME/FlyEnv` 或 `~/.config/FlyEnv`。Windows 普通安装从 `%APPDATA%\PhpWebStudy` 或同级 `FlyEnv` 读取旧数据，原生受保护文件仍在 `%LOCALAPPDATA%\FlyEnv-Native-PoC`。便携版使用 `%PORTABLE_EXECUTABLE_DIR%\FlyEnv-Data`。
 - macOS 正常启动沿用原版全局数据根。优先使用非空的 `FLYENV_DATA_ROOT`，否则已有 `~/Library/PhpWebStudy` 时选它，其余情况使用 `~/Library/FlyEnv`。公共安装扫描从该根下的 `app` 发现已下载版本。
+- 对照本机语言版本时，先确认预览与原版使用同一个数据根。NodeJS 的 `.npmrc` 页面直接打开 `~/.npmrc`，无需选择 Node 版本。显式设置 `FLYENV_POC_HOME` 会隔离个人配置。若两个变量都只为临时测试而设置，可用 `env -u FLYENV_POC_HOME -u FLYENV_DATA_ROOT nsh run App.tsx --target macos` 打开日常环境。使用自定义原版数据根时保留对应的 `FLYENV_DATA_ROOT`。
 - Nginx 使用该根下的 `server/nginx/common`。保存配置、恢复后保存及清空日志会直接影响原版文件。两端不要同时运行同一前缀。静态包安装到 `app/nginx-版本`，缓存位于 `server/cache`。旧版安装无需补写新版收据。版本页可定位安装目录，输入 Force Delete 确认后才删除。
 - 显式设置 `FLYENV_POC_HOME` 时，Nginx 的配置、日志和安装写入继续使用隔离的 `nginx/common` 和 `nginx/packages`。隔离扫描时另设临时 `FLYENV_DATA_ROOT`。旧 PoC 的偏好、包和配置不会被搬移或覆盖。
 - 使用其他监听地址或自定义配置时，按实际错误处理端口或文件权限。应用不会自动申请 root 权限。
 
-已安装官方 llama.cpp 插件时，可从插件设置页导入旧版模型、受管运行时和配置。macOS ZIP 附带的 `Migration Tools/llama.cpp` 提供副本导出工具和步骤。[旧版 llama.cpp 迁移说明](scripts/legacy-llama/README.md)
+正式首启会保留旧版 llama.cpp 设置和模型关联。插件自行复核当前目录与文件身份。另有独立备份时，仍可从已安装的官方 llama.cpp 插件设置页导入旧版模型、受管运行时和配置。macOS ZIP 附带的 `Migration Tools/llama.cpp` 提供副本导出工具和步骤。[旧版 llama.cpp 迁移说明](scripts/legacy-llama/README.md)
 
 ## 自动化验证
 

@@ -12,8 +12,8 @@ use flyenv_shared::Error;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-pub(super) use controller::operations;
 pub use controller::{Action, Catalog, Change, Position, Registry};
+pub(super) use controller::{Repair, operations};
 pub type Source = Arc<dyn Registry>;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
@@ -96,6 +96,13 @@ fn escape(value: &str) -> String {
         .replace('\'', "&apos;")
 }
 
+fn xml_path(path: &Path) -> String {
+    let value = path.to_string_lossy();
+    #[cfg(windows)]
+    let value = flyenv_platform::discovery::windows::external_path(&value).replace('\\', "/");
+    escape(&value)
+}
+
 fn descriptor(path: &str) -> Result<String> {
     if path == "/" {
         return Ok("ROOT.xml".into());
@@ -164,7 +171,10 @@ impl Site {
     fn hostname(&self) -> String {
         self.name.trim().to_ascii_lowercase()
     }
-    fn validate(&self, require: bool) -> Result<()> {
+    // The edited row must have live paths. Previously registered rows are
+    // checked together by prepare(), which may also repair a missing leaf.
+    fn validate(&self, edited_against: Option<&[&str]>) -> Result<()> {
+        let require = edited_against.is_some();
         let name = self.hostname();
         if name.len() > 253
             || name.split('.').any(|label| {
@@ -200,6 +210,15 @@ impl Site {
             }
             context.native(&self.root, require)?;
         }
+        if edited_against.is_some_and(|others| {
+            others
+                .iter()
+                .any(|candidate| candidate.trim().eq_ignore_ascii_case(&name))
+        }) {
+            return Err(invalid(&format!(
+                "Tomcat hostname already belongs to another Tomcat site: {name}"
+            )));
+        }
         if require
             && self.use_ssl
             && !self.auto_ssl
@@ -214,7 +233,7 @@ impl Site {
 pub(super) fn prepare(base: &Path, run: &Path, logs: &Path, sites: &[Site]) -> Result<Publication> {
     let mut hosts = BTreeMap::new();
     for site in sites {
-        site.validate(false)?;
+        site.validate(None)?;
         if hosts.insert(site.hostname(), site).is_some() {
             return Err(invalid("Duplicate Tomcat hostname"));
         }

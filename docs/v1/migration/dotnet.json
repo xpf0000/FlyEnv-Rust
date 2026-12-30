@@ -9,47 +9,84 @@
       "src/modules/DotNet/Module.tsx",
       "src/app/Composition.ts",
       "src/navigation.ts",
-      "crates/application/src/composition.rs"
+      "crates/application/src/composition.rs",
+      "src/components/LanguageProjects/Module.tsx"
     ],
     "acceptance": "docs/v1/modules/dotnet.md",
     "depends": [
       "LPL1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/dotnet-pre.md",
-      "post": "docs/v1/reviews/dotnet-post.md"
+      "pre": "docs/v1/reviews/language-runtime/dotnet-pre.md",
+      "post": "docs/v1/reviews/language-runtime/dotnet-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "见 dotnet.md 的 DNT1 与独立前审。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 DNT1。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/dotnet.md"
+      "docs/v1/evidence/macos/dotnet.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/dotnet.md",
-        "command": "python3 -B tests/ui/verify-dotnet-projects.py --dotnet SDK_A SDK_B --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.dotnet",
+    "assertions": {
+      "DNT1-F": "PASSED",
+      "DNT1-R": "PASSED",
+      "dotnet.mac.core.entry": "PASSED",
+      "dotnet.mac.core.scope": "PASSED",
+      "dotnet.mac.ui.frame": "PASSED",
+      "dotnet.mac.ui.extras": "PASSED",
+      "dotnet.mac.wire.contract": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "语言侧栏控制服务型项目，首屏项目，依次服务和版本管理。项目菜单除通用项外在排序前另有 VSCode。图标有效尺寸 28。",
+      "open": [],
+      "proof": {
+        "DNT1-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": ".NET 在项目页首开，实窗菜单保留公共 VSCode 以及靠近排序的专属 VSCode，两项都按原版位置检查。",
+          "result": "PASSED"
+        },
+        "DNT1-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "服务行不显示项目启动按钮，版本页同时排除 SDKMAN、Rustup 和不存在的发布链接。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -57,51 +94,117 @@
     "id": "DNT2",
     "owner": ".NET 仅运行时探测与缓存",
     "source": [
-      "src/fork/module/DotNet/version.ts"
+      "src/fork/module/DotNet/version.ts",
+      "src/main/utils/RunPath.ts",
+      "src/main/utils/ServerPath.ts",
+      "src/fork/util/Version.ts",
+      "src/fork/module/DotNet/index.ts"
     ],
     "implementation": [
+      "src/modules/DotNet/Module.tsx",
       "crates/modules/interpreters/src/discovery.rs",
-      "crates/modules/interpreters/src/dotnet_probe.rs"
+      "crates/modules/interpreters/src/dotnet_probe.rs",
+      "src/components/LanguageProjects/RuntimeService.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/ServiceManager/Provider.ts",
+      "src/core/Module/ModuleInstalledItem.ts",
+      "src/core/Module/VersionPreferences.ts",
+      "crates/module-api/src/preferences.rs",
+      "crates/modules/interpreters/src/lib.rs",
+      "crates/platform/src/scan.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/discovery.rs"
     ],
     "acceptance": "docs/v1/modules/dotnet.md",
     "depends": [
       "DNT1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/dotnet-pre.md",
-      "post": "docs/v1/reviews/dotnet-post.md"
+      "pre": "docs/v1/reviews/language-runtime/dotnet-pre.md",
+      "post": "docs/v1/reviews/language-runtime/dotnet-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "见 dotnet.md 的 DNT2 与独立前审。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 DNT2。"
+      },
+      {
+        "stage": "post",
+        "resolution": "用旧 RunPath 的两套安装复核扫描来源、顺序及失败隔离。额外目录、命令和版本规则仍由各提供者决定。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/dotnet.md"
+      "docs/v1/evidence/macos/dotnet.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+      "docs/v1/evidence/macos/language-runtime/app-dir/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/dotnet.md",
-        "command": "cargo test --locked --offline -p flyenv-interpreters --test dotnet_live runtime_only_probes",
+        "artifact": "docs/v1/evidence/macos/language-runtime/app-dir/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.dotnet",
+    "assertions": {
+      "DNT2-F": "PASSED",
+      "DNT2-R": "PASSED",
+      "dotnet.mac.core.failure": "PASSED",
+      "dotnet.mac.ui.controls": "PASSED",
+      "dotnet.mac.interaction.nested": "PASSED",
+      "dotnet.mac.messages.error": "PASSED",
+      "dotnet.mac.messages.lifetime": "PASSED",
+      "dotnet.mac.installations.first": "PASSED",
+      "dotnet.mac.installations.coexist": "PASSED",
+      "dotnet.mac.installations.path": "PASSED",
+      "dotnet.mac.installations.rows": "PASSED",
+      "dotnet.mac.cache.restart": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "runtime_only_regression_and_sdk_selection 与旧版 dotnet-runtime-version-detection 均通过。SDK 优先，失败回退英文 Host 下的 Version。无合格执行结果时只在问题行提供目录提示。数字前缀不能作为授权执行、绑定或写 PATH 的凭据。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "DNT2-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "runtime_only_regression_and_sdk_selection 与旧版 dotnet-runtime-version-detection 均通过。SDK 优先，失败回退英文 Host 下的 Version。",
+          "result": "PASSED"
+        },
+        "DNT2-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "可执行文件退出 3 时正式窗口只显示目录提示 12.0.101-preview，不能据此选择、绑定或维护 PATH。真实 9 和 10 仍可用。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -114,7 +217,12 @@
     "implementation": [
       "src/modules/DotNet/Module.tsx",
       "src/components/LanguageProjects/ProjectMenu.tsx",
-      "crates/modules/interpreters/src/lib.rs"
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
     ],
     "acceptance": "docs/v1/modules/dotnet.md",
     "depends": [
@@ -122,40 +230,77 @@
       "LPE6"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/dotnet-pre.md",
-      "post": "docs/v1/reviews/dotnet-post.md"
+      "pre": "docs/v1/reviews/language-runtime/dotnet-pre.md",
+      "post": "docs/v1/reviews/language-runtime/dotnet-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "见 dotnet.md 的 DNT3 与独立前审。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 DNT3。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/dotnet.md"
+      "docs/v1/evidence/macos/dotnet.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/dotnet.md",
-        "command": "python3 -B tests/ui/verify-dotnet-projects.py --dotnet SDK_A SDK_B --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.dotnet",
+    "assertions": {
+      "DNT3-F": "PASSED",
+      "DNT3-R": "PASSED",
+      "dotnet.mac.service.direct": "PASSED",
+      "dotnet.mac.service.transition": "PASSED",
+      "dotnet.mac.service.consumers": "PASSED",
+      "dotnet.mac.project.runtime": "PASSED",
+      "dotnet.mac.tasks.owner": "PASSED",
+      "dotnet.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "按项目标识和所选运行时绑定，普通抽屉提供 sudo 和 PID。仅改备注免重启，显式交互操作可授权。不额外导出 DOTNET_ROOT，核对两个版本的实际 dotnet。",
+      "open": [],
+      "proof": {
+        "DNT3-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "项目实际回复 SDK 10.0.405、9.0.321 与各自工作目录，侧栏停启和单行重启分别核到进程回收。",
+          "result": "PASSED"
+        },
+        "DNT3-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "一项换代时另一项 PID 保持。项目启动没有强制写 DOTNET_ROOT，坏目录标签没有取得执行授权。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -166,50 +311,95 @@
       "src/fork/module/DotNet/index.ts"
     ],
     "implementation": [
+      "src/modules/DotNet/Module.tsx",
       "crates/modules/interpreters/src/dotnet_release.rs",
       "crates/core/src/download/managed_zip.rs",
       "crates/core/src/download/http.rs",
-      "src/components/VersionManager/StaticTable.tsx"
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/core/Module/ModuleStaticItem.ts",
+      "crates/core/src/download/task.rs",
+      "crates/modules/interpreters/src/toolchain.rs"
     ],
     "acceptance": "docs/v1/modules/dotnet.md",
     "depends": [
       "DNT2"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/dotnet-pre.md",
-      "post": "docs/v1/reviews/dotnet-post.md"
+      "pre": "docs/v1/reviews/language-runtime/dotnet-pre.md",
+      "post": "docs/v1/reviews/language-runtime/dotnet-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "见 dotnet.md 的 DNT4 与独立前审。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 DNT4。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/dotnet.md"
+      "docs/v1/evidence/macos/dotnet.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/dotnet.md",
-        "command": "cargo test --locked --offline -p flyenv-interpreters --test dotnet_live -- --include-ignored --nocapture",
+        "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.dotnet",
+    "assertions": {
+      "DNT4-F": "PASSED",
+      "DNT4-R": "PASSED",
+      "dotnet.mac.versions.catalog": "PASSED",
+      "dotnet.mac.versions.change": "PASSED",
+      "dotnet.mac.static.initial": "PASSED",
+      "dotnet.mac.static.partial": "PASSED",
+      "dotnet.mac.static.cancel": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "频道按数值顺序投影，两个频道指向同一个 SDK 时实窗保留两行。10.0.405 完整 SDK 从归档缓存安装再离线移除。保留私有解包、来源检查、收据与删除确认。受管目录使用 Native 布局，兼容已有 FlyEnv 目录，不能以同名文件替代所有权。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "DNT4-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "频道按数值顺序投影，两个频道指向同一个 SDK 时实窗保留两行。10.0.405 完整 SDK 从归档缓存安装再离线移除。",
+          "result": "PASSED"
+        },
+        "DNT4-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "保留 1.0、1.1 共用 1.1.14 的反例，不能把频道当成唯一 SDK。异常 URL、链接或无收据目录不授予删除权限。",
+          "result": "PASSED"
+        }
       }
     }
   },
@@ -220,49 +410,89 @@
       "src/fork/module/DotNet/index.ts"
     ],
     "implementation": [
+      "src/modules/DotNet/Module.tsx",
       "crates/modules/interpreters/src/lib.rs",
       "crates/application/src/routes.rs",
-      "src/components/VersionManager/ManagerTable.tsx"
+      "src/components/VersionManager/ManagerTable.tsx",
+      "src/components/VersionManager/PackageSources.ts",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/core/src/package_manager/catalog/port.rs"
     ],
     "acceptance": "docs/v1/modules/dotnet.md",
     "depends": [
       "DNT1"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
       "windows": "NOT_RUN",
       "linux": "NOT_RUN"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/dotnet-pre.md",
-      "post": "docs/v1/reviews/dotnet-post.md"
+      "pre": "docs/v1/reviews/language-runtime/dotnet-pre.md",
+      "post": "docs/v1/reviews/language-runtime/dotnet-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "runtime_first",
+        "reviewer": "review_runtimes",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
       }
     },
     "findings": [
       {
         "stage": "pre",
         "resolution": "见 dotnet.md 的 DNT5 与独立前审。"
+      },
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/dotnet/parity.md 的 DNT5。"
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/dotnet.md"
+      "docs/v1/evidence/macos/dotnet.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+      "docs/v1/evidence/macos/language-runtime/dotnet/checks.md"
     ],
     "platformRuns": {
       "macos": {
-        "artifact": "docs/v1/evidence/macos/dotnet.md",
-        "command": "python3 -B tests/ui/verify-dotnet-projects.py --dotnet SDK_A SDK_B --screenshots-dir OUTPUT",
+        "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module dotnet --full --screenshots-dir \"$OUT\"",
         "exitCode": 0
+      }
+    },
+    "acceptanceTarget": "module.dotnet",
+    "assertions": {
+      "DNT5-F": "PASSED",
+      "DNT5-R": "PASSED",
+      "dotnet.mac.packages.partial": "PASSED",
+      "dotnet.mac.packages.trust": "PASSED",
+      "dotnet.mac.upgrade.preview": "PASSED",
+      "dotnet.mac.tasks.partial": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "除 Static 外有 Homebrew 和 MacPorts，没有发布链接。Brew 原查询指 dotnet，MacPorts 返回空映射。",
+      "open": [],
+      "proof": {
+        "DNT5-F": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": ".NET 版本页实测 Static、Homebrew、MacPorts，私有管理器记录的 Brew 查询目标是 dotnet，Port 返回空。",
+          "result": "PASSED"
+        },
+        "DNT5-R": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/dotnet/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "runtime_port_rows_do_not_issue_unrelated_installed_queries 直接确认空来源不查询无关包，不用运行时目录伪造端口行。",
+          "result": "PASSED"
+        }
       }
     }
   }

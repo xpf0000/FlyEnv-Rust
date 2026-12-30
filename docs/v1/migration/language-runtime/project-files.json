@@ -1,0 +1,342 @@
+[
+  {
+    "id": "language.project-env-picker",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/LanguageProjects/ProjectEdit.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-env-picker。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectEditor.tsx",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/LanguageProjects/ProjectDraft.ts",
+      "src/modules/RoadRunner/Project.ts",
+      "src/modules/SwooleCli/Project.ts",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.project-env-picker.mac.forward": "PASSED",
+      "language.project-env-picker.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "通用服务表单的环境文件按钮调用 chooseRoot 且未传文件标志，实际显示目录面板并仅回填 envFile。手工仍可输入文件。RoadRunner 和 Swoole CLI 专属环境按钮显示文件面板。",
+      "open": [],
+      "proof": {
+        "language.project-env-picker.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Node 和 Java 的环境路径选择得到临时目录，RoadRunner 与 Swoole CLI 得到指定的 Runtime-Input.ini。回填后实窗读取值。",
+          "result": "PASSED"
+        },
+        "language.project-env-picker.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "各连续取消两次均保留 before.env，项目目录未变。最终取消草稿后未写 .flyenv，所选输入内容仍是 value=1。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.project-save-panel",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Conf/setup.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/projects.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/projects.md 的 language.project-save-panel。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.project-save-panel.mac.forward": "PASSED",
+      "language.project-save-panel.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "项目配置和环境分别在原目录与另一个私有目录另存，AppKit 实际产生 apache-custom.ini 与 apache-custom.ps1，读回编辑后的文本。导出目标按原生面板确认，保留现有目录、链接、同名文件与内容修订的写入保护。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.project-save-panel.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "项目配置和环境分别在原目录与另一个私有目录另存，AppKit 实际产生 apache-custom.ini 与 apache-custom.ps1，读回编辑后的文本。",
+          "result": "PASSED"
+        },
+        "language.project-save-panel.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/projects.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消和拒绝覆盖保留原目标，确认才替换导出文件。选择后下次面板目录分别校验，另存不改登记源和导入源。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.config-import-baseline",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Conf/setup.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 language.config-import-baseline。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-4-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-4-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.config-import-baseline.mac.forward": "PASSED",
+      "language.config-import-baseline.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "真实 Open 面板导入 Runtime-Input.ini 后直接保存，原目标内容不变。继续编辑后才更新目标。多字节文件按字节数验证 5 MiB 边界。导入内容只更新文本比较基准，不替换原始磁盘修订。提交时仍拒绝外改冲突。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "language.config-import-baseline.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "真实 Open 面板导入 Runtime-Input.ini 后直接保存，原目标内容不变。继续编辑后才更新目标。多字节文件按字节数验证 5 MiB 边界。",
+          "result": "PASSED"
+        },
+        "language.config-import-baseline.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "超过界限一个字节拒绝导入且不修改输入。编辑期间外部写入仍触发磁盘修订冲突，不把导入内容当成磁盘原件。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "language.open-panel-visibility",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/LanguageProjects/ProjectEdit.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+      "docs/v1/evidence/macos/language-runtime/node/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/node/bindings.md 的 language.open-panel-visibility。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Nodejs/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.node",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/node/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module node --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-4-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-4-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "language.open-panel-visibility.mac.forward": "PASSED",
+      "language.open-panel-visibility.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "actual": "显式要求显示隐藏文件的运行时面板展示普通与隐藏项，取消不改变当前值。",
+      "open": [],
+      "equivalence": "NSH 现有入口没有隐藏文件选项。由 macOS 主线程上的 AppKit 面板异步返回同一类选择结果，未选用该选项的消费者仍使用原面板。",
+      "proof": {
+        "language.open-panel-visibility.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "AppKit 最右列可见单独命名的隐藏 .runtime-visible.ini，选择正常 Runtime-Input.ini 回填编辑器。目录动作通过独立单选路径校验。",
+          "result": "PASSED"
+        },
+        "language.open-panel-visibility.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/node/bindings.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "没有把输入文件名误判为隐藏项。两次取消都保持草稿，文件和目录入口分离。未启用运行时选项的宿主调用保留原面板默认值。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

@@ -127,6 +127,14 @@ struct Config {
     #[serde(skip_serializing_if = "Option::is_none")]
     default_startup_group_id: Option<String>,
 }
+/// Validate the converted browser data with the real storage schema before
+/// marking it complete. This never invokes a service or resolves a member.
+pub fn validate_desktop_groups(value: &serde_json::Value) -> Result<()> {
+    serde_json::from_value::<Config>(value.clone())
+        .map(|_| ())
+        .map_err(|e| Error::new("groups", e))
+}
+
 impl Config {
     fn normalize_default(&mut self) {
         if let Some(id) = &self.default_startup_group_id
@@ -204,6 +212,7 @@ impl StartupGroups {
         }
         let path = root.join("flyenv-startup-groups.json");
         if !path.is_symlink() && !path.try_exists()? {
+            files::DeferredDefaults::check(&path)?;
             let mut out = tempfile::NamedTempFile::new_in(root)?;
             out.write_all(br#"{"groups":[]}"#)?;
             out.as_file().sync_all()?;

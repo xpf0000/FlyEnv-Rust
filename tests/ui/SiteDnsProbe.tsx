@@ -1,6 +1,7 @@
-import { mount, signal, Text, View } from "nsh"
+import { keymap, mount, signal, Text, View } from "nsh"
 import { Window } from "nsh/desktop"
 import { Action } from "../../src/components/UI"
+import { BackendError } from "../../src/bridge"
 import { SiteDns, dnsPending, type SiteDnsActions } from "../../src/modules/Hosts/SiteDns"
 import type { SiteDnsStatus } from "../../src/modules/Hosts/Wire"
 
@@ -8,6 +9,9 @@ function Probe() {
   const mode = signal("read")
   const result = signal("")
   let extended = false
+  let finishReveal: (() => void) | undefined
+  let reveals = 0
+  keymap.bind("mod+j", () => finishReveal?.())
   const writes = signal(0)
   let release: (() => void) | undefined
   let attempts = 0
@@ -49,6 +53,11 @@ function Probe() {
   const close = () => mode.set("")
   return <View class="flex-1">
     <Action id="probe-open" label="Open" onPress={() => mode.set("read")} />
+    <Action id="probe-slow" label="Pending reveal" onPress={() => {
+      extended = true
+      state = { ...state, domains: ["slow.test","unavailable.invalid"] }
+      mode.set("read")
+    }} />
     <Action id="probe-rules" label="Mixed rules" onPress={() => {
       extended = true
       state = { ...state, domains: ["test", "taken.invalid", "a".repeat(63) + "." + "b".repeat(63) + ".invalid"],
@@ -62,7 +71,18 @@ function Probe() {
     }} />
     <Text>{result()}</Text>
     <Text>{"changes " + writes()}</Text>
-    <If when={mode() === "read"}><SiteDns actions={actions} close={close} /></If>
+    <If when={mode() === "read"}><SiteDns actions={actions} close={close} reveal={async rule => {
+      if (rule.domain === "slow.test") {
+        result.set("pending " + ++reveals)
+        return new Promise<boolean>(resolve => {
+          finishReveal = () => { result.set("returned " + reveals); resolve(false) }
+        })
+      }
+      if (rule.domain === "unavailable.invalid") return false
+      result.set("reveal " + rule.domain + " " + rule.revision)
+      if (rule.domain === "taken.invalid") throw new BackendError("siteResolverMissing", "/private/etc/resolver/taken.invalid")
+      return rule.revision === state.revision
+    }} /></If>
   </View>
 }
 

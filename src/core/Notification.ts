@@ -8,14 +8,23 @@ export interface Notice {
   time: string
   bad: boolean
   pending?: boolean
+  warning?: boolean
+  plain?: boolean
+  onEscape?: () => void
 }
 export const notices = signal<Notice[]>([])
 export const notice = signal<Notice | null>(null)
 let timeout: ReturnType<typeof setTimeout> | undefined
-export function notify(key?: string, detail?: string, bad = false, params?: Notice["params"]) {
+export function recordNotice(key?: string, detail?: string, bad = false, params?: Notice["params"]) {
   const event = { key, detail, params, bad, time: new Date().toLocaleTimeString() }
   notices.update((items) => [event, ...items].slice(0, 60))
-  notice.set(event)
+  return event
+}
+export function notify(key?: string, detail?: string, bad = false, params?: Notice["params"], onEscape?: () => void) {
+  const event = recordNotice(key, detail, bad, params)
+  // Only the live overlay may forward Escape. History must not retain an
+  // editor callback after the message or the page has been closed.
+  notice.set(onEscape ? { ...event, onEscape } : event)
   clearTimeout(timeout)
   timeout = setTimeout(() => notice.set(null), bad ? 12000 : 4000)
 }
@@ -47,7 +56,7 @@ function createMessage(event: Notice) {
   }
   const resume = () => {
     pause()
-    if (event.bad) timer = setTimeout(dismiss, 3000)
+    if (!event.pending) timer = setTimeout(dismiss, 3000)
   }
   return { event, pause, resume, dismiss }
 }
@@ -60,11 +69,39 @@ function showMessage(event: Notice) {
   return item.dismiss
 }
 
+// ElMessage without showClose. Other notices retain their existing lifetime.
+export function briefMessage(key: string, bad = false) {
+  return showMessage({ key, bad, plain: true, time: new Date().toLocaleTimeString() })
+}
+
+export function messageSuccess(key: string) {
+  return showMessage({ key, bad: false, time: new Date().toLocaleTimeString() })
+}
+
 export function messagePending(key: string) {
   return showMessage({ key, bad: false, pending: true, time: new Date().toLocaleTimeString() })
 }
 
+// A closing window may reject a notification. A completed installation or
+// file write still owns its result, including any remaining read-back.
+export function showHelperNotice<T>(show: () => T): T | undefined {
+  try { return show() } catch { return undefined }
+}
+
+// Element.ts formats these endpoints only for the displayed warning, error
+// or installation diagnostic. Keep the original failure and code untouched.
+export function formatHelperConnectionError(text: string): string {
+  return text.replace(
+    /(?:(?:AppHelper)?Error:\s*)*connect\s+(?:ENOENT|ECONNREFUSED)\s+(?:\\\\\.\\pipe\\FlyEnv\.Helper\.[a-f0-9]{32}|\/run\/flyenv-helper\/helper\.sock|\/private\/var\/run\/flyenv-helper\/helper\.sock)(?=$|[\s'"),;])/giu,
+    () => t("helper.needInstallHelper"),
+  )
+}
+
 export function messageError(error: unknown, key = "operationFailed") {
-  showMessage({ key, detail: error instanceof Error ? error.message : String(error),
-    bad: true, time: new Date().toLocaleTimeString() })
+  const detail = error instanceof Error ? error.message : String(error)
+  showMessage({ key, detail: formatHelperConnectionError(detail), bad: true, time: new Date().toLocaleTimeString() })
+}
+
+export function messageWarning(key: string, detail: string) {
+  showMessage({ key, detail: formatHelperConnectionError(detail), warning: true, bad: false, time: new Date().toLocaleTimeString() })
 }

@@ -9,11 +9,14 @@ pub(super) struct ExtensionPackage {
     pub lib_name: String,
     pub soname: String,
     pub zend: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dependencies: Vec<String>,
 }
 
 fn library(source: PackageSource, name: &str) -> String {
     let stem = match name {
         "pecl_http" => "http",
+        "phpredis" if source == PackageSource::Brew => "redis",
         "phalcon3" | "phalcon4" | "phalcon5" => "phalcon",
         "tideways_xhprof" if source == PackageSource::Port => "xhprof",
         "postgresql" if source == PackageSource::Port => "pgsql",
@@ -57,6 +60,7 @@ pub(super) fn parse(source: PackageSource, version: &str, stdout: &str) -> Vec<E
         };
         let soname = library(source, &name);
         rows.push(ExtensionPackage {
+            dependencies: Vec::new(),
             zend: name == "xdebug",
             lib_name: lib_name.to_owned(),
             name,
@@ -70,6 +74,17 @@ pub(super) fn parse(source: PackageSource, version: &str, stdout: &str) -> Vec<E
 mod tests {
     use super::*;
     use PackageSource::{Brew, Port};
+
+    #[test]
+    fn homebrew_phpredis_uses_the_redis_module_without_renaming_the_formula() {
+        let formula = "shivammathur/extensions/phpredis@8.7";
+        let rows = parse(Brew, "8.7", formula);
+        assert_eq!(rows[0].lib_name, formula);
+        assert_eq!(rows[0].name, "phpredis");
+        assert_eq!(rows[0].soname, "redis.so");
+        assert!(!rows[0].zend);
+        assert_eq!(library(Port, "phpredis"), "phpredis.so");
+    }
 
     #[test]
     fn brew_keeps_formula_identity_and_original_order_for_live_directory_changes() {

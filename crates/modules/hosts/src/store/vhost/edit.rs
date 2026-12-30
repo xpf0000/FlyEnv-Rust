@@ -12,6 +12,16 @@ fn rules_changed(old: &SiteDraft, new: &SiteDraft) -> bool {
 
 impl Engine {
     pub(super) fn update(self, text: String, old: &SiteDraft, new: &SiteDraft) -> String {
+        self.edit_fields(text, old, new, true)
+    }
+
+    pub(super) fn edit_fields(
+        self,
+        text: String,
+        old: &SiteDraft,
+        new: &SiteDraft,
+        refresh_proxies: bool,
+    ) -> String {
         if matches!(self, Self::Caddy | Self::Frankenphp) {
             return self.update_caddy(&text, Some(old), new);
         }
@@ -70,7 +80,7 @@ impl Engine {
                 }
             }
         }
-        if changed {
+        if changed && (refresh_proxies || rules_changed(old, new)) {
             self.proxies(output, new.reverse_proxy.as_deref().unwrap_or_default())
         } else {
             output

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 pub(super) struct Gradle;
 
 impl Publisher for Gradle {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const BIN: &'static str = "gradle";
     const EXECUTABLE: &'static str = "bin/gradle";
     const MAX_PACKAGE: u64 = 192 * 1024 * 1024;
@@ -33,6 +34,9 @@ impl Publisher for Gradle {
 impl VersionProvider for GradleModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         self.packages.catalog(&self.owner)
+    }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        self.packages.removal_identity(&self.owner, version)
     }
     fn install(&self, version: &str) -> Result<Progress> {
         self.packages.install(&self.owner, version)

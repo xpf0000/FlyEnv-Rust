@@ -1,5 +1,7 @@
 # 站点 · module.hosts · macOS V1
 
+2026-12-28 增量见[启动写入、系统 Hosts 与 FlyEnv DNS](hosts-startup-editor-dns.md)。以下签收状态和系统服务实测均保留各自原有的版本和环境范围。
+
 ## NOW · VERIFIED
 
 [自动 SSL、系统信任和 DNS 面板验收](../evidence/macos/hosts-ssl-dns/README.md)从 `04ccca78` 继续，原版 `c39c72df`，代码及驱动 `c3ed971c`。macOS arm64 正式窗口保存自动 SSL 时，经同名 Helper 处理固定公开根，系统要求时才显示授权。缺少签发者标识的旧 Web 叶在保存时换发。问号悬停显示原版说明，点击可检查系统信任。DNS 抽屉分组展示监听、开关和规则。[英文对照](../evidence/macos/hosts-ssl-dns/native-help-en.png) · [中文对照](../evidence/macos/hosts-ssl-dns/native-help-zh.png) · [DNS 实机](../evidence/macos/hosts-ssl-dns/actual-trust-dns.png)

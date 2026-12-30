@@ -17,6 +17,7 @@ export class TerminalSession {
   private timer?: ReturnType<typeof setTimeout>
   private size: TerminalSize = { cols: 80, rows: 24 }
   private input = Promise.resolve()
+  private outputError?: string
 
   constructor(
     private readonly target: TerminalRequest,
@@ -24,7 +25,8 @@ export class TerminalSession {
       opened?: (id: number) => void
       exited?: (id: number, code: number, canceled: boolean) => void
       ended?: (id: number) => void
-      drained?: (id: number, code: number, canceled: boolean, postprocessError?: string) => void
+      alreadyClosed?: (reason: unknown) => boolean
+      drained?: (id: number, code: number, canceled: boolean, postprocessError?: string, outputError?: string) => void
       disconnected?: (reason: unknown, stage: "open" | "read") => void
       focus: () => void
       reset: () => void
@@ -80,10 +82,13 @@ export class TerminalSession {
       }
       if (batch.data) this.events.output(batch.data)
       this.after = batch.next
+      // The UI diagnostic also receives rejected key presses and resizes.
+      // Keep failures of the output stream distinct at completion.
+      if (batch.error != null) this.outputError = batch.error
       if (batch.error) this.error.set(batch.error)
       this.recordExit(id, batch.code, batch.canceled)
       if (batch.finished && batch.code !== null)
-        this.events.drained?.(id, batch.code, batch.canceled, batch.postprocessError)
+        this.events.drained?.(id, batch.code, batch.canceled, batch.postprocessError, this.outputError)
       if (!batch.finished && epoch === this.epoch) {
         this.timer = setTimeout(
           () => {
@@ -110,6 +115,10 @@ export class TerminalSession {
       this.recordExit(id, batch.code, batch.canceled)
       this.events.ended?.(id)
     } catch (error) {
+      if (this.events.alreadyClosed?.(error)) {
+        this.events.ended?.(id)
+        return
+      }
       this.closing = false
       this.fail(error)
       if (!this.detached) void this.poll(id, this.epoch)

@@ -1,4 +1,10 @@
 //! Maven installations serving the Java workspace's Maven tab.
+#[cfg(unix)]
+mod distributions;
+#[cfg(unix)]
+use distributions::Maven;
+#[cfg(unix)]
+use flyenv_core::download::managed_zip::Packages;
 use flyenv_core::version_preferences;
 use flyenv_module_api::{
     module::{InstallationProvider, ModuleManifest, SoftwareModule},
@@ -16,7 +22,7 @@ use flyenv_shared::{
     Error, Result, directory_batch::DirectoryBatch, lock, managed::ManagedDirectory,
 };
 use std::{
-    collections::BTreeSet,
+    collections::BTreeMap,
     env,
     path::{Path, PathBuf},
     process::{Command, Output},
@@ -26,7 +32,12 @@ use std::{
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "maven",
-    capabilities: &["installations", "packageCatalog"],
+    capabilities: &[
+        "installations",
+        #[cfg(unix)]
+        "versions",
+        "packageCatalog",
+    ],
 };
 
 pub struct MavenModule {
@@ -34,8 +45,12 @@ pub struct MavenModule {
     cache: Arc<VersionCache>,
     environment: Arc<DiscoveryEnvironment>,
     scans: ScanControl,
-    verified: Mutex<BTreeSet<PathBuf>>,
+    verified: Mutex<BTreeMap<PathBuf, (String, PathBuf)>>,
     preferences_lock: Mutex<()>,
+    #[cfg(unix)]
+    packages: Packages<Maven>,
+    #[cfg(unix)]
+    operation: Mutex<()>,
 }
 
 impl MavenModule {
@@ -53,6 +68,10 @@ impl MavenModule {
             scans: Default::default(),
             verified: Default::default(),
             preferences_lock: Default::default(),
+            #[cfg(unix)]
+            packages: Default::default(),
+            #[cfg(unix)]
+            operation: Default::default(),
         })
     }
 }
@@ -76,6 +95,8 @@ fn release_order(version: &str) -> Option<(Vec<u32>, u8, u32)> {
 }
 
 fn parse(output: Output) -> Result<String> {
+    #[cfg(target_os = "macos")]
+    let output = scan::merge_version_streams(output);
     String::from_utf8_lossy(&output.stdout)
         .lines()
         .filter_map(|line| line.split_once("Apache Maven ").map(|(_, tail)| tail))
@@ -102,6 +123,13 @@ fn sdkman_mavens() -> Option<PathBuf> {
 }
 
 impl InstallationProvider for MavenModule {
+    #[cfg(unix)]
+    fn installation_revision(&self) -> u64 {
+        self.packages
+            .revision
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+
     fn scan(&self, dirs: &[PathBuf]) -> Result<Vec<Installation>> {
         scan::with_deadline(scan::deadline(), || {
             self.environment.generation();
@@ -119,6 +147,8 @@ impl InstallationProvider for MavenModule {
         batch: &DirectoryBatch,
     ) -> Result<InstallationScan> {
         let permit = self.scans.start()?;
+        #[cfg(unix)]
+        let packages = self.owner.path.join("packages");
         let sdkman = if cfg!(unix) { sdkman_mavens() } else { None };
         let mut roots = Vec::new();
         if let Some(sdkman) = sdkman.as_deref() {
@@ -138,10 +168,24 @@ impl InstallationProvider for MavenModule {
             system_roots: &roots,
         };
         let mut report = InstallationScan::default();
-        for row in discover_with_layout(layout, None, dirs, &permit, &self.environment, batch)? {
+        #[cfg(unix)]
+        let managed = Some(packages.as_path());
+        #[cfg(not(unix))]
+        let managed = None;
+        for row in discover_with_layout(layout, managed, dirs, &permit, &self.environment, batch)? {
+            #[cfg(unix)]
+            if (row.source == "PoC" || row.bin.starts_with(&packages))
+                && !Packages::<Maven>::owned_bin(&packages, &row.bin)
+            {
+                continue;
+            }
             let version = self.cache.version(
                 &row.bin,
-                "maven/--version/1",
+                if cfg!(target_os = "macos") {
+                    "maven/--version/2"
+                } else {
+                    "maven/--version/1"
+                },
                 || permit.check(),
                 |v| release_order(v).is_some(),
                 |bin| {
@@ -179,20 +223,45 @@ impl InstallationProvider for MavenModule {
             .sort_by_cached_key(|row| std::cmp::Reverse(release_order(&row.version)));
         let mut verified = lock(&self.verified)?;
         permit.check()?;
-        *verified = report.items.iter().map(|row| row.bin.clone()).collect();
+        *verified = report
+            .items
+            .iter()
+            .map(|row| {
+                (
+                    row.bin.clone(),
+                    (row.version.clone(), row.install_dir.clone()),
+                )
+            })
+            .collect();
         Ok(report)
     }
 }
 
+impl MavenModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path).with_entries(
+            &self.verified,
+            |_, row| (&row.0, &row.1),
+            |a, b| a == b,
+        )
+    }
+}
+
 impl VersionPreferencesProvider for MavenModule {
+    fn versioned_notes(&self) -> bool {
+        cfg!(target_os = "macos")
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
 
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.preferences_lock)?;
-        version_preferences::save(&self.owner.path, value, |bin| {
-            Ok(lock(&self.verified)?.contains(bin))
+        self.desktop_preferences().save(value, |bin| {
+            lock(&self.verified)?
+                .get(bin)
+                .cloned()
+                .ok_or_else(|| Error::new("selection", "Select a scanned executable"))
         })
     }
 }
@@ -200,6 +269,11 @@ impl VersionPreferencesProvider for MavenModule {
 impl SoftwareModule for MavenModule {
     fn manifest(&self) -> ModuleManifest {
         MANIFEST
+    }
+
+    #[cfg(unix)]
+    fn versions(&self) -> Option<&dyn flyenv_module_api::module::VersionProvider> {
+        Some(self)
     }
 
     fn installations(&self) -> Option<&dyn InstallationProvider> {
@@ -210,10 +284,27 @@ impl SoftwareModule for MavenModule {
         Some(self)
     }
 
+    #[cfg(unix)]
+    fn shutdown(&self) -> Result<()> {
+        self.packages.transfer.shutdown(Duration::from_secs(5))
+    }
+
     fn package_catalog(&self) -> Option<CatalogSpec> {
         Some(CatalogSpec {
             package: "maven",
-            port_package: None,
+            port_package: Some(flyenv_module_api::package_catalog::PortQuery {
+                description: Some(|text| {
+                    text.to_ascii_lowercase()
+                        .contains("a java-based build and project management environment.")
+                }),
+                installed: Some(|name| {
+                    Path::new("/opt/local/share/java")
+                        .join(name)
+                        .join("bin/mvn")
+                        .exists()
+                }),
+                .."maven".into()
+            }),
             brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
             row_actions: true,
             official_brew: None,

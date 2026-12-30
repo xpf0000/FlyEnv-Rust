@@ -3,7 +3,9 @@ use super::{
     *,
 };
 use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
-use flyenv_platform::{command::check_active, process::OwnedProcess};
+use flyenv_platform::command::check_active;
+#[cfg(not(target_os = "linux"))]
+use flyenv_platform::process::OwnedProcess;
 use flyenv_shared::Error;
 use std::{
     fs,
@@ -231,6 +233,23 @@ impl CaddyModule {
             let mut owner = lock(&self.service)?;
             owner.require_intent(*intent)?;
             check_active()?;
+            #[cfg(target_os = "linux")]
+            let child = {
+                use flyenv_platform::helper::low_port;
+                let engine = match self.engine {
+                    Engine::Caddy => low_port::Engine::Caddy,
+                    Engine::FrankenPhp => low_port::Engine::FrankenPhp,
+                };
+                low_port::start(
+                    engine,
+                    plan.addresses.iter().map(|address| address.port()),
+                    &plan.command(self, "run"),
+                    &stdout,
+                    &stderr,
+                    &receipt,
+                )?
+            };
+            #[cfg(not(target_os = "linux"))]
             let child =
                 OwnedProcess::start_group(plan.command(self, "run"), stdout, stderr, &receipt)?;
             owner.starting(&plan.bin);
@@ -432,14 +451,20 @@ impl CaddyModule {
             .unwrap_or_default();
         // Adapt/validate check the exact config but do not bind. Reserve only
         // the new endpoints while the healthy previous instance is still up.
-        let reservations = plan
-            .addresses
-            .difference(&current)
-            .map(|address| {
-                TcpListener::bind(address)
-                    .map_err(|err| Error::new("listen", format!("Cannot bind {address}: {err}")))
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let mut reservations = Vec::new();
+        for address in plan.addresses.difference(&current) {
+            match TcpListener::bind(address) {
+                Ok(listener) => reservations.push(listener),
+                #[cfg(target_os = "linux")]
+                Err(e) if flyenv_platform::helper::low_port::denied(address.port(), &e) => continue,
+                Err(err) => {
+                    return Err(Error::new(
+                        "listen",
+                        format!("Cannot bind {address}: {err}"),
+                    ));
+                }
+            }
+        }
         let previous = if active {
             lock(&self.runtime)?.take()
         } else {

@@ -36,7 +36,7 @@ export function createMailpitModule(sessions: TerminalSessions) {
     const client = new ModuleClient<Installation, Operations>("mailpit")
     const table = serviceInstallationTable("mailpit", "Mailpit", client, current, {
       selectFirst: true, bindRowStop: true, onError: messageError,
-      switchVersion: bin => client.control("start", bin),
+      switchVersion: (bin, interactive) => client.control("start", bin, interactive),
     })
     const { list, provider } = table
     provider.keepColumns = true
@@ -120,7 +120,7 @@ export function createMailpitModule(sessions: TerminalSessions) {
     }
     return {
       page: () => <ModulePage id="mailpit-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
-      service: {running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
+      service: {fetching: list.serviceBusy, running: list.running, disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
         disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
         toggle: list.toggleService},
       groupControl: list.groupControl, startupTargets: serviceTargets(list, scan),

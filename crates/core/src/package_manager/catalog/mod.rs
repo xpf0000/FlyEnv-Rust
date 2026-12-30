@@ -12,7 +12,7 @@ pub mod related;
 #[cfg(target_os = "macos")]
 pub mod upgrade;
 use flyenv_module_api::package_catalog::{
-    CatalogSpec, PackageCatalog, PackageManagers, PackageSource,
+    CatalogPart, CatalogSpec, PackageCatalog, PackageManagers, PackageSource,
 };
 use flyenv_shared::{Error, Result};
 use std::{
@@ -107,6 +107,12 @@ impl Reader<'_> {
             ));
         }
         let mut command = Command::new(self.bin);
+        let source = if self.bin.file_name().is_some_and(|name| name == "brew") {
+            PackageSource::Brew
+        } else {
+            PackageSource::Port
+        };
+        command.envs(crate::download::package_environment(source));
         command
             .args(args)
             .env("LC_ALL", "C")
@@ -168,6 +174,17 @@ impl Reader<'_> {
 }
 
 pub fn query(spec: &CatalogSpec, source: PackageSource) -> Result<PackageCatalog> {
+    query_part(spec, source, None)
+}
+
+// Separate read-only requests give each original task its own lifetime and
+// deadline. Old clients still receive the combined tap and formula catalog.
+pub fn query_part(
+    spec: &CatalogSpec,
+    source: PackageSource,
+    part: Option<CatalogPart>,
+) -> Result<PackageCatalog> {
+    spec.validate_part(source, part)?;
     if !spec.supports(source) {
         return Err(Error::new(
             "unsupported_capability",
@@ -182,7 +199,11 @@ pub fn query(spec: &CatalogSpec, source: PackageSource) -> Result<PackageCatalog
         notices: Default::default(),
     };
     let mut result = match source {
-        PackageSource::Brew => brew::catalog(spec, &reader),
+        PackageSource::Brew => match part {
+            None => brew::catalog(spec, &reader),
+            Some(CatalogPart::Tap) => brew::tap(spec, &reader),
+            Some(CatalogPart::Formulae) => brew::formulae(spec, &reader, PackageCatalog::default()),
+        },
         PackageSource::Port => port::catalog(spec, &reader),
     }?;
     if spec.row_actions {

@@ -147,7 +147,10 @@ impl Actions {
         {
             return Err(Error::new("busy", "A Rustup operation is running"));
         }
-        let (spec, removes) = prepare(module, request.action, selected, request.id.as_deref())?;
+        let (mut spec, removes) = prepare(module, request.action, selected, request.id.as_deref())?;
+        if !matches!(request.action, Action::Default) {
+            spec.env.extend(flyenv_core::download::proxy_environment());
+        }
         let mark = || {
             *lock(&self.active)? = Some(Mutation {
                 id: None,
@@ -221,9 +224,7 @@ fn prepare(
                 .archive
                 .as_ref()
                 .ok_or_else(superseded)?
-                .catalog()?
-                .iter()
-                .any(|row| row.version == selection);
+                .listed(selection)?;
             if !listed
                 || snapshot.toolchain_error.is_some()
                 || snapshot

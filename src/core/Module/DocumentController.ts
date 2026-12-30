@@ -34,6 +34,15 @@ export class DocumentController {
     this.draft.set(text.replace(/\r\n?/g, "\n"))
   }
 
+  // A loaded template can be the editor's comparison text, while the
+  // revision still belongs to the original file on disk.
+  replaceBaseline(text: string) {
+    const file = this.file()
+    if (!file) return
+    this.file.set(normalized({ ...file, text }))
+    this.replaceDraft(text)
+  }
+
   async load() {
     if (this.loading() || this.saving() || this.confirming) return
     const before = this.draft()

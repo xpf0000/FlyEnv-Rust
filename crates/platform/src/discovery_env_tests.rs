@@ -33,6 +33,113 @@ fn roots(env: &DiscoveryEnvironment) -> io::Result<Vec<PathBuf>> {
     let permit = control.start()?;
     Ok(env.roots(&permit)?.to_vec())
 }
+
+#[test]
+#[cfg(target_os = "macos")]
+fn first_brew_can_be_an_alias_of_a_manager_already_seen_under_another_name() -> io::Result<()> {
+    let temporary = tempfile::tempdir()?;
+    let base = temporary.path().canonicalize()?;
+    let first = base.join("a/nanobrew");
+    let link = base.join("b/brew");
+    let last = base.join("c/brew");
+    let active = base.join("active");
+    let other = base.join("other");
+    for (bin, prefix) in [(&first, &active), (&last, &other)] {
+        fs::create_dir_all(prefix.join("Cellar"))?;
+        write_manager(
+            bin,
+            &format!(
+                "case \"$1\" in --cellar) echo '{0}/Cellar';; --prefix) echo '{0}';; esac",
+                prefix.display()
+            ),
+        )?;
+    }
+    fs::create_dir_all(base.join("b"))?;
+    symlink(&first, &link)?;
+    let environment = DiscoveryEnvironment::with_paths(
+        move || SearchPaths {
+            path: ["a", "b", "c"]
+                .into_iter()
+                .map(|dir| base.join(dir))
+                .collect(),
+            prefixes: vec![],
+            cellar: None,
+        },
+        None,
+    );
+    let control = ScanControl::default();
+    let permit = control.start()?;
+    assert_eq!(environment.roots(&permit)?.len(), 2);
+    let ordered = environment.version_roots_after_observation(&permit)?;
+    assert_eq!(&*ordered, &[active.join("Cellar"), other.join("Cellar")]);
+    assert_eq!((count(&first), count(&link), count(&last)), (2, 0, 2));
+    let generation = environment.current_generation();
+    for linked in [false, true] {
+        if linked {
+            symlink(&first, &link)?;
+        } else {
+            fs::remove_file(&link)?;
+        }
+        assert_eq!(environment.roots(&permit)?.len(), 2);
+        let ordered = environment.version_roots_after_observation(&permit)?;
+        assert_eq!(
+            ordered[0],
+            if linked { &active } else { &other }.join("Cellar")
+        );
+        assert_eq!((count(&first), count(&link), count(&last)), (2, 0, 2));
+        assert_eq!(generation, environment.current_generation());
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn version_lookup_keeps_active_then_fallback_cellars_without_rerunning_brew() -> io::Result<()> {
+    let private = tempfile::tempdir()?;
+    let base = private.path().canonicalize()?;
+    let intel = base.join("z-intel");
+    let arm = base.join("a-arm");
+    let active = base.join("x-active");
+    for prefix in [&intel, &arm, &active] {
+        fs::create_dir_all(prefix.join("Cellar"))?;
+    }
+    let brew = base.join("bin/brew");
+    write_manager(
+        &brew,
+        &format!(
+            "case \"$1\" in --cellar) echo '{0}/Cellar';; --prefix) echo '{0}';; esac",
+            active.display()
+        ),
+    )?;
+    for on_path in [false, true] {
+        let prefixes = [intel.clone(), arm.clone()];
+        let paths = on_path.then(|| base.join("bin"));
+        let environment = DiscoveryEnvironment::with_paths(
+            move || SearchPaths {
+                path: paths.iter().cloned().collect(),
+                prefixes: prefixes.to_vec(),
+                cellar: None,
+            },
+            None,
+        );
+        let control = ScanControl::default();
+        let permit = control.start()?;
+        let common = environment.roots(&permit)?;
+        let mut expected = vec![intel.join("Cellar"), arm.join("Cellar")];
+        if on_path {
+            expected.insert(0, active.join("Cellar"));
+        }
+        assert_eq!(
+            &*environment.version_roots_after_observation(&permit)?,
+            &expected
+        );
+        expected.sort();
+        assert_eq!(&*common, &expected);
+        assert_eq!(count(&brew), if on_path { 2 } else { 0 });
+    }
+    Ok(())
+}
+
 fn standard(bin: &Path) -> io::Result<()> {
     let library = bin
         .parent()
@@ -155,11 +262,12 @@ esac"#,
     )
     .unwrap();
     let read = || {
-        Inputs::read(SearchPaths {
+        let (inputs, _) = Inputs::read(SearchPaths {
             path: vec![dir.join("bin")],
             prefixes: vec![],
             cellar: None,
-        })
+        });
+        inputs
     };
     let expected = BTreeSet::from([
         PathBuf::from("/alternate-prefix/Cellar"),
@@ -317,7 +425,7 @@ fn timed_out_manager_leaves_budget_for_other_roots() {
         &format!("echo '{}/healthy'", dir.display()),
     )
     .unwrap();
-    let inputs = Inputs::read(SearchPaths {
+    let (inputs, _) = Inputs::read(SearchPaths {
         path: vec![bin],
         prefixes: vec![],
         cellar: None,

@@ -44,11 +44,16 @@ fn official_sdk_installs_and_reopens() {
     loop {
         let status = source.progress().unwrap();
         if status.bytes > 4096 {
+            assert_eq!(status.state, TransferState::Downloading);
             source.cancel().unwrap();
             break;
         }
         assert!(
-            status.state == TransferState::Downloading && Instant::now() < deadline,
+            (status.state == TransferState::Downloading
+                || (status.state == TransferState::Installing
+                    && status.bytes == 0
+                    && status.percent == Some(100.0)))
+                && Instant::now() < deadline,
             "{status:?}"
         );
         std::thread::sleep(Duration::from_millis(25));
@@ -71,6 +76,9 @@ fn official_sdk_installs_and_reopens() {
             let status = source.progress().unwrap();
             if status.state == TransferState::Installed {
                 assert_eq!(status.bytes == 0, cached || verified.is_some());
+                if status.bytes == 0 {
+                    assert_eq!(status.percent, Some(100.0));
+                }
                 assert_eq!(status.sha256, None);
                 println!(
                     "{version}: {} bytes, SHA-256 {:?}",

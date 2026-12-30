@@ -8,6 +8,7 @@
       "src/render/components/PHPFPM/Index.vue"
     ],
     "implementation": [
+      "crates/modules/php/src/discovery.rs",
       "crates/modules/php/src/service.rs",
       "crates/modules/php/src/document.rs",
       "crates/modules/nginx/src/prepare.rs",

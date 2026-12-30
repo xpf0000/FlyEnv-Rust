@@ -49,9 +49,11 @@ def copied(expected):
 
 
 def change(name, command, completed):
-    steps('app.onDialog(()=>"Confirm")\n' + press(name) + wait("terminal-hide")
+    steps('app.onDialog(()=>"Confirm")\n' + press(name) + wait("brew-task-terminal")
           + 'expect(app.dialogs().some(d=>Object.values(d).some(v=>typeof v==="string" && v.includes('
-          + json.dumps(command) + ')))).toBe(true)\n' + press("terminal-hide") + completed)
+          + json.dumps(command) + ')))).toBe(true)\n'
+          + 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:30000})\n'
+          + press("brew-task-end") + completed)
 
 
 def fetch(port, path, *extra):

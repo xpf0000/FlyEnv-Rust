@@ -97,14 +97,24 @@ impl ConsulModule {
         Ok(install.clone())
     }
 }
+impl ConsulModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+}
+
 impl VersionPreferencesProvider for ConsulModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_installation(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_installation(path)?.version,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -125,7 +135,7 @@ impl SoftwareModule for ConsulModule {
         else {
             return Ok(Vec::new());
         };
-        let live = self.config_path(major);
+        let live = self.config_path(major)?;
         Ok(vec![
             ("config".into(), live.clone()),
             ("default".into(), live.with_extension("default")),
@@ -172,6 +182,7 @@ impl SoftwareModule for ConsulModule {
         }
         vec![
             ModuleOperation::new("storage", |p: Selected| self.storage(&p.bin)),
+            ModuleOperation::new("pendingStorage", |p: Selected| self.pending_storage(&p.bin)),
             ModuleOperation::new("consoleUrl", |p: Selected| self.console_url(&p.bin)),
         ]
     }

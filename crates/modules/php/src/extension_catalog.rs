@@ -88,6 +88,13 @@ impl PhpModule {
         catalog.elevated = found.program.elevated;
         catalog.missing_tap = found.missing_tap.unwrap_or_default();
         catalog.rows = parse(manager, series, &found.output);
+        if manager == PackageSource::Brew
+            && let Some(redis) = catalog.rows.iter_mut().find(|row| row.name == "phpredis")
+            && let Some(cellar) = query.bin.ancestors().find(|p| p.ends_with("Cellar"))
+            && let Some(prefix) = cellar.parent()
+        {
+            redis.dependencies = redis_dependencies(prefix, series);
+        }
         if self.paths(&query.bin)?.cli != paths.cli {
             return Err(Error::new(
                 "superseded",
@@ -96,6 +103,35 @@ impl PhpModule {
         }
         Ok(catalog)
     }
+}
+
+// The private scan directory intentionally excludes Homebrew conf.d. Only use
+// the serializers required by this PHP series' installed phpredis build.
+fn redis_dependencies(prefix: &Path, series: &str) -> Vec<String> {
+    let opt = prefix.join("opt");
+    let receipt = opt.join(format!("phpredis@{series}/INSTALL_RECEIPT.json"));
+    let Some(json) = std::fs::read(receipt)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+    else {
+        return Vec::new();
+    };
+    let Some(deps) = json["runtime_dependencies"].as_array() else {
+        return Vec::new();
+    };
+    ["igbinary", "msgpack"]
+        .into_iter()
+        .filter_map(|name| {
+            let formula = format!("{TAP}/{name}@{series}");
+            let library = opt.join(format!("{name}@{series}/{name}.so"));
+            if !deps.iter().any(|dep| dep["full_name"] == formula) || !library.is_file() {
+                return None;
+            }
+            let path = library.to_str()?;
+            (!path.contains(['"', '\\', '$']) && !path.contains(char::is_control))
+                .then(|| path.to_owned())
+        })
+        .collect()
 }
 
 #[cfg(test)]

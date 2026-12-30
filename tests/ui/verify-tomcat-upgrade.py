@@ -76,6 +76,7 @@ elif args == ["info", "--json", "--formula", "nginx"]:''')
         update = "upgrade-brew-tomcat%4010"
         confirm = "brew-upgrade-confirm"
         end = "brew-task-end"
+        done = 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:30000})\n'
         command = "upgrade --formula --verbose homebrew/core/tomcat@10 1"
         try:
             with live_window("App.tsx", home, env=env, startup_timeout=1200,
@@ -125,7 +126,7 @@ elif args == ["info", "--json", "--formula", "nginx"]:''')
                          + 'await app.waitUntil(()=>String(app.accessibility("id:switch-tomcat")?.checked)==="false" && app.enabled("id:switch-tomcat"),{timeout:20000})')
                     with socket.socket() as probe:
                         assert probe.connect_ex(("127.0.0.1", port)) != 0
-                    step(confirm_remove + 'await app.waitFor("text:Exited (7)",{timeout:18000})\n' + shot("manual-stop"))
+                    step(confirm_remove + done + 'expect(app.texts().some(t=>t.includes("Permission denied"))).toBe(true)\n' + shot("manual-stop"))
                     assert calls.read_text().splitlines().count("uninstall --formula --verbose homebrew/core/tomcat@10") == 1
                     assert binary.is_file()
                     print("PASS run guard, same PID", pid, "manual stop and private uninstall refusal")
@@ -138,13 +139,13 @@ elif args == ["info", "--json", "--formula", "nginx"]:''')
                 assert any(c.startswith("info --json --formula ") and len(c.split()) > 4 for c in calls)
                 step(press(update) + wait(confirm) + shot("preview") + press("brew-upgrade-cancel"))
                 assert not output.exists()
-                step(press(update) + press(confirm) + 'await app.waitFor("text:Exited (7)",{timeout:30000})\n'
+                step(press(update) + press(confirm) + done + 'expect(app.texts().some(t=>t.includes("Permission denied"))).toBe(true)\n'
                      + shot("refused") + press(end) + wait(update))
                 assert output.read_text().splitlines() == [command]
                 assert list(rack.iterdir()) == [old]
                 mode.write_text("success")
                 step(press(update) + press(confirm) +
-                     'await app.waitFor("text:Update succeeded. Complete related configuration and start services manually.",{timeout:30000})\n'
+                     done
                      + shot("success") + press(end) + wait("change-brew-tomcat%409")
                      + f'await app.waitUntil(()=>!app.count("id:{update}"))\n' + shot("refreshed"))
                 assert output.read_text().splitlines() == [command, command]

@@ -9,7 +9,7 @@
 | GRD3 | 版本选择、目录、打开、备注、PATH 和命令别名。Tool/path.ts:175 识别 bin/gradle 并导出 GRADLE_HOME，复用 command_env/profiles.rs，验证隔离 HOME 中 profile 和命令。 |
 | GRD4 | Static 请求原版 Base._fetchOnlineVersion('gradle')。缓存 gradle-版本.zip，原版 AppDir/gradle/版本/bin/gradle。预编译包解压降一层，原版 binXattrFix 容错。现有受管根与回执校验，使用官方同名 .sha256 校验，验证执行权限、库目录、安装刷新、取消、失败、重开与卸载。 |
 | GRD5 | Homebrew 精确 gradle，MacPorts 仅 ^gradle$，描述含 An open-source build system that is based on the Groovy language，/opt/local/bin/gradle 存在时显示勾。沿用目录行和 PTY 受理、失败和刷新，实际包写入只用受控夹具。 |
-| GRD6 | Sdkman/index.ts:sdkmanOtherSearch 复用 Maven 版本列表和安装标识，无 Vendor。实际 sdk list/install/uninstall gradle，候选为独立 Gradle。原版 VersionManager/sdkman/setup.ts:76 复制命令误将非 Java 一律当 Maven，复制应与实际执行保持一致。表及命令覆盖成功、未安装管理器、失败、取消和重开。 |
+| GRD6 | Sdkman/index.ts 的 sdkmanOtherSearch 复用 Maven 版本列表和安装标识，无 Vendor。原版实际执行 sdk list/install/uninstall gradle。VersionManager/sdkman/setup.ts:76 复制命令时误将非 Java 一律当 Maven。保留 Native 起点按实际候选复制 gradle 的保护，避免粘贴后操作其他工具。表及命令覆盖成功、未安装管理器、失败、取消和重开。 |
 
 c9414b56 引入，f2bdfcf0 后续修改，e3b76b06 接入 SDKMAN，c9264299 明确模块无配置和日志。043533fa^ 的 sdkman-java-parser-test 不作为 Gradle 验收，复核通用版本缓存与同步断言，补 Gradle 专项解析。ModuleOnboarding/presets.ts Java 分组联验。下载生命周期归模块 transfer，缓存文件只读入验证，失败或取消清理临时树。SDKMAN 与系统包任务由对应 PTY 持有到退出，部分刷新失败保留已完成操作。第三方构建交由原版包管理器，不实现 Gradle 构建任务。
 

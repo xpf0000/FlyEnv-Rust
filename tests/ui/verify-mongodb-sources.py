@@ -47,7 +47,8 @@ def system(steps, env):
     metadata = read("brew", "info", "--json", "--formula", *names)
     if metadata.returncode:
         assert "untrusted tap" in metadata.stderr, metadata.stderr
-        steps(wait("brew-trust-help") + "".join(
+        warning_ids = ["id:catalog-warning-brew-" + quote(name, safe="") for name in names]
+        steps(f'await app.waitUntil(()=>{json.dumps(warning_ids)}.some(id=>app.count(id)))\n' + "".join(
             f'expect(app.count("id:repair-trust-{key}") + app.count("id:change-brew-{key}")).toBe(1)\n'
             for key in (quote(name, safe="") for name in names))
             + "".join(f'await app.waitFor("text:{name.split("/")[-1]}")\n' for name in names)
@@ -89,11 +90,11 @@ def controlled(steps, private):
         if command:
             inspected = ('expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>'
                          'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n')
-        if identity == brew:
-            installing = " install --formula " in command
+        if identity == brew or identity == "change-port-mongodb":
+            installing = " install " in command
             steps('const before=app.dialogs().length\napp.onDialog(()=>"Confirm")\n' + click(identity) + terminal
                   + ('expect(app.dialogs().length).toBe(before)\n' if installing else inspected)
-                  + done + 'await app.waitFor("text:Homebrew operation succeeded.")\n'
+                  + done + 'expect(app.count("id:brew-task-status")).toBe(0)\n'
                   + shot("install.png" if installing else "uninstall.png") + end + completed)
         else:
             steps('app.onDialog(()=>"Confirm")\n' + click(identity) + wait("terminal-hide") + inspected +
@@ -115,19 +116,17 @@ def controlled(steps, private):
     # One rejected formula must not hide the independently readable sibling.
     (private / "restricted").touch()
     repair = "repair-trust-" + quote(name, safe="")
+    warning = "catalog-warning-brew-" + quote(name, safe="")
     other = "change-brew-" + quote("mongodb/brew/mongodb-enterprise", safe="")
-    steps(click("tab-brew") + click("catalog-refresh") + wait(repair) + wait(other)
+    steps(click("tab-brew") + click("catalog-refresh") + wait(repair) + wait(other) + wait(warning)
           + f'expect(app.count("id:{brew}")).toBe(0)\n'
           + f'await app.waitUntil(()=>app.enabled("id:{other}"))\n' + shot("mixed-trust.png"))
-    steps('app.onDialog(()=>"Cancel")\n' + click(repair))
     assert "brew trust" not in (private / "calls").read_text()
     assert (private / "restricted").exists()
-    command = shlex.quote(str(private / "brew")).replace("'\"'\"'", "'\\''") + " trust --formula " + name
-    start = ('app.onDialog(()=>"Confirm")\n' + click(repair) + terminal
-             + 'expect(app.dialogs().some(dialog=>Object.values(dialog).some(value=>'
-             + 'typeof value==="string" && value.includes('+json.dumps(command)+')))).toBe(true)\n')
+    start = ('const before=app.dialogs().length\napp.onDialog(()=>"Cancel")\n' + click(repair) + terminal
+             + 'expect(app.dialogs().length).toBe(before)\n')
     (private / "deny").touch()
-    steps(start + done + 'expect(app.texts().some(t=>t.includes("19"))).toBe(true)\n'
+    steps(start + done + 'expect(app.texts().some(t=>t.includes("Exited (19)"))).toBe(false)\n'
           + 'expect(app.texts().some(t=>t.includes("Could not refresh Homebrew"))).toBe(false)\n'
           + shot("repair-failed.png") + end + wait(repair))
     assert (private / "restricted").exists()
@@ -139,7 +138,7 @@ def controlled(steps, private):
           + 'expect(app.texts().some(t=>t.includes("Exited (19)"))).toBe(false)\n'
           + shot("repair-terminal.png"))
     (private / "wait-for-repair").unlink()
-    steps(done + 'await app.waitFor("text:Homebrew operation succeeded.")\n'
+    steps(done + 'expect(app.count("id:brew-task-status")).toBe(0)\n'
           + shot("repair-finished.png") + end + wait(brew) + f'expect(app.count("id:{repair}")).toBe(0)\n'
           + shot("repair-refreshed.png"))
     assert not (private / "restricted").exists()

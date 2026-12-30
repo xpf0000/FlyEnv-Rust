@@ -46,7 +46,7 @@ fn size_matches(size: u64, pin: &Pin) -> bool {
 }
 
 fn client() -> Result<Client> {
-    Client::builder()
+    flyenv_core::download::client_builder()
         .https_only(true)
         .user_agent("flyenv-frp-plugin")
         .redirect(Policy::custom(|attempt| {

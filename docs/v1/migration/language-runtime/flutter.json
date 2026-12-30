@@ -1,0 +1,521 @@
+[
+  {
+    "id": "flutter.edit-project",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Flutter/EditProject.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.edit-project。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/ProjectDrawer.tsx",
+      "src/modules/Flutter/ProjectState.ts",
+      "src/modules/Flutter/ProjectPackages.tsx",
+      "crates/modules/interpreters/src/flutter_project.rs",
+      "crates/modules/interpreters/src/flutter_files.rs",
+      "crates/modules/interpreters/src/flutter_files/pubspec.rs",
+      "crates/modules/interpreters/src/flutter_pub.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.edit-project.mac.forward": "PASSED",
+      "flutter.edit-project.mac.reverse": "PASSED",
+      "flutter.mac.ui.controls": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "专用编辑器默认自动 SDK，读配置并请求 outdated。实窗改名 native_updated，绑定具体 SDK 后再恢复自动，项目 id、目录与非服务标志保持不变。并发修改的修订被拒绝，只有成功写回后才能同步登记。独立警告不会使提交回滚。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "flutter.edit-project.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "专用编辑器默认自动 SDK，读配置并请求 outdated。实窗改名 native_updated，绑定具体 SDK 后再恢复自动，项目 id、目录与非服务标志保持不变。",
+          "result": "PASSED"
+        },
+        "flutter.edit-project.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "取消不写 pubspec。旧 revision 失败保留已写入的新版，旧读请求不能覆盖新选择。自动模式清空三个绑定字段。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.pub-search",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Flutter/project.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.pub-search。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/ProjectDrawer.tsx",
+      "src/modules/Flutter/ProjectState.ts",
+      "src/modules/Flutter/ProjectPackages.tsx",
+      "crates/modules/interpreters/src/flutter_project.rs",
+      "crates/modules/interpreters/src/flutter_files.rs",
+      "crates/modules/interpreters/src/flutter_files/pubspec.rs",
+      "crates/modules/interpreters/src/flutter_pub.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.pub-search.mac.forward": "PASSED",
+      "flutter.pub-search.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "非空查询访问 pub.dev，前 25 个包并行详情，单条失败保留名字，按名称和 dev 区别选择，版本取前 80。",
+      "open": [],
+      "proof": {
+        "flutter.pub-search.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "实际 pub.dev 搜索与版本回归通过。使用首 25 个搜索结果、每包首 80 个版本，普通依赖和 dev 依赖可分别选中同一包。",
+          "result": "PASSED"
+        },
+        "flutter.pub-search.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "空查询与非法包路径不拼接到外部 URL。过期应答不覆盖后续检索。单个详情不可用时保留已得到的名称。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.project-files",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Flutter/project.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.project-files。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/ProjectDrawer.tsx",
+      "src/modules/Flutter/ProjectState.ts",
+      "src/modules/Flutter/ProjectPackages.tsx",
+      "crates/modules/interpreters/src/flutter_project.rs",
+      "crates/modules/interpreters/src/flutter_files.rs",
+      "crates/modules/interpreters/src/flutter_files/pubspec.rs",
+      "crates/modules/interpreters/src/flutter_pub.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.project-files.mac.forward": "PASSED",
+      "flutter.project-files.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "配置读写覆盖 pubspec 依赖与图标、Gradle 及 Kotlin 或 Java 包路径、Apple 和 Web 工程、Firebase 文件。检查保留 Flutter SDK 项和图标包版本。写入前核对工程范围、修订与链接，外部替换不直接覆盖。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "flutter.project-files.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "配置读写覆盖 pubspec 依赖与图标、Gradle 及 Kotlin 或 Java 包路径、Apple 和 Web 工程、Firebase 文件。检查保留 Flutter SDK 项和图标包版本。",
+          "result": "PASSED"
+        },
+        "flutter.project-files.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "移除非 SDK 依赖不删除 Flutter。文件修订冲突与越界路径均不能覆盖外部文件，某平台图标不可写时可观察独立的警告。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.post-write-commands",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/module/Flutter/project.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.post-write-commands。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/modules/Flutter/ProjectDrawer.tsx",
+      "src/modules/Flutter/ProjectState.ts",
+      "src/modules/Flutter/ProjectPackages.tsx",
+      "crates/modules/interpreters/src/flutter_project.rs",
+      "crates/modules/interpreters/src/flutter_files.rs",
+      "crates/modules/interpreters/src/flutter_files/pubspec.rs",
+      "crates/modules/interpreters/src/flutter_pub.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.post-write-commands.mac.forward": "PASSED",
+      "flutter.post-write-commands.mac.reverse": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "仅提交命名依赖或图标才 pub get，有图标再生成，勾选才查 outdated；各命令独立警告不回滚写入。",
+      "open": [],
+      "proof": {
+        "flutter.post-write-commands.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "项目配置测试中空依赖未出现离线 pub get 输出。加入命名依赖后出现 pub get 警告，勾选 outdated 仍读到 latest 2.0，图标配置单独执行生成。",
+          "result": "PASSED"
+        },
+        "flutter.post-write-commands.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "命令失败不回滚项目文件，不丢失后续警告和检查结果。未提交依赖和图标时不增加 pub get，未勾选则不发起过期检查。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.project-file-bindings",
+    "owner": "language-runtime",
+    "source": [
+      "src/render/components/Flutter/Index.vue"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.project-file-bindings。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/components/LanguageProjects/ProjectDocuments.ts",
+      "src/components/LanguageProjects/ProjectPaths.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Log/index.tsx",
+      "crates/core/src/language_projects/documents.rs",
+      "ext/flyenv-native/src/panels.rs",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+        "command": "python3 -B tests/ui/verify-language-runtime.py --module flutter --full --screenshots-dir \"$OUT\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/shared-files-3-pre.md",
+      "post": "docs/v1/reviews/language-runtime/shared-files-3-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "review_shared",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.project-file-bindings.mac.forward": "PASSED",
+      "flutter.project-file-bindings.mac.reverse": "PASSED",
+      "flutter.mac.files.write": "PASSED",
+      "flutter.mac.files.collision": "PASSED",
+      "flutter.mac.panels.native": "PASSED",
+      "flutter.mac.drawer.overlay": "PASSED",
+      "flutter.mac.config.persist": "PASSED",
+      "flutter.mac.config.effective": "PASSED",
+      "flutter.mac.logs.rotate": "PASSED"
+    },
+    "parity": {
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "actual": "Flutter 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。原文件和外部目标各自核验。授权、目录、修订和链接检查仅影响当前文件，不扩大到另一项目。",
+      "open": [],
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "保留既有安全与数据保护"
+      },
+      "proof": {
+        "flutter.project-file-bindings.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Flutter 的两个项目分别绑定目录。配置从 First 切到 Second，只在第一项工程的 second.ini 读到 active=1。环境显示项目 0 的 .flyenv，自定义 Audit 确认清空后为零字节。",
+          "result": "PASSED"
+        },
+        "flutter.project-file-bindings.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "Flutter 取消清空时仍读到 project 0 audit.log。另一项目的配置和日志、当前 stderr、外部文件及登记列表均未变化。外改冲突未被覆盖，轮转后的旧文件保留截断后追加的行。",
+          "result": "PASSED"
+        }
+      }
+    }
+  },
+  {
+    "id": "flutter.bound-project-commands",
+    "owner": "language-runtime",
+    "source": [
+      "src/fork/util/ServiceStart.ts"
+    ],
+    "depends": [],
+    "acceptance": "docs/v1/modules/language-runtime.md",
+    "strategy": "ADAPT",
+    "evidence": [
+      "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/checks.md",
+      "docs/v1/evidence/macos/language-runtime/flutter/doctor.md"
+    ],
+    "findings": [
+      {
+        "stage": "pre",
+        "resolution": "原入口、正反例与现有约束分别核对。逐项记录见 docs/v1/evidence/macos/language-runtime/flutter/parity.md 的 flutter.bound-project-commands。"
+      }
+    ],
+    "implementation": [
+      "src/modules/Flutter/Module.tsx",
+      "crates/modules/interpreters/src/lib.rs",
+      "src/components/LanguageProjects/ProjectRuns.ts",
+      "src/components/LanguageProjects/ProjectRow.tsx",
+      "crates/core/src/language_projects/run.rs",
+      "crates/core/src/language_projects/run/terminal.rs",
+      "crates/core/src/language_projects/run/variables.rs"
+    ],
+    "acceptanceTarget": "module.flutter",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "windows": "NOT_RUN",
+      "linux": "NOT_RUN"
+    },
+    "platformRuns": {
+      "macos": {
+        "artifact": "docs/v1/evidence/macos/language-runtime/flutter/doctor.md",
+        "command": "python3 -B tests/ui/verify-runtime-services.py --flutter \"$FLUTTER\" --screenshots-dir \"$OUT/run\"",
+        "exitCode": 0
+      }
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/language-runtime/flutter-command-pre.md",
+      "post": "docs/v1/reviews/language-runtime/flutter-command-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "review_special",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "runtime_scan_review",
+        "result": "APPROVED"
+      }
+    },
+    "status": "VERIFIED",
+    "assertions": {
+      "flutter.bound-project-commands.mac.forward": "PASSED",
+      "flutter.bound-project-commands.mac.reverse": "PASSED",
+      "flutter.mac.service.direct": "PASSED",
+      "flutter.mac.service.transition": "PASSED",
+      "flutter.mac.service.consumers": "PASSED",
+      "flutter.mac.project.runtime": "PASSED",
+      "flutter.mac.tasks.owner": "PASSED",
+      "flutter.mac.terminal.session": "PASSED"
+    },
+    "parity": {
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "actual": "Flutter 普通服务项目按用户命令在项目目录执行，绑定 SDK 时将所选 flutter 的父目录前置于 PATH。显式 flutter 和 dart 分别解析为该目录中的对应命令，参数、项目环境和工作目录保留。",
+      "open": [],
+      "proof": {
+        "flutter.bound-project-commands.mac.forward": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "3.50.4 的真实 Dart 脚本经 Flutter 项目页普通服务行启动、停止并重开，回读绑定 SDK 的 dart、工作目录、依赖和项目环境。",
+          "result": "PASSED"
+        },
+        "flutter.bound-project-commands.mac.reverse": {
+          "artifact": "docs/v1/evidence/macos/language-runtime/flutter/parity.md",
+          "revision": "a8715b64e8bbe9b2e6c9ee9defabbe160453200d",
+          "quote": "显式 dart 不再重写为 flutter，原先的 flutter 绑定校验和项目参数仍适用。另一路 Python 3.14 项目也能独立运行。",
+          "result": "PASSED"
+        }
+      }
+    }
+  }
+]

@@ -66,6 +66,11 @@ pub struct Snapshot {
     pub revision: String,
     pub isolated: bool,
     pub managed: Vec<PathBuf>,
+    /// The host can recognize superseded bindings without exposing slot names over IPC.
+    #[serde(skip)]
+    pub managed_flags: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub desktop_paths: Vec<PathBuf>,
     pub aliases: Vec<CommandAlias>,
     pub completed: Vec<String>,
     pub failures: Vec<String>,
@@ -150,6 +155,8 @@ impl Bindings {
         Ok(Snapshot {
             revision: self.revision()?,
             isolated: home.is_none(),
+            managed_flags: self.paths.iter().map(|slot| slot.flag.clone()).collect(),
+            desktop_paths: Vec::new(),
             managed: self.paths.into_iter().map(|slot| slot.bin).collect(),
             aliases: self
                 .aliases

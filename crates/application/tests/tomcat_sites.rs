@@ -152,7 +152,14 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     assert!(!descriptors.join("rewrite.config").exists());
     let mut auto = site.clone();
     auto["autoSSL"] = json!(true);
-    let issued = call(&app, save, change("add", &removed, &auto));
+    let mut requested = change("add", &removed, &auto);
+    for illegal in [json!({"path":"other.crt"}), json!("true"), json!(null)] {
+        requested["trustCertificate"] = illegal;
+        assert!(app.request(save, &requested.to_string()).is_err());
+    }
+    requested["trustCertificate"] = json!(true);
+    let issued = call(&app, save, requested);
+    assert!(issued.get("certificateError").is_none());
     let cert = PathBuf::from(issued["items"][0]["ssl"]["cert"].as_str().unwrap());
     assert!(cert.is_file());
     let reused = call(&app, save, change("edit", &issued, &auto));
@@ -202,9 +209,26 @@ fn registered_hosts_share_http_and_sni_without_changing_manual_files() {
     assert!(!new_cert.exists() && !new_cert.with_file_name("site.key").exists());
     let issued = call(&app, save, change("add", &retired, &auto));
     let live_key = PathBuf::from(issued["items"][0]["ssl"]["key"].as_str().unwrap());
+    fs::remove_file(&live_key).unwrap();
+    // Listing and preparing a launch do not reissue or write a registry.
+    assert_eq!(
+        call(&app, "tomcat.ext.sites", json!({}))["items"],
+        issued["items"]
+    );
+    assert!(!live_key.exists());
     drop(sockets);
     call(&app, "tomcat.start", json!({"bin":bin}));
-    let retired = call(&app, save, change("del", &issued, &auto));
+    let repaired = call(&app, "tomcat.ext.sites", json!({}));
+    let renewed = PathBuf::from(repaired["items"][0]["ssl"]["key"].as_str().unwrap());
+    assert!(renewed.is_file() && renewed != live_key);
+    let live_key = renewed;
+    assert_ne!(issued["revision"], repaired["revision"]);
+    let root_ca = data.join("hosts/certificates/authority/FlyEnv-Root-CA.crt");
+    assert_eq!(
+        request("alpha.test", tls, "index.jsp", Some(&root_ca)),
+        "alpha.test"
+    );
+    let retired = call(&app, save, change("del", &repaired, &auto));
     assert!(live_key.is_file());
     assert_eq!(request("alpha.test", http, "index.jsp", None), "alpha.test");
     call(&app, "tomcat.stop", json!({}));

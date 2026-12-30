@@ -1,13 +1,14 @@
 //! Only filtered, complete output lines are written to the module log files.
 use crate::files;
 use flyenv_shared::{Error, Result};
+#[cfg(unix)]
+use std::os::{
+    fd::OwnedFd,
+    unix::{fs::OpenOptionsExt, net::UnixStream},
+};
 use std::{
     fs::File,
     io::{self, BufRead, BufReader, Write},
-    os::{
-        fd::OwnedFd,
-        unix::{fs::OpenOptionsExt, net::UnixStream},
-    },
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -58,9 +59,9 @@ impl Capture {
         Self::preflight(root, &[path])?;
         if !path.try_exists()? {
             let mut create = File::options();
+            create.write(true).create_new(true);
+            #[cfg(unix)]
             create
-                .write(true)
-                .create_new(true)
                 .mode(0o600)
                 .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
             match create.open(path) {
@@ -74,7 +75,10 @@ impl Capture {
             path: path.to_owned(),
             root: root.to_owned(),
         };
+        #[cfg(unix)]
         let (input, output) = UnixStream::pair()?;
+        #[cfg(windows)]
+        let (input, output) = std::io::pipe()?;
         let failed = self.failed.clone();
         let worker = thread::Builder::new()
             .name("flyenv-service-log".into())
@@ -84,7 +88,10 @@ impl Capture {
                 }
             })?;
         self.workers.push(worker);
-        Ok(File::from(OwnedFd::from(output)))
+        #[cfg(unix)]
+        return Ok(File::from(OwnedFd::from(output)));
+        #[cfg(windows)]
+        Ok(File::from(std::os::windows::io::OwnedHandle::from(output)))
     }
     pub fn check(&self) -> Result<()> {
         if self.failed.load(Ordering::Acquire) {
@@ -161,6 +168,7 @@ fn filter(input: &mut impl BufRead, out: &mut impl Write, policy: &Filter) -> io
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     #[test]
     fn later_lines_follow_current_log_and_refuse_a_linked_replacement() {
         let root = tempfile::tempdir().unwrap();

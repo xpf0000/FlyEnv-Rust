@@ -1,3 +1,12 @@
+mod observe;
+#[cfg(any(windows, test))]
+pub(super) mod windows;
+pub use observe::{DocumentState, Observe};
+#[cfg(any(windows, test))]
+pub(crate) type Edits = BTreeMap<String, files::windows::Revision>;
+#[cfg(not(any(windows, test)))]
+pub(crate) type Edits = ();
+
 use super::*;
 use flyenv_core::files;
 use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
@@ -7,7 +16,6 @@ use std::{
     fs,
     hash::{DefaultHasher, Hash, Hasher},
     io::Write,
-    os::unix::fs::MetadataExt,
 };
 
 const CONFIG_FILES: [&str; 10] = [
@@ -22,7 +30,12 @@ const CONFIG_FILES: [&str; 10] = [
     "web.xml",
     "server.xml",
 ];
-const CATALINA_OUT: &str = "catalina.out";
+pub(super) fn console_name() -> String {
+    #[cfg(windows)]
+    return format!("catalina.{}.log", flyenv_platform::paths::local_date());
+    #[cfg(unix)]
+    "catalina.out".into()
+}
 pub(super) const MAX_FILE: u64 = 1024 * 1024;
 
 pub(super) fn read_source(path: &Path, root: &Path) -> Result<String> {
@@ -37,13 +50,14 @@ pub(super) fn read_source(path: &Path, root: &Path) -> Result<String> {
 }
 
 pub(super) fn write(path: &Path, text: &str) -> Result<()> {
-    use std::os::unix::fs::OpenOptionsExt;
-    fs::File::options()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(path)?
-        .write_all(text.as_bytes())?;
+    let mut options = fs::File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)?.write_all(text.as_bytes())?;
     Ok(())
 }
 
@@ -51,8 +65,8 @@ fn receipt(data: &Path, major: &str) -> Result<String> {
     if data.canonicalize()? != data || !data.is_dir() {
         return Err(Error::new("ownership", "Tomcat webapps directory changed"));
     }
-    let info = data.metadata()?;
-    Ok(format!("{major}:{}:{}\n", info.dev(), info.ino()))
+    let (device, index) = base::directory(data)?;
+    Ok(format!("{major}:{device}:{index}\n"))
 }
 
 #[derive(Serialize)]
@@ -102,8 +116,8 @@ impl TomcatModule {
             });
         if logs {
             return Ok(vec![(
-                CATALINA_OUT.into(),
-                base.join("logs").join(CATALINA_OUT),
+                console_name(),
+                base.join("logs").join(console_name()),
             )]);
         }
         let conf = base.join("conf");
@@ -121,11 +135,50 @@ impl TomcatModule {
         .collect())
     }
 
+    fn desktop_base(&self, install: &discovery::Distribution) -> Result<Option<PathBuf>> {
+        let major = install.version.split('.').next().unwrap_or_default();
+        // Host/Run uses catalina.sh, but the old version.bin in the
+        // renderer is its startup.sh sibling. This produces a hint only.
+        flyenv_core::user_config::desktop_directory(
+            &self.owner.path,
+            "flyenv-tomcat-server-root",
+            &install.home.join(if cfg!(windows) {
+                "bin/startup.bat"
+            } else {
+                "bin/startup.sh"
+            }),
+            format!("tomcat/tomcat{major}"),
+            false,
+        )
+    }
+
     pub(super) fn base(&self, install: &discovery::Distribution) -> Result<PathBuf> {
-        if let Some(path) = self.chosen(&install.home.join("bin/catalina.sh"))? {
+        if let Some(path) = self.chosen(&install.home.join(discovery::LAUNCHER))? {
             return Ok(path);
         }
+        if self.desktop_base(install)?.is_some() {
+            return Err(Error::new(
+                "ownership",
+                "Choose the existing CATALINA_BASE for this Tomcat installation",
+            ));
+        }
         self.private_base(install)
+    }
+
+    pub(super) fn display_documents(&self, bin: &Path) -> Result<Documents> {
+        if self.chosen(bin)?.is_none()
+            && let Some(directory) = self.desktop_base(&self.distribution(bin)?)?
+        {
+            // Only the chooser can bind the folder and publish file handles.
+            return Ok(Documents {
+                directory,
+                server: String::new(),
+                web: String::new(),
+                access_log: String::new(),
+                console_log: String::new(),
+            });
+        }
+        self.documents(bin)
     }
 
     pub(super) fn initialize_conf(
@@ -226,7 +279,10 @@ impl TomcatModule {
             server: format!("{id:x}:server.xml"),
             web: format!("{id:x}:web.xml"),
             access_log: format!("{id:x}:access"),
+            #[cfg(unix)]
             console_log: format!("{id:x}:console"),
+            #[cfg(windows)]
+            console_log: format!("{id:x}:console:{}", flyenv_platform::paths::local_date()),
         })
     }
 
@@ -247,10 +303,12 @@ impl TomcatModule {
             }
         };
         let path = doc.directory.join("conf").join(name);
+        #[cfg(unix)]
         files::checked_private_file(&path, &doc.directory)?;
         Ok((target, path))
     }
 
+    #[cfg(unix)]
     fn configuration(&self, kind: Option<&str>) -> Result<ConfigFile> {
         let _guard = lock(&self.files)?;
         let doc = self.selected_documents()?;
@@ -262,8 +320,13 @@ impl TomcatModule {
 
     fn log_path(doc: &Documents, kind: &str) -> Result<PathBuf> {
         let logs = doc.directory.join("logs");
+        #[cfg(windows)]
+        if let Some(file) = pinned_console(&doc.console_log, kind) {
+            return Ok(logs.join(file));
+        }
+        #[cfg(unix)]
         if kind == doc.console_log {
-            return Ok(logs.join(CATALINA_OUT));
+            return Ok(logs.join(console_name()));
         }
         if kind == doc.access_log {
             let mut latest = None;
@@ -286,6 +349,7 @@ impl TomcatModule {
     }
 }
 
+#[cfg(unix)]
 impl ConfigProvider for TomcatModule {
     fn default_for_target(&self, target: &str) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
@@ -322,6 +386,24 @@ impl ConfigProvider for TomcatModule {
         saved.revision = format!("{target}:{}", saved.revision);
         Ok(saved)
     }
+}
+
+// Windows Logs.vue resolves the date when the page opens. A later poll
+// continues to use that file even across midnight. The old token is
+// accepted for existing clients, always with the current profile prefix.
+#[cfg(any(windows, test))]
+fn pinned_console(current: &str, kind: &str) -> Option<String> {
+    let (prefix, today) = current.rsplit_once(':')?;
+    let date = if kind == prefix {
+        today
+    } else {
+        let (selected, date) = kind.rsplit_once(':')?;
+        if selected != prefix {
+            return None;
+        }
+        date
+    };
+    access_log_date(date).then(|| format!("catalina.{date}.log"))
 }
 
 // Tomcat's default AccessLogValve uses .yyyy-MM-dd. Lexical ordering
@@ -395,6 +477,7 @@ impl TomcatModule {
         Ok((Self::log_path(&doc, kind)?, doc.directory))
     }
 }
+#[cfg(unix)]
 impl LogProvider for TomcatModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;

@@ -1,3 +1,5 @@
+import { DocumentColors, lineNumbers } from "../Log/DocumentColors"
+import { CardAppearance } from "../UI/ModuleCard"
 import { EditorFindPanel } from "../UI/EditorFindPanel"
 import { FileSearchRefresh } from "../UI/FileSearchRefresh"
 import { configColors, configSyntax } from "./Highlight"
@@ -8,34 +10,40 @@ import { logDecorations } from "../Log/Ini"
 import { editorFamily, editorSize } from "../../store/Editor"
 import { cleanup, colorScheme, computed, effect, keymap, openUrl, platform, signal, View, type JSX } from "nsh"
 import { Editor, Tab, Tabs, type EditorFoldRange, type EditorRef } from "nsh/base"
-import { fail, notify } from "../../core/Notification"
+import { fail as defaultFailure, notify } from "../../core/Notification"
 import { t } from "../../lang/index"
 import {
   Action,
   Empty,
   editorLook,
+  monacoEditorLook,
   Field,
   Glyph,
   Tip,
   IconButton,
-  panel,
 } from "../UI/index"
 import type { DocumentController } from "../../core/Module/DocumentController"
 
 export function Configuration(p: {
   document: DocumentController
   tools: {
+    hint?(action: string): string
     reveal(): Promise<void>
     importFile(): Promise<string | null>
     exportFile(name: string, text: string): Promise<boolean>
     defaults(): Promise<string | null>
+    defaultAvailable?(): Promise<boolean>
+    compareWithImported?: boolean
     reloadDefault?(): Promise<string | null>
     readMode(): Promise<boolean>
     setMode(common: boolean): Promise<boolean>
   }
   fileOnly?: boolean
+  onExported?(): void
+  onError?(error: unknown): void
   userFile?: { reloadNeeded(): boolean }
   drawer?: boolean
+  searchRefresh?: boolean
   editorId: string
   header?: JSX.Element
   toolbar?: () => JSX.Element
@@ -46,35 +54,39 @@ export function Configuration(p: {
   language?: string
   documentation?: string
   commonPending?: () => boolean
+  flushCommon?: () => void
   common?: (setValid: (valid: boolean) => void) => JSX.Element
   check?: { disabled(): boolean; run(): void }
 }) {
+  const fail = p.onError ?? defaultFailure
   const { file: config, dirty, draft, loading, saving } = p.document
   const compactTools = p.fileOnly || p.drawer
   const hasFileHeader = p.fileCard || p.userFile || !!p.header
   const fileCard = !compactTools || hasFileHeader
   const joinedTools = fileCard || p.monacoLayout
-  const look = p.monacoLayout ? {
-    ...editorLook,
-    classes: {
-      ...editorLook.classes,
-      gutter: "bg-editor pl-6 pr-0",
-      lineNumber: "text-[#237893] dark:text-[#858585]",
-      activeLineNumber: "text-[#0b216f] dark:text-[#c6c6c6]",
-      activeLine: "bg-editor",
-      content: "bg-editor pl-0",
-    },
-  } : editorLook
+  const palette = DocumentColors()
+  const paint = p.language === "yaml" ? palette.yaml : !p.language || p.language === "ini" ? palette.ini : undefined
+  const look = !p.monacoLayout ? editorLook : paint
+    ? { ...monacoEditorLook, classes: { ...monacoEditorLook.classes, ...lineNumbers } }
+    : monacoEditorLook
   const showDefault = () => !p.fileOnly && !p.userFile
-  const loadFile = () => p.document.load()
+  const loadFile = async () => {
+    await p.document.load()
+    if (alive && config()) checkDefault()
+  }
   const commonValid = signal(true)
   const canSave = () => mode() === "code" || commonValid()
-  const saveFile = () => !unavailable() && canSave() && p.document.save()
+  const saveFile = () => {
+    if (unavailable() || !canSave()) return
+    p.flushCommon?.()
+    return p.document.save()
+  }
   let editor!: EditorRef
-  const syntax = () => configSyntax(p.language, editorConfig().theme, colorScheme())
+  const syntax = () => paint ? "custom" : configSyntax(p.language, editorConfig().theme, colorScheme())
   const display = () => p.missingFile || p.document.missing() || draft()
   const ini = visibleIni(display, () => editor, (lines, range) =>
-    p.monacoLayout && syntax() === "ini"
+    paint ? paint(lines, range, editorConfig().theme)
+    : p.monacoLayout && syntax() === "ini"
       ? logDecorations(lines, range, "document")
       : configColors(lines, range, syntax()))
   const scroll = signal<OverviewScroll>({
@@ -111,6 +123,20 @@ export function Configuration(p: {
   let modeChanged = false
   const pending = signal(false)
   const defaultText = signal<string | null>(null)
+  const defaultExists = signal(false)
+  let checkId = 0
+  const checkDefault = () => {
+    if (!showDefault() || p.missingFile || !p.tools.defaultAvailable) return
+    const id = ++checkId
+    void p.tools.defaultAvailable().then(value => {
+      if (alive && id === checkId) defaultExists.set(value)
+    }).catch(error => {
+      if (alive && id === checkId) {
+        defaultExists.set(false)
+        fail(error)
+      }
+    })
+  }
   cleanup(() => {
     alive = false
   })
@@ -121,13 +147,14 @@ export function Configuration(p: {
         if (alive && !modeChanged) mode.set(common ? "common" : "code")
       })
       .catch(fail)
-  if (!p.fileOnly && !p.userFile && !p.missingFile) void p.tools
+  if (showDefault() && !p.missingFile && !p.tools.defaultAvailable) void p.tools
     .defaults()
     .then((value) => {
       if (alive) defaultText.set(value)
     })
     .catch(fail)
   const selectMode = (value: string) => {
+    p.flushCommon?.()
     modeChanged = true
     mode.set(value)
     if (p.common) void p.tools.setMode(value === "common").catch(fail)
@@ -135,13 +162,15 @@ export function Configuration(p: {
   const unavailable = () => !config() || loading() || saving() || pending() || !!p.commonPending?.()
   const loadDraft = async (read: () => Promise<string | null>) => {
     if (unavailable()) return
+    p.flushCommon?.()
     const session = p.document.editSession()
     const epoch = inputEpoch
     pending.set(true)
     try {
       const text = await read()
       if (alive && text !== null && p.document.editSession() === session && inputEpoch === epoch) {
-        p.document.replaceDraft(text)
+        if (p.tools.compareWithImported) p.document.replaceBaseline(text)
+        else p.document.replaceDraft(text)
       }
     } catch (error) {
       fail(error)
@@ -151,10 +180,13 @@ export function Configuration(p: {
   }
   const exportFile = async () => {
     if (unavailable() || !canSave()) return
+    p.flushCommon?.()
     pending.set(true)
     try {
-      if (await p.tools.exportFile(config()!.path.split(/[\\/]/).pop() || "config.conf", draft()))
-        notify("saved")
+      if (await p.tools.exportFile(config()!.path.split(/[\\/]/).pop() || "config.conf", draft())) {
+        if (p.onExported) p.onExported()
+        else notify("saved")
+      }
     } catch (error) {
       fail(error)
     } finally {
@@ -162,6 +194,7 @@ export function Configuration(p: {
     }
   }
   if (!p.missingFile && (!config() || ((p.drawer || p.userFile) && !dirty()))) void loadFile()
+  else if (config()) checkDefault()
   const showFind = () => {
     selectMode("code")
     find.set(true)
@@ -170,7 +203,7 @@ export function Configuration(p: {
   keymap.bind("mod+f", showFind)
   keymap.bind(platform.os === "macos" ? "mod+alt+f" : "mod+h", showFind)
   return (
-    <View class={compactTools ? "min-h-0 flex-1" : panel}>
+    <View class={compactTools ? "min-h-0 flex-1" : CardAppearance().panel}>
       {p.header}
       <If
         when={!!config() || !!p.document.missing() || !!p.missingFile}
@@ -250,7 +283,7 @@ export function Configuration(p: {
           })}
         </If>
       </If>
-      {p.toolbar ? p.toolbar() : <View class={fileCard ? "min-h-[69px] flex-row flex-wrap items-center gap-3 px-5 py-[18px] border-t border-border" :
+      {p.toolbar ? p.toolbar() : <View class={fileCard ? "min-h-[69px] flex-row flex-wrap items-center gap-3 px-5 py-[18px] border-t " + CardAppearance().divider :
         "min-h-[60px] flex-row flex-wrap items-center gap-3 bg-form-nav px-5 py-[14px]"}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
@@ -260,7 +293,7 @@ export function Configuration(p: {
                   testID={"tab-" + kind()}
                   selected={mode() === kind()}
                   accessibilityLabel={t(kind())}
-                  tooltip={<Tip fileTool text={t(kind())} />}
+                  tooltip={<Tip fileTool text={p.tools.hint?.(kind()) ?? t(kind())} />}
                   onPress={() => selectMode(kind())}
                   class={
                     "h-[30px] w-[42px] " +
@@ -287,6 +320,7 @@ export function Configuration(p: {
             id="config-reveal"
             name="FolderOpened"
             label={t("configReveal")}
+            hint={p.tools.hint?.("open")}
             disabled={unavailable()}
             onPress={() => void p.tools.reveal().catch(fail)}
           />
@@ -297,6 +331,7 @@ export function Configuration(p: {
             id="config-save"
             name="Save"
             label={t("save")}
+            hint={p.tools.hint?.("save")}
             disabled={unavailable() || !canSave()}
             onPress={() => void saveFile()}
             accessory={
@@ -313,8 +348,10 @@ export function Configuration(p: {
               id="config-default"
               name="LoadDefault"
               label={t("configDefault")}
-              disabled={unavailable() || defaultText() === null}
+              hint={p.tools.hint?.("loadDefault")}
+              disabled={unavailable() || (p.tools.defaultAvailable ? !defaultExists() : defaultText() === null)}
               onPress={() => {
+                if (p.tools.defaultAvailable) return void loadDraft(() => p.tools.defaults())
                 if (p.tools.reloadDefault) return void loadDraft(() => p.tools.reloadDefault!())
                 const text = defaultText()
                 if (text !== null) p.document.replaceDraft(text)
@@ -330,6 +367,7 @@ export function Configuration(p: {
             id="config-import"
             name="custom"
             label={t("configImport")}
+            hint={p.tools.hint?.("loadCustom")}
             disabled={unavailable()}
             onPress={() => void loadDraft(() => p.tools.importFile())}
           />
@@ -340,6 +378,7 @@ export function Configuration(p: {
             id="config-export"
             name="SaveAs"
             label={t("configExport")}
+            hint={p.tools.hint?.("saveCustom")}
             disabled={unavailable() || !canSave()}
             onPress={() => void exportFile()}
           />
@@ -359,9 +398,12 @@ export function Configuration(p: {
               onPress={() => p.check?.run()}
             />
           </If>
-          <FileSearchRefresh kind="config" search={showFind} refresh={() => void loadFile()}
-            searchDisabled={!config() || !!p.missingFile}
-            refreshDisabled={!!p.missingFile || loading() || saving() || pending() || !!p.commonPending?.()} />
+          <If when={p.searchRefresh !== false}>
+            <FileSearchRefresh kind="config" search={showFind} refresh={() => void loadFile()}
+              loading={loading()}
+              searchDisabled={!config() || !!p.missingFile}
+              refreshDisabled={!!p.missingFile || loading() || saving() || pending() || !!p.commonPending?.()} />
+          </If>
         </View>
       </View>}
     </View>

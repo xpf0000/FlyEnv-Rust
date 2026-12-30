@@ -1,9 +1,10 @@
 import { colorScheme, computed, Image, List, Text, View, type JSX } from "nsh"
-import { Button, Tooltip } from "nsh/base"
+import { Button, HoverCard, Tooltip } from "nsh/base"
 import type { AppModules, ModuleDefinition } from "../../core/AppModules"
-import { locale, t } from "../../lang/index"
+import { localizedLabel, t } from "../../lang/index"
 import { groups } from "../../navigation"
 import { IconButton, Toggle } from "../../components/UI/index"
+import { PopperArrow, PopperText, tooltipPanel } from "../../components/UI/Popper"
 
 import { icon } from "../../components/UI/icons"
 
@@ -12,12 +13,13 @@ type NavRow = {
   label: ModuleDefinition["label"]
   icon?: string
   asideIcon?: ModuleDefinition["asideIcon"]
-  header?: boolean
+  sidebarColors?: boolean
+  header?: "first" | "next"
   isService?: boolean
   asideSwitch?: boolean
   service?: ModuleDefinition["service"]
 }
-const label = (row: NavRow) => (locale() === "zh-CN" ? row.label.zh : row.label.en)
+const label = (row: NavRow) => localizedLabel(row.label)
 const makeRow = (item: ModuleDefinition): NavRow => ({ ...item, id: item.typeFlag })
 export default function Aside(p: {
   modules: AppModules
@@ -35,35 +37,51 @@ export default function Aside(p: {
       if (id === "settings") continue
       if (id !== previous) {
         const group = groups.find((g) => g.id === id) ?? { en: id, zh: id }
-        rows.push({ id: "group-" + id, label: group, header: true })
+        rows.push({ id: "group-" + id, label: group, header: rows.length ? "next" : "first" })
         previous = id
       }
       rows.push(makeRow(item))
     }
     return rows
   })
-  const serviceHint = (v: NavRow) => {
+  const tint = (row: NavRow) => {
+    if (row.asideIcon?.originalColors) return ""
+    if (row.service?.running()) return "tint-success"
+    const active = p.modules.activeId() === row.id
+    if (row.sidebarColors) return active ? "tint-sidebar-active" : "tint-sidebar-icon"
+    return active && colorScheme() !== "dark" ? "tint-primary" : "tint-foreground"
+  }
+  const nameColor = (row: NavRow) => {
+    const active = p.modules.activeId() === row.id
+    if (row.sidebarColors) return active ? "text-sidebar-active" : "text-sidebar-foreground"
+    return active && colorScheme() !== "dark" ? "text-primary" : "text-foreground"
+  }
+  const serviceHint = (v: NavRow, tooltip = false) => {
     if (!v.service) return t("unmigrated", { module: label(v) })
     const reason = v.service.disabled() && v.service.disabledReason?.()
+    if (tooltip && reason && reason.startsWith("sidebarSwitch.")) return t(reason)
     return reason ? label(v) + " · " + t(reason) : t("toggleModuleService", { module: label(v) })
   }
   const menuButton = (v: () => NavRow) => (
     <View
       class={
-        "h-[45px] flex-row items-center rounded-md hover:bg-accent " +
-        (p.modules.activeId() === v().id ? "bg-selected" : "")
+        "h-[45px] flex-row items-center " +
+        (p.folded ? "" : "rounded-md ") +
+        (p.modules.activeId() === v().id ? "bg-selected" : "hover:bg-accent")
       }
       style={{ paddingHorizontal: p.folded ? 0 : 15 }}
     >
       <Button
         testID={"nav-" + v().id}
+        hitSlop={p.folded ? undefined : { left: 15, right: v().isService || v().asideSwitch ? 55 : 15 }}
         onPress={() => p.navigate(v().id)}
         selected={p.modules.activeId() === v().id}
         accessibilityLabel={label(v())}
         tooltip={
           p.folded ? (
-            <Tooltip placement="right" class="rounded-md border border-border bg-popover px-2 py-1">
-              <Text class="text-xs text-popover-foreground">{label(v())}</Text>
+            <Tooltip delay={0} offset={12} placement="right" class={tooltipPanel}>
+              <PopperText kind="dark" text={label(v())} />
+              <PopperArrow edge="left" solid />
             </Tooltip>
           ) : undefined
         }
@@ -75,13 +93,7 @@ export default function Aside(p: {
         }}>
           <Image
             src={icon(v().icon ?? "module")}
-            class={
-              v().asideIcon?.originalColors ? "" : v().service?.running()
-                ? "tint-success"
-                : p.modules.activeId() === v().id && colorScheme() !== "dark"
-                  ? "tint-primary"
-                  : "tint-foreground"
-            }
+            class={tint(v())}
             style={{
               width: v().asideIcon?.size ?? 18,
               height: v().asideIcon?.size ?? 18,
@@ -91,11 +103,7 @@ export default function Aside(p: {
         </View>
         <If when={!p.folded}>
           <Text
-            class={
-              (p.modules.activeId() === v().id && colorScheme() !== "dark"
-                ? "text-primary"
-                : "text-foreground") + " text-sm flex-1 min-w-0"
-            }
+            class={nameColor(v()) + " text-sm flex-1 min-w-0"}
             style={{ numberOfLines: 1 }}
           >
             {label(v())}
@@ -103,25 +111,24 @@ export default function Aside(p: {
         </If>
       </Button>
       <If when={!!(v().isService || v().asideSwitch) && !p.folded}>
-        <View
-          tooltip={v().service && !v().service?.disabled() ? undefined :
-            <Tooltip
-              placement="right"
-              delay={400}
-              class="rounded-md border border-border bg-popover px-2 py-1"
-            >
-              <Text class="max-w-[320px] text-xs text-popover-foreground">{serviceHint(v())}</Text>
-            </Tooltip>
+        <HoverCard
+          placement="right" offset={12} openDelay={400} closeDelay={200}
+          open={v().service && !v().service?.disabled() ? false : undefined}
+          popupClass={tooltipPanel}
+          trigger={
+            <Toggle
+              elementPlus
+              id={"switch-" + v().id}
+              checked={v().service?.running() ?? false}
+              disabled={v().service?.disabled() ?? true}
+              label={serviceHint(v())}
+              onChange={() => v().service?.toggle()}
+            />
           }
         >
-          <Toggle
-            id={"switch-" + v().id}
-            checked={v().service?.running() ?? false}
-            disabled={v().service?.disabled() ?? true}
-            label={serviceHint(v())}
-            onChange={() => v().service?.toggle()}
-          />
-        </View>
+          <PopperText kind="dark" maxWidth={320} text={serviceHint(v(), true)} />
+          <PopperArrow edge="left" solid />
+        </HoverCard>
       </If>
     </View>
   )
@@ -142,18 +149,20 @@ export default function Aside(p: {
         contentStyle={{ paddingHorizontal: p.folded ? 0 : 12 }}
       >
         {(v) => (
-          <If when={v().header} else={menuButton(v)}>
-            <View class="h-[45px] flex-row items-center gap-3 px-1">
-              <Text class="text-sm text-muted-foreground">{label(v())}</Text>
-              <View class="h-px flex-1 bg-border" />
+          <If when={!!v().header} else={menuButton(v)}>
+            {/* Aside/Index.vue overrides mt-5 only for the first visible group.
+                Keep both lower gaps inside the virtual row (pb-3 and mb-3). */}
+            <View class={v().header === "first" ? "pt-[15px] pb-6" : "pt-5 pb-6"}>
+              <View class="h-5 flex-row items-center gap-3 pl-1">
+                <Text class="text-sm leading-5 text-sidebar-group">{label(v())}</Text>
+                <View class="h-px flex-1 bg-sidebar-divider" />
+              </View>
             </View>
           </If>
         )}
       </List>
       <View
-        class={
-          "border-t border-border pb-2 " + (p.folded ? "items-center" : "flex-row items-center")
-        }
+        class={p.folded ? "items-center" : "pb-2 flex-row items-center"}
         style={{ paddingHorizontal: p.folded ? 0 : 12 }}
       >
         <View class={p.folded ? "w-full" : "flex-1"}>

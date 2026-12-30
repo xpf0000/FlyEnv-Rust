@@ -1,3 +1,4 @@
+import { CardAppearance } from "../UI/ModuleCard"
 import { FlyEnv } from "flyenv-native"
 import { computed, effect, type JSX, Scroll, signal, Text, View, type ViewStyle, windowSize } from "nsh"
 import {
@@ -9,7 +10,6 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Tooltip,
 } from "nsh/base"
 import { registerMessages, t } from "../../lang/index"
 import {
@@ -20,17 +20,17 @@ import {
   Field,
   font,
   Header,
-  panel,
   row,
   Tip,
 } from "../UI/index"
 import type { InstalledVersion, ServiceManagerProvider } from "./Provider"
 
+import { InstallationPath } from "./InstallationPath"
 import { RowButton } from "./RowButton"
 import type { AliasInterpreters } from "./AliasInterpreter"
 import { AliasDialogs } from "./AliasDialogs"
 import { CommandMenu, PathButton } from "./CommandMenu"
-import { aliasNames, aliasesFor, changeAlias, commands, loadCommands, managed, profileProblem, repairProfiles } from "./Commands"
+import { aliasNames, aliasesFor, changeAlias, commands, inherited, loadCommands, managed, profileProblem, repairProfiles } from "./Commands"
 import { Note } from "./Note"
 import { Directories, DirectoryButton } from "./Directories"
 
@@ -44,6 +44,11 @@ registerMessages("serviceTable", {
     "上次扫描失败。请刷新以确认此安装。",
   ],
   invalid: ["Unrecognized", "未识别版本"],
+  versionNotFound: ["Failed to get software version, operation failed.", "未获取到软件版本,操作失败"],
+  versionErrorTips: [
+    "The version has been installed, but there is an error that prevents it from running, this problem is basically due to missing software dependencies or incorrect dependency version, try to run the command \"brew update && brew upgrade\" to fix it",
+    "版本已安装, 但是有错误导致无法运行, 此问题基本都是软件依赖项缺失或者依赖项版本不正确, 可尝试运行命令\"brew update && brew upgrade\"修复",
+  ],
   selected: ["Selected", "已选择"],
   pathDirectory: ["Directory in PATH", "目录已在 PATH 中"],
   firstInPath: ["First match", "优先命令"],
@@ -52,16 +57,11 @@ registerMessages("serviceTable", {
   select: ["Select version", "选择版本"],
 })
 
-function pathSummary(item: InstalledVersion | null) {
-  const parts: string[] = []
-  if (item && managed(item.bin)) parts.push(t("commands.managed"))
-  if (item?.inEnvironment) parts.push(t("serviceTable.pathDirectory"))
-  if (item?.inPath) parts.push(t("serviceTable.firstInPath"))
-  return parts.join(" · ") || "—"
-}
-
 export default function ServiceManager<Item extends InstalledVersion>(p: {
   spacious?: boolean | "rows"
+  headerHeight?: number
+  /** Align the 28pt trigger to the original inline button baseline in a 53pt row. */
+  inlineMenu?: boolean
   showServiceStatus?: boolean
   provider: ServiceManagerProvider<Item>
   embedded?: boolean
@@ -69,13 +69,24 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   tools?: () => JSX.Element
   onNavigate?: (tab: "service" | "versions") => void
   emptyState?: () => JSX.Element
+  emptyWhileFetching?: boolean
   detailActions?: (item: Item, close: () => void) => JSX.Element
 }) {
   const moduleId = p.provider.moduleId ?? ""
+  const inAppEnvironment = (item: InstalledVersion) => managed(item.bin, item.installDir) ||
+    !!p.provider.inDesktopEnvironment?.(item, commands.state()?.desktopPaths ?? [])
+  function pathSummary(item: InstalledVersion | null) {
+    const parts: string[] = []
+    if (item && inAppEnvironment(item)) parts.push(t("commands.managed"))
+    if (item && inherited(item)) parts.push(t("serviceTable.pathDirectory"))
+    if (item?.inPath) parts.push(t("serviceTable.firstInPath"))
+    return parts.join(" · ") || "—"
+  }
+  const appearance = CardAppearance()
   const activeMenu = signal("")
   const aliasItem = signal<Item | null>(null)
   effect(() => {
-    if (moduleId && p.provider.installations().length) void loadCommands()
+    if (moduleId && (p.provider.installations().length || (p.provider.issueDetails && p.provider.issues?.().length))) void loadCommands()
   })
   const packageVersionCounts = computed(() => {
     const counts = new Map<string, number>()
@@ -94,8 +105,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const width = signal(900)
   const scrollX = signal(0)
   const rowColumn = p.provider.rowColumn
-  const fixedColumns = !!rowColumn || (!p.embedded && !!p.provider.keepColumns)
-  const loadingIcon = fixedColumns ? "Loading" : "icon_refresh"
+  const scrollColumns = !!rowColumn || ((!p.embedded || p.provider.scrollActions) && !!p.provider.keepColumns)
+  const fixedColumns = scrollColumns && !p.provider.scrollActions
+  const loadingIcon = scrollColumns ? "Loading" : "icon_refresh"
   const componentWidth = 90 * (p.provider.componentColumns?.length ?? 0)
   const wide = () => p.provider.keepColumns || width() >= 830 + componentWidth
   const showComponents = () => componentWidth > 0 && (p.provider.keepColumns || width() >= 550 + componentWidth)
@@ -122,7 +134,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
   const openDetail = (v: Item) => {
     detailSession++
     noteBusy.set(false)
-    note.set(p.provider.notes?.get(v.bin) ?? "")
+    note.set(p.provider.notes?.get(v.bin, v) ?? "")
     noteError.set("")
     detail.set(v)
   }
@@ -142,7 +154,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
     noteBusy.set(true)
     noteError.set("")
     try {
-      await p.provider.notes.save(bin, note().trim())
+      await p.provider.notes.save(bin, note().trim(), item)
       if (detailSession === session) closeDetail()
     } catch (cause) {
       if (detailSession === session) noteError.set(String(cause))
@@ -191,14 +203,17 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
     </If>
   )
   const fixedSurface = fixedColumns ? " relative self-stretch justify-center bg-card" : ""
-  const fixedRowSurface = fixedColumns ? fixedSurface + " group-hover/installed:bg-muted" : ""
-  const tableHeading = "text-sm font-semibold text-muted-foreground"
-  const installedRow = (p.spacious ? "min-h-[59px]" : "min-h-[53px]") + " group/installed items-center border-b border-border hover:bg-muted"
+  const fixedRowSurface = fixedColumns ? fixedSurface +
+    (p.provider.pathOverflow ? " group-hover/installed:bg-dropdown-focus" : " group-hover/installed:bg-muted") : ""
+  const tableHeading = appearance.heading
+  const installedRow = (p.spacious ? "min-h-[59px]" : "min-h-[53px]") +
+    " group/installed items-center border-b " + appearance.rowLine + " " +
+    (p.provider.pathOverflow ? "hover:bg-dropdown-focus" : "hover:bg-muted")
 
   return (
-    <View class={p.embedded ? "flex-1 min-h-0 min-w-0" : panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
+    <View class={p.embedded ? "flex-1 min-h-0 min-w-0" : appearance.panel} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <If when={!p.embedded}>
-      <Header spacious={p.spacious === true}
+      <Header spacious={p.spacious === true} minHeight={p.headerHeight}
         right={
           <RowButton
             size={24}
@@ -212,7 +227,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         }
       >
         <View class="flex-row items-center">
-          <Text class={p.spacious || p.provider.keepColumns ? font : "text-base text-foreground"}>{p.provider.name}</Text>
+          <Text class={p.spacious || p.provider.keepColumns ? appearance.title : "text-base text-foreground"}>{p.provider.name}</Text>
           <If when={!!p.provider.directories}>
             <DirectoryButton open={() => {
               // Opening a directory is an explicit choice of the service tab.
@@ -234,7 +249,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             onPress={() => void repairProfiles()} />
         </View>
       </If>
-      <ServiceTableViewport width={fixedColumns ? gridWidth() : undefined} onScroll={scrollX.set}>
+      <ServiceTableViewport width={scrollColumns ? gridWidth() : undefined} onScroll={scrollX.set}>
       <Scroll class="min-h-0 flex-1" bounces={false}>
         <If when={!!p.provider.scanError?.()}>
           <Text class="select-text px-3 py-2 text-sm text-destructive">
@@ -243,7 +258,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
         </If>
         <Table accessibilityLabel={t("installedDir")}>
           <TableHeader>
-            <TableRow class={(p.spacious ? "h-[59px]" : "h-[53px]") + " items-center border-b border-border"}>
+            <TableRow class={(p.spacious ? "h-[59px]" : "h-[53px]") + " items-center border-b " + appearance.rowLine}>
               <TableHead style={versionStyle()}>
                 <Text class={tableHeading}>{t("version")}</Text>
               </TableHead>
@@ -309,8 +324,9 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               {(item) => {
                 const selected = () => p.provider.selected() === item().bin
                 const current = () => p.provider.service ? !rowControlsOnly() && selected() :
-                  p.provider.highlightEnvironment ? item().inEnvironment : managed(item().bin)
-                const versionClass = () => (current() ? "text-sm text-[#409eff]" : font)
+                  p.provider.highlightEnvironment === "none" ? false :
+                  p.provider.highlightEnvironment ? inherited(item()) : inAppEnvironment(item())
+                const versionClass = () => (current() ? "text-sm text-[#409eff]" : appearance.body)
                 const rowStatus = () =>
                   p.provider.service?.rowStatus ? p.provider.service.rowStatus(item().bin) : service()
                 const rowBusy = () => p.provider.service?.busy(item().bin) ?? false
@@ -355,6 +371,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         testID={"select-" + testSuffix()}
                         disabled={p.provider.versionLabelOnly}
                         onPress={pick}
+                        selected={p.provider.announceSelection ? selected() : undefined}
                         accessibilityState={{ selected: selected() }}
                         accessibilityLabel={
                           p.provider.versionLabelOnly
@@ -386,28 +403,16 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </Button>
                     </TableCell>
                     <TableCell class="flex-1 min-w-0 px-3">
-                      <Button
-                        testID={"open-installation-" + testSuffix()}
-                        accessibilityLabel={t("serviceTable.open") + " · " + item().installDir}
-                        disabled={!p.provider.openInstallation}
-                        onPress={() => void openPath(item().bin)}
-                        tooltip={<Tip text={item().installDir} />}
-                        class="group h-10 justify-center rounded active:opacity-70 focus-visible:outline"
-                      >
-                        <Text
-                          class={versionClass() + " group-hover:text-[#fdab1f]"}
-                          style={{ numberOfLines: 1 }}
-                        >
-                          {item().installDir}
-                        </Text>
-                      </Button>
+                      <InstallationPath suffix={testSuffix()} directory={item().installDir}
+                        disabled={!p.provider.openInstallation} open={() => void openPath(item().bin)}
+                        overflow={p.provider.pathOverflow} textClass={versionClass() + " group-hover:text-[#fdab1f]"} />
                       <If when={pathError()?.bin === item().bin}>
                         <Text class="text-xs text-destructive">{pathError()?.message}</Text>
                       </If>
                     </TableCell>
                     <If when={wide() && !!p.provider.notes}>
                       <TableCell class="w-[140px] px-3">
-                        <Note bin={item().bin} notes={p.provider.notes!} />
+                        <Note bin={item().bin} row={item()} notes={p.provider.notes!} />
                       </TableCell>
                     </If>
                     {rowColumn && triggerCell(rowColumn.width, () => optionalWidth() - noteWidth(),
@@ -424,12 +429,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                     <If when={wide()}>
                       <If when={!!p.provider.environment}>
                         {triggerCell(100, () => p.provider.aliases ? 120 : 0,
-                          <PathButton module={moduleId} item={item()} suffix={testSuffix()} summary={pathSummary(item())} />)}
+                          <PathButton inAppEnvironment={inAppEnvironment} module={moduleId} item={item()} suffix={testSuffix()} summary={pathSummary(item())} />)}
                       </If>
                       <If when={!!p.provider.aliases}>
                         <TableCell class="w-[120px] px-3">
                           <Text
-                            class={font}
+                            class={appearance.body}
                             style={{ numberOfLines: 1 }}
                             tooltip={aliases() ? <Tip text={aliases()} /> : undefined}
                           >
@@ -477,7 +482,8 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         <RowButton id={"details-" + testSuffix()} name="more1"
                           label={t("details")} onPress={() => openDetail(item())} />
                       }>
-                        <CommandMenu module={moduleId} item={item()} suffix={testSuffix()} active={activeMenu}
+                        <CommandMenu inAppEnvironment={inAppEnvironment} module={moduleId} item={item()} suffix={testSuffix()} active={activeMenu}
+                          inlineBaseline={p.inlineMenu}
                           commandsFirst={p.provider.commandsFirst} actions={p.provider.rowActions?.(item())}
                           open={p.provider.openInstallation ? () => void openPath(item().bin) : undefined}
                           details={() => openDetail(item())} alias={() => aliasItem.set(item())} />
@@ -487,10 +493,16 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                 )
               }}
             </Each>
-            <Each of={p.provider.issues?.() ?? []} key={(issue) => issue.bin}>
+            {/* Issues belong to this scan, even if every candidate failed. Stale rows stay separate. */}
+            <Each of={p.provider.issues?.() ?? []} key={(issue) => JSON.stringify([issue.bin, issue.installDir])}>
               {(issue, index) => {
+                const display = () => ({
+                  ...issue(), version: p.provider.issueVersion?.(issue()) ?? "", unverified: true,
+                })
+                const suffix = () => encodeURIComponent(issue().bin)
                 const message = () =>
-                  issue().error.message || issue().error.code || t("serviceTable.invalid")
+                  issue().error.causeCode === "unrecognizedVersion" ? t("serviceTable.versionErrorTips") :
+                    issue().error.message || issue().error.code || t("serviceTable.invalid")
                 return (
                   <TableRow class={installedRow}>
                     <TableCell style={versionStyle()}>
@@ -500,36 +512,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       </If>
                     </TableCell>
                     <TableCell class="min-w-0 flex-1 px-3">
-                      <Button
-                        testID={"open-invalid-" + encodeURIComponent(issue().bin)}
-                        accessibilityLabel={t("serviceTable.open") + " · " + issue().installDir}
-                        accessibilityDescription={message()}
-                        disabled={!p.provider.openInstallation}
-                        onPress={() => void openPath(issue().bin)}
-                        tooltip={
-                          <Tooltip
-                            delay={600}
-                            placement={
-                              (!p.provider.keepColumns || rowControlsOnly()) &&
-                              p.provider.installations().length + index() < 3 ? "bottom" : "top"
-                            }
-                            class={p.provider.keepColumns
-                              ? "rounded shadow-md border border-border bg-popover p-3"
-                              : "max-w-[420px] rounded-md border border-border bg-popover px-3 py-2"}
-                            style={p.provider.keepColumns ? { maxWidth: windowSize().width / 2 } : undefined}
-                          >
-                            <Text class={p.provider.keepColumns
-                              ? "select-text text-base text-popover-foreground"
-                              : "select-text text-sm text-popover-foreground"}>{message()}</Text>
-                          </Tooltip>
-                        }
-                        class={(p.provider.keepColumns ? "h-8 self-start max-w-full" : "h-10") +
-                          " justify-center rounded active:opacity-70 focus-visible:outline"}
-                      >
-                        <Text class={p.provider.issueVersion?.(issue()) ? font : "text-sm text-destructive"} style={{ numberOfLines: 1 }}>
-                          {issue().installDir}
-                        </Text>
-                      </Button>
+                      <InstallationPath suffix={suffix()} directory={issue().installDir}
+                        disabled={!p.provider.openInstallation} open={() => void openPath(issue().bin)}
+                        overflow={p.provider.pathOverflow} error={message()} keepColumns={p.provider.keepColumns}
+                        below={(!p.provider.keepColumns || rowControlsOnly() || p.provider.pathOverflow) &&
+                          p.provider.installations().length + index() < 3}
+                        textClass={p.provider.issueDetails?.neutralPath || p.provider.issueVersion?.(issue()) ? appearance.body : appearance.invalidPath} />
                       <If when={pathError()?.bin === issue().bin}>
                         <Text class="text-xs text-destructive">{pathError()?.message}</Text>
                       </If>
@@ -540,7 +528,19 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         {rowColumn.issueContent?.(issue())}
                       </TableCell>
                     </>}
-                    <TableCell style={{ width: optionalWidth() - (rowColumn ? noteWidth() : 0) }} />
+                    <If when={!!p.provider.issueDetails} else={
+                      <TableCell style={{ width: optionalWidth() - (rowColumn ? noteWidth() : 0) }} />
+                    }>
+                      <TableCell style={{ width: noteWidth() }} class="px-3">
+                        <Note bin={issue().bin} row={display()} notes={p.provider.notes!} />
+                      </TableCell>
+                      <TableCell class="w-[100px] items-center">
+                        <PathButton readOnly inAppEnvironment={inAppEnvironment} module={moduleId} item={display()} suffix={suffix()} summary={message()} />
+                      </TableCell>
+                      <TableCell class="w-[120px] px-3">
+                        <Text class={appearance.body} style={{numberOfLines: 1}}>{aliasNames(display())}</Text>
+                      </TableCell>
+                    </If>
                     <If when={!!p.provider.service}>
                       <TableCell style={fixed(serviceWidth())} class={servicePadding() + fixedRowSurface}>
                         {fixedEdge(true)}
@@ -553,8 +553,12 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                         />
                       </TableCell>
                     </If>
-                    <TableCell style={fixed(actionsWidth())} class={fixedRowSurface}>
+                    <TableCell style={fixed(actionsWidth())} class={"items-center" + fixedRowSurface}>
                       {fixedEdge(!p.provider.service)}
+                      <If when={!!p.provider.issueDetails}>
+                        <CommandMenu readOnly inlineBaseline={p.inlineMenu} inAppEnvironment={inAppEnvironment} module={moduleId} item={display()} suffix={suffix()} active={activeMenu}
+                          commandsFirst actions={[]} details={() => {}} alias={() => {}} />
+                      </If>
                     </TableCell>
                   </TableRow>
                 )
@@ -589,7 +593,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
             !p.provider.scanError?.()
           }
         >
-          <If when={!!p.emptyState && !p.provider.fetching()} else={<Empty
+          <If when={!!p.emptyState && (p.emptyWhileFetching || !p.provider.fetching())} else={<Empty
             label={t(p.provider.fetching() ? "loading" : "noInstallations", {
               module: p.provider.name,
             })}
@@ -599,7 +603,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
               </If>
             }
           />}>
-            {fixedColumns ? <View style={{ width: width() - 2 }}>{p.emptyState?.()}</View> : p.emptyState?.()}
+            {scrollColumns ? <View style={{ width: width() - 2 }}>{p.emptyState?.()}</View> : p.emptyState?.()}
           </If>
         </If>
       </Scroll>

@@ -8,6 +8,7 @@ export function FileSearchRefresh(p: {
   refresh(): void
   searchDisabled: boolean
   refreshDisabled: boolean
+  loading: boolean
 }) {
   return (
     <View class="flex-row shrink-0">
@@ -17,7 +18,7 @@ export function FileSearchRefresh(p: {
       <IconButton fileTool toolWidth={52} joined="last" name="Refresh"
         label={t(p.kind === "config" ? "reload" : "refresh")}
         id={p.kind === "config" ? "config-reload" : "log-refresh"}
-        disabled={p.refreshDisabled} onPress={p.refresh} />
+        loading={p.loading} disabled={p.refreshDisabled} onPress={p.refresh} />
     </View>
   )
 }

@@ -1,11 +1,12 @@
 //! Verified PHP-FPM installations and private foreground pools on Unix.
-#![cfg(unix)]
 #[cfg(target_os = "macos")]
 mod catalog;
 #[cfg(target_os = "macos")]
 mod create;
 mod disabled;
+#[cfg(unix)]
 mod discovery;
+#[cfg(unix)]
 mod document;
 #[cfg(target_os = "macos")]
 mod extension_catalog;
@@ -19,14 +20,18 @@ mod extension_ini;
 mod extension_packages;
 #[cfg(target_os = "macos")]
 mod extensions;
+#[cfg(unix)]
 mod fastcgi;
 mod ini;
 #[cfg(target_os = "macos")]
 mod projects;
 #[cfg(target_os = "macos")]
 mod releases;
+#[cfg(unix)]
 mod service;
+#[cfg(unix)]
 use flyenv_core::version_preferences;
+#[cfg(unix)]
 use flyenv_module_api::{
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
@@ -34,11 +39,15 @@ use flyenv_module_api::{
     },
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
+#[cfg(unix)]
 use flyenv_platform::{
     discovery_env::DiscoveryEnvironment, scan::ScanControl, version_cache::VersionCache,
 };
+#[cfg(unix)]
 use flyenv_shared::{Result, lock, managed::ManagedDirectory};
+#[cfg(unix)]
 use serde::Deserialize;
+#[cfg(unix)]
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -61,8 +70,10 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     ],
 };
 #[cfg(not(target_os = "macos"))]
+#[cfg(unix)]
 pub const MANIFEST: ModuleManifest = BASE_MANIFEST;
 #[cfg(not(target_os = "macos"))]
+#[cfg(unix)]
 const BASE_MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "php",
     capabilities: &["installations", "service", "check", "config", "logs"],
@@ -71,6 +82,7 @@ const BASE_MANIFEST: ModuleManifest = ModuleManifest {
 #[cfg(target_os = "macos")]
 type PublishNginxInclude = dyn Fn(&Path) -> Result<()> + Send + Sync;
 
+#[cfg(unix)]
 pub struct PhpModule {
     owner: Arc<ManagedDirectory>,
     #[cfg(target_os = "macos")]
@@ -92,6 +104,7 @@ pub struct PhpModule {
     // Keep AF_UNIX paths short even when the application data directory is deeply nested.
     sockets: tempfile::TempDir,
 }
+#[cfg(unix)]
 impl PhpModule {
     pub fn new(
         root: &Path,
@@ -158,6 +171,7 @@ impl PhpModule {
         self
     }
 }
+#[cfg(unix)]
 impl VersionPreferencesProvider for PhpModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
         version_preferences::read(&self.owner.path)
@@ -169,6 +183,7 @@ impl VersionPreferencesProvider for PhpModule {
         })
     }
 }
+#[cfg(unix)]
 impl SoftwareModule for PhpModule {
     fn managed_files(
         &self,
@@ -345,6 +360,7 @@ impl SoftwareModule for PhpModule {
 }
 
 #[test]
+#[cfg(unix)]
 fn managed_files_php_keeps_both_ini_candidates_without_preparing_a_pool() -> Result<()> {
     let tmp = tempfile::tempdir()?;
     let root = tmp.path().canonicalize()?;
@@ -392,3 +408,6 @@ fn managed_files_php_keeps_both_ini_candidates_without_preparing_a_pool() -> Res
     assert!(!paths.dir.exists());
     Ok(())
 }
+
+#[cfg(any(windows, test))]
+pub mod windows;

@@ -40,6 +40,15 @@ fn option_path(path: &Path) -> Result<String> {
     ))
 }
 impl Documents {
+    pub(super) fn require_managed(&self, root: &Path) -> Result<()> {
+        if self.data.parent() != Some(root) || self.config.parent() != Some(root) {
+            return Err(Error::new(
+                "ownership",
+                "The existing SQL server has no verified Native data ownership and health account. Its configuration and data were preserved.",
+            ));
+        }
+        Ok(())
+    }
     fn default_text(&self) -> Result<String> {
         Ok(format!(
             "[{}]\n# Only allow connections from localhost\nbind-address = 127.0.0.1\nsql-mode=NO_ENGINE_SUBSTITUTION\n{}datadir={}\n",
@@ -163,6 +172,57 @@ impl SqlModule {
         }
         self.documents(&selected)
     }
+    /// my-X.Y.cnf may name a custom datadir even if data-X.Y is missing.
+    /// Neither file is evidence of our .flyenv-owned/health credentials.
+    pub(super) fn series_paths(&self, series: &str) -> Result<(PathBuf, PathBuf)> {
+        let root = &self.owner.path;
+        let data = format!("data-{series}");
+        let config = format!("my-{series}.cnf");
+        let local = (root.join(&data), root.join(&config));
+        if local.0.is_symlink()
+            || local.0.try_exists()?
+            || !root
+                .parent()
+                .is_some_and(flyenv_platform::paths::is_desktop_profile)
+        {
+            return Ok(local);
+        }
+        let old = flyenv_platform::paths::ServerPaths::current()?
+            .server
+            .join(self.family.name());
+        flyenv_platform::paths::check_profile(&old)?;
+        let old_data = old.join(&data);
+        let old_config = old.join(&config);
+        let selected = flyenv_core::user_config::server_config_path(root, &config)?;
+        if !old_data.is_symlink()
+            && !old_data.try_exists()?
+            && !old_config.is_symlink()
+            && !old_config.try_exists()?
+            && selected == local.1
+        {
+            return Ok(local);
+        }
+        if local.1.is_symlink() || local.1.try_exists()? {
+            return Err(Error::new(
+                "ownership",
+                "Conflicting SQL configurations for this series",
+            ));
+        }
+        if old_data.is_symlink() || old_data.try_exists()? && !old_data.is_dir() {
+            return Err(Error::new(
+                "ownership",
+                "The existing SQL data directory changed",
+            ));
+        }
+        if selected != old_config {
+            return Err(Error::new(
+                "ownership",
+                "The existing SQL data directory has no verified configuration",
+            ));
+        }
+        Ok((old_data, selected))
+    }
+
     pub(super) fn documents(&self, bin: &Path) -> Result<Documents> {
         if self.owner.path.canonicalize()? != self.owner.path {
             return Err(Error::new("ownership", "SQL module root changed"));
@@ -188,6 +248,10 @@ impl SqlModule {
         digest.update(identity.ino().to_le_bytes());
         digest.update(identity.ctime().to_le_bytes());
         digest.update(identity.ctime_nsec().to_le_bytes());
+        let (data, config) = self.series_paths(&series)?;
+        if config.parent() != Some(root) {
+            digest.update(config.as_os_str().as_encoded_bytes());
+        }
         let kind = format!("{}:{:x}", self.family.name(), digest.finalize());
         Ok(Documents {
             family: self.family,
@@ -196,8 +260,8 @@ impl SqlModule {
             client: install.client.clone(),
             initializer: install.initializer.clone(),
             version: install.version.clone(),
-            data: root.join(format!("data-{series}")),
-            config: root.join(format!("my-{series}.cnf")),
+            data,
+            config,
             error: root.join(format!("error-{series}.log")),
             slow: root.join(format!("slow-{series}.log")),
             target: Target {
@@ -210,6 +274,12 @@ impl SqlModule {
         })
     }
     pub(super) fn config_file(&self, doc: &Documents) -> Result<ConfigFile> {
+        if doc.config.parent() != Some(&self.owner.path) {
+            return flyenv_core::user_config::read_server_config(
+                &self.owner.path,
+                &format!("my-{}.cnf", doc.target.series),
+            );
+        }
         if !doc.config.try_exists()? && !doc.config.is_symlink() {
             let mut file = tempfile::NamedTempFile::new_in(&self.owner.path)?;
             file.write_all(doc.default_text()?.as_bytes())?;
@@ -275,6 +345,7 @@ impl ConfigProvider for SqlModule {
         let digest = revision
             .strip_prefix(&format!("{}:", doc.target.kind))
             .ok_or_else(|| Error::new("conflict", "SQL configuration target changed"))?;
+        doc.require_managed(&self.owner.path)?;
         doc.endpoint(text)?;
         self.validate_native(&doc, text)?;
         let mut file = files::save_private_config(&doc.config, &self.owner.path, text, digest)?;

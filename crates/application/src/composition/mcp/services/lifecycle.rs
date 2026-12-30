@@ -186,7 +186,7 @@ service lifecycle tools."
         let _guard = lock(queue)?;
         check_active()?;
         let module = registry.get(flag)?;
-        let provider = module.service().ok_or_else(|| {
+        let provider = module.mcp_service().ok_or_else(|| {
             Error::new(
                 "unsupported_capability",
                 format!("{flag} has no service provider"),
@@ -216,7 +216,11 @@ service lifecycle tools."
                 let mut already_running = false;
                 for row in ordinary(provider, flag)? {
                     let same = row.bin.as_ref() == Some(bin);
-                    if same && !restart && row.state == Phase::Running {
+                    if same
+                        && !restart
+                        && !provider.restart_on_repeated_start()
+                        && row.state == Phase::Running
+                    {
                         already_running = true;
                     } else if same || single(flag) {
                         stop(provider, &row)?;
@@ -224,7 +228,7 @@ service lifecycle tools."
                 }
                 if !already_running {
                     check_active()?;
-                    let next = provider.control(ServiceAction::StartVersion, Some(bin))?;
+                    let next = provider.start_from_mcp(bin)?;
                     if next.state != Phase::Running || next.bin.as_ref() != Some(bin) {
                         return Err(Error::new(
                             "service",

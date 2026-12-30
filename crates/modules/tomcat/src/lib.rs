@@ -1,22 +1,26 @@
 //! The private base and foreground runtime for an installed Tomcat distribution.
-#![cfg(unix)]
+#![cfg(any(windows, unix))]
 
 mod base;
 mod discovery;
 mod documents;
+#[cfg(unix)]
 mod packages;
 mod server_xml;
 mod service;
 pub mod site;
-pub use documents::Documents;
+#[cfg(any(windows, test))]
+pub use documents::windows::{FileAccess, FileRole};
+pub use documents::{DocumentState, Documents};
 
 use flyenv_core::{service::OwnedService, service_output, version_preferences};
+#[cfg(unix)]
+use flyenv_module_api::{module::VersionProvider, package_catalog::CatalogSpec};
 use flyenv_module_api::{
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
-        ModuleOperation, ServiceProvider, SoftwareModule, VersionProvider,
+        ModuleOperation, ServiceProvider, SoftwareModule,
     },
-    package_catalog::CatalogSpec,
     preferences::{VersionPreferences, VersionPreferencesProvider},
     service::ServiceAction,
 };
@@ -34,7 +38,9 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "tomcat",
     capabilities: &[
         "installations",
+        #[cfg(unix)]
         "packageCatalog",
+        #[cfg(unix)]
         "versions",
         "service",
         "check",
@@ -44,14 +50,18 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
 };
 
 pub struct TomcatModule {
+    #[cfg(unix)]
     packages: packages::Packages,
     sites: Option<site::Source>,
     owner: ManagedDirectory,
+    #[cfg(unix)]
     environment: Arc<DiscoveryEnvironment>,
     cache: Arc<VersionCache>,
     scans: ScanControl,
     verified: Mutex<BTreeMap<PathBuf, discovery::Distribution>>,
-    files: Mutex<()>,
+    files: Mutex<documents::Edits>,
+    #[cfg(any(windows, test))]
+    document_access: Option<documents::windows::Access>,
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
     active: Mutex<Option<Arc<service::Launch>>>,
@@ -69,17 +79,23 @@ impl TomcatModule {
         cache: Arc<VersionCache>,
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
+        #[cfg(windows)]
+        let _ = environment;
         let owner = ManagedDirectory::open(root, "tomcat")?;
         owner.mark_initialized()?;
         Ok(Self {
+            #[cfg(unix)]
             packages: Default::default(),
             sites: None,
             owner,
+            #[cfg(unix)]
             environment,
             cache,
             scans: Default::default(),
             verified: Default::default(),
             files: Default::default(),
+            #[cfg(any(windows, test))]
+            document_access: None,
             operation: Default::default(),
             service: Default::default(),
             active: Default::default(),
@@ -88,17 +104,40 @@ impl TomcatModule {
     }
 }
 
+/// A legacy Unix background launcher is not the user's choice of the
+/// foreground command, even for the same installation and release.
+pub fn is_legacy_launcher(bin: &Path) -> bool {
+    cfg!(unix) && bin.ends_with("startup.sh")
+}
+
+impl TomcatModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_bin_filter(|bin| !is_legacy_launcher(bin))
+            .with_entries(
+                &self.verified,
+                |_, row| (&row.version, &row.home),
+                |a, b| a == b,
+            )
+    }
+}
+
 impl VersionPreferencesProvider for TomcatModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
 
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _guard = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            Ok(lock(&self.verified)?
+        self.desktop_preferences().save(value, |path| {
+            let rows = lock(&self.verified)?;
+            let row = rows
                 .get(path)
-                .is_some_and(discovery::Distribution::matches))
+                .filter(|item| item.matches())
+                .ok_or_else(|| {
+                    flyenv_shared::Error::new("selection", "Select a scanned executable")
+                })?;
+            Ok((row.version.clone(), row.home.clone()))
         })
     }
 }
@@ -129,6 +168,7 @@ impl SoftwareModule for TomcatModule {
         Some(self)
     }
 
+    #[cfg(unix)]
     fn package_catalog(&self) -> Option<CatalogSpec> {
         Some(CatalogSpec {
             package: "tomcat",
@@ -170,18 +210,26 @@ impl SoftwareModule for TomcatModule {
             bin: PathBuf,
         }
         let mut operations = site::operations(self);
+        operations.push(ModuleOperation::new(
+            "documentState",
+            |args: documents::Observe| self.document_state(&args.kind),
+        ));
         operations.push(ModuleOperation::new("documentTarget", |args: Selected| {
             let _files = lock(&self.files)?;
-            self.documents(&args.bin)
+            self.display_documents(&args.bin)
         }));
         operations
     }
 
+    #[cfg(unix)]
     fn versions(&self) -> Option<&dyn VersionProvider> {
         Some(self)
     }
 
     fn shutdown(&self) -> Result<()> {
+        #[cfg(windows)]
+        let transfer = Ok(());
+        #[cfg(unix)]
         let transfer = self
             .packages
             .transfer
@@ -213,7 +261,7 @@ fn managed_files_tomcat_never_initializes_catalina_base() -> Result<()> {
     assert_eq!(config[6].1, base.join("conf/catalina.policy"));
     assert_eq!(
         module.managed_files(Some("10"), None, true)?[0].1,
-        base.join("logs/catalina.out")
+        base.join("logs").join(documents::console_name())
     );
     assert!(module.managed_files(Some("/other"), None, true).is_err());
     assert!(!root.join("tomcat/profiles").exists());

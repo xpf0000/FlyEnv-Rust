@@ -1,9 +1,15 @@
-# Typesense 已安装服务
+# Typesense
 
-Typesense 从搜索引擎组进入标准服务表。真实安装探测识别 29.1 和 30.2，支持这两版成功打印版本却返回退出码 1 的行为。正在运行的服务需要同一派生进程拥有 API 和 peering 两个回环监听，并以有凭据的版本响应完成确认。
+搜索引擎 → Typesense 的原版入口适用于 macOS 和 Linux。四个标签依次为服务、版本管理、配置文件和日志。macOS 默认 Static，另有 Homebrew。没有 MacPorts、独立访问日志或网页按钮。本轮在 macOS arm64 验收。
 
-共用 INI 支持实际可运行的本地选项。API 密钥在原生编辑、错误与清空回执中保留占位格式，私有配置使用 0600。两套真实发行分别验证鉴权、索引写入、读回、端口占用及候选启动失败后的索引保留。读取与清空日志要核对当前文件身份。索引目录以发行记录防止跨版本直接打开，首次启动失败只有当候选已退出、目录为空且本次创建的标记身份保持时，才撤回该标记。真实失败后切换另一版本已通过独立复验。
+发行目录取 `app/typesense/V/typesense-server`，缓存取 `server/cache/typesense-V.tar.gz`。原版的包裹目录和扁平包均核对目标文件。仅本模块支持从退出码 1 的版本输出识别 Typesense，实测 29.1 和 30.2。
 
-其他环境的 Static/Homebrew/MacPorts 安装、外部数据和集群、跨版本升级与 Windows/Linux 实机另有验收。
+Homebrew 基础配方为 `typesense/tap/typesense-server`，另查带 @ 的版本。首次并发查询 tap 和公式，缺少 tap 时公式仍可返回。按原版使用 brew tap typesense/homebrew-tap，配方仍以 typesense/tap 标识。保留已有系统写入确认，核对首次尝试记录和显式重试。受信、待授权和元数据失败分别呈现，无关同名配方不能进入安装或信任命令。
 
-[固定原版前审](../reviews/typesense-service-pre.md) · [独立后审](../reviews/typesense-service-post.md) · [双版窗口实测](../evidence/macos/typesense-service.md)
+共享的 `typesense-server.ini` 和 `.default` 按需创建，读取先查 server 节再查根配置。新建配置保留随机 API 密钥、回环地址、禁用 CORS 和 0600 权限，原版公开默认密钥不写入新文件。配置、错误与日志保留脱敏。启动先准备日志目录，再准备数据目录，按原参数传 --config 和 --log-dir，首次创建数据目录后等待 600 ms，进程观察两秒，核实同一进程持有 API 和 peering 并通过鉴权。启动诊断使用匿名文件句柄，日志页只读 `log/typesense.log`。
+
+已存在的发行记录与索引保留，失败仅撤销本次写入且身份未变的空目录标记。旧证据见[双版服务](../evidence/macos/typesense-service.md)及[失败恢复复核](../reviews/typesense-service-post.md)。
+
+探测失败行保留原版错误提示、备注和更多操作。显式启动组可按路径保留没有版本号的候选。已保存的路径仍在时，启动失败按组内的继续策略处理。未验证的程序不能启动、抢占当前服务或改写环境。配置保存后如需重启，按每次成功写入等 800 毫秒，手动操作与换代会取消旧请求。
+
+[本轮范围和复现](../evidence/macos/search-engines/README.md) · [窗口与系统结果](../evidence/macos/search-engines/typesense/checks.md) · [逐项反查](../evidence/macos/search-engines/typesense/parity.md)

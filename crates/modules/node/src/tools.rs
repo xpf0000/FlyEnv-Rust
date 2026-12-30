@@ -241,7 +241,12 @@ impl NodeModule {
                 "Version manager state changed. Refresh the list.",
             ));
         }
-        let command = manager.command(&req, &self.environment)?;
+        let mut command = manager.command(&req, &self.environment)?;
+        if cfg!(target_os = "macos") && !matches!(req.action, Action::Default) {
+            command
+                .env
+                .extend(flyenv_core::download::proxy_environment());
+        }
         let reservation = self
             .terminals
             .reserve_managed(options, owner, command)

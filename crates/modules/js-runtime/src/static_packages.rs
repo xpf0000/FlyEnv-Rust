@@ -77,6 +77,12 @@ impl VersionProvider for Packages {
             Source::Deno(p) => p.catalog(&self.owner),
         }
     }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        match &self.source {
+            Source::Bun(p) => p.removal_identity(&self.owner, version),
+            Source::Deno(p) => p.removal_identity(&self.owner, version),
+        }
+    }
     fn install(&self, version: &str) -> Result<Progress> {
         match &self.source {
             Source::Bun(p) => p.install(&self.owner, version),

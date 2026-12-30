@@ -1,0 +1,10 @@
+{
+  "target": "module.hosts",
+  "behavior": "hosts.editor-helper",
+  "scope": "站点系统 Hosts 抽屉的读取提示、修复入口和刷新控件",
+  "approvedBy": "user",
+  "source": "2026-12-28 用户对新版站点和帮助程序的截图反馈，图 2、图 3",
+  "decision": "MODIFY",
+  "statement": "这个提示原版没有, 而且也没有意义, 正常的系统, 普通用户权限本来就没法写入.\n[Image #3] 这个界面优化下, 现在看起来有点乱. 右上角刷新按钮, 使用图标按钮.",
+  "appliesTo": "系统 Hosts 编辑器在已有帮助程序安装提示时不追加文件读取错误。保留独立读写故障和授权确认，调整空态和刷新控件。"
+}

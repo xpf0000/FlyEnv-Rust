@@ -8,7 +8,10 @@ use std::{
 };
 
 pub(super) fn initialize(root: &Path) -> Result<()> {
-    let path = root.join("minio.conf");
+    let path = flyenv_core::user_config::server_config_path(root, "minio.conf")?;
+    if path.parent() != Some(root) {
+        return Ok(());
+    }
     if path.try_exists()? || path.is_symlink() {
         files::checked_private_file(&path, root)?;
         return Ok(());
@@ -29,9 +32,7 @@ pub(super) fn initialize(root: &Path) -> Result<()> {
 
 impl MinioModule {
     pub(super) fn file(&self, name: &str) -> Result<ConfigFile> {
-        let path = self.owner.path.join(name);
-        files::checked_private_file(&path, &self.owner.path)?;
-        files::read_config(&path, &self.owner.path)
+        flyenv_core::user_config::read_server_config(&self.owner.path, name)
     }
     pub(super) fn document_target(&self, bin: &Path, v: &str) -> Result<(String, String)> {
         let identity = bin.metadata()?;
@@ -88,8 +89,12 @@ impl ConfigProvider for MinioModule {
         }
         let restored = settings::restored(&old.text, text)?;
         settings::Settings::parse(&restored)?;
-        let mut file =
-            files::save_private_config(&old.path, &self.owner.path, &restored, revision)?;
+        let mut file = flyenv_core::user_config::save_server_config(
+            &self.owner.path,
+            &old.path,
+            &restored,
+            revision,
+        )?;
         file.text = settings::masked(&file.text);
         Ok(file)
     }

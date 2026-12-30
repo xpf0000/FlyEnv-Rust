@@ -40,6 +40,7 @@ impl<const BUN: bool> Publisher<BUN> {
 }
 
 impl<const BUN: bool> managed_zip::Publisher for Publisher<BUN> {
+    const CACHED_ARCHIVE_PROGRESS: bool = cfg!(target_os = "macos");
     const BIN: &'static str = Self::RUNTIME.id();
     fn url(version: &str) -> String {
         Self::SOURCE.url(version)

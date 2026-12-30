@@ -404,8 +404,8 @@ fn prepare_routes(
         let mut server_tls = BTreeSet::new();
         for listener in listeners {
             let address = listener.as_str().and_then(|v| v.parse::<SocketAddr>().ok())
-                .filter(|address| address.ip().is_loopback() && address.port() >= 1024)
-                .ok_or_else(|| Error::new("config", "Caddy listeners must use an explicit loopback address and an unprivileged port"))?;
+                .filter(|address| address.ip().is_loopback() && address.port() >= if cfg!(target_os="linux") {1} else {1024})
+                .ok_or_else(|| Error::new("config", if cfg!(target_os="linux") {"Caddy listeners must use an explicit loopback address and a nonzero port"} else {"Caddy listeners must use an explicit loopback address and an unprivileged port"}))?;
             if uses_tls != expected_tls.contains(&address) || !addresses.insert(address) {
                 return Err(Error::new(
                     "certificate",

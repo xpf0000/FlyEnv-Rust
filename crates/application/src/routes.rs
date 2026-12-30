@@ -71,6 +71,10 @@ pub(crate) fn invoke(
     operation: &str,
     body: &str,
 ) -> Result<String> {
+    #[cfg(target_os = "macos")]
+    if let Some(receipt) = crate::composition::dormant_receipt(registry, name, operation) {
+        return receipt.invoke(body);
+    }
     let module = registry.get(name)?;
     if let Some(name) = operation.strip_prefix("ext.") {
         let method = module
@@ -240,11 +244,8 @@ pub(crate) fn invoke(
         }
         "packageCatalog" => {
             let spec = module.package_catalog().ok_or_else(unsupported)?;
-            #[derive(Deserialize)]
-            struct CatalogQuery {
-                source: flyenv_module_api::package_catalog::PackageSource,
-            }
-            let query: CatalogQuery = parse(body)?;
+            let query: flyenv_module_api::package_catalog::CatalogQuery = parse(body)?;
+            spec.validate_part(query.source, query.part)?;
             #[cfg(target_os = "macos")]
             if query.source == flyenv_module_api::package_catalog::PackageSource::Brew
                 && let Some(environment) = registry.environment.as_deref()
@@ -257,12 +258,14 @@ pub(crate) fn invoke(
                 )?;
                 return encode(flyenv_module_api::package_catalog::PackageCatalog::default());
             }
-            encode(flyenv_core::package_manager::catalog::query(
+            encode(flyenv_core::package_manager::catalog::query_part(
                 &spec,
                 query.source,
+                query.part,
             )?)
         }
         "catalog" => encode(versions()?.catalog()?),
+        "removalIdentity" => encode(versions()?.removal_identity(args.version()?)?),
         "download" => encode(versions()?.install(args.version()?)?),
         "downloadStatus" => encode(versions()?.progress()?),
         "cancel" => encode(versions()?.cancel()?),

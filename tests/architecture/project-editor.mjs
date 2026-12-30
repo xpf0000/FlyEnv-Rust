@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { registerHooks } from "node:module"
 registerHooks({ resolve(specifier, context, next) {
-  return next(specifier === "./ProjectPorts" ? specifier + ".ts" : specifier, context)
+  return next(["./ProjectPorts", "./ProjectPaths"].includes(specifier) ? specifier + ".ts" : specifier, context)
 } })
 const { portInputs, prepareProject, startFile } = await import("../../src/components/LanguageProjects/ProjectDraft.ts")
 
@@ -36,5 +36,15 @@ assert.deepEqual(startFile({runCommand: ""}, "/x/y", false), { runFile: "/x/y", 
 assert.deepEqual(portInputs({...base, projectPort: 0}, { primary: '"3000"', additional: null }),
   {primary: '"3000"', additional: null, warning: true})
 assert.equal(prepareProject(base, '"3000"', []).item, undefined)
+assert.deepEqual(startFile({runCommand: ""}, "C:\\work\\start.bat", true),
+  { runFile: "C:\\work\\start.bat", path: "C:\\work", runCommand: "./start.bat" })
+assert.equal(startFile(base, "D:\\run.cmd", true).path, "D:\\")
+assert.equal(startFile(base, "/tmp/has\\slash", true).path, "/tmp")
 assert.deepEqual(base, snapshot)
-console.log("PASS original project editor validation, hidden settings, file selection and malformed saved values")
+for (const legacy of [null, ["3444", "3445"], ['"unknown"']]) {
+  const preset = prepareProject(base, "3200", legacy, true)
+  assert.equal(preset.item.projectPort, 3200)
+  assert.deepEqual(preset.item.additionalProjectPorts, base.additionalProjectPorts)
+  assert.equal(prepareProject(base, "0", legacy, true).errors.primary, true)
+}
+console.log("PASS project editor validation, hidden settings, file selection and malformed saved values")

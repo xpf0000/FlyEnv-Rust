@@ -93,8 +93,22 @@ fn frankenphp_package_rows() {
             .contains("brew trust")
     );
     fs::remove_file(root.join("untrusted")).unwrap();
+    fs::write(root.join("franken-restricted"), "").unwrap();
+    let restricted = row("brew");
+    assert_eq!(restricted["name"], "dunglas/frankenphp/frankenphp");
+    assert_eq!(restricted["trustRequired"], true);
+    assert_eq!(restricted["installationKnown"], false);
+    assert_eq!(
+        finish(open("brew", "trust", &restricted, false).unwrap())["code"],
+        0
+    );
+    assert_eq!(
+        finish(open("brew", "trust", &restricted, false).unwrap())["code"],
+        0
+    );
     let item = row("brew");
     assert_eq!(item["name"], "dunglas/frankenphp/frankenphp");
+    assert!(item.get("trustRequired").is_none());
     let install = |resume| open("brew", "install", &item, resume);
     fs::write(root.join("cancel-test"), "").unwrap();
     let session = install(false).unwrap();
@@ -116,6 +130,12 @@ fn frankenphp_package_rows() {
     let calls = fs::read_to_string(root.join("calls")).unwrap();
 
     assert!(calls.contains("brew uninstall --formula --verbose dunglas/frankenphp/frankenphp"));
+    assert_eq!(
+        calls
+            .matches("brew trust --formula dunglas/frankenphp/frankenphp")
+            .count(),
+        2
+    );
     assert_eq!(calls.matches("brew tap dunglas/frankenphp").count(), 1);
     assert!(!calls.contains("brew search"));
     app.shutdown().unwrap();

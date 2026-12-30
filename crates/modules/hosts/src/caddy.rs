@@ -289,7 +289,7 @@ pub fn render_caddy(
             let mut body = source[middle..end].to_owned();
             if let Some((secure, port, names)) = site_header(header) {
                 let configured = if secure { https } else { http };
-                if configured < 1024
+                if configured < crate::MIN_WEB_PORT
                     && header
                         .trim()
                         .trim_end_matches('{')

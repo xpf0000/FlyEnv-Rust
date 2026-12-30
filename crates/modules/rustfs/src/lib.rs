@@ -142,7 +142,10 @@ impl SoftwareModule for RustFsModule {
     ) -> Result<Vec<(String, PathBuf)>> {
         let root = &self.owner.path;
         if !logs {
-            return Ok(vec![(document::CONFIG.into(), root.join(document::CONFIG))]);
+            return Ok(vec![(
+                document::CONFIG.into(),
+                flyenv_core::user_config::server_config_path(root, document::CONFIG)?,
+            )]);
         }
         let Some(version) =
             version.filter(|v| !v.trim().is_empty() && !v.contains(['/', '\\', '\0']))
@@ -200,7 +203,7 @@ impl SoftwareModule for RustFsModule {
         }
         vec![
             ModuleOperation::new("getDataDir", |target: Target| {
-                self.storage_directory(&target.bin)
+                self.display_directory(&target.bin)
             }),
             ModuleOperation::new("webUrl", |_: Empty| self.web_url()),
         ]
@@ -220,15 +223,25 @@ impl Drop for RustFsModule {
     }
 }
 
+impl RustFsModule {
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+}
+
 impl VersionPreferencesProvider for RustFsModule {
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
 
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_installation(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_installation(path)?.version,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }

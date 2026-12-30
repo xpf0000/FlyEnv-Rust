@@ -204,7 +204,7 @@ def verify(base, bins, shots):
             first, second = [running_pid(row) for row in rows]
             assert first != second
             steps(press("project-logs-zig-0") + wait("project-log-editor") + shot("log")
-                  + press("project-file-close") + press("project-restart-zig-0") + running(0, True))
+                  + 'await app.keyboard.press("escape")\n'  + press("project-restart-zig-0") + running(0, True))
             assert "Started zig-0 " + rows[0]["binVersion"] in (owner / "project-logs/zig-0.out.log").read_text()
             replacement = running_pid(rows[0], first)
             retired([first])

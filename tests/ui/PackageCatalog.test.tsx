@@ -18,6 +18,10 @@ test("source tab owns catalog, errors, retry and confirmed clipboard commands", 
   })
   await app.waitFor("text:Inactive")
   await app.waitFor("text:Fixture summary")
+  await app.waitFor("id:catalog-warning-port-redis7")
+  expect(app.accessibility("id:catalog-warning-port-redis7")?.label)
+    .toBe("Could not determine whether this package is installed.")
+  expect(app.count("id:repair-trust-redis7")).toBe(0)
   await app.press("id:copy-catalog-port-redis-7.4")
   await app.waitUntil(
     () =>
@@ -32,6 +36,7 @@ test("source tab owns catalog, errors, retry and confirmed clipboard commands", 
   expect(app.count("id:brew-install")).toBe(1)
   await app.press("id:catalog-refresh")
   await app.waitFor("text:team/tap/redis")
+  expect(app.texts().some(text => text.includes("catalogFormat:"))).toBe(false)
   expect(app.count("id:brew-missing")).toBe(0)
   await app.press("id:copy-catalog-brew-team%2Ftap%2Fredis-7.4")
   await app.waitUntil(() => app.clipboard() === "brew uninstall team/tap/redis")

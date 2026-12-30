@@ -75,6 +75,50 @@ class BehaviorGateTests(unittest.TestCase):
 
     def test_site_embedded_inputs_require_their_actual_consumers(self):
         for behavior, consumers, files in [
+            ("ME-UI", ["src/components/Conf/CommonFields.tsx", "src/modules/MeiliSearch/Common.tsx"],
+             ["assets/icons/element-plus/Folder.svg"]),
+            ("RR6", ["crates/modules/interpreters/src/roadrunner_service.rs"],
+             ["crates/modules/interpreters/src/roadrunner.yaml"]),
+            ("HLP02", ["crates/platform/build.rs"], ["helper-go/build-darwin.sh"]),
+            ("HLP02", ["crates/platform/build.rs", "crates/platform/src/elevation/prompt.rs"],
+                ["crates/platform/src/elevation/prompt/build.sh",
+                 "crates/platform/src/elevation/prompt/main.applescript",
+                 "crates/platform/src/elevation/prompt/Icon.icns"]),
+            ("HLP02", ["crates/platform/src/elevation.rs"],
+                ["crates/platform/src/install-helper.sh",
+                 "crates/platform/src/helper/flyenv-helper-init.sh",
+                 "crates/platform/src/helper/com.flyenv.helper.plist"]),
+            ("HLP02", ["crates/platform/src/helper/linux.rs"],
+                ["crates/platform/src/helper/linux-install.sh"]),
+            ("HLP05", ["crates/platform/src/windows_helper.rs"],
+                ["crates/platform/src/windows_helper/ActionPipe.cs",
+                 "crates/platform/src/windows_helper/HostsFile.cs",
+                 "crates/platform/src/windows_helper/broker.ps1",
+                 "crates/platform/src/windows_helper/child.ps1",
+                 "crates/platform/src/windows_helper/disable.ps1",
+                 "crates/platform/src/windows_helper/health.ps1",
+                 "crates/platform/src/windows_helper/install.ps1",
+                 "crates/platform/src/windows_helper/login.ps1",
+                 "crates/platform/src/windows_helper/path.ps1",
+                 "crates/platform/src/windows_helper/certificate.ps1",
+                 "crates/platform/src/windows_helper/shell.ps1",
+                 "crates/platform/src/windows_helper/fly-env.ps1",
+                 "crates/platform/src/windows_helper/recover.ps1",
+                 "crates/platform/src/windows_helper/runner.ps1",
+                 "crates/platform/src/windows_helper/stop.ps1",
+                 "crates/platform/src/windows_helper/task.ps1"]),
+            ("HLP05", ["crates/platform/src/windows_environment/native.rs"],
+                ["crates/platform/src/windows_environment/broadcast.ps1",
+                 "crates/platform/src/windows_environment/path-read.ps1",
+                 "crates/platform/src/windows_environment/shell-user.ps1",
+                 "crates/platform/src/windows_environment/variables.ps1"]),
+            ("HLP05", ["crates/core/src/language_projects/shell/bash.rs"],
+                ["crates/core/src/language_projects/shell/fly-env.sh"]),
+            ("HLP05", ["crates/modules/tools/src/windows_env/native.rs"],
+                ["crates/modules/tools/src/windows_env/sysdm.ps1"]),
+            ("HLP06", ["crates/modules/tools/src/port/windows.rs"],
+                ["crates/modules/tools/src/port/list.ps1",
+                 "crates/modules/tools/src/port/tcp.ps1"]),
             ("hosts.split-dns", ["crates/platform/src/elevation.rs"],
              ["crates/platform/src/install-helper.sh", "crates/platform/src/helper/flyenv-helper-init.sh",
               "crates/platform/src/helper/com.flyenv.helper.plist"]),
@@ -89,7 +133,8 @@ class BehaviorGateTests(unittest.TestCase):
                 self.write(path, f"{behavior} reviewed by agent-a and agent-b")
             item = dict(self.item, id=behavior, implementation=consumers + files)
             self.check(item)
-            self.reject(item, implementation=consumers[1:] + files)
+            for missing in consumers:
+                self.reject(item, implementation=[p for p in consumers if p != missing] + files)
             self.reject(item, implementation=files)
             for path in files:
                 other = str(Path(path).with_name("other" + Path(path).suffix))
@@ -320,6 +365,16 @@ class AcceptanceTests(EffectChecks, unittest.TestCase):
                     self.assertNotIn("ServiceTable", plan["probes"])
         with self.assertRaisesRegex(ValueError, "duplicate"):
             json.loads('{"failure":1,"failure":2}', object_pairs_hook=gate.acceptance.read_unique)
+
+    def test_managed_search_pages_retain_service_and_file_checks(self):
+        catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())
+        for name in ("elasticsearch", "meilisearch", "typesense", "zincsearch"):
+            with self.subTest(name=name):
+                entry = gate.acceptance.target_entry(catalog, "module." + name)
+                plan = gate.acceptance.plan(gate.ROOT, entry)
+                self.assertIn("files.collision", plan["checks"])
+                self.assertIn("panels", plan["required"])
+                self.assertTrue({"init", "install", "lifecycle", "menu"} <= set(plan["effects"]))
 
     def test_tomcat_cannot_exclude_indirect_consumers(self):
         catalog = json.loads((gate.RECORDS / "INVENTORY.json").read_text())

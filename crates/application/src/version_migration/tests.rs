@@ -338,3 +338,91 @@ fn a_failed_directory_save_does_not_probe_or_authorize_its_installation() -> Res
     assert!(call(&app, "nginx.check", json!({"bin":bin})).is_err_and(|e| e.code == "selection"));
     Ok(())
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn runtime_notes_import_uses_verified_release_and_preserves_exact_and_legacy_remarks() -> Result<()>
+{
+    let temp = tempfile::tempdir()?;
+    let base = temp.path().canonicalize()?;
+    let app = AppContext::open(base.join("native"))?;
+    let mut dirs = Vec::new();
+    let mut keys = Vec::new();
+    let mut old = serde_json::Map::new();
+    for name in ["kept", "legacy", "new"] {
+        let dir = base.join(name);
+        let bin = dir.join("bin/node");
+        fs::create_dir_all(dir.join("bin"))?;
+        fs::write(&bin, "#!/bin/sh\necho v23.12.30\n")?;
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o700))?;
+        let key = json!(["node", "23.12.30", bin, dir]).to_string();
+        old.insert(key.clone(), json!(format!(" imported {name} ")));
+        dirs.push(dir);
+        keys.push(key);
+    }
+    let legacy = dirs[1].join("bin/node").to_string_lossy().into_owned();
+    let prefs = base.join("user.json");
+    let notes = base.join("notes.json");
+    fs::write(&prefs, json!({"setup":{"node":{"dirs":dirs}}}).to_string())?;
+    fs::write(
+        &notes,
+        json!({"format":"flyenv-installed-version-notes","version":1,"notes":old}).to_string(),
+    )?;
+    call(
+        &app,
+        "nodePreferences.save",
+        json!({"selected":"","dirs":[],
+        "notes":{(keys[0].clone()):"Keep exact", (legacy.clone()):"Keep legacy"}}),
+    )?;
+    for expected in [1, 0] {
+        let preview = call(
+            &app,
+            "settings.previewLegacyVersions",
+            json!({"preferences":prefs,"notes":notes}),
+        )?;
+        let result = call(
+            &app,
+            "settings.applyLegacyVersions",
+            json!({"token":preview["token"]}),
+        )?;
+        assert_eq!(result["modules"][0]["notes"], expected, "{result}");
+        let saved = call(&app, "nodePreferences.get", Value::Null)?;
+        assert_eq!(
+            saved["notes"],
+            json!({
+                (keys[0].clone()): "Keep exact", (legacy.clone()):"Keep legacy", (keys[2].clone()):"imported new"
+            })
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn search_directories_respect_the_available_plugin_set() -> Result<()> {
+    let base = tempfile::tempdir()?;
+    let dir = base.path().canonicalize()?;
+    let mut supported = std::collections::BTreeSet::from([
+        "elasticsearch",
+        "meilisearch",
+        "typesense",
+        "zincsearch",
+    ]);
+    let mut setup = json!({});
+    for id in supported.iter().copied().chain(["opensearch"]) {
+        setup[id] = json!({"dirs":[dir, dir, "relative"]});
+    }
+    let data = json!({"setup":setup}).to_string();
+    let hidden = source::parse(Some(&data), None, &supported)?;
+    assert_eq!(hidden.unavailable, ["opensearch"]);
+    assert!(!hidden.modules.contains_key("opensearch"));
+    supported.insert("opensearch");
+    let parsed = source::parse(Some(&data), None, &supported)?;
+    assert!(parsed.unavailable.is_empty());
+    for id in supported {
+        let entry = &parsed.modules[id];
+        assert_eq!(entry.directories.len(), 1, "{id}");
+        assert_eq!(entry.directories[0].still_available(), Some(dir.as_path()));
+        assert_eq!(entry.invalid_entries, 1, "{id}");
+    }
+    Ok(())
+}

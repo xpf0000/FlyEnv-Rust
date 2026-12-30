@@ -12,6 +12,13 @@ use std::{
 
 const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
 const HOUR: Duration = Duration::from_secs(3600);
+#[cfg(target_os = "linux")]
+pub const CACHE: &str = if cfg!(target_arch = "aarch64") {
+    "versions-linux-arm64.json"
+} else {
+    "versions-linux-amd64.json"
+};
+#[cfg(not(target_os = "linux"))]
 pub const CACHE: &str = if cfg!(target_arch = "aarch64") {
     "versions-mac-arm64.json"
 } else {
@@ -26,9 +33,9 @@ pub struct Source {
 }
 
 #[derive(Deserialize)]
-struct Catalog {
+struct Catalog<T = Entry> {
     code: u32,
-    data: Vec<Entry>,
+    data: Vec<T>,
 }
 #[derive(Deserialize)]
 struct Entry {
@@ -125,24 +132,111 @@ pub fn catalog_matching(
     if let Some(list) = cached_with(root, |v| key(v).is_some()) {
         return Ok(list);
     }
+    let list = parse_versions(app, &fetch(app)?, url_matches, key)?;
+    cache_list(root, app, &list);
+    Ok(list)
+}
+
+fn fetch(app: &str) -> Result<Vec<u8>> {
     let arch = if cfg!(target_arch = "aarch64") {
         "arm"
     } else {
         "x86"
     };
-    let body = serde_json::json!({"app":app,"os":"mac","arch":arch});
+    // Base._fetchOnlineVersion sends the platform and architecture separately.
+    let os = if cfg!(target_os = "linux") {
+        "linux"
+    } else {
+        "mac"
+    };
+    let body = serde_json::json!({"app":app,"os":os,"arch":arch});
     let request = client()?
         .post(CATALOG)
         .header("Content-Type", "application/json")
         .body(body.to_string());
-    let list = parse_versions(app, &request_io(metadata(request))?, url_matches, key)?;
+    request_io(metadata(request))
+}
+
+fn cache_list<T: serde::Serialize>(root: &Path, app: &str, list: &[T]) {
     if !list.is_empty()
         && !root.join(CACHE).is_symlink()
         && let Err(e) = flyenv_shared::preferences::write(root, CACHE, &list)
     {
         eprintln!("Could not cache {app} releases: {e}");
     }
-    Ok(list)
+}
+
+#[derive(Deserialize, serde::Serialize)]
+struct SourcedEntry {
+    version: String,
+    url: String,
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
+    vendor: Option<String>,
+}
+
+/// Some feeds identify a release by vendor or have multiple distribution hosts.
+/// Preserve the actual URL, including in the cache. The module admits only
+/// matching publisher, architecture and release paths on both read paths.
+pub fn sourced_catalog(
+    root: &Path,
+    app: &str,
+    identify: fn(&str, Option<&str>, &str) -> Option<String>,
+    legacy_url: Option<fn(&str) -> String>,
+) -> Result<Vec<(String, String)>> {
+    let cached = checked_private_file(&root.join(CACHE), root)
+        .ok()
+        .and_then(|file| {
+            let modified = file.metadata().ok()?.modified().ok()?;
+            if SystemTime::now().duration_since(modified).ok()? >= HOUR {
+                return None;
+            }
+            let text = import_config(&file).ok()?;
+            if let Ok(rows) = serde_json::from_str::<Vec<SourcedEntry>>(&text) {
+                return Some(rows);
+            }
+            let url = legacy_url?;
+            let versions = serde_json::from_str::<Vec<String>>(&text).ok()?;
+            Some(
+                versions
+                    .into_iter()
+                    .map(|version| SourcedEntry {
+                        url: url(&version),
+                        version,
+                        vendor: None,
+                    })
+                    .collect(),
+            )
+        })
+        .filter(|rows| !rows.is_empty());
+    let fresh = cached.is_none();
+    let entries = match cached {
+        Some(rows) => rows,
+        None => {
+            let response: Catalog<SourcedEntry> =
+                serde_json::from_slice(&fetch(app)?).map_err(|e| Error::new("metadata", e))?;
+            if response.code != 200 {
+                return Err(Error::new("catalog", format!("{app} catalog unavailable")));
+            }
+            response.data
+        }
+    };
+    let mut seen = std::collections::BTreeMap::new();
+    let mut sources = Vec::new();
+    for row in &entries {
+        let key = identify(&row.version, row.vendor.as_deref(), &row.url)
+            .ok_or_else(|| Error::new("source", format!("Unexpected {app} release source")))?;
+        if let Some(previous) = seen.insert(key.clone(), &row.url) {
+            if previous != &row.url {
+                return Err(Error::new("source", "Ambiguous release source"));
+            }
+            continue;
+        }
+        sources.push((key, row.url.clone()));
+    }
+    if fresh {
+        cache_list(root, app, &entries);
+    }
+    Ok(sources)
 }
 
 impl Source {

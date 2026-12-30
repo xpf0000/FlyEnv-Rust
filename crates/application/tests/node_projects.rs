@@ -194,6 +194,25 @@ fn separate_application_contexts_cannot_replace_the_same_project_revision() {
     assert_eq!(error(&other, "saveProject", save), "conflict");
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn project_import_checks_the_byte_limit_without_touching_the_selected_file()
+-> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path().canonicalize()?;
+    let app = AppContext::open(root.join("data"))?;
+    let path = root.join("selected.ini");
+    let limit = 5 * 1024 * 1024;
+    let mut content = "é".repeat(limit / 2);
+    fs::write(&path, &content)?;
+    assert_eq!(app.import_config_snapshot(&path)?, content);
+    content.push('\n');
+    fs::write(&path, &content)?;
+    assert!(matches!(app.import_config_snapshot(&path), Err(error) if error.code == "size"));
+    assert_eq!(fs::read(&path)?, content.as_bytes());
+    Ok(())
+}
+
 #[cfg(unix)]
 #[test]
 fn project_files_require_registered_bindings_and_external_picker_receipts() {
@@ -317,7 +336,7 @@ fn project_files_require_registered_bindings_and_external_picker_receipts() {
 
 #[cfg(target_os = "macos")]
 #[test]
-fn comment_only_save_preserves_the_active_project_process() {
+fn quick_note_preserves_process_and_full_edit_restarts_with_checked_pid() {
     let tmp = tempfile::tempdir().unwrap();
     let work = tmp.path().join("work");
     fs::create_dir(&work).unwrap();
@@ -341,7 +360,7 @@ fn comment_only_save_preserves_the_active_project_process() {
         json!({"commandType":"file","runFile":"denied"}),
         json!({"runCommand":"foo\0bar"}),
         json!({"isSudo":true}),
-        json!({"pidPath":"external.pid"}),
+        json!({"pidPath":"../external.pid"}),
         json!({"envVarType":"specify","envVar":"FOO=bad\0value"}),
         json!({"commandType":"file","runFile":"missing"}),
     ] {
@@ -375,5 +394,29 @@ fn comment_only_save_preserves_the_active_project_process() {
         assert_eq!(state["state"], "running");
         assert_eq!(state["pid"] == first["pid"], key == "comment");
     }
+    let previous = call(&app, "projectStatuses", json!({}))[0]["pid"].clone();
+    let mut row = list["items"][0].clone();
+    row["comment"] = json!("full note");
+    list = call(
+        &app,
+        "saveProject",
+        json!({"revision":list["revision"],"project":row,"fullEdit":true}),
+    );
+    let restarted = call(&app, "projectStatuses", json!({}))[0]["pid"].clone();
+    assert!(restarted.is_number() && restarted != previous);
+    let mut row = list["items"][0].clone();
+    row["pidPath"] = json!("owned.pid");
+    row["runCommand"] = json!("echo $$ > owned.pid; exec /bin/sleep 30");
+    call(
+        &app,
+        "saveProject",
+        json!({"revision":list["revision"],"project":row,"fullEdit":true}),
+    );
+    let running = call(&app, "projectStatuses", json!({}))[0].clone();
+    assert_eq!(running["state"], "running", "{running}");
+    assert_eq!(
+        fs::read_to_string(work.join("owned.pid")).unwrap().trim(),
+        running["pid"].to_string()
+    );
     call(&app, "projectStop", id);
 }

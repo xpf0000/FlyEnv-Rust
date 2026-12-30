@@ -25,6 +25,7 @@ fn project(path: &Path, id: &str) -> Value {
 fn invalid_stored_numbers_have_no_port_and_do_not_relax_request_types() {
     let decode = |row| {
         Snapshot {
+            runtime: None,
             revision: String::new(),
             rows: vec![row],
         }
@@ -78,6 +79,7 @@ fn damaged_ports_retain_the_full_editor_and_quick_edit_text_only_in_the_view() {
         item
     };
     let list = Snapshot {
+        runtime: None,
         revision: "r".into(),
         rows: vec![
             project(Path::new("/"), "valid"),
@@ -240,4 +242,66 @@ fn whole_json_numbers_keep_their_links_and_edit_as_decimal_integers() {
     assert_eq!(saved.additional_project_ports, [4000, 65535]);
     assert!(inputs.is_none());
     assert!(serde_json::from_value::<Save>(json!({"revision":"r","project":row})).is_err());
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn partial_runtime_records_get_display_defaults_without_relaxing_saves_or_rewriting_other_fields() {
+    let temp = tempfile::tempdir().unwrap();
+    let owner = || ManagedDirectory::open(temp.path(), "fixture").unwrap();
+    let module = LanguageProjects::new(owner()).with_runtime_defaults();
+    let file = module.project_file().unwrap();
+    let original = json!([
+        {"typeFlag":"fixture","path":module.root(),"comment":"before","future":{"keep":true}},
+        {"typeFlag":"fixture","id":"fixed","path":module.root(),"projectPort":null,"isService":true,"runInTerminal":true},
+        {"id":"unmarked","path":module.root()},
+        {"id":"","typeFlag":"fixture","path":module.root(),"comment":"another"}
+    ]);
+    let raw = original.to_string();
+    fs::write(&file, &raw).unwrap();
+    let call = |op: &str, input: Value| -> Result<Value> {
+        let action = module
+            .operations(&Fixture)
+            .into_iter()
+            .find(|a| a.name == op)
+            .unwrap();
+        Ok(serde_json::from_str(&action.invoke(&input.to_string())?).unwrap())
+    };
+    let initial = call("projects", json!({})).unwrap();
+    let first = &initial["items"][0];
+    let id = first["id"].as_str().unwrap();
+    assert!(valid_project_id(id));
+    assert_ne!(first["id"], initial["items"][3]["id"]);
+    assert_eq!(first["projectPort"], 3000);
+    assert_eq!(first["isService"], false);
+    assert_eq!(first["commandType"], "command");
+    assert_eq!(first["envVarType"], "none");
+    assert_eq!(first["configPath"], json!([]));
+    assert_eq!(first["logPath"], json!([]));
+    assert_eq!(initial["items"][1]["projectPort"], 0);
+    assert_eq!(initial["items"][1]["runInTerminal"], false);
+    assert_eq!(initial["items"][2]["projectPort"], 0);
+    assert_eq!(module.project_directory(id).unwrap(), module.root());
+    assert_eq!(initial, call("projects", json!({})).unwrap());
+    assert_eq!(fs::read_to_string(&file).unwrap(), raw);
+    let moved = call(
+        "moveProject",
+        json!({"revision":initial["revision"],"id":id,"index":2}),
+    )
+    .unwrap();
+    assert_eq!(moved["items"][2]["id"], id);
+    let disk: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    assert_eq!(disk[0], original[1]);
+    assert_eq!(disk[1], original[2]);
+    assert_eq!(disk[2]["future"], original[0]["future"]);
+    assert!(disk[2].get("commandType").is_none());
+    assert!(serde_json::from_value::<Save>(json!({"revision":"r","project":disk[2]})).is_err());
+    let mut bad = original.clone();
+    bad[0]["commandType"] = json!("unknown");
+    fs::write(&file, bad.to_string()).unwrap();
+    assert!(call("projects", json!({})).is_err());
+    bad[0] = original[0].clone();
+    bad[0]["id"] = json!("fixed");
+    fs::write(&file, bad.to_string()).unwrap();
+    assert!(call("projects", json!({})).is_err());
 }

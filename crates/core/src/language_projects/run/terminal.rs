@@ -1,4 +1,4 @@
-//! macOS Terminal dispatch. A configured PHP PID file opts into registration.
+//! macOS Terminal dispatch. A configured project PID file opts into registration.
 use super::super::{
     CommandType, LanguageProject, LanguageProjects, ProjectRuntime, RegisteredProject,
     valid_project_id,
@@ -119,7 +119,7 @@ fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 
-fn terminal_script(
+pub(super) fn terminal_script(
     project: &LanguageProject,
     runtime: &dyn ProjectRuntime,
     socket: Option<&Path>,

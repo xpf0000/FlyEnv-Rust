@@ -130,6 +130,23 @@ echo 'exec /bin/sleep 40'
 
     enter = f'await app.setViewport({900 if zh else 1200},800)\n' + press("nav-node") + wait("node-tabs") + press("tab-versions")
     v1, v2 = "24.14.0", "22.14.0"
+    def note_key(path, version):
+        return json.dumps(["node", version, str(path), str(path.parent.parent)], separators=(",", ":"))
+
+    # The removable release shares both a version and a binary path with
+    # distinct historical notes. A scan alone has no authority to remove any.
+    preferences = root / "node/preferences.json"
+    survivors = {
+        note_key(local(v2), "22.13.1"): "previous binary",
+        note_key(base / "other/bin/node", v2): "other root",
+        note_key(local(v1), v1): "current path",
+    }
+    notes = {**survivors, note_key(local(v2), v2): "retire me"}
+    preferences.write_text(json.dumps(dict(dirs=[], selected="", notes=notes)))
+
+    def saved_notes():
+        return json.loads(preferences.read_text())["notes"]
+
     with launch() as steps:
         steps(enter + wait(PREFIX + "row-" + v1) + 'await app.hover("id:tab-default")\n' + shot("-catalog")
               + f'expect(app.count("id:{PREFIX}row-14.21.3")).toBe(0)\n' + change(v1))
@@ -165,9 +182,11 @@ echo 'exec /bin/sleep 40'
         steps(hover(v1) + press(PREFIX + "current-" + v1))
         until(lambda: current(v1))
         steps(dialog(False) + change(v2) + 'await app.wait(500)\n')
-        assert local(v2).is_file()
+        assert local(v2).is_file() and saved_notes() == notes
         steps(dialog(True) + change(v2))
         until(lambda: not local(v2).exists())
+        until(lambda: saved_notes() == survivors)
+        assert local(v1).is_file() and current(v1)
         print(lang, "official SHA-256 install, PATH activate/switch/clear, search and uninstall passed", flush=True)
         steps('await app.wait(4300)\n')
         for tool in ("fnm", "nvm"):
@@ -209,6 +228,7 @@ echo 'exec /bin/sleep 40'
             steps(press("tab-default") + change("25.8.9999") + notice("下载失败" if zh else "Download failed")
                   + wait(PREFIX + "change-25.8.9999") + shot("-failed"))
             assert not (root / "node/nodejs/v25.8.9999").exists()
+    assert saved_notes() == survivors
     assert not (base / ".zshrc").exists() and not (base / ".bashrc").exists()
 
 

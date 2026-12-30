@@ -136,7 +136,7 @@ fn trusted_command_runs_literal_arguments_and_preserves_the_original_owner() {
             options.clone(),
             "example-tool",
             CommandSpec {
-                program: Program::Executable {
+                program: Program::EchoExecutable {
                     path: PathBuf::from("/bin/echo"),
                     args: vec![literal.to_owned()],
                 },
@@ -149,7 +149,10 @@ fn trusted_command_runs_literal_arguments_and_preserves_the_original_owner() {
         manager,
     };
     let (output, result) = session.read_until(|_, state| state.finished);
-    assert_eq!(output.trim_end_matches(['\r', '\n']), literal);
+    assert_eq!(
+        output.lines().collect::<Vec<_>>(),
+        [format!("/bin/echo '{literal}'"), literal.to_owned()]
+    );
     assert_eq!(result.code, Some(0));
     assert_eq!(
         session

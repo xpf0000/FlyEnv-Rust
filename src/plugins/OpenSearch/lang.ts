@@ -50,6 +50,7 @@ const messages = {
   dashboardsTlsUnsupported: ["TLS secured OpenSearch clusters are not supported by Dashboards yet.", "Dashboards 暂不支持启用 TLS 的 OpenSearch 集群。"],
   dashboardsArchiveInvalid: ["The downloaded OpenSearch Dashboards archive is invalid.", "下载的 OpenSearch Dashboards 压缩包无效。"],
   dashboardsHomebrewVersionUnavailable: ["Could not find the matching Homebrew Dashboards version {version}.", "找不到匹配的 Homebrew Dashboards 版本 {version}。"],
+  dashboardsNodeVersionFailed: ["Node.js version check failed", "Node.js 版本检查失败"],
   dashboardsNodeMissing: ["Node.js is required to install OpenSearch Dashboards on this platform.", "此平台安装 OpenSearch Dashboards 需要 Node.js。"],
   dashboardsStartPidMissing: ["OpenSearch Dashboards started without a verifiable process ID.", "OpenSearch Dashboards 已启动，但无法验证其进程 ID。"],
   dashboardsOpenCancelled: ["OpenSearch Dashboards startup was cancelled.", "OpenSearch Dashboards 启动已取消。"],
@@ -66,13 +67,21 @@ const messages = {
 registerMessages("opensearch", messages)
 export const tr = (key: keyof typeof messages) => t("opensearch." + key)
 
-// Only translate fixed backend codes. The bridge has no parameter map for
-// HTTP status, PID, version, log paths or cleanup details. Keep those diagnostics.
+// Keep unrecognized diagnostic details intact. Only substitute fields from
+// the corresponding backend error when its format matches the operation.
 export function operationError(error: unknown, fallback: "dashboardsOpenFailed" | "tlsFailed", version?: string) {
   if (!(error instanceof Error)) return tr(fallback)
   const detail = error.message || tr(fallback)
   if (!("code" in error)) return detail
   switch (error.code) {
+    case "dashboardsBackendUnavailable": {
+      const status = /^OpenSearch returned HTTP (\d{3})\b/.exec(detail)?.[1]
+      return status ? t("opensearch.dashboardsBackendUnavailable", { status }) : detail
+    }
+    case "dashboardsVersionMismatch": {
+      const fields = /^Dashboards version (.*) does not match OpenSearch version (.+)\.$/.exec(detail)
+      return fields ? t("opensearch.dashboardsVersionMismatch", { actual: fields[1]!, expected: fields[2]! }) : detail
+    }
     case "dashboardsAuthUnsupported":
     case "dashboardsTlsUnsupported":
     case "dashboardsBackendPortInvalid":
@@ -81,6 +90,7 @@ export function operationError(error: unknown, fallback: "dashboardsOpenFailed" 
     case "dashboardsPortUnavailable":
     case "dashboardsVersionInvalid":
     case "dashboardsInstanceInvalid":
+    case "dashboardsNodeVersionFailed":
     case "dashboardsOpenCancelled":
     case "dashboardsReadyTimeout":
     case "tlsFlatConfigRequired":
