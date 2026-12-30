@@ -1,4 +1,5 @@
-import { cleanup, Image, openUrl, signal, Text, View } from "nsh"
+import { PanelButton } from "../../components/UI/PanelButton"
+import { cleanup, openUrl, signal, Text, View } from "nsh"
 import { Button } from "nsh/base"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
@@ -58,10 +59,8 @@ export function createMeilisearchModule(sessions: TerminalSessions) {
     const selected = () => list.current()?.bin ?? ""
     const Tools = () => <>
       <If when={running()}>
-        <Button testID="meilisearch-open-web" class={button + " ml-1 h-[26px] w-9"}
-          accessibilityLabel={t("meilisearch.openWeb")} onPress={() => void openWeb()}>
-          <Image src={icon("http")} class="ml-[10px] size-5 tint-[#01cc74]" />
-        </Button>
+        <PanelButton id="meilisearch-open-web" class="ml-1" label={t("meilisearch.openWeb")}
+          onPress={() => void openWeb()} />
       </If>
       <Each of={[selected()]} key={bin => bin}>
         {bin => <SelectedDocument client={client} bin={bin()} directory />}
@@ -80,7 +79,7 @@ export function createMeilisearchModule(sessions: TerminalSessions) {
       }
       const document = draft
       const fields = commonDraft(document)
-      return <Configuration onError={fail} searchRefresh={false} monacoLayout onExported={() => messageSuccess("success")}
+      return <Configuration onError={fail} monacoLayout onExported={() => messageSuccess("success")}
         editorId="meilisearch-config-editor" language="ini" fileCard
         document={document} tools={tools} flushCommon={fields.flush}
         common={setValid => <Common document={fields} setValid={setValid} />}

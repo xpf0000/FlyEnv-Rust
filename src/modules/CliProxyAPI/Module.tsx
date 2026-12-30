@@ -1,14 +1,13 @@
+import { PanelButton } from "../../components/UI/PanelButton"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { platform, Image, openUrl, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { platform, openUrl, Text, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { button } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import VersionManager from "../../components/VersionManager/Index"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
@@ -83,10 +82,8 @@ export function createCliProxyAPIModule(sessions: TerminalSessions) {
             <Text class="text-sm text-muted-foreground">{t("cliproxyapi.empty")}</Text>
           </View>}
           tools={() => <If when={hasRunningRow()}>
-            <Button testID="cliproxyapi-web" class={button + " ml-1 h-[26px] w-[26px]"}
-              accessibilityLabel={t("cliproxyapi.openWeb")} onPress={() => void openWeb()}>
-              <Image src={icon("http")} class="size-5 tint-[#01cc74]" />
-            </Button>
+            <PanelButton id="cliproxyapi-web" class="ml-1" label={t("cliproxyapi.openWeb")}
+              onPress={() => void openWeb()} />
           </If>} /> },
       { id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></> },

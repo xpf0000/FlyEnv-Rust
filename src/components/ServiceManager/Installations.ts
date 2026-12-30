@@ -187,17 +187,32 @@ export function serviceInstallationTable(module: string, name: string, client: S
     onError?: (error: unknown) => void
   }) {
   const source = discovery(module, client, current, options ?? {})
-  const reported = signal("")
   const onError = options?.onError
-  const list = new InstalledController<Installation>({
+  const reported = signal<{ message: string; generation?: number; interim: Service | null } | null>(null)
+  const list: InstalledController<Installation> = new InstalledController<Installation>({
     ...source,
-    fail: onError ? (error: unknown) => {
-      reported.set(error instanceof Error ? error.message : String(error))
-      onError(error)
-    } : source.fail,
-    status: client.status,
+    fail: onError ?? source.fail,
+    serviceErrorReported: onError ? (error, response) => {
+      const message = error instanceof Error ? error.message : String(error)
+      const owner = list.service()
+      // The first poll may only have the exit code. The rejected command
+      // can include the rest of the diagnostic after collecting stderr.
+      const interim = owner?.error && (message === owner.error ||
+        (owner.state === "error" && message.startsWith(owner.error + "\n"))) ? owner : null
+      reported.set({ message, interim, generation: response?.generation })
+    } : undefined,
+    status: onError ? async () => {
+      // A rejected command returns no Service. Bind its notice to the first
+      // subsequent status so the same text in a later generation stays visible.
+      const notice = reported()
+      const state = await client.status()
+      if (notice && notice === reported() && notice.generation === undefined && !list.serviceRequestPending()) {
+        reported.set(state.error === notice.message ? { ...notice, generation: state.generation } : null)
+      }
+      return state
+    } : client.status,
     control: async (action, bin, interactive) => {
-      reported.set("")
+      reported.set(null)
       const previous = source.confirmedSelection()
       if (action === "start" && bin !== previous) {
         if (options?.switchVersion && list.running()) {
@@ -241,10 +256,14 @@ export function serviceInstallationTable(module: string, name: string, client: S
   provider.service = {
     status: () => {
       const owner = list.service()
-      // Keep unreported failures (e.g. a later unexpected process exit) visible.
-      if (owner?.error && owner.error === reported()) return { ...owner, error: null }
+      if (!owner?.error) return owner
       // A replaced program no longer owns the running PID. Only the footer can stop it.
-      return options?.bindRowStop && owner?.state === "running" && owner.error ? { ...owner, bin: null } : owner
+      const visible = options?.bindRowStop && owner.state === "running" ? { ...owner, bin: null } : owner
+      const notice = reported()
+      const pending = onError && owner.state === "error" && list.serviceRequestPending()
+      const shown = notice && (notice.interim === owner ||
+        (notice.generation === owner.generation && notice.message === owner.error))
+      return pending || shown ? { ...visible, error: null } : visible
     },
     busy: list.serviceBusy,
     run: (action, bin) => list.serviceAction(action, bin, !!options?.bindRowStop && action === "stop" && !!bin),

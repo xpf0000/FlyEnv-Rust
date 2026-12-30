@@ -134,10 +134,20 @@ drawer N/A 无独立抽屉业务。目录、别名、文件与确认弹窗分别
 
 terminal N/A 仅 Static，原版无包管理器终端。
 
+## 2026-12-31 文件工具、面板和启动增量
+
+以 Rust 5ec12a2d 加桌面接续改动为起点。shared_post 独立通过 [F1–F3 后审](file-tools-post.md)中 2026-12-31 的文件工具与面板部分，source_review 独立通过 [S1–S4 后审](search-compat-post.md)中的启动与错误部分。此处只合并两份结论。保留 search_post 历史登记键、原意见、排除范围和观察修订。两位审查者均未批准本人前审的部分。
+
+本页复核 3 条和 31 个既有场景键。另核 ConfigActionsReview 两例、ConfigScrollbar 一例和 LogReader 六例的更新回执。[工具栏实窗](../evidence/macos/file-tools-and-panels.md)和[启动验证](../evidence/macos/search-startup.md)区分公共探针与目标实际操作。平台限 macOS arm64 开发宿主。
+
+- elasticsearch.installed-development-node。三个源码配置及当前安装的日志均出现唯一的右侧查找和刷新组。未选版本时仍禁用。外改 elasticsearch.yml 后实点刷新右缘能重读，未误开工具或助手。切版本依旧按 bin、版本和文档身份隔离。运行服务的失败按 S3 处理，无新增网页面板。
+- elasticsearch.protected-local-profile。查找不会恢复默认或创建缺失文件，保留脏稿确认、旧修订拒写和开发节点保护。9.4.4 在带空格的临时路径下实测认证、HTTPS、写入、停机和重开查询。没有套用 OpenSearch 的 JVM 适配。
+- elasticsearch.static-release-archives。F 仅关联共享探针回执。S3 改动位于服务专用分支，安装表及此处的目录、缓存、JDK 许可链接、归属和删除规则保持原行为。
+
 ## 双向核对摘要
 
-PARITY module.elasticsearch elasticsearch.installed-development-node search_post APPROVED ebe3338131064dad5069fefae5e8c470c382b6f9fc65ec0384e3450831d86654
+PARITY module.elasticsearch elasticsearch.installed-development-node search_post APPROVED 44edde7413ec73dba8c5634f7458a67c6b3cf6a875538b526f43b92a8be5e5b1
 
-PARITY module.elasticsearch elasticsearch.static-release-archives search_post APPROVED d5a88c3581f858d8c2ebf7ed6239442e35e47763c72f7307822ea8149674022d
+PARITY module.elasticsearch elasticsearch.static-release-archives search_post APPROVED 716c2be20f4dc7727a3635f5e9d11b6c1e9bc17f2f08bb17066f0fa9f5fab2fb
 
-PARITY module.elasticsearch elasticsearch.protected-local-profile search_post APPROVED 9a88ecf144949caa5438a56ec8150571db85b4d320aea2104faba0f52a919da5
+PARITY module.elasticsearch elasticsearch.protected-local-profile search_post APPROVED 8ba05eb25025daaa92544f6247506e754f748a9e19e5cfd3e5e775b20d3da462

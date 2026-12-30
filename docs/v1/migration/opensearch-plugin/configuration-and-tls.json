@@ -31,7 +31,8 @@
       "crates/core/src/files/editor.rs",
       "src/core/Module/ConfigRestarts.ts",
       "src/core/Module/ModuleInstalledItem.ts",
-      "src/components/ServiceManager/Installations.ts"
+      "src/components/ServiceManager/Installations.ts",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/opensearch-plugin.md",
     "depends": [
@@ -69,7 +70,8 @@
       "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
       "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {
@@ -264,7 +266,8 @@
     "evidence": [
       "docs/v1/evidence/macos/opensearch-plugin.md",
       "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
-      "docs/v1/evidence/macos/search-engines/opensearch/checks.md"
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {
@@ -326,7 +329,8 @@
       "src/theme/index.ts",
       "src/components/UI/Buttons.tsx",
       "src/components/Conf/FileTools.ts",
-      "src/plugins/OpenSearch/Config.tsx"
+      "src/plugins/OpenSearch/Config.tsx",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/opensearch-plugin.md",
     "depends": [
@@ -364,7 +368,8 @@
       "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
       "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {

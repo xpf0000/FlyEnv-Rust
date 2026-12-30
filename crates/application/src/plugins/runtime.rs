@@ -49,12 +49,14 @@ pub(super) struct Runtime {
     pub(super) shortcuts: std::sync::RwLock<()>,
     active: Mutex<Option<Installation>>,
     audit: Mutex<super::audit::Audit>,
+    // Service adapters and desktop preferences always receive userData.
+    // Packages and dedicated worker directories belong to Catalog.root.
     pub(super) root: PathBuf,
     pub(super) services: super::services::Services,
     executable: PathBuf,
 }
 impl Runtime {
-    pub(super) fn new(root: &Path) -> Self {
+    pub(super) fn new(root: &Path, installation_root: &Path) -> Self {
         let executable = binary().unwrap_or_default();
         let root = root
             .canonicalize()
@@ -62,7 +64,10 @@ impl Runtime {
             .or_else(|| Some(root.parent()?.canonicalize().ok()?.join(root.file_name()?)))
             .unwrap_or_else(|| root.to_owned());
         Self {
-            registry: Arc::new(Registry::beneath(executable.clone(), root.clone())),
+            registry: Arc::new(Registry::beneath(
+                executable.clone(),
+                installation_root.to_owned(),
+            )),
             shortcuts: Default::default(),
             services: Default::default(),
             active: Mutex::new(None),
@@ -175,7 +180,7 @@ impl Catalog {
                 let installation = Installation {
                     plugin_id: ID.into(),
                     module_id: ID.into(),
-                    data_root: self.runtime.root.join("plugin-data").join(ID),
+                    data_root: self.root.path().join("plugin-data").join(ID),
                     install_generation: uuid::Uuid::new_v4().to_string(),
                 };
                 self.runtime.registry.register(installation.clone())?;
@@ -183,7 +188,7 @@ impl Catalog {
             }
         }
         let descriptor = self.runtime.registry.capture(ID)?;
-        if descriptor.installation.data_root != self.runtime.root.join("plugin-data").join(ID) {
+        if descriptor.installation.data_root != self.root.path().join("plugin-data").join(ID) {
             return Err(unavailable());
         }
         Ok(descriptor)

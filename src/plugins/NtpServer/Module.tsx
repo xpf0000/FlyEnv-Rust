@@ -1,4 +1,5 @@
 // FlyEnv c39c72d plugins/ntp-server/render/{Module.ts,aside.vue,Index.vue}
+import { PanelButton } from "../../components/UI/PanelButton"
 import { cleanup, effect, Image, reduceMotion, signal, Text, View, windowSize } from "nsh"
 import { Button, Dialog } from "nsh/base"
 import type { Installation } from "../../bridge"
@@ -6,7 +7,7 @@ import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { button, Glyph, Tip } from "../../components/UI"
+import { Tip } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import VersionManager from "../../components/VersionManager/Index"
 import { versionTabs } from "../../components/VersionManager/Navigation"
@@ -58,10 +59,9 @@ function Usage(p: { instance: string; controller: SettingsController }) {
 
   const text = "text-sm leading-[21px] text-dialog-foreground"
   return <If when={!!p.instance}>
-    <Button testID="ntp-usage" accessibilityLabel={t("usageTitle")} onPress={() => void open()}
-      class={button + " ml-2.5 size-5"} tooltip={<Tip text={t("usageTitle")} fileTool />}>
-      <Glyph name="http" size={20} success />
-    </Button>
+    <PanelButton id="ntp-usage" class="ml-2.5" label={t("usageTitle")}
+      onPress={() => void open()}
+      tooltip={<Tip text={t("usageTitle")} fileTool />} />
     <If when={visible()}>
       <Dialog testID="ntp-usage-dialog" role="dialog" accessibilityLabel={t("usageTitle")}
         animation={reduceMotion() ? "none" : "fade"} onOpenChange={e => { if (!e.open) close() }}

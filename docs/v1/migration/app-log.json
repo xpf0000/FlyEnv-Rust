@@ -11,7 +11,9 @@
     "implementation": [
       "crates/application/src/app_log.rs",
       "crates/core/src/files.rs",
-      "src/app/layout/AppLog.tsx"
+      "src/app/layout/AppLog.tsx",
+      "src/components/Log/index.tsx",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/app-log.md",
     "depends": [
@@ -32,7 +34,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/app-log.md",
-      "docs/v1/evidence/macos/release-preflight-eae1a62.md"
+      "docs/v1/evidence/macos/release-preflight-eae1a62.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {

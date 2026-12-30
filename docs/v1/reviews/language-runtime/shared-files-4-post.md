@@ -8,13 +8,13 @@ review_shared 核准下列各项的前审处置并独立核对交付候选。固
 
 Conf/index.tsx 调 replaceBaseline，仅更新用于比较的文本，DocumentController.save 仍带原始磁盘 revision。verify-runtime-file-panels.py 对配置和 .flyenv 均先导入后原样保存，逐字节核目标未变，继续编辑后原目标改变，输入文件保持不变。verify-node-project-files.py 外改冲突保留草稿。test13/api.log 的 project_import_checks_the_byte_limit_without_touching_the_selected_file 用多字节内容验正好 5 MiB 与多一字节的拒绝，尺寸边界由应用层覆盖。
 
-PARITY module.node language.config-import-baseline review_shared APPROVED 70450bcdc444b4216997ef21a31ac1cef5e7fc73f7425d127cc8399b9e46069e
+PARITY module.node language.config-import-baseline review_shared APPROVED b9ad6aac3dbedc105fb8264aebe96e1c8de09735542b84b5221be4e93b5074c6
 
 ### language.open-panel-visibility
 
 ext/flyenv-native/src/panels.rs 仅 macOS 显式 show_hidden 才进入 AppKit，文件与目录选择拆开，禁多选，仅目录类允许建目录，取消返回空。packaged-application.swift 以另一个 .runtime-visible.ini 的无障碍标签核隐藏项，且需目标文件、私有文件夹同时匹配。test10/filesfinal 的连续取消和两个输入、pick-node 与 pick-java-2 的目录模式相符。选择模板等共用调用核对传参，未主张每个面板均有独立的隐藏文件截图。
 
-PARITY module.node language.open-panel-visibility review_shared APPROVED 45c3a9bfbf680448c3a553717477f2b66199759c0cc9b81e3d5ad4b042327ead
+PARITY module.node language.open-panel-visibility review_shared APPROVED f5603d4aeac3d13b3a6c7146b48713ebeca5b1646cdda1a6f2794c835422230d
 
 ## 2026-12-30 增量后审
 
@@ -31,3 +31,13 @@ PARITY module.node language.open-panel-visibility review_shared APPROVED 45c3a9b
 调用方未提供 DocumentColors。对照旧版 360 组配置和 300 组日志的初始化结果，保留原语言选择、行号和可见区着色。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。保留原审查登记键和历史结论。
+
+只改变配置查看器的查找和重读。导入后比较文本与原磁盘修订仍独立，未改 5 MiB 界限、隐藏文件开关或取消处理。复核共享导入过期回复反例和 Node、RoadRunner 的冲突与留稿。系统文件面板沿用本页原实测。
+
+直接引用文件组件的记录为 `language.config-import-baseline`、`language.open-panel-visibility`。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

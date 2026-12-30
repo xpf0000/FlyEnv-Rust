@@ -1,5 +1,5 @@
-import { effect, Image, openUrl, reduceMotion, signal, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { PanelButton } from "../../components/UI/PanelButton"
+import { effect, openUrl, signal, Text, View } from "nsh"
 import { BackendError, type Installation, type InstallationIssue } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
@@ -136,13 +136,9 @@ export function createNeo4jModule(openJava: () => void) {
           <Text class="text-sm text-muted-foreground">{t("neo4j.empty")}</Text>
         </View>}
         tools={() => <If when={hasRunningRow()}>
-          <Button testID="neo4j-web" class={"ml-1 items-center justify-center rounded focus-visible:ring-2 focus-visible:ring-ring" +
-              (opening() ? " size-5" : " size-[26px]")}
-            accessibilityLabel={t("neo4j.openWeb")} disabled={opening()} busy={opening()}
-            onPress={() => void openWeb()}>
-            <Image src={icon(opening() ? "Loading" : "http")}
-              class={"size-5 tint-[#01cc74]" + (opening() && !reduceMotion() ? " animate-spin" : "")} />
-          </Button>
+          <PanelButton id="neo4j-web" class="ml-1" label={t("neo4j.openWeb")}
+            opening={opening()}
+            onPress={() => void openWeb()} />
         </If>} />
     }
     const tabs = [

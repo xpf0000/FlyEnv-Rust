@@ -30,7 +30,7 @@ ui.extras swoole-cli.mac.ui.extras Swoole CLI Project 之后是 Service、Versio
 
 wire.contract swoole-cli.mac.wire.contract 核对 swoole-cli 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.swoole-cli SWC1 runtime_scan_review APPROVED b305d3750087aa2ceac26ab958792a12396067a249100358173ccc3f652280a1
+PARITY module.swoole-cli SWC1 runtime_scan_review APPROVED 5151d52ae27bfd52f8e8c5560f925feaa494acf0230f04eaf9ccdc81d89b952c
 
 ### SWC2 Swoole CLI 发现、探测和缓存及服务表
 
@@ -56,7 +56,7 @@ installations.rows swoole-cli.mac.installations.rows Version、Path、Remark、E
 
 cache.restart swoole-cli.mac.cache.restart test13/cache.log 的 swoole-cli 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.swoole-cli SWC2 runtime_scan_review APPROVED 08c47625e08e9a12cbb3d9996852274edb0c676ffae32da2e7431b06f3a3b194
+PARITY module.swoole-cli SWC2 runtime_scan_review APPROVED 0cbfbe9b0efd42a714b93d1cd34261a51a95028f9f46d68deb7353c2c9bf0a8a
 
 ### SWC3 Swoole CLI 版本来源、下载和受管清理
 
@@ -74,13 +74,13 @@ static.cancel swoole-cli.mac.static.cancel 共享 managed_zip 的坏缓存仅重
 
 tasks.partial swoole-cli.mac.tasks.partial 补缺拷贝被取消时丢弃未发布临时文件，已完整写入的同目录文件仍在。损坏项目列表不拖住版本枚举。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.swoole-cli SWC3 runtime_scan_review APPROVED ff99a4df3d411b84a5dc92b0868919e1a45dc0fdf015276104fc0a2aba79040a
+PARITY module.swoole-cli SWC3 runtime_scan_review APPROVED 83c237e60833e197910d300180f401b9fc28608c1270bd005253ae31c20bdc00
 
 ### SWC4 Swoole CLI 六种预设、配置、快编和项目运行
 
 I/swoole_project.rs 查找 bin/hyperf.php、artisan、easyswoole、server.php 的次序与原版相同。L/ProjectEditor.tsx 初始检查已有预设，SwooleCli/Project.ts 按路径追加已存在的配置，重复检查不覆盖手改。SwoolePresets 的三例核对六种命令、旧命令推断、编辑保留及 Windows 分隔符文本。test13/api 验证隐藏端口原值保留与快编重建 .flyenv。verify-swoole-cli 在窗口从 Hyperf 切回 Native，test13/examples 的 5.1.8 执行 server.php，3000 的 /health 返回 200 和指定 JSON，停止后释放端口。相邻仓库的 test/swoole-cli-native 受 .gitignore 排除，已对 server.php 摘要，只作为本地运行夹具。其它框架按命令和预设验证，未推断每个框架都已部署。
 
-PARITY module.swoole-cli SWC4 runtime_scan_review APPROVED 0122ec2727f44569d01088b70e1c9818b734d7d5240e4b373958582b12359342
+PARITY module.swoole-cli SWC4 runtime_scan_review APPROVED ebdd6d5e83a0e29317ad96d65be392eddbc61f70ac3409b3ccc2df94cdd4b9ed
 
 ### SWC5 Swoole CLI 版本配置与日志、启动和工具消费者
 
@@ -98,7 +98,7 @@ tasks.owner swoole-cli.mac.tasks.owner 切页后任务仍归原项目或包管�
 
 terminal.session swoole-cli.mac.terminal.session TerminalProviders 的同号句柄分别绑定 alpha、beta，隐藏的 alpha 退出 17 后仍可恢复状态。同键隔离由 test13/pty 的真实 PTY 分开核对，不推断系统提权已执行。
 
-PARITY module.swoole-cli SWC5 runtime_scan_review APPROVED 3f0be5cdebe69f7961bbcc71753472bc5bf4ee272654b8b414fa7a508187404c
+PARITY module.swoole-cli SWC5 runtime_scan_review APPROVED c2bc1f8e8f94e682a703075aea35e29a241db02995d9b06ab440a14af853a8dd
 
 ## 条件组核对
 
@@ -143,3 +143,15 @@ dependency N/A Swoole CLI 没有要求先在另一服务页选实例、再建立
 `SWC4`、`SWC5` 仅因公共探针回执变化而重算摘要。六种项目预设与邻近 ini、证书补齐路径仍服从原项目绑定及用户显式环境。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+专用模板、快编、私有安装目录和启动时 ini 与证书的选择未变。文件工具不创建 Composer，也不据此重写 FPM 文件。项目文件另见 shared-files-3。
+
+仅因共享文件探针回执变化而复核的记录为 `SWC1`、`SWC3`、`SWC4`、`SWC5`。原实现和双向观察均未变。
+
+`SWC2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

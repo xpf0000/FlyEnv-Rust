@@ -53,7 +53,7 @@ export function createTypesenseModule(sessions: TerminalSessions) {
           discard: () => confirm(t("reload"), t("discard")), saved: () => messageSuccess("success"),
         })
       }
-      return <Configuration onError={fail} searchRefresh={false} monacoLayout onExported={() => messageSuccess("success")}
+      return <Configuration onError={fail} monacoLayout onExported={() => messageSuccess("success")}
         editorId="typesense-config-editor" fileCard language="ini" document={draft} tools={tools} />
     }
     const tabs = [

@@ -18,7 +18,7 @@ config.persist swoole-cli.mac.config.persist 导入即保存未改原件，编�
 config.effective swoole-cli.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 swoole-cli 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate swoole-cli.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.swoole-cli swoole-cli.project-file-bindings review_shared APPROVED 7a70556c1a9409d2a4587bf2a9079f742743028db74c01de07420d3162d2284b
+PARITY module.swoole-cli swoole-cli.project-file-bindings review_shared APPROVED 4e789da6a2b12baabdb57843f99aadd56a66cd22c0a45a385b75b66df988a9e5
 
 ### flutter.project-file-bindings
 
@@ -32,7 +32,7 @@ config.persist flutter.mac.config.persist 导入即保存未改原件，编辑�
 config.effective flutter.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 flutter 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate flutter.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.flutter flutter.project-file-bindings review_shared APPROVED 987938d627fcdfcf44cb06a0d79cc46bf8c20f56ae33eff4dc8794ec6ed7ba03
+PARITY module.flutter flutter.project-file-bindings review_shared APPROVED 6617b0ef562c5cdb6c7a4b8dd3f3f2635a312a20c9fa5969345ed63ee6ee66a5
 
 ### gradle.scan-directory-preferences
 
@@ -40,25 +40,25 @@ Directories 的选择、即时保存和关闭清理经 Gradle 注册回到本模
 
 panels.native gradle.mac.panels.native 核 AppKit 两次取消后完整偏好字节不变。添加、替换的路径各自回读，关闭后旧行不再可见。
 
-PARITY module.gradle gradle.scan-directory-preferences review_shared APPROVED 05bd6483ab7ab279b1a8d065fd9da6dbededd5a908c32ab720abed0cd852390b
+PARITY module.gradle gradle.scan-directory-preferences review_shared APPROVED 40f7df0ad16b949a92a3974c60f766e0b4b5c850d7b86ec211800c30cc9856a4
 
 ### java.maven-scan-directory-preferences
 
 核 Java 内部 Maven 的 Combined 标题目录入口、Maven 独立身份及可见源。test10/pick-java-2.log 和 maven-static-retained 图对应 Local 新增、Static 改目录及回 Local 的新行。校验 Maven 增改删和 Java 偏好前后字节。首轮 pick-java 失败只作失败记录，未拿来支持通过。
 
-PARITY module.java java.maven-scan-directory-preferences review_shared APPROVED a1ad54ab99d2b29f2474f71eec88f7fdd0fd131437c4b985c287c2dadf604e9e
+PARITY module.java java.maven-scan-directory-preferences review_shared APPROVED c4dcc8a5800129ec6f4e010916a0a5d7911820b2dae93d1ee181b0d4f6f09148
 
 ### language.project-env-picker
 
 ProjectEditor.choose 的 envFile 目录判定限 macOS 普通表单。test10/pick-node、pick-java-2 读到目录，pick-roadrunner、pick-swoole-cli 读到 Runtime-Input.ini，两次取消不改变已有值及项目目录。对照文件输入与 variables.rs，不能读取的可选项按空环境，选择不触发启动或项目授权。未外推给 SDK 专用表单和 Gradle。
 
-PARITY module.node language.project-env-picker review_shared APPROVED 3a30319d8e50287316627062434a8d5285311835221003f7e0a937d3ae5c53c8
+PARITY module.node language.project-env-picker review_shared APPROVED 24384a623435cbef721ebaff0a463b1f3f3aad6ded1db32763f6814d8ba33c41
 
 ### language.project-save-panel
 
 ProjectFiles 和 panels.rs 保留建议名与后缀过滤的分离，实测后缀由 AppKit 追加。test10/filesfinal 的私有项目目录和另一目录均写出 apache-custom.ini、apache-custom.ps1，拒绝替换后旧字节仍在，确认后才写草稿。再次打开核上次目录，原件及导入源另读。项目路径、修订及既有写入保护继续适用，实测后缀限以上两种。
 
-PARITY module.node language.project-save-panel review_shared APPROVED 1453f2ddd2ee5b41c4167f38e98b04818ea976a42d17135e4794747ccbbccad5
+PARITY module.node language.project-save-panel review_shared APPROVED b82bea4e07a8a4a71b052db9ec29871397f6c54a1d72a8397b5d5b2b4fbd1c31
 
 ## 2026-12-30 增量后审
 
@@ -77,3 +77,17 @@ PARITY module.node language.project-save-panel review_shared APPROVED 1453f2ddd2
 `java.maven-scan-directory-preferences` 仅因公共探针回执变化而重算摘要。Maven 目录仍与 Java 分开，两者没有共享扫描偏好。
 
 补跑 各目标的 SegmentCorners，以及有项目抽屉目标的 ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+Flutter 和 Swoole CLI 仍由当前登记选取配置、环境和日志。新工具组在抽屉中不为底层浮钮增加右距。核对 Node 和 RoadRunner 重读取消与日志轮转的代表实窗。另存继续区分 ini 与 ps1、源与目标、取消与覆盖。目录和环境选择器的原保护没有变化。Gradle 目录偏好只涉及普通安装表。
+
+直接引用文件组件的记录为 `flutter.project-file-bindings`、`language.project-save-panel`、`swoole-cli.project-file-bindings`。
+
+仅因共享文件探针回执变化而复核的记录为 `java.maven-scan-directory-preferences`、`language.project-env-picker`。原实现和双向观察均未变。
+
+`gradle.scan-directory-preferences` 仅涉及普通安装表。该项未更新文件探针。
+
+已对照本页涉及的 4 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

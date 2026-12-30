@@ -1,4 +1,4 @@
-use super::plan::Plan;
+use super::plan::{Index, Plan};
 use super::*;
 use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
 use flyenv_platform::{command::check_active, process::OwnedProcess};
@@ -53,10 +53,30 @@ impl TypesenseModule {
             &format!("Typesense {version} · {stage}"),
         )
     }
-    fn start(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
-        self.verified_version(&plan.bin)?;
-        let claim = plan.paths(self, true)?;
-        let result = self.launch(plan, action);
+    fn start(
+        &self,
+        plan: Arc<Plan>,
+        preflight: Index,
+        action: &mut ServiceAction,
+    ) -> Result<ServiceStatus> {
+        if self.verified_version(&plan.bin)? != plan.version {
+            return Err(Error::new(
+                "selection",
+                "The Typesense executable changed; refresh installed versions",
+            ));
+        }
+        // A stop or port reservation may separate preparation from startup.
+        preflight.before_launch(&plan)?;
+        let index = plan.paths(self)?;
+        let claim = if matches!(index, Index::Empty) {
+            Some(flyenv_core::release_claim::ReleaseClaim::create(
+                &plan.settings.data,
+                &plan.version,
+            )?)
+        } else {
+            None
+        };
+        let result = self.launch(plan, action, &index);
         if result.is_err() {
             if lock(&self.service)?.has_child() {
                 self.stop(ServiceAction::Stop)?;
@@ -67,7 +87,12 @@ impl TypesenseModule {
         }
         result
     }
-    fn launch(&self, plan: Arc<Plan>, action: &mut ServiceAction) -> Result<ServiceStatus> {
+    fn launch(
+        &self,
+        plan: Arc<Plan>,
+        action: &mut ServiceAction,
+        index: &Index,
+    ) -> Result<ServiceStatus> {
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let work = plan.work.path();
         let receipt = work.join("launched.pid");
@@ -93,7 +118,8 @@ impl TypesenseModule {
         {
             let mut service = lock(&self.service)?;
             service.require_intent(*action)?;
-            check_active()?;
+            check_active().map_err(|e| Error::new("closing", e))?;
+            index.before_launch(&plan)?;
             let child = OwnedProcess::start_group(cmd, diag.try_clone()?, diag, &receipt)?;
             service.starting(&plan.bin);
             if let ServiceAction::RestartSaved { generation } = action {
@@ -107,7 +133,7 @@ impl TypesenseModule {
         let launched = Instant::now();
         let until = launched + Duration::from_secs(30);
         loop {
-            check_active()?;
+            check_active().map_err(|e| Error::new("closing", e))?;
             lock(&self.service)?.require_intent(*action)?;
             let status = self.status()?;
             if status.state != Phase::Starting {
@@ -130,7 +156,9 @@ impl TypesenseModule {
                 if owner.observe("Typesense")?.state == Phase::Starting
                     && owner.owns_group_member(pid)
                 {
+                    check_active().map_err(|e| Error::new("closing", e))?;
                     self.record_start(&plan.version, "ready")?;
+                    index.ready(&plan)?;
                     owner.ready(pid);
                     return Ok(owner.observe("Typesense")?);
                 }
@@ -148,7 +176,7 @@ impl TypesenseModule {
 impl CheckProvider for TypesenseModule {
     fn check(&self, bin: &Path) -> Result<String> {
         let _file = lock(&self.files)?;
-        let plan = Plan::prepare(self, bin)?;
+        let (plan, _) = Plan::prepare(self, bin)?;
         Ok(format!(
             "Typesense {} · API 127.0.0.1:{} · Peering 127.0.0.1:{}",
             plan.version, plan.settings.api, plan.settings.peer
@@ -193,7 +221,8 @@ impl ServiceProvider for TypesenseModule {
         {
             return Ok(old);
         }
-        let plan = Arc::new(Plan::prepare(self, bin)?);
+        let (plan, preflight) = Plan::prepare(self, bin)?;
+        let plan = Arc::new(plan);
         let settings = &plan.settings;
         let current = lock(&self.runtime)?
             .as_ref()
@@ -206,6 +235,8 @@ impl ServiceProvider for TypesenseModule {
                     .map_err(|e| Error::new("listen", format!("Cannot bind 127.0.0.1:{port}: {e}")))
             })
             .collect::<Result<Vec<_>>>()?;
+        // A replaced store must fail while the active process can still run.
+        plan.check_binding()?;
         let previous = lock(&self.runtime)?.take();
         if active && let Err(error) = self.stop(action) {
             if lock(&self.service)?.has_child() {
@@ -216,7 +247,7 @@ impl ServiceProvider for TypesenseModule {
         drop(reservations);
         let mut intent = action;
         let release = plan.version.clone();
-        let failure = match self.start(plan, &mut intent) {
+        let failure = match self.start(plan, preflight, &mut intent) {
             Ok(status) => return Ok(status),
             Err(e) => e,
         };
@@ -225,7 +256,7 @@ impl ServiceProvider for TypesenseModule {
             return Err(failure);
         }
         if let Some(old) = previous {
-            match self.start(old, &mut intent) {
+            match self.start(old, Index::Known, &mut intent) {
                 Ok(status) => {
                     return Err(Error::new(
                         failure.code,

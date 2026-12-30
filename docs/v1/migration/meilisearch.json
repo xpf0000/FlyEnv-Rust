@@ -202,7 +202,9 @@
       "src/modules/MeiliSearch/Fields.ts",
       "src/modules/MeiliSearch/Hints.ts",
       "src/components/Conf/CommonFields.tsx",
-      "crates/modules/meilisearch/src/settings.rs"
+      "crates/modules/meilisearch/src/settings.rs",
+      "src/components/UI/FileSearchRefresh.tsx",
+      "src/components/UI/PanelButton.tsx"
     ],
     "acceptance": "docs/v1/modules/meilisearch.md",
     "depends": [
@@ -219,7 +221,8 @@
       "docs/v1/evidence/macos/search-engines/meilisearch/parity.md",
       "docs/v1/evidence/macos/search-engines/meilisearch/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "acceptanceTarget": "module.meilisearch",
     "parity": {

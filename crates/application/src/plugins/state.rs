@@ -14,15 +14,18 @@ pub(crate) struct Source {
 fn invalid() -> Error {
     Error::new("plugin_state", "Invalid plugin installation records")
 }
+pub(super) fn missing_records() -> Error {
+    Error::new(
+        "plugin_state",
+        "Installation records missing while plugin files still exist",
+    )
+}
 pub(super) fn load(dir: &Scope) -> Result<Value> {
     let path = Path::new("plugins.json");
     if !dir.exists(path)? {
         let packages = Path::new("plugins");
         if dir.exists(packages)? && !dir.folders(packages)?.is_empty() {
-            return Err(Error::new(
-                "plugin_state",
-                "Installation records missing while plugin files still exist",
-            ));
+            return Err(missing_records());
         }
         return Ok(json!({"version":2,"plugins":{},"sources":[]}));
     }
@@ -31,7 +34,13 @@ pub(super) fn load(dir: &Scope) -> Result<Value> {
     if !matches!(state["version"].as_u64(), Some(1 | 2)) || !state["plugins"].is_object() {
         return Err(invalid());
     }
-    serde_json::from_value::<super::inspect::State>(state.clone()).map_err(|_| invalid())?;
+    let parsed: super::inspect::State =
+        serde_json::from_value(state.clone()).map_err(|_| invalid())?;
+    // Source edits also republish install records. As in refreshLoaded, a
+    // failed shared identity check must not produce a writable empty catalog.
+    if dir.desktop_installation() && parsed.requires_identity() {
+        dir.verification_secret()?;
+    }
     Ok(state)
 }
 fn sources(state: &Value) -> Result<Vec<String>> {
@@ -56,6 +65,9 @@ impl Catalog {
                 "plugin_source",
                 "Plugin sources must use http or https",
             ));
+        }
+        if add {
+            self.root.prepare_write()?;
         }
         self.root.transaction(|dir| {
             let mut state = load(dir)?;
@@ -111,6 +123,21 @@ mod tests {
         assert_eq!(after, before);
         Ok(())
     }
+    #[test]
+    fn private_source_updates_do_not_acquire_desktop_identity_checks() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let owner = Catalog::new(temp.path());
+        let file = temp.path().join(".plugin-install-secret");
+        fs::write(&file, [0xff])?;
+        let state = json!({"version":2, "plugins":{"sample":{"installToken":"fixture"}}});
+        fs::write(temp.path().join("plugins.json"), state.to_string())?;
+        let url = "https://example.invalid/registry";
+        assert!(owner.sources()?.is_empty());
+        assert_eq!(owner.change_source(src(url), true)?, [url]);
+        assert_eq!(fs::read(&file)?, [0xff]);
+        Ok(())
+    }
+
     #[test]
     fn invalid_sources_and_corrupt_or_replaced_state_do_not_overwrite_files() -> Result<()> {
         let temp = tempfile::tempdir()?;

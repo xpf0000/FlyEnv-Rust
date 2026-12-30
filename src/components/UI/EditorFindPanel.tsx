@@ -28,7 +28,7 @@ export function EditorFindPanel(p: {
         <IconButton id={p.kind === "config" ? "config-find-close" : "log-tools-close"}
           name="close" label={t("close")} onPress={p.close} />
       </View>
-      <If when={p.kind === "config"}>
+      <If when={!!p.children}>
         <View class="flex-row flex-wrap items-center gap-1">{p.children}</View>
       </If>
     </View>

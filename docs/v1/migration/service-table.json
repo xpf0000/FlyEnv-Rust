@@ -8,7 +8,10 @@
     ],
     "implementation": [
       "src/components/ServiceManager/Index.tsx",
-      "src/components/ServiceManager/Directories.tsx"
+      "src/components/ServiceManager/Directories.tsx",
+      "src/components/UI/PanelButton.tsx",
+      "src/components/ServiceManager/Installations.ts",
+      "src/core/Module/ModuleInstalledItem.ts"
     ],
     "acceptance": "docs/v1/modules/service-table.md",
     "depends": [
@@ -30,7 +33,9 @@
       "docs/v1/evidence/macos/shared-tables/README.md",
       "docs/v1/evidence/macos/service-table.md",
       "docs/v1/evidence/macos/redis-concurrent-services.log",
-      "docs/v1/evidence/macos/release-preflight-1044e6e.md"
+      "docs/v1/evidence/macos/release-preflight-1044e6e.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {

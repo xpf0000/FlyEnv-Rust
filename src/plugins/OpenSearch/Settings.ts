@@ -14,7 +14,8 @@ export type Runtime = {
   serviceBusy(): boolean
   restartSaved: Client["restartSaved"]
   beginConfigEditor(): void
-  refreshStatus(): Promise<boolean>
+  serviceErrorReported(error: unknown, response?: Service): void
+  refreshAfterService(): Promise<boolean>
 }
 
 export function normalizeOpenSearchPath(path?: string) {
@@ -101,11 +102,15 @@ export function createSettings(client: Client, list: Runtime, confirmRestart: ()
         const target = list.service()
         if (!selected(row) || list.serviceBusy() || before?.bin !== bin || target?.bin !== bin ||
           target.state !== "running" || target.generation !== before.generation) return
+        let restarted: Service | undefined
         try {
-          const restarted = await list.restartSaved(bin, target.generation)
+          restarted = await list.restartSaved(bin, target.generation)
           if (restarted.state !== "running" || restarted.bin !== bin) throw Error(restarted.error || tr("devModeRestartTip"))
+        } catch (error) {
+          if (!disposed) list.serviceErrorReported(error, restarted)
+          throw error
         } finally {
-          if (!disposed) await list.refreshStatus()
+          if (!disposed) await list.refreshAfterService()
         }
       } catch (error) {
         if (!disposed) report(error)

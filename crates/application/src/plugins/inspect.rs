@@ -22,6 +22,13 @@ struct Record {
     enabled: Option<bool>,
     install_token: Option<String>,
 }
+impl State {
+    pub(super) fn requires_identity(&self) -> bool {
+        self.plugins
+            .values()
+            .any(|record| record.install_token.as_ref().is_some_and(|s| !s.is_empty()))
+    }
+}
 struct Candidate {
     item: Item,
     tools: Vec<String>,
@@ -90,6 +97,10 @@ pub(super) fn scan_with_state(
         state
     } else {
         if !dirs.is_empty() {
+            #[cfg(target_os = "macos")]
+            if scope.desktop_installation() {
+                return Err(super::state::missing_records());
+            }
             diagnostic(
                 &mut report,
                 state_path,
@@ -102,27 +113,20 @@ pub(super) fn scan_with_state(
             _sources: vec![],
         }
     };
-    let secret_path = Path::new(".plugin-install-secret");
-    let token_expected = state
-        .plugins
-        .values()
-        .any(|r| r.install_token.as_ref().is_some_and(|s| !s.is_empty()));
-    let secret = if token_expected && scope.exists(secret_path)? {
-        let value = scope.text(secret_path, 16384)?;
-        if value.trim().is_empty() || value.trim().starts_with("enc:") {
-            None
-        } else {
-            Some(value)
-        }
+    // refreshLoaded validates the shared identity when *any* token exists,
+    // including a disabled installation or a temporarily missing package.
+    let token_expected = state.requires_identity();
+    let secret = if token_expected {
+        scope.verification_secret()?
     } else {
         None
     };
     if token_expected && secret.is_none() {
         diagnostic(
             &mut report,
-            secret_path,
+            Path::new(".plugin-install-secret"),
             "The installation identity is unavailable to this host",
-        )
+        );
     }
     let mut paths = Vec::new();
     for d in dirs {
@@ -159,7 +163,7 @@ pub(super) fn scan_with_state(
             scope,
             &path,
             &state,
-            secret.as_deref().map(str::trim),
+            secret.as_deref().map(String::as_str),
             &reserved,
             &mut total_bytes,
         ) {
@@ -209,6 +213,14 @@ pub(super) fn scan_with_state(
     }
     Ok(report)
 }
+pub(super) fn install_token(secret: &str, id: &str, version: &str, raw: &str) -> String {
+    let mut hash = Sha256::new();
+    for part in [secret, ":", id, ":", version, ":", raw] {
+        hash.update(part.as_bytes());
+    }
+    format!("{:x}", hash.finalize())
+}
+
 fn read_candidate(
     scope: &Scope,
     path: &Path,
@@ -258,11 +270,7 @@ fn read_candidate(
     } else if token.is_none() {
         "installRecordMismatch"
     } else if let Some(secret) = secret {
-        let mut hash = Sha256::new();
-        for part in [secret, ":", &m.id, ":", &m.version, ":", &raw] {
-            hash.update(part.as_bytes())
-        }
-        if Some(format!("{:x}", hash.finalize()).as_str()) == token {
+        if Some(install_token(secret, &m.id, &m.version, &raw).as_str()) == token {
             "metadataVerified"
         } else {
             "installRecordMismatch"

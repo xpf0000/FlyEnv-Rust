@@ -1,5 +1,7 @@
 # OpenSearch 0.1.1 的 macOS 迁移清单
 
+macOS Homebrew 发行脚本会拆分带空格的 JVM 临时路径。探测与运行时仅为受影响的临时目录分配独立私有空间，沿用选中版本的实际配置、数据、PID 和日志。见[启动和失败提示](../evidence/macos/search-startup.md)。
+
 以 FlyEnv c39c72d 的 plugins/opensearch 为准。13fd3ec0、e828d49d、d6feaa21、89f834c4 跟踪插件及历史更改。保留原版 Homebrew 边界、当前监管与版本缓存，测试限定临时配置、隔离数据、本地测试 CA 和回环网络。禁止触碰系统信任与已有进程。
 
 | 原版入口 | 需保留的操作与验收 |

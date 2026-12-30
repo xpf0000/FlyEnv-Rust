@@ -3,6 +3,7 @@
 use super::*;
 use rustix::fs::{RenameFlags, mkdirat, renameat, renameat_with, unlinkat};
 use std::io::Write;
+use zeroize::Zeroizing;
 
 impl Anchor {
     // Absence is an empty catalog for inspection only, never a successful write.
@@ -111,14 +112,12 @@ impl Scope {
         Ok(())
     }
 
-    pub(in crate::plugins) fn install_secret(&self, existing: bool) -> Result<String> {
+    pub(in crate::plugins) fn install_secret(&self, existing: bool) -> Result<Zeroizing<String>> {
         let path = Path::new(".plugin-install-secret");
+        if let Some(secret) = self.existing_secret()? {
+            return Ok(secret);
+        }
         if self.exists(path)? {
-            let raw = self.text(path, 16384)?;
-            let text = raw.trim();
-            if !text.is_empty() && !text.starts_with("enc:") {
-                return Ok(text.to_owned());
-            }
             return Err(Error::new(
                 "plugin_identity",
                 "Installation identity unavailable",
@@ -132,10 +131,12 @@ impl Scope {
         }
         let mut random = [0; 32];
         getrandom::fill(&mut random).map_err(|_| changed())?;
-        let secret = random
-            .iter()
-            .map(|v| format!("{v:02x}"))
-            .collect::<String>();
+        let secret = Zeroizing::new(
+            random
+                .iter()
+                .map(|v| format!("{v:02x}"))
+                .collect::<String>(),
+        );
         let file = self.publish_private(path, false, |fd| fd.write_all(secret.as_bytes()))?;
         self.track_published(path, &file)?;
         Ok(secret)

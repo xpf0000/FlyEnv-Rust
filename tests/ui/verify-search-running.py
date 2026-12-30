@@ -8,6 +8,7 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
+from panel_button import panel_button
 
 HERE = Path(__file__).resolve().parent
 LIFECYCLE = runpy.run_path(str(HERE / "verify-search-consumers.py"))
@@ -51,11 +52,16 @@ def capture(module, source, base, dest, size):
         pid = LIFECYCLE["owned"](binary, ports)
         step(wait(stop) + f'await app.waitUntil(()=>app.enabled("id:{stop}"),{{timeout:18000}})\n'
              + checked(True) + web(True)
+             + (panel_button(WEB[module]) if module in WEB else "")
              + f'expect(app.accessibility("id:select-{suffix}")?.selected).toBe(true)\n'
              + f'expect(!!app.accessibility("id:service-stop-{idle}")).toBe(false)\n'
              # Vue triggers the start action without hovering the command cells.
              + 'await app.hover("id:tab-service")\n'
              + 'await app.wait(420)\nawait app.screenshot(' + json.dumps(str(dest / key)) + ')\n')
+        if module in WEB and theme == "light":
+            hovered = dest / key.replace("-running", "-panel")
+            step(f'await app.hover("id:{WEB[module]}")\nawait app.wait(250)\n'
+                 + f'await app.screenshot({json.dumps(str(hovered))})\n')
         assert LIFECYCLE["owned"](binary, ports) == pid
         step(press(stop))
         LIFECYCLE["released"](pid, ports)

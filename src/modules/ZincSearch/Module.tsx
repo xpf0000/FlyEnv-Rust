@@ -1,8 +1,8 @@
-import { Image, openUrl, Text } from "nsh"
-import { Button, Tooltip } from "nsh/base"
+import { PanelButton } from "../../components/UI/PanelButton"
+import { openUrl, Text } from "nsh"
+import { Tooltip } from "nsh/base"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import { button } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { managedServicePages } from "../../components/VersionManager/ManagedService"
 import { lazyService } from "../../core/Module/LazyService"
@@ -55,13 +55,11 @@ export function createZincSearchModule() {
 
     const tabs = [
       pages.serviceTab(() => <If when={hasRunningRow()}>
-        <Button testID="zincsearch-web" class={button + " ml-1 h-[26px] w-9"}
-          accessibilityLabel={t("zincsearch.openWeb")} onPress={() => void openWeb()}
+        <PanelButton id="zincsearch-web" class="ml-1" label={t("zincsearch.openWeb")}
+          onPress={() => void openWeb()}
           tooltip={<Tooltip placement="bottom" delay={600} class="rounded bg-foreground px-3 py-1.5">
             <Text class="text-xs text-card">ZincSearch UI</Text>
-          </Tooltip>}>
-          <Image src={icon("http")} class="ml-[10px] size-5 tint-[#01cc74]" />
-        </Button>
+          </Tooltip>} />
       </If>),
       pages.versionTab,
       { id: "config", title: () => t("config"), page: () => { list.beginConfigEditor(); return files.Config() } },

@@ -36,7 +36,7 @@ sql N/A Python 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A Python 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.python python.runtime-entry runtime_scan_review APPROVED d4e9aae1456c7334585df7574e5f16c39a835f5258f1c62415b5dff02f8d9ec0
+PARITY module.python python.runtime-entry runtime_scan_review APPROVED f75e3f33982f5f27bd09ee7127893496e0782c3a37c17edcad7ebac4d5c2ff38
 
 ## python.runtime-installations
 
@@ -58,13 +58,13 @@ installations.path python.mac.installations.path 核实 command-env/env/python �
 
 installations.rows python.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.python python.runtime-installations runtime_scan_review APPROVED 1aba4f72f8abd908de5325d4e3ba9df92cde44e9dcdaf97b84d53b74809b0832
+PARITY module.python python.runtime-installations runtime_scan_review APPROVED fdc952e51e6d23f3b72206c47dbe99214a6cf11b79fbe6530c5f0def6c5e925d
 
 ## LCR6
 
 前审处置核可。核原声明与 13 个参数序列。language_create 的隔离 PTY 记录 FastAPI、Flask、Streamlit、uv 等分支，系统 PATH 与指定目录分别验。沿用已有外部工具确认、路径身份及不覆盖保护，应用代理限于创建进程。没有把模拟下载记为真实安装。
 
-PARITY module.python LCR6 runtime_scan_review APPROVED 9fa50e9666def49b134cb415ca95f33d40041815df763b254436d6489735fd09
+PARITY module.python LCR6 runtime_scan_review APPROVED 8ccf21be397dd654b59961ad7a39f069016e05586866d182f5cbbab2a1ba401b
 
 ## python.installed-paths
 
@@ -74,7 +74,7 @@ installations.coexist python.mac.installations.coexist 用同一安装表中的�
 
 cache.restart python.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.python python.installed-paths runtime_scan_review APPROVED ada4e1e88850f8101b24583838a9c62b87bc4f3aa8256725ed0710033e89ba87
+PARITY module.python python.installed-paths runtime_scan_review APPROVED f6060e95090dda20ec2a6aac77d865981aff27342c14cf5a1cba9a03a6f35918
 
 ## python.package-sources
 
@@ -92,13 +92,13 @@ upgrade.preview python.mac.upgrade.preview 公共 Homebrew 测试核 stable、re
 
 tasks.partial python.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.python python.package-sources runtime_scan_review APPROVED 24736318f3264e93a3a8984c6f44fba2115fe7bbcea98569d1d93506e6fa1d70
+PARITY module.python python.package-sources runtime_scan_review APPROVED ae7a049abdcb0026346999b527e665bcf0dd374e81af53ee686d38f4e2f2cb8e
 
 ## python.new-project-templates
 
 前审处置核可。创建页与站点弹窗均从真实列表取首项与 latest，检索按语言隔离、取消不登记。13 项分支和终端归属由私有 PTY 验证，真实 venv 启动另验，未宣称安装全部框架。
 
-PARITY module.python python.new-project-templates runtime_scan_review APPROVED 5a7f6102776fd00aa84c8805596e20b4dfd228fe733f0c9d50db204d3ba1b711
+PARITY module.python python.new-project-templates runtime_scan_review APPROVED 12fe679dd1d617ad4565d97de6321da41b662b9e3177c56f1305023242824e17
 
 ## 2026-12-30 macOS 增量后审
 
@@ -123,3 +123,15 @@ PARITY module.python python.new-project-templates runtime_scan_review APPROVED 5
 `LCR6`、`python.new-project-templates` 仅因公共探针回执变化而重算摘要。新建模板继续按原系统分支和指定目录的终端环境执行。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+Python 路径、包源和可选解释器的模板命令仍走原入口。文件查找既不切换解释器，也不进入创建终端。项目文档另见 shared-files-2。
+
+仅因共享文件探针回执变化而复核的记录为 `LCR6`、`python.installed-paths`、`python.new-project-templates`、`python.package-sources`、`python.runtime-entry`。原实现和双向观察均未变。
+
+`python.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

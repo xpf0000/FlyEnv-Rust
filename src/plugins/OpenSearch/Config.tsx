@@ -129,7 +129,7 @@ export function createDocuments(client: Client, list: Runtime, save: Client["sav
     const binding = settings.bind(row, document, target.cachedDevMode)
     const tools = configDialogTools(client, name.split(".").pop()!, kind)
     if (index === 0) void binding.refresh()
-    return <RaisedCard><Configuration onError={fail} searchRefresh={false} monacoLayout onExported={() => messageSuccess("success")}
+    return <RaisedCard><Configuration onError={fail} monacoLayout onExported={() => messageSuccess("success")}
         editorId={"opensearch-config-" + index} document={document}
       userFile={{ reloadNeeded: () => false }} language={index === 0 ? "yaml" : undefined}
       tools={{ ...tools, setMode: common => { void binding.refresh(); return tools.setMode(common) } }}

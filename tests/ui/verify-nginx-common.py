@@ -6,13 +6,15 @@ import sys
 
 from native_window import live_window
 from migration_probes import top_save_success
+from file_toolbar import file_toolbar
 
 with tempfile.TemporaryDirectory(prefix="flyenv-nginx-common-") as tmp:
     home = Path(tmp).resolve()
     (home / "module-visibility.json").write_text('{"showItem":{},"onboardingVersion":1}')
     main = home / "nginx/common/conf/nginx.conf"
     with live_window("App.tsx", home) as steps:
-        steps('''await app.press("id:tab-config")
+        steps('''await app.setViewport(1200,800)
+await app.press("id:tab-config")
 await app.waitFor("id:nginx-config-editor")
 await app.press("id:tab-common")
 await app.waitFor("id:common-keepalive_timeout")
@@ -25,7 +27,8 @@ for (const name of ["keepalive_timeout","gzip","gzip_min_length","gzip_comp_leve
 expect(app.value("id:common-keepalive_timeout")).toBe("120")
 expect(app.value("id:common-client_max_body_size")).toBe("200m")
 expect(app.value("id:common-server_names_hash_bucket_size")).toBe("128")
-expect(app.value("id:common-server_names_hash_max_size")).toBe("512")''')
+expect(app.value("id:common-server_names_hash_max_size")).toBe("512")
+''' + file_toolbar(right=1200 - 63))
         before = main.read_text()
         steps('''await app.press("role:checkbox[gzip]")
 await app.press("role:combobox[gzip]")

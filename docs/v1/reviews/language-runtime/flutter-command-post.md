@@ -22,7 +22,7 @@ tasks.owner flutter.mac.tasks.owner 核所属模块的任务保留与会话回�
 
 terminal.session flutter.mac.terminal.session 复核 TerminalProviders 的双所有者、一个退出和另一个继续、同键复挂。项目的一次性系统终端另按 project_terminal 审查，未视作可复挂后台服务。
 
-PARITY module.flutter flutter.bound-project-commands runtime_scan_review APPROVED 21bd96c8d989df24e6781fc3fd8e909282930cf3fba02a56b9e512f2108adce2
+PARITY module.flutter flutter.bound-project-commands runtime_scan_review APPROVED e90e73ff4c74d2f34cbe38cad24aed89693d9efee17ba35de78d627ce5747abb
 
 ## 2026-12-30 macOS 增量后审
 
@@ -43,3 +43,13 @@ PARITY module.flutter flutter.bound-project-commands runtime_scan_review APPROVE
 `flutter.bound-project-commands` 仅因公共探针回执变化而重算摘要。复核 Flutter 和 Dart 的命令分派与项目环境。所选 SDK 的 bin 目录仍前置到项目 PATH，显式 dart 不改写为 flutter。沿用原 3.50.4 项目的工作目录和进程回读。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。保留原审查登记键和历史结论。
+
+绑定的 Flutter 命令仍取当前登记和所选 SDK。查找或重读不会派发终端命令、改变工作目录或接管命令完成后的处理。
+
+仅因共享文件探针回执变化而复核的记录为 `flutter.bound-project-commands`。原实现和双向观察均未变。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

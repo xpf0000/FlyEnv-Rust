@@ -286,6 +286,12 @@ macOS 的 `corrupt_static` 单测和 `tests/ui/verify-caddy-static.py` 需要联
 
 ### 验证搜索引擎
 
+正式 macOS 窗口沿用原版用户目录和 RunPath，参见[桌面目录核验](v1/evidence/macos/plugin-desktop.md)。不要在给用户预览已有安装时保留测试用的 `FLYENV_POC_HOME`、`FLYENV_DATA_ROOT` 或 `PORTABLE_EXECUTABLE_DIR`。正常退出持有浏览器存储的原版后再打开新版。开发二进制重签可能触发新的系统授权，由用户决定，不能通过复制凭据或修改插件状态绕开。
+
+配置文件一律复用 `Configuration` 的右侧查找、刷新组。自定义工具栏要接收并放置传入的 `fileTools`。日志通过 `LogView` 统一呈现，保留各自的跟随、清空和错误重试策略。主页面工具组避开右侧浮钮，项目文件一类外层自带抽屉的页面传入 `inSheet` 保留原边距。服务页网页入口用 `PanelButton`，已有 `IconButton` 的等效规格为 `size={20}` 和 32×32 的居中按钮。入口的运行条件、提示、忙态及打开地址仍由模块决定。复验参见[文件工具和面板的窗口检查](v1/evidence/macos/file-tools-and-panels.md)。
+
+旧索引回归用 `python3 -B tests/ui/verify-typesense-legacy.py --server "$TYPESENSE_30_2" "$TYPESENSE_29_1" --screenshots-dir "$(mktemp -d)"`，两个二进制分别位于名为 `30.2` 和 `29.1` 的目录下。脚本以独立 HOME 建库和切换版本。OpenSearch 失败可用 `python3 -B tests/ui/verify-opensearch-plugin.py --startup-error` 重放。服务表轮询和保存重启分支用 `node --experimental-transform-types tests/ui/verify-version-preference-selection.mjs` 复核。运行条件与边界见[搜索引擎启动复测](v1/evidence/macos/search-startup.md)。
+
 [搜索引擎验收](v1/evidence/macos/search-engines/README.md)列出四个内置模块、可选 OpenSearch 插件的原版复拍、真实包、进程、配置、MCP、系统面板及托盘测试。先用隔离数据根运行 `cargo test --locked -p flyenv-application --test search_engines`。真实安装测试还需要官方发行文件，在线目录用例访问原版版本接口。运行生产窗口时按手册使用临时 HOME，前台托盘与文件面板分开运行。
 
 `managedServicePages` 只组合单一运行实例的公共表格和任务。具体发行地址、解包策略、配置模板和服务参数分别由各模块提供。四个 Static 提供方按版本追踪独立任务，离开页面后保持，单行取消不终止其他行。旧单任务接口保留。服务重扫调用 localReleases 复核已载入的版本和已装状态，只读取本地文件，不拉取远端目录。独立下载提供方的目录请求与本地快照分开加锁，MCP 查版本时不会用网络等待阻塞本地行状态更新。macOS 正式桌面优先识别原有 app、server/cache 及对应的 server 子目录，已有 Rust 私有配置和索引继续保留。不要用用户正在运行的安装做卸载、索引恢复或 TLS 签发测试。
@@ -319,6 +325,14 @@ Node 项目菜单的 package.json 打开后自动查依赖更新。项目、运�
 NodeJS 第三个标签的 FlyEnv、fnm、nvm 入口见 [Node 版本验证](v1/evidence/macos/node-versions.md)。当前应用只管理自己数据根下 node/nodejs/vX 的安装，读旧版 app/nodejs 时不接管目录。Node 预编译包在线测试要求 nodejs.org 可访问。管理器回归用隔离命令，避免改动个人工具、Homebrew 和 MacPorts。
 
 Node 用户 .npmrc 只在默认应用根按需读取，另设 FLYENV_POC_HOME 时禁用。复现使用 [Node 配置验证](v1/evidence/macos/node-npmrc.md) 的 verify-node-npmrc.py，在一次性 HOME 下走真实默认根，不要用个人配置测试。
+
+给用户查看现有安装时按[正式启动](../README.md#数据与隔离)保留实际的用户配置与 RunPath。仅撤掉由本次调试注入的临时路径。不要把隔离测试窗口交给用户对照日常安装。需要复验旧浏览器数据时先确认旧应用已正常退出，保留占用保护。自动化、安装、启停和写入检查继续使用隔离根。
+
+macOS 搜索引擎和已安装插件的正式首启回归用 `python3 -B tests/ui/verify-existing-search.py --screenshots-dir "$(mktemp -d)"`。需要相邻原版的 OpenSearch 0.1.1 发布包。测试使用临时 HOME 中原版布局的用户配置、插件和版本探针，检查五个模块及第二次打开，禁止触及真实用户钥匙串。身份与目录反例用 `cargo test --locked --offline -p flyenv-application --lib -- plugins::disk::`。实际加载受保护的插件需在用户的正常应用窗口另行核对，禁止从日志或脚本取出凭据。
+
+解压本仓生成的 macOS arm64 归档后，用 `python3 -B tests/ui/verify-existing-search.py --app "$OUT/FlyEnv Native PoC.app"` 验证四个内置模块的默认目录扫描。每次使用独立的旧版临时 HOME，检查应用自己创建的版本缓存。插件注册可能晚于初始页面选择，仍需上面的桌面检查主动进入 OpenSearch。归档复现和测试边界见[本地归档](v1/evidence/macos/search-preview.md#本地归档)。
+
+应用首次加载本地插件时可等待用户完成系统授权。相同安装身份的校验结果在当前宿主内复用。拒绝时不会自动重复询问。用 `node --experimental-transform-types tests/ui/verify-plugin-market-controller.mjs` 和 `node tests/architecture/plugin-replacement.cjs` 复验[启动和市场的并发行为](v1/evidence/macos/plugin-desktop-late.md)。
 
 排查已安装版本漏项时，先确认原版所选 RunPath、应用配置根和 PATH。macOS 下运行 `cargo test --locked --offline -p flyenv-application --test runtime_cache`，再运行 `python3 -B tests/ui/verify-runtime-appdir.py --screenshots-dir "$(mktemp -d)"`。两者均在临时 HOME 下复现默认来源。前者对照 16 个模块及 Maven 的多版本、覆盖根、软链接和缓存，后者从服务页核对 Bun 三版、Node 失败行、全局配置与刷新恢复。见[扫描与配置复测](v1/evidence/macos/language-runtime/app-dir/checks.md)。
 

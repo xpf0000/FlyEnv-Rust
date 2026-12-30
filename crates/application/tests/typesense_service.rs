@@ -362,3 +362,7 @@ fn failed_launch_keeps_preexisting_release_marker() {
     assert!(err.message.contains("41"));
     assert_eq!(fs::read_to_string(marker).unwrap(), "29.1\n");
 }
+
+#[cfg(target_os = "macos")]
+#[path = "typesense_service/legacy.rs"]
+mod legacy;

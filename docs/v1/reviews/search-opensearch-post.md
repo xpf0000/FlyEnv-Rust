@@ -146,58 +146,79 @@ dependency N/A 没有要求先打开其他语言模块才能取得的工程依�
 
 drawer N/A 无独立抽屉业务。目录、别名、文件与确认弹窗分别验证。
 
+## 桌面插件目录接续对 OSP01 和 OSP27 的影响
+
+2026-12-31，search_post 复核通过。以 Rust 干净起点 `5ec12a2dc5c313ba37e784bd0a81e39db5c18389` 比较实际工作区及新增文件。本轮 [桌面接续后审](plugin-desktop-post.md) 覆盖插件定位与变更入口。27 项摘要绑定的实现文件中，只有 OSP01、OSP27 引用的 [services.rs](../../../crates/application/src/plugins/services.rs) 改动。比较编译条件两侧可确认该文件只在测试模块新增一个反例。生产目录选择、身份检查和停用前检查分别在其他宿主文件中。
+
+- OSP01。重新检查原版 PluginManager 的官方安装、启用与注册边界、当前宿主的服务授权以及前端动态登记。隔离旧布局两次冷启都有入口和引擎，身份不可读或缺登记时不激活。目录修复没有把插件加入内置 MCP。既有安装前拒绝、启用后访问及停用后终端拒绝的双向证据仍适用。
+- OSP27。原版停用、卸载先检查在册状态。新增反例用服务替身验证三种失效状态下共六次操作均未触发停机，恢复有效安装后停用只关闭一次。普通停止仍可回收已持有进程。面板与引擎的原有联停、回收及孤立进程保护代码未变，沿用原先的真实端口和无关 PID 验收。此轮未重新启动用户的引擎或面板。
+
+重算并比对旧 27 条记录、54 个双向观察和当前实现，仅以下两项摘要需更新。其余 25 项及原验收范围保持不变。
+
+## 2026-12-31 文件工具、面板和启动增量
+
+以 Rust 5ec12a2d 加桌面接续改动为起点。shared_post 独立通过 [F1–F3 后审](file-tools-post.md)中 2026-12-31 的文件工具与面板部分，source_review 独立通过 [S1–S4 后审](search-compat-post.md)中的启动与错误部分。此处只合并两份结论。保留 search_post 历史登记键、原意见、排除范围和观察修订。两位审查者均未批准本人前审的部分。
+
+本页复核 27 条和 32 个既有场景键。另核 ConfigActionsReview 两例、ConfigScrollbar 一例和 LogReader 六例的更新回执。[工具栏实窗](../evidence/macos/file-tools-and-panels.md)和[启动验证](../evidence/macos/search-startup.md)区分公共探针与目标实际操作。平台限 macOS arm64 开发宿主。
+
+- OSP01–05。保留上节桌面接续意见。已启用插件仍从原四页进入，真实 0.1.1 插件包另核受信运行。安装扫描、行选择、目录、Homebrew 信任及禁用态不受文件控件影响。启动失败的服务行和侧栏实窗均仅一条顶部消息，经过轮询仍可重试。
+- OSP06–11。S2 仅在临时路径存在风险时为探测与服务分别提供私有临时目录。保留 wrapper、home、配置、PID、进程组、started 和超时判断。3.9.0 实测运行及释放，临时目录数 0 → 1 → 0。OSP10 启动增量日志与文件日志分别核对。失败时未提前释放仍有子进程的目录。
+- OSP12–15。三份配置文档按各自目标和 kind 读取，只有第一份有常用设置。查找、刷新均不创建缺失文件，不触发证书签发或配置写入。保留草稿和旧请求隔离、冲突保护及开发模式重启确认。S3 对重启拒绝和显式失败均走原专用提示。日志按目标及路径核对重读、轮换、确认清空。
+- OSP16–19。Settings 的错误处理改动只影响重启。CA 选择、证书与私钥、忙态、权限备份及回滚没有新增操作。
+- OSP20–27。面板按钮共用居中槽，保留 runningVersion、打开中禁用、合并连点、版本、端口与实例归属。中英文各 16 态，停机与启动中未检出地球，运行态分别量得 15×15 和 16×15 像素墨迹。生产控件夹具核开启动画、失败重试及相邻控件不移动。真实 Dashboards 联调用本机 fnm Node 22 代替缺库的 Homebrew Node，未更改系统。面板与引擎联停及上节 OSP27 的保护仍适用。
+
 ## 双向核对摘要
 
-PARITY plugin.opensearch OSP01 search_post APPROVED 2703a6ef254adb58edb3c98f6f811bda755221c11e57482a323f4541613d2fed
+PARITY plugin.opensearch OSP01 search_post APPROVED 84926f223673c75e8c76ba871002fc3216e96edf9ef9c2db9da41c04398357cb
 
-PARITY plugin.opensearch OSP02 search_post APPROVED 2a426eaff9c9509ffa87eeb1abee696b48553e76dae248420169fb8245e1b31c
+PARITY plugin.opensearch OSP02 search_post APPROVED 91806231fdb1d1152922763bbe1919bc36bc1cdc0d624c1c3423388b22dc31ed
 
-PARITY plugin.opensearch OSP03 search_post APPROVED 203c744334c76a129f004a0c958400f9f27b2e3cf26972553f50a93788dd18b1
+PARITY plugin.opensearch OSP03 search_post APPROVED a385151020cd042b3c7358a8329639260fe447add2844114d0b4a31adec716e7
 
-PARITY plugin.opensearch OSP04 search_post APPROVED d1981d9a85934f64d67e37fd27539c813e77fe7348c1f92836a270230e28ed82
+PARITY plugin.opensearch OSP04 search_post APPROVED a29caf80927da4cab90259331c9110ad4beb2b2f282a9d863fea6cd29d95bb3e
 
-PARITY plugin.opensearch OSP05 search_post APPROVED 1f9a5aa7835a70d271228d59274e704e4ca38222e2e9125fc53814b91b41f1d8
+PARITY plugin.opensearch OSP05 search_post APPROVED 72c75db85b1b0762b6526981d3bb8f3a223faeb25b025e4f0a6d4582069614bd
 
-PARITY plugin.opensearch OSP06 search_post APPROVED e33e182acd9bea21cf71edb5731c614a659caab3a9450d387954f791a3ad4aa9
+PARITY plugin.opensearch OSP06 search_post APPROVED c2c40c515b3f8878f07399bdea915ed0e6cbd6013d350c81a48bfa9214203dd4
 
-PARITY plugin.opensearch OSP07 search_post APPROVED 8b461f1741941c77a49123500dd91885b4635f76cb2cfd27d8afae14748c18cd
+PARITY plugin.opensearch OSP07 search_post APPROVED bc8dc5f02b89def730f7cb8b9f7a137381451fe39da00b33e8fa77191f2834b9
 
-PARITY plugin.opensearch OSP08 search_post APPROVED dc336dbaf26aa04b22b3f71b13d37a1320c1c38c36e2250d8798098f0f3dc756
+PARITY plugin.opensearch OSP08 search_post APPROVED 2be5728b2f67c62881609bbb1e0080e8e436056dcb2a5a426bb5498270623101
 
-PARITY plugin.opensearch OSP09 search_post APPROVED 8432c752e216a354fb987e4040564d6ec950558d3e54d47bfb065b5ef47be91e
+PARITY plugin.opensearch OSP09 search_post APPROVED 207508a04494e5141c3c13cffa2b1e6771e47ae7041b2517d0e019f454c7f436
 
-PARITY plugin.opensearch OSP10 search_post APPROVED 6a831561255dedf8f2e879f751ff9460375b418700f735123ef2fc2168e616e0
+PARITY plugin.opensearch OSP10 search_post APPROVED 24e07999dadd206a88d43f2ee205f6d559f6280e5ef7e5c7b33f911dfc408aa1
 
-PARITY plugin.opensearch OSP11 search_post APPROVED 5eba79ca46e5bb8807f85ea49328f373aa5d90a0652c2a42e5cb9a597e3c63d6
+PARITY plugin.opensearch OSP11 search_post APPROVED bbee7f9d9fc5eb64f0440e7f40ab094a5ef73b76179f4bd9416fe2aca8abbe17
 
-PARITY plugin.opensearch OSP12 search_post APPROVED e334c07a75a5b3f182580fb4dc4471116d36e235688bb75ade3c263f71071457
+PARITY plugin.opensearch OSP12 search_post APPROVED 4dfe8b7b686dd9da6833bc73ef458d378c257a5c2343ce41adf147ca71de7e2c
 
-PARITY plugin.opensearch OSP13 search_post APPROVED 4a8330ab11931bb5d1e41b47e8a7d8ed07ef7484116e402591c9f46416f2123a
+PARITY plugin.opensearch OSP13 search_post APPROVED a33ec81144256ee8d1c260a9e90a1c76aa89993f7ee8cb8305a273c7c413fac5
 
-PARITY plugin.opensearch OSP14 search_post APPROVED 73e76756703f518196a03c1fc805502fd14bb85db907fa3bb3b94e0309ab3db4
+PARITY plugin.opensearch OSP14 search_post APPROVED 4e720cf2d192873d50298d40e3da24394513917421e900383c8327cd77ca8875
 
-PARITY plugin.opensearch OSP15 search_post APPROVED 0778316b6709b414a1dc119c80fae1cace1681556d8cfca28c34f1ce7971457e
+PARITY plugin.opensearch OSP15 search_post APPROVED cc8546876ed30f7e21462d6ca3585abdd1bcaa8f5c6255db9e16262f57c6d71b
 
-PARITY plugin.opensearch OSP16 search_post APPROVED 6d218e42b5360f8daa072839f7d20ee8854ddf96542fba91bc987f97e22290bd
+PARITY plugin.opensearch OSP16 search_post APPROVED 687534fc5f4188f330b08c05a9e2481bb2dcc5031390eb83bd27ee65219bf2ed
 
-PARITY plugin.opensearch OSP17 search_post APPROVED a62afa0ef635b2b01b41ef5512be1a457f2b55106dcafc23f60e5eec89674419
+PARITY plugin.opensearch OSP17 search_post APPROVED 2cee2a48e8ad2353bb6220315e5532ee302a03f35b339453cc42e92b4fd4096a
 
-PARITY plugin.opensearch OSP18 search_post APPROVED 74e9fdfd235bbb128fc796b7eb677300b184be15cc8212353678f940918ee465
+PARITY plugin.opensearch OSP18 search_post APPROVED 4d47441b5d1f8263ab8251fa9c501e4d862d831092088d34c454b3262d8e4367
 
-PARITY plugin.opensearch OSP19 search_post APPROVED 14d33bdc148c41c475f0114c6b55b261d2afb667bf2476877d56d9dcde2e94c0
+PARITY plugin.opensearch OSP19 search_post APPROVED 8c28c61011e143c4b9d09bb7f376e8ba09500e897e76a4dec3e1523a68fa226f
 
-PARITY plugin.opensearch OSP20 search_post APPROVED 47299ed405a6e896a2185ae0a34ff1ead355ebfde58b02543f6d8214a056b91f
+PARITY plugin.opensearch OSP20 search_post APPROVED cbf076bda79110110425219f3f93814464a70322b56343f713d69cce05eed4cd
 
-PARITY plugin.opensearch OSP21 search_post APPROVED 3ebb7bcbb66db87ce09df6c77de474563b99a8e78fc8e62181d6844995aea6e3
+PARITY plugin.opensearch OSP21 search_post APPROVED fbd74427ae44846c5e8c199189a674c2219da749fa458133b561cd18aa01e0ce
 
-PARITY plugin.opensearch OSP22 search_post APPROVED 47d236a08da5a90bceba642f97f26e85cc78e0a5a40b6cc1b01f1bafa9e3c9ef
+PARITY plugin.opensearch OSP22 search_post APPROVED a6396ec28d4fd58e9379c2b9f086c75e8b77fe39388ef32a5960ac19f2c3f0ad
 
-PARITY plugin.opensearch OSP23 search_post APPROVED c1da20acca28d92a990acc38c532eba73fe754b440cd27bbe2f58bbbfc0d027d
+PARITY plugin.opensearch OSP23 search_post APPROVED acb340d1df42d2868ba51648b994472bc240928655a155ceee46b11fc163ac3f
 
-PARITY plugin.opensearch OSP24 search_post APPROVED 05bf29d0e6dc97543f9765670a24eec6c8f6bf0af89115bfff23a6fcaac69fe1
+PARITY plugin.opensearch OSP24 search_post APPROVED 19293a3846710601b9bd0df82ab22e25488ea0004bb46d225c0d6717a14ec933
 
-PARITY plugin.opensearch OSP25 search_post APPROVED 19f71f153fc71fca01b05f3c9ac1d4f070cf99cd668e1f99b62602c376b91c26
+PARITY plugin.opensearch OSP25 search_post APPROVED 7cc9723a5c358bbaf80c45d4c7a51405d8dabd4a631862ee7026695f558b1f55
 
-PARITY plugin.opensearch OSP26 search_post APPROVED effa4711cc715186dc4194774d8b9707b1304d19073112c47bf8eccf4f12a781
+PARITY plugin.opensearch OSP26 search_post APPROVED 31b36b9b86ce149f355e03f0f3e1f060bd0e77d6e5137f1af0250b54b982d59f
 
-PARITY plugin.opensearch OSP27 search_post APPROVED 617138752e39107c18ca3a9d67bd29436dab684dd4e2e6123276a754a68a6f3c
+PARITY plugin.opensearch OSP27 search_post APPROVED 6ba72cb72019cf35cec2b0cb95317d4799b33e7d5ad2ba0ef69cefa508bacb23

@@ -12,6 +12,8 @@ use flyenv_platform::{
 use flyenv_shared::directory_batch::DirectoryBatch;
 use std::process::Command;
 
+mod jvm;
+
 #[derive(Clone)]
 pub(super) struct Install {
     pub bin: PathBuf,
@@ -99,13 +101,19 @@ impl Install {
         }
         Ok(())
     }
-    pub(super) fn command(&self, workspace: &Path, config: &Path) -> Command {
+    pub(super) fn command(
+        &self,
+        workspace: &Path,
+        config: &Path,
+    ) -> Result<(Command, Option<tempfile::TempDir>)> {
+        let scratch = jvm::scratch(workspace, &std::env::temp_dir())?;
+        let tmp = scratch.as_ref().map_or(workspace, |dir| dir.path());
         let mut cmd = Command::new(&self.bin);
         cmd.env_clear()
             .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
             .env("HOME", workspace)
-            .env("TMPDIR", workspace)
-            .env("OPENSEARCH_TMPDIR", workspace)
+            .env("TMPDIR", tmp)
+            .env("OPENSEARCH_TMPDIR", tmp)
             .env("OPENSEARCH_PATH_CONF", config)
             .env("OPENSEARCH_HOME", &self.home)
             .env("LANG", "en_US.UTF-8")
@@ -117,7 +125,7 @@ impl Install {
                 cmd.env(key, dir);
             }
         }
-        cmd
+        Ok((cmd, scratch))
     }
 }
 
@@ -175,7 +183,8 @@ impl InstallationProvider for OpenSearchModule {
                         for name in ["jvm.options", "opensearch.yml"] {
                             fs::write(private.path().join(name), "")?;
                         }
-                        let mut cmd = install.command(private.path(), private.path());
+                        let (mut cmd, _scratch) =
+                            install.command(private.path(), private.path())?;
                         cmd.arg("--version");
                         let output =
                             permit.command_output(&mut cmd, std::time::Duration::from_secs(20))?;

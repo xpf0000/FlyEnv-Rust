@@ -11,7 +11,10 @@
     "implementation": [
       "crates/application/src/plugins/disk.rs",
       "crates/application/src/plugins/inspect.rs",
-      "crates/application/src/plugins/manifest.rs"
+      "crates/application/src/plugins/manifest.rs",
+      "crates/application/src/plugins/disk/desktop.rs",
+      "crates/application/src/plugins/disk/identity.rs",
+      "crates/application/src/plugins/disk/protection.rs"
     ],
     "acceptance": "docs/v1/modules/plugin-catalog.md",
     "depends": [
@@ -31,7 +34,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/plugin-catalog.md",
-      "docs/v1/evidence/macos/setup-local.md"
+      "docs/v1/evidence/macos/setup-local.md",
+      "docs/v1/evidence/macos/plugin-desktop.md"
     ],
     "platformRuns": {
       "macos": {

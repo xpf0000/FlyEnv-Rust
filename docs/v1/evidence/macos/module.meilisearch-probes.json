@@ -10,7 +10,7 @@
         "--target",
         "macos"
       ],
-      "sha256": "c01121fbca8c07d178f3cd2ade651345633fed7d9fffdd297f740305f15df70a",
+      "sha256": "77e7896ae46a5438817ce3e0d6170ed084d884d7dd1b86158e8f38a72d049fae",
       "exitCode": 0
     },
     "ConfigScrollbar": {
@@ -20,7 +20,7 @@
         "-B",
         "tests/ui/verify-clickhouse-scrollbar.py"
       ],
-      "sha256": "44e8698979860c1b20f229ddf2626fc476aefa3d98952eb979e4330687f45b0d",
+      "sha256": "50a2d66e2f2c7ac74c025a8f00113fc6bd6e224e4e530afcf5f4818c2861e6a5",
       "exitCode": 0
     },
     "InstalledAlias": {
@@ -53,7 +53,7 @@
         "--target",
         "macos"
       ],
-      "sha256": "331e90c2da3cca9131e5aec5f5f0e417771ef5f6050c661614e562af0ef6cd7a",
+      "sha256": "2e97fa2b07696172b2b801e2ecde7a50a9557b7f3f8be433c9f4f8ab279c2a91",
       "exitCode": 0
     },
     "PackageCatalog": {

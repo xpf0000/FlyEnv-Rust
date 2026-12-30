@@ -1,15 +1,15 @@
+import { PanelButton } from "../../components/UI/PanelButton"
 import { DocumentColors, iniColors } from "../../components/Log/DocumentColors"
 import { yamlColors } from "./Yaml"
 // FlyEnv c39c72d plugins/opensearch/render/{Module.ts,aside.vue,Index.vue}.
-import { Image, openUrl, platform, reduceMotion, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { openUrl, platform, Text, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { button, Tip } from "../../components/UI"
+import { Tip } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import VersionManager, { versionQueryMessages } from "../../components/VersionManager/Index"
@@ -61,12 +61,10 @@ export function createOpenSearchModule(sessions: TerminalSessions) {
     function Dashboard() {
       const label = () => dashboards.progress() || tr("dashboards")
       return <If when={!!running()}>
-        <Button testID="opensearch-dashboard" accessibilityLabel={label()} tooltip={<Tip text={label()} fileTool />}
-          class={button + " ml-1 h-[26px] w-9"} disabled={dashboards.opening()} onPress={() => void dashboards.open()}>
-          <If when={dashboards.opening()} else={<Image src={icon("http")} class="ml-[10px] size-5 tint-[#01cc74]" />}>
-            <Image src={icon("Loading")} class={"ml-[10px] size-5 tint-[#01cc74]" + (reduceMotion() ? "" : " animate-spin")} />
-          </If>
-        </Button>
+        <PanelButton id="opensearch-dashboard" class="ml-1" label={label()}
+          opening={dashboards.opening()}
+          onPress={() => void dashboards.open()}
+          tooltip={<Tip text={label()} fileTool />} />
       </If>
     }
     const tabs = [

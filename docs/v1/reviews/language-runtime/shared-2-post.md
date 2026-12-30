@@ -12,13 +12,13 @@ review_shared 核准下列各项的前审处置并独立核对交付候选。固
 
 对照 project_shell.rs 及 test13/api.log，在隔离 macOS HOME 中复装只留一条 .zshrc 接入，zsh 进入获准目录、子目录、同级再返回只留下两次精确命中。核过 Bun 和 Deno 共享路径的独立撤销、迁移失败、损坏列表及硬链接保护，未写真实用户的 shell 配置。
 
-PARITY module.node language.project-shell review_shared APPROVED bb61433becdd640941f8b553dea7d8e8658575a30f487a1f41f167c8de421e5b
+PARITY module.node language.project-shell review_shared APPROVED f2f282116636ad63a31b1cc3a483ce6eb3bd5803ef79a56a28829bee9a276d02
 
 ### node.project-registration
 
 ProjectStore 合并初读并在失败后释放请求。旧登记恢复时补身份，不以旧运行标记断言进程存在。核 focused/node-projects 和 language-editor 的真实插首行操作，api.log 中两实例修订竞争与删除保留项目文件及未知字段通过。运行中先经停止回执，停失败不删除登记。
 
-PARITY module.node node.project-registration review_shared APPROVED cad14d4b66c73271a5e30941c78ed8076a47919cae2ed7c512e1eb5bd67245ed
+PARITY module.node node.project-registration review_shared APPROVED f4572dc22d70f6369a44ec8754db9e0c5058bc3107807520a6c3dcc417456d8c
 
 ### node.project-foreground
 
@@ -31,7 +31,7 @@ project.runtime node.mac.project.runtime verify-node-running 以独立响应核�
 tasks.owner node.mac.tasks.owner 主开关重启覆盖被过滤的项目，改成缺失启动文件时两个原 PID 均保留。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session node.mac.terminal.session Node 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.node node.project-foreground review_shared APPROVED 686246126c80d983ac807358c5050faaa1630a0fec7aefdfab995e9572840c9d
+PARITY module.node node.project-foreground review_shared APPROVED 6fc85931b4d63fc8b8f3e1637900d8d9e7f2bc9a2839588c4dd57b313934d219
 
 ### node.project-documents
 
@@ -39,7 +39,7 @@ PARITY module.node node.project-foreground review_shared APPROVED 686246126c80d9
 
 logs.rotate node.mac.logs.rotate docs-node 的空输出不能清空，stderr 可读。Audit 取消后原字节在，确认后为零。追加再换成超过 100 KiB 的多字节新文件，只显示新尾行，另一项目、旧文件与 stderr 无变化。
 
-PARITY module.node node.project-documents review_shared APPROVED 6fa1667c9ece182ffdb1be55fc8dba8d4aa143704648449416417fd5241ebc1a
+PARITY module.node node.project-documents review_shared APPROVED adba4f6d51f813d9af1b767a3dbb4f65436eb17c980edbfbd60f07933d91b6a8
 
 ### golang.bound-foreground-projects
 
@@ -52,7 +52,7 @@ project.runtime golang.mac.project.runtime 按工具链选择及环境文件标�
 tasks.owner golang.mac.tasks.owner 两条并行服务分用私有工作目录和日志。命令启动的后代也按实际进程和端口回收。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session golang.mac.terminal.session Go 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.golang golang.bound-foreground-projects review_shared APPROVED bc6d2b45b83af886bc8ae60aee63baf3026669d227536f9f272621c618ef948f
+PARITY module.golang golang.bound-foreground-projects review_shared APPROVED 9786c85857221143aaad57a464eb2ef65e9751b55af4b4284e0a1f212f4fe00d
 
 ### java.bound-foreground-projects
 
@@ -65,7 +65,7 @@ project.runtime java.mac.project.runtime 独立回读两个 JAVA_HOME、目录�
 tasks.owner java.mac.tasks.owner 两个命令或文件启动的进程在各自项目落日志，未见一行替代另一行。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session java.mac.terminal.session Java 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.java java.bound-foreground-projects review_shared APPROVED 72907cb348206fc0f5eb9b63cf289b19f6802177ce0143bfa83366b2e491aacc
+PARITY module.java java.bound-foreground-projects review_shared APPROVED 14193a59b34250c763a65df2028dad3f7320ef7a77d2b1c1ff5c386a958221cf
 
 ### python.foreground-projects
 
@@ -78,7 +78,7 @@ project.runtime python.mac.project.runtime 命令 exec python3 service.py 以私
 tasks.owner python.mac.tasks.owner test13/real-venv.log 另证两个绑定的虚拟环境可并行并释放私有启动器。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session python.mac.terminal.session Python 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.python python.foreground-projects review_shared APPROVED c07434ebf4d3c50ba374812dc4d553fcf2776549a0dc55b910b061dd1a086719
+PARITY module.python python.foreground-projects review_shared APPROVED 3b5494056010007514cd3e52fb9b9119bf40b5a8b4b6fcd18ef6b49f6eec72f6
 
 ### node.project-config-files
 
@@ -91,43 +91,43 @@ drawer.overlay node.mac.drawer.overlay docs-node 从第一次配置关到第二�
 config.persist node.mac.config.persist 未改导入文本即保存不覆盖，编辑保存后项目 0 只在 second.ini 读到 active=1，First 与项目 1 均保持原文。
 config.effective node.mac.config.effective 环境读写确实命中所选项目 .flyenv。另由启动探针回读工作目录和显式环境标记。配置文件是否被消费取决于项目命令，未添加强制重启。
 
-PARITY module.node node.project-config-files review_shared APPROVED 9c57610fde3d2f77ea5580ebc8d159938047ff16ee3133e502ff369b2acad35e
+PARITY module.node node.project-config-files review_shared APPROVED b7217e9853513f15551dd3031d212fc62ad28f2b4c87e44fb8f4eee8a8c74397
 
 ### node.project-environment-drawer
 
 环境模式保留 .flyenv 路径和关闭导航，fileOnly 不展示默认恢复。核原版环境图、Node loaded 图及 filesfinal 中导入、取消、另存和明确保存。js-node-project-documents 分离环境文档草稿与修订，api 的跨语言环境文件和伪路径、链接、过期修订反例通过。
 
-PARITY module.node node.project-environment-drawer review_shared APPROVED 6958f94c97509ff009c28f1ba875e0701128785d5be156eecf001b0c268466cb
+PARITY module.node node.project-environment-drawer review_shared APPROVED 02e46463e90edcc5643debb0eca7052d309422a8d15c9b68b7be979d02a6d927
 
 ### node.project-interactive-sudo
 
 核 run.rs:340–407 和 Module.tsx:214–231。交互编辑先检查原来在运行、服务标记、权限意图及脚本，再停、保存并按新修订发一次终端请求。libs 的 sudo_edit、api 的交互组限定和 js-node-project-runs 的回执反例相符。无受管 PID 只认已派发，后台启动不能继承许可。未实测系统密码交互。
 
-PARITY module.node node.project-interactive-sudo review_shared APPROVED 028f6654d45f7b4ba4fbc890b1d7f2e1c2620b0c0229512148aef0e92392a1af
+PARITY module.node node.project-interactive-sudo review_shared APPROVED e59a2b34c0fa11fff1f234d1200c6b33c8f94d141c1b616d1daffb735036fafa
 
 ### node.project-pid-file
 
 核 run/pid_file.rs 与 terminal.rs。临时真实 shell 将自身 PID 写入受控路径，终端测试再把文件改成测试进程 PID，停止仍针对原受管对象。api 的快编和完整编辑对比、过期或不支持的登记反例通过。保护限定为本次创建或验证的进程。等待周期与复用防护核自代码，未强造内核 PID 复用。
 
-PARITY module.node node.project-pid-file review_shared APPROVED 785c9566a034b942423bf2b3ad4fa1cc9fe160ce15921845b733091bca42b724
+PARITY module.node node.project-pid-file review_shared APPROVED 868697f80473665dcf91f4d71c5adc130754a9281bd04f39a851bf03ff02b077
 
 ### node.project-startup-identity
 
 启动组按模块、ID、路径及服务资格重取，跳过过期登记。test13/groups.log 和 startup-0-active、stale 两图对照真实同名五项，替换 ID、移动和改非服务后只保留有效成员。js-startup-groups 对晚到、部分失败和重试未完成项另有断言。交互许可由用户动作提供，托盘重放单独核验。
 
-PARITY module.node node.project-startup-identity review_shared APPROVED 1a0cff3440c7e9f0b990a1b3a982290f43e8079046e97e6422927647b0952be6
+PARITY module.node node.project-startup-identity review_shared APPROVED 53848f69cd7f5453e3c6fa072f7b53ae4b5ea5e97f4885257ee5b801b6010526
 
 ### node.project-cold-runtime
 
 检查 scan.rs 的模块内锁及绑定首次探测后复查缓存，等待者不提前占全局探测槽。interpreter_projects.rs 冷启屏障和刷新竞争在 api.log 通过。libs.log 的失效请求及探测缓存失败重试通过。版本夹具是受控可执行文件，不能据此推定十二种真实发行包均已下载。
 
-PARITY module.node node.project-cold-runtime review_shared APPROVED cae873bdbf3aa13e7b44591da537227cf959a20d41914dbf03d9546ee5df0a17
+PARITY module.node node.project-cold-runtime review_shared APPROVED 359e8cb6da4d945634ca546080bfc10c47bd8a590faf90dec51c76d244f5b2f3
 
 ### language.runtime-table
 
 对照 16 个模块三档窗口，分别核未设置与已纳管 PATH 的配对图。版本 140 为纯文本，路径伸展，备注 140、环境 100、别名 120、操作 100，路径按可用性打开。核首扫、无记录、移动二进制后的诊断、重试和悬停菜单，不引入服务开关或版本选择。Maven 另表。少数主机额外候选与 Native 窗口外壳已区分。
 
-PARITY module.node language.runtime-table review_shared APPROVED 20982c9ee0f943e39d523aba4041205ac663e13f97041709086a5b28997b3ca1
+PARITY module.node language.runtime-table review_shared APPROVED a35b6ea09970407f1b9017470435d4bb8bfea22fd8627f6ce81ca0145f3e1eac
 
 ## 2026-12-30 增量后审
 
@@ -151,3 +151,17 @@ PARITY module.node language.runtime-table review_shared APPROVED 20982c9ee0f943e
 `golang.bound-foreground-projects`、`java.bound-foreground-projects`、`python.foreground-projects`、`language.project-shell`、`node.project-registration`、`node.project-foreground`、`node.project-interactive-sudo`、`node.project-pid-file`、`node.project-startup-identity`、`node.project-cold-runtime` 仅因公共探针回执变化而重算摘要。核对 Go、Java、Python 及 Node 的绑定、冷启动、终端意图、项目 Shell 和 PID。原运行身份与授权仍归项目，MCP 的服务启动扩展不参与这条链。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+node.project-config-files 的历史引文记录旧窗口没有搜索或重载。按用户图 1–4，本轮以右侧各一个查找、刷新取代旧计数 0，不再将缺少按钮作为当前依据。Node 实窗从 First 到 Second，取消重读仍保留 active=1，保存只改第一项目的 second.ini。外改冲突留稿，未授权文件无编辑区。环境文件保留路径和原件，配置与环境的右距均为 20 点。日志 1200 和 860 宽均留 12 点，查找只读，轮换后计数从 1 归 0。进程、项目注册与终端权限均未通过这组按钮改变。
+
+直接引用文件组件的记录为 `node.project-config-files`、`node.project-documents`、`node.project-environment-drawer`。
+
+仅因共享文件探针回执变化而复核的记录为 `golang.bound-foreground-projects`、`java.bound-foreground-projects`、`language.project-shell`、`node.project-cold-runtime`、`node.project-foreground`、`node.project-interactive-sudo`、`node.project-pid-file`、`node.project-registration`、`node.project-startup-identity`、`python.foreground-projects`。原实现和双向观察均未变。
+
+`language.runtime-table` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 4 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

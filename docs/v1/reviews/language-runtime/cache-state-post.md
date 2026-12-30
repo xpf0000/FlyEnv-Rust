@@ -8,19 +8,19 @@ review_shared 核准下列各项的前审处置并独立核对交付候选。固
 
 managed_zip.rs:626–646 仅在成功取得受管缓存副本后调用 extract_cached。核 task.rs 和 managed_zip/tests.rs 的初始零字节、无总量、解包前 100% 与默认关闭分支，test13/libs.log 对应三例通过。对照 .NET 10.0.405 的 cached、reattached、installed 实窗，前两帧同一行显示 Installing 100% 和取消，最后才有安装标记。test12/modules-js-2、modules-gradle-2、modules-real-2 复核 Bun、Deno、Gradle、.NET 以及两种 Zig 再装零网络字节。未把 250ms 轮询当作每个瞬时事件必然绘制的保证。
 
-PARITY module.dotnet language.static-cached-archive-progress review_shared APPROVED cc6f5abc6e334d33bd71b4f14bf3d4d5c96a6cd11e102b91b0b4e250b48987fb
+PARITY module.dotnet language.static-cached-archive-progress review_shared APPROVED a3a680c3ae923378fa982c103556f224f4d45670bf0d44e3c363d6a2c0bbaa41
 
 ### language.static-invalid-archive-retry
 
 受控 TCP 在 GET /archive 抵达时核旧包已移除、目标尚未创建、Downloading 尚无总量，再核 1/4 与 4/4。新包仍坏时观察 Error、无第二次连接、无遗留发布和临时树。对照 test12/modules-cache-stream2.log、test13/libs.log、progress.log 及依次为 0、0、44.5、179 pt 的四帧，后者是共享进度控件探针。现行门禁要求未知总量首帧不能满条，故原版下一次有总量回调前残留的 100% 不沿用。另见 Zig 真包取消及开发版回用。私有根、文件替换与取消仍由 validate 和身份复核约束。
 
-PARITY module.zig language.static-invalid-archive-retry review_shared APPROVED 91c61898720f8e9094cf23e14654cb925c493b830401e38cf4a4264667c8c914
+PARITY module.zig language.static-invalid-archive-retry review_shared APPROVED 2077844a8fc40bf09b6fff3c3b25135251538582b70b1234355d51bab418576a
 
 ### language.static-archive-terminal-reentry
 
 StaticController.update、refreshAfterChange 与四处正式注册处对照 runtime-archive.mjs。清空旧订阅后，当前任务成功和失败在普通场景先发目录读取再发已装扫描，已有在途目录读会等待再刷新。旧回调、初始历史错误和取消没有启动额外刷新。test13/js-runtime-archive 与 cache-window2 的 failure、retry、cancel 图核离页重返、失败后显式重试与保留本地包，画面上的旧失败提示不算取消产生新错误。保留 Native 发布锁、收据及取消能力，终态以提交为准。原版没有此取消按钮，不把该差异推广到其他来源。
 
-PARITY module.dotnet language.static-archive-terminal-reentry review_shared APPROVED 6172103c146d90d6b28cf5bb9e36ec6feaf0cec0128a090d8fa66ab112a86f94
+PARITY module.dotnet language.static-archive-terminal-reentry review_shared APPROVED 7f47ac70f75d5e8d5716753e25b8ef98d9542a397c73a98886002450624493de
 
 ## 2026-12-30 增量后审
 
@@ -35,3 +35,13 @@ PARITY module.dotnet language.static-archive-terminal-reentry review_shared APPR
 `language.static-cached-archive-progress`、`language.static-invalid-archive-retry`、`language.static-archive-terminal-reentry` 的登记实现涉及共享改动。核对原版 Base.installSoft、managed_zip 的三项缓存回归和 .NET 切页、失败及重返截图。语言模块继续按 BIN、版本和后缀定位私有归档，解包进度到 100% 仍需等待发布，坏包验证失败只重取一次。未启用逐版本任务或行内进度，Node 保留自己的来源。核过慢源、无效元数据及并发补查反例，原发布者仍在 catalog 锁内读取和提交，未新增语言扫描请求。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。保留原审查登记键和历史结论。
+
+核对 .NET 和 Zig 对缓存归档的读取、进度、终态重入及无效归档重试。重读配置或日志不经过下载任务，不改变缓存可用性或重试判断。
+
+仅因共享文件探针回执变化而复核的记录为 `language.static-archive-terminal-reentry`、`language.static-cached-archive-progress`、`language.static-invalid-archive-retry`。原实现和双向观察均未变。
+
+已对照本页涉及的 2 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

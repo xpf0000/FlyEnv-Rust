@@ -13,6 +13,7 @@ export interface DiscoveryProvider<Item> {
 
 export interface InstalledProvider<Item> extends DiscoveryProvider<Item> {
   status(): Promise<Service>
+  serviceErrorReported?(error: unknown, response?: Service): void
   control(action: Exclude<ServiceAction, "check">, bin: string, interactive?: boolean): Promise<Service>
   startVersion?(bin: string, interactive?: boolean): Promise<Service>
   stopVersion?(bin: string, interactive?: boolean): Promise<Service>
@@ -139,6 +140,7 @@ export class InstalledController<Item extends { bin: string }> extends Installat
   private activeAction?: ServiceAction
   readonly changingService = () => this.serviceBusy() && this.activeAction !== "check"
   private readonly configFlights = signal(0)
+  readonly serviceRequestPending = () => this.changingService() || this.configFlights() > 0
   readonly serviceInUse = () => this.running() || this.serviceBusy() || this.configFlights() > 0
   readonly running = () => this.service()?.state === "running"
   private readonly configRestarts?: ConfigRestarts
@@ -163,11 +165,30 @@ export class InstalledController<Item extends { bin: string }> extends Installat
         this.revision++
         this.service.set(state)
       },
-      fail: (error) => {
-        provider.fail(error)
-        void this.refreshStatus()
+      fail: (error, response) => {
+        this.serviceFailure(error, response)
+        void this.refreshAfterService()
       },
     })
+  }
+
+  private serviceFailure(error: unknown, response?: Service) {
+    this.serviceErrorReported(error, response)
+    this.provider.fail(error)
+  }
+
+  // Some callers present a module-specific notice instead of provider.fail.
+  serviceErrorReported(error: unknown, response?: Service) {
+    this.provider.serviceErrorReported?.(error, response)
+  }
+
+  // A poll started during a request can finish after the window notice.
+  // Discard it and obtain a fresh result even if polling was coalesced.
+  async refreshAfterService() {
+    this.revision++
+    const generation = this.generation
+    if (this.statusQueue) await this.statusQueue
+    return this.isCurrent(generation) && this.refreshStatus()
   }
 
   private configActivity = (delta: number) => {
@@ -269,20 +290,21 @@ export class InstalledController<Item extends { bin: string }> extends Installat
         const state = operation ? await operation(bin, interactive) : await this.provider.control(action, bin, interactive)
         if (!this.isCurrent(generation)) return false
         this.service.set(state)
-        if (state.error) this.provider.fail(new Error(state.error))
+        if (state.error) this.serviceFailure(new Error(state.error), state)
         if (state.state === "error") return false
       }
       return true
     } catch (error) {
-      if (this.isCurrent(generation)) this.provider.fail(error)
+      if (this.isCurrent(generation)) {
+        if (action === "check") this.provider.fail(error)
+        else this.serviceFailure(error)
+      }
       return false
     } finally {
       if (this.isCurrent(generation)) {
-        this.revision++
         this.activeAction = undefined
         this.serviceBusy.set(false)
-        if (this.statusQueue) void this.statusQueue.then(() => this.isCurrent(generation) && this.refreshStatus())
-        else void this.refreshStatus()
+        void this.refreshAfterService()
       }
     }
   }

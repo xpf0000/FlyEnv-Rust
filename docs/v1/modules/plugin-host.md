@@ -1,5 +1,9 @@
 # macOS 插件宿主与市场
 
+macOS 正式入口按原版 RunPath 查找插件包、登记、v2 安装身份和专用 worker 数据。仅在当前账户的标准目录下按需请求系统校验，拒绝时保留原件。仅旧 Rust 安装仍留在其用户配置根。双根优先级与测试边界见[原地替换验证](../evidence/macos/plugin-desktop.md)。
+
+[首次模块注册](../evidence/macos/plugin-desktop-late.md)允许等待系统授权。若同时进入插件市场，市场查询仍在原期限结束，桌面只接收当前监听者和最新扫描的结果。
+
 依据 FlyEnv c39c72dfa6bbfcd61c65fae29231b99460e8bc7c。已有[本地清单](plugin-catalog.md)只对现有目录做只读检查。下列范围需独立核差与实现验证。此文不授予插件执行权。
 
 | 范围 | 原版调用链及验收 |

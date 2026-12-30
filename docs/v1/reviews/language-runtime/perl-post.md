@@ -42,7 +42,7 @@ terminal.session perl.mac.terminal.session TerminalProviders 的同号句柄分�
 
 wire.contract perl.mac.wire.contract 核对 perl 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.perl PERL1 runtime_scan_review APPROVED 0732ca86fa928d991b7b7380f42c44ff0a63a53c4237274b373b4165337c24bb
+PARITY module.perl PERL1 runtime_scan_review APPROVED e7cbc85a3285fc9d781ff92fa9308e662dbb3c2e25c87225040d3bf8272336ef
 
 ### PERL2 Perl 发现、探测和缓存及服务表
 
@@ -68,7 +68,7 @@ installations.rows perl.mac.installations.rows Version、Path、Remark、Env、A
 
 cache.restart perl.mac.cache.restart test13/cache.log 的 perl 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.perl PERL2 runtime_scan_review APPROVED 4fd8c7efc8447bba74c0a670e5d0706c23a83c1ec389803467b15f40ea2d1119
+PARITY module.perl PERL2 runtime_scan_review APPROVED 4cc88a0e0429abef97a4bfc5407fe8339816127653d836779aceb0592c6fbf8e
 
 ### PERL3 Perl 包管理菜单、装态和执行动作
 
@@ -86,13 +86,13 @@ upgrade.preview perl.mac.upgrade.preview 公共 Homebrew 预览覆盖 stable、r
 
 tasks.partial perl.mac.tasks.partial Perl 逐名取启动程序的存在性，读取某一库的状态不要求先刷新底层所有已安装端口。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.perl PERL3 runtime_scan_review APPROVED b5d3da5aabb661d00a95f6ec8366275d56a43ff73c694996ec821dec8b639a5e
+PARITY module.perl PERL3 runtime_scan_review APPROVED f9968df8b23460ba58ca206832d35b84de13603e1b5f11ec98a761e58f9e503c
 
 ### PERL4 Perl 工具、启动组和模块消费者
 
 GOAL.md 第 11 行撤去 CodePlay。原 perl 的文件执行与引号规则仍为盘点事实，不另注册执行工具。test13/runtimes-mcp 逐个确认可查询 Perl、安装必须获准、批准的独立服务调用仍被拒绝。冷启和组控只针对有效项目。
 
-PARITY module.perl PERL4 runtime_scan_review APPROVED 463ff1f12884a90122c0d156793347350cd86c88c88a67959cc874c751bfb2ce
+PARITY module.perl PERL4 runtime_scan_review APPROVED 98319f95bdcfff03f2359da2a95409772fe1994c01caa00343d73e77b650ae6f
 
 ## 条件组核对
 
@@ -133,3 +133,15 @@ dependency N/A Perl 没有要求先在另一服务页选实例、再建立关联
 该安装表未启用搜索页的卡片和溢出样式。核对起点与当前的 1,308 组路径属性及回调，错误行沿用原有正文或错误色，标识和点击目标一致。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+Perl 项目继续按绑定的路径和运行时启动。版本来源、Homebrew 和 MacPorts 行及项目组控均不经文件工具。项目文件另见 shared-files-2。
+
+仅因共享文件探针回执变化而复核的记录为 `PERL1`、`PERL3`、`PERL4`。原实现和双向观察均未变。
+
+`PERL2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

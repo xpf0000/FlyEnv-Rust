@@ -136,10 +136,20 @@ dependency N/A 没有要求先打开其他语言模块才能取得的工程依�
 
 drawer N/A 无独立抽屉业务。目录、别名、文件与确认弹窗分别验证。
 
+## 2026-12-31 文件工具、面板和启动增量
+
+以 Rust 5ec12a2d 加桌面接续改动为起点。shared_post 独立通过 [F1–F3 后审](file-tools-post.md)中 2026-12-31 的文件工具与面板部分，source_review 独立通过 [S1–S4 后审](search-compat-post.md)中的启动与错误部分。此处只合并两份结论。保留 search_post 历史登记键、原意见、排除范围和观察修订。两位审查者均未批准本人前审的部分。
+
+本页复核 3 条和 35 个既有场景键。另核 ConfigActionsReview 两例、ConfigScrollbar 一例和 LogReader 六例的更新回执。[工具栏实窗](../evidence/macos/file-tools-and-panels.md)和[启动验证](../evidence/macos/search-startup.md)区分公共探针与目标实际操作。平台限 macOS arm64 开发宿主。
+
+- ME-UI。常用面板的延迟编辑先经 flushCommon 提交到草稿，查找再切源码，刷新仍需处理未保存修改。核 MeiliSearchCommon 四例及配置、错误日志的实窗右组，保留导入导出、模板和保存后重启的终态。日志按当前安装读取且不允许替换。
+- meilisearch.installed-service。保留按 bin 的工作目录、VERSION、运行行与地址复读，仍核 PID 和代次。1.51.0 三种宽度实启并回收。面板槽 32×32，居中图标 20×20，英中浅色 2× 悬停图的 64×64 背景内，绿色墨迹两轴均为 17–46。中文深色 800 另核。服务错误只合并已由窗口提示的当次故障。
+- ME-REL。版本页只因同一模块和安装表文件受影响，Static、Brew、终端确认、删除归属均不经新增控件或启停通知。
+
 ## 双向核对摘要
 
-PARITY module.meilisearch meilisearch.installed-service search_post APPROVED 6cdee4cb7443f07949e22f067a472b087fffaea635e8af76ab14a72e4db2b459
+PARITY module.meilisearch meilisearch.installed-service search_post APPROVED e96927327c73e15a69780e10096ad7541304375a089378e65469df3b7fc8d612
 
-PARITY module.meilisearch ME-UI search_post APPROVED bb5fc60c60a23b10074bdf6353199219f5b6a64ebda5bcc88882db8be71b7e8a
+PARITY module.meilisearch ME-UI search_post APPROVED 8c5609d09aba37a57a7b0df842311af3124ec600f8cf9121d0fa3fa440ce7cd4
 
-PARITY module.meilisearch ME-REL search_post APPROVED f0d68516921a19e1498b1da2c0270e618dbbe2887a320b14c6642f2c08f548da
+PARITY module.meilisearch ME-REL search_post APPROVED d8e4ca19262914827351b0fc2c8774c17b7b6b8f6d4466b2d1e7bf837a28ee51

@@ -9,7 +9,12 @@
       "src/render/components/Redis/Config.vue"
     ],
     "implementation": [
-      "src/components/Conf/index.tsx"
+      "src/components/Conf/index.tsx",
+      "src/components/UI/FileSearchRefresh.tsx",
+      "src/components/UI/EditorFindPanel.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx",
+      "src/modules/Hosts/SiteVhost.tsx",
+      "src/modules/Hosts/SystemHosts.tsx"
     ],
     "acceptance": "docs/v1/modules/conf-tools.md",
     "depends": [
@@ -33,7 +38,8 @@
       "docs/v1/evidence/macos/config-views.log",
       "docs/v1/evidence/macos/config-system-panel.md",
       "docs/v1/evidence/macos/release-preflight-1044e6e.md",
-      "docs/v1/evidence/macos/release-preflight-eae1a62.md"
+      "docs/v1/evidence/macos/release-preflight-eae1a62.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {
@@ -51,7 +57,8 @@
     ],
     "implementation": [
       "src/core/Module/ConfigRestarts.ts",
-      "crates/application/src/lib.rs"
+      "crates/application/src/lib.rs",
+      "src/core/Module/ModuleInstalledItem.ts"
     ],
     "acceptance": "docs/v1/modules/conf-tools.md",
     "depends": [
@@ -81,7 +88,8 @@
     },
     "evidence": [
       "docs/v1/evidence/macos/config-restart.md",
-      "docs/v1/evidence/linux/release-preflight-e89b50c.md"
+      "docs/v1/evidence/linux/release-preflight-e89b50c.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {

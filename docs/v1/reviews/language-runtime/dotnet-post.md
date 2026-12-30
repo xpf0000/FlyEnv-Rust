@@ -30,7 +30,7 @@ ui.extras dotnet.mac.ui.extras .NET Projects 之后是 Service、Version，来�
 
 wire.contract dotnet.mac.wire.contract 核对 dotnet 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.dotnet DNT1 runtime_scan_review APPROVED f518510597ea5385e09e36e38818e28b360e7f005946cf718acc2d8deb3255e1
+PARITY module.dotnet DNT1 runtime_scan_review APPROVED 8440669f5c4476ecf74f289ef3c29cfe94b41df319f7908ac772f05f27f297d7
 
 ### DNT2 .NET 发现、探测和缓存及服务表
 
@@ -56,7 +56,7 @@ installations.rows dotnet.mac.installations.rows Version、Path、Remark、Env�
 
 cache.restart dotnet.mac.cache.restart test13/cache.log 的 dotnet 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.dotnet DNT2 runtime_scan_review APPROVED d063606fb4e0f89120d872c68a26d789c7d28ad7d654a0e43e031bda273406d3
+PARITY module.dotnet DNT2 runtime_scan_review APPROVED 5dc39dd38d41f68936928a8b4624013837019273b69dc2c049a71dc7f1b99229
 
 ### DNT3 .NET 普通项目、启动、终端和环境
 
@@ -74,7 +74,7 @@ tasks.owner dotnet.mac.tasks.owner 切页后任务仍归原项目或包管理器
 
 terminal.session dotnet.mac.terminal.session TerminalProviders 的同号句柄分别绑定 alpha、beta，隐藏的 alpha 退出 17 后仍可恢复状态。同键隔离由 test13/pty 的真实 PTY 分开核对，不推断系统提权已执行。
 
-PARITY module.dotnet DNT3 runtime_scan_review APPROVED 2661cfd72508c7558636a98673748534a4ce51c0d66bec8b7d73fef75be249d6
+PARITY module.dotnet DNT3 runtime_scan_review APPROVED 3637416879db2408ee8af357d239133b95cd56f20b865fcd6f99e3e632fa3224
 
 ### DNT4 .NET 版本来源、下载和受管清理
 
@@ -92,7 +92,7 @@ static.partial dotnet.mac.static.partial test13/progress.log 可控输入在 25%
 
 static.cancel dotnet.mac.static.cancel 共享 managed_zip 的坏缓存仅重取一次，取消不发布。实机 .NET 重挂解压、Zig 取消保留归档分别验证。.NET 本身的安装范围见 versions.change。
 
-PARITY module.dotnet DNT4 runtime_scan_review APPROVED c381c19bbc81618b45e96fd33a49d7b13a997da02859ed15a518eb8f9b78e31b
+PARITY module.dotnet DNT4 runtime_scan_review APPROVED cc3ffff2c29d5b9bfc4f43bb4d8be8071ca333b464d6299fb2f10fb0adf6052f
 
 ### DNT5 .NET 包管理菜单、装态和执行动作
 
@@ -106,7 +106,7 @@ upgrade.preview dotnet.mac.upgrade.preview 公共 Homebrew 预览覆盖 stable�
 
 tasks.partial dotnet.mac.tasks.partial 私有 Brew 被设为失败后显示上次结果。Static 行还在，清除故障重新搜索成功，未触发 Port 安装。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.dotnet DNT5 runtime_scan_review APPROVED ab50973c246835ef8a57ec870bf1102ba86f0659d7d95deac00082d98911b397
+PARITY module.dotnet DNT5 runtime_scan_review APPROVED c66eeada7405fda082855bae75b42ed49e0dd9c91ab712f1327069e537f1b0f1
 
 ## 条件组核对
 
@@ -147,3 +147,15 @@ dependency N/A .NET 没有要求先在另一服务页选实例、再建立关联
 `DNT3` 仅因公共探针回执变化而重算摘要。双 SDK 的绑定、工作目录和进程回收未转入搜索服务路径，未新增 DOTNET_ROOT 写入。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+.NET 的 SDK 频道、归档命中与重复候选规则均不读取文件工具组状态。项目执行、Homebrew 和 MacPorts 入口保留原检查。项目文件另在 shared-files-1 复核。
+
+仅因共享文件探针回执变化而复核的记录为 `DNT1`、`DNT3`、`DNT4`、`DNT5`。原实现和双向观察均未变。
+
+`DNT2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

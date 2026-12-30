@@ -1150,7 +1150,9 @@ dependencies = [
 name = "flyenv-application"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "base64 0.22.1",
+ "block-modes",
  "chrono",
  "flyenv-ai-cli",
  "flyenv-apache",
@@ -1220,8 +1222,10 @@ dependencies = [
  "nix 0.32.0",
  "regex",
  "reqwest",
+ "ring",
  "rsa",
  "rustix",
+ "security-framework",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -1230,6 +1234,7 @@ dependencies = [
  "url",
  "uuid",
  "winreg",
+ "zeroize",
  "zip",
 ]
 

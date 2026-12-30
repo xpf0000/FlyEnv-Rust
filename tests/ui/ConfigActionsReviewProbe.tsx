@@ -3,9 +3,16 @@ import { Window } from "nsh/desktop"
 import { Configuration } from "../../src/components/Conf"
 import { Action } from "../../src/components/UI/index"
 import { DocumentController } from "../../src/core/Module/DocumentController"
+import { hideFloatingActionsWhileEditing } from "../../src/store/FloatingActions"
+
+function ActiveEditor() {
+  hideFloatingActionsWhileEditing()
+  return <View />
+}
 
 function Probe() {
   const visible = signal(true),
+    editing = signal(false),
     saved = signal("disk"),
     writes = signal(0),
     exported = signal("")
@@ -57,8 +64,11 @@ function Probe() {
         />
       </If>
       <Text>{"state " + [document.draft(), saved(), writes(), exported()].join(" | ")}</Text>
+      <If when={editing()}><ActiveEditor /></If>
       <View class="flex-row">
+        <Action label="Editing" onPress={() => editing.set(!editing())} />
         <Action label="Switch page" onPress={() => visible.set(!visible())} />
+        <Action label="External edit" onPress={() => saved.set(saved() === "disk" ? "changed" : "disk")} />
         <Action label="Newer edit" onPress={() => document.draft.set("newer")} />
         <Action label="Finish import" onPress={() => finish("imported")} />
         <Action

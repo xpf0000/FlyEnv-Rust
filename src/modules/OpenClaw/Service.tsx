@@ -33,7 +33,7 @@ export function Service(p: { state: OpenClawState }) {
           <Image src={icon("http")} class="size-5 tint-foreground group-hover:tint-primary" />
         </Link>
         <If when={!!dashboard()}>
-          <Link testID="openclaw-dashboard" href={dashboard()} class={link + " h-[26px] w-9 ml-3 pl-2.5"}
+          <Link testID="openclaw-dashboard" href={dashboard()} class={link + " ml-3 size-8 shrink-0"}
             accessibilityLabel={label("openclaw.OpenClawLocalDashboard")}
             tooltip={<Tip fileTool text={label("openclaw.OpenClawLocalDashboard")} />}>
             <Image src={icon("http")} class="size-5 tint-success" />

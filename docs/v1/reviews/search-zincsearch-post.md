@@ -137,16 +137,26 @@ drawer N/A 无独立抽屉业务。目录、别名、文件与确认弹窗分别
 
 terminal N/A 仅 Static，原版无包管理器终端。
 
+## 2026-12-31 文件工具、面板和启动增量
+
+以 Rust 5ec12a2d 加桌面接续改动为起点。shared_post 独立通过 [F1–F3 后审](file-tools-post.md)中 2026-12-31 的文件工具与面板部分，source_review 独立通过 [S1–S4 后审](search-compat-post.md)中的启动与错误部分。此处只合并两份结论。保留 search_post 历史登记键、原意见、排除范围和观察修订。两位审查者均未批准本人前审的部分。
+
+本页复核 6 条和 31 个既有场景键。另核 ConfigActionsReview 两例、ConfigScrollbar 一例和 LogReader 六例的更新回执。[工具栏实窗](../evidence/macos/file-tools-and-panels.md)和[启动验证](../evidence/macos/search-startup.md)区分公共探针与目标实际操作。平台限 macOS arm64 开发宿主。
+
+- ZNS1、ZNS2。工具按当前目标挂载，不改变目录发现、行选择、发行包下载解压或删除。安装表无新增服务操作。
+- ZNS3、ZNS4。配置查找进入实际源码，刷新保留旧修订与确认保护。服务、错误两种日志按 kind、bin 和版本分别验证，右侧只读查找和刷新，原轮转与确认清空仍生效。服务终态处理沿用 S3。环境变量解析、ZINC_DATA_PATH 和启动观察期不变。
+- ZNS5、ZNS6。保留运行行、PID、bin、代次及 webUrl 复读和底部提示。0.4.10 三种宽度实启并释放 PID，32×32 面板槽内图标 20×20。英中浅色 2× 悬停图在 64×64 背景内两轴墨迹均为 17–46，另核 800 中文深色。没有添加侧栏、组、托盘或 MCP 操作。
+
 ## 双向核对摘要
 
-PARITY module.zincsearch ZNS1 search_post APPROVED cee64dc70584095c54ce9477ebbb0f5d8ab94707aae9eb0da55d40b77904a010
+PARITY module.zincsearch ZNS1 search_post APPROVED a5490008b24110238074e8e10c4f098fb8dcd6eccb9e464b8d89f8de15ae6e2c
 
-PARITY module.zincsearch ZNS2 search_post APPROVED f427cbf412551142be9603d39775dfc473273b2801cce722c5bca6aef079c0a0
+PARITY module.zincsearch ZNS2 search_post APPROVED 782ba831930a5091f544f8cbf39513ba02a20bf75130f98ff75f365777222c3c
 
-PARITY module.zincsearch ZNS3 search_post APPROVED 0dce6fb59c20a11153d57f51571fb5bf54a964117ed29c3565a966c5e8c75e88
+PARITY module.zincsearch ZNS3 search_post APPROVED c163c93c6a0ddaa84219aedf00f2cf64df448e2c91d771a098367867ee175042
 
-PARITY module.zincsearch ZNS4 search_post APPROVED 437e8fadc0e1a45a0cdda52b17d73550b546d61ef82a627aa251120a35988ffe
+PARITY module.zincsearch ZNS4 search_post APPROVED 28e4f6faea1511309388ca058c4b232e7aead1c5f598ed32b94c98094ce1f711
 
-PARITY module.zincsearch ZNS5 search_post APPROVED 5cc0c376386e51f4407e9843aec53ebb558b4ac9f3181e03f4cba2dda75bbac5
+PARITY module.zincsearch ZNS5 search_post APPROVED dc26a2bd02b9dcd1399593025ef8180bd8c6313f5c67d60486964adf6a54a438
 
-PARITY module.zincsearch ZNS6 search_post APPROVED 7f47418a4be582be4604fe2886476e5ea70313d9cb73e1ddd2288dc11880ae58
+PARITY module.zincsearch ZNS6 search_post APPROVED 4639b127c0a40b42636ecee270dde5b19ce56fc083bbe05f204f73d31321b16b

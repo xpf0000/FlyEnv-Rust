@@ -88,7 +88,8 @@
     "implementation": [
       "src/plugins/OpenSearch/Module.tsx",
       "src/plugins/OpenSearch/DashboardsPanel.ts",
-      "src/plugins/OpenSearch/lang.ts"
+      "src/plugins/OpenSearch/lang.ts",
+      "src/components/UI/PanelButton.tsx"
     ],
     "acceptance": "docs/v1/modules/opensearch-plugin.md",
     "depends": [
@@ -124,7 +125,8 @@
     "evidence": [
       "docs/v1/evidence/macos/opensearch-plugin.md",
       "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
-      "docs/v1/evidence/macos/search-engines/opensearch/checks.md"
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {

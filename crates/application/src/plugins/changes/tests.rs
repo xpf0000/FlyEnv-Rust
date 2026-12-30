@@ -1,7 +1,14 @@
 use super::*;
 use std::fs;
-fn publish(c: &Catalog, id: &str, version: &str, flag: &str, content: &str) -> Result<bool> {
-    let tmp = c.root.stage()?;
+pub(in crate::plugins) fn publish(
+    c: &Catalog,
+    id: &str,
+    version: &str,
+    flag: &str,
+    content: &str,
+) -> Result<bool> {
+    let tmp = c.root.stage_install()?;
+    assert_eq!(tmp.path().parent(), Some(c.root.path()));
     let base = tmp.path().join("new");
     fs::create_dir(&base)?;
     fs::write(base.join("plugin.json"),json!({"id":id,"name":id,"version":version,"apiVersion":1,"module":{"typeFlag":flag},"entry":{"render":"index.js"}}).to_string())?;
@@ -24,6 +31,35 @@ fn publish(c: &Catalog, id: &str, version: &str, flag: &str, content: &str) -> R
         enabled: true,
     };
     c.commit_package(&ModuleRegistry::default(), tmp, &path, &item)
+}
+
+#[test]
+fn first_desktop_install_stages_and_publishes_only_in_the_missing_run_path() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let home = tmp.path().canonicalize()?;
+    let profile = home.join("user");
+    fs::create_dir(&profile)?;
+    let run = home.join("library/FlyEnv");
+    let catalog = Catalog::test_desktop(&profile, &run);
+    let registry = ModuleRegistry::default();
+    assert!(catalog.read(&registry)?.items.is_empty());
+    assert!(!run.exists());
+    assert!(publish(&catalog, "example", "1.0.0", "demo", "entry")?);
+    assert_eq!(
+        fs::read(run.join("plugins/example/1.0.0/index.js"))?,
+        b"entry"
+    );
+    assert!(run.join(".plugin-install-secret").is_file());
+    assert!(run.join("plugins.json").is_file());
+    assert_eq!(fs::read_dir(&profile)?.count(), 0);
+    assert!(!fs::read_dir(&run)?.flatten().any(|item| {
+        item.file_name()
+            .to_string_lossy()
+            .starts_with(".plugin-stage-")
+    }));
+    let reopened = Catalog::test_desktop(&profile, &run);
+    assert_eq!(reopened.installed(&registry)?.len(), 1);
+    Ok(())
 }
 
 #[test]

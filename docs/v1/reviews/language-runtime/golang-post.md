@@ -34,7 +34,7 @@ sql N/A Go 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A Go 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.golang golang.runtime-entry runtime_scan_review APPROVED 135f1fc081fb53178cfccdeb6195baf748c06191525bf4ef1eef8e68d9783fc9
+PARITY module.golang golang.runtime-entry runtime_scan_review APPROVED 0a1480f2cdb389b38bf5b7b71122df155ad1ce81aa9ef7b550cd4a0d92b4dcb6
 
 ## golang.runtime-installations
 
@@ -56,31 +56,31 @@ installations.path golang.mac.installations.path 核实 command-env/env/golang �
 
 installations.rows golang.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.golang golang.runtime-installations runtime_scan_review APPROVED cc0147a39f3a5eee0445c7b1c6d87a8b3600a7341199f2572baa3f3e25defbdb
+PARITY module.golang golang.runtime-installations runtime_scan_review APPROVED eb8acd2013f54bb20fe821c86d4dbc6c2b20468de7246cb3ef2b903bc2f0460b
 
 ## LCR7
 
 前审处置核可。按 language_create 记录逐一核 10 个 Go 模板，指定路径才前置，系统分支和应用代理另验。生成器先取 go env GOPATH，失败路径不执行后继步骤。
 
-PARITY module.golang LCR7 runtime_scan_review APPROVED dcac056369694a8513955135881b552ab8ca9959c0c079a5b2da67b1558bc133
+PARITY module.golang LCR7 runtime_scan_review APPROVED 70e3538613db47fc7d09b9f86c00ea8fd1373e08214564b0ac18ff74eb4a7183
 
 ## golang.new-standard-project
 
 前审处置核可。真实 go1.26.5 离线在选定根执行初始化。核 go.mod、main.go 与授权时机，没有 my-module 子目录、go.sum、构建产物或自动项目登记。
 
-PARITY module.golang golang.new-standard-project runtime_scan_review APPROVED 02998fb50a9289cdee1ce3cde630bcceb823313f21f3a4dee92bf1b8a599a902
+PARITY module.golang golang.new-standard-project runtime_scan_review APPROVED 1bcf3fef4c6742b1c89173e1fbacb8a66422da03e55f42f1a2c52b0ecaef3ffd
 
 ## golang.new-web-framework-projects
 
 前审处置核可。以私有命令记录核 Gin、Echo、Fiber、Iris、GoFrame 各自 init 和对应模块，Gin 另核 /ping 源文。失败后无后续文件，未把替身调用视作五套真实依赖安装。
 
-PARITY module.golang golang.new-web-framework-projects runtime_scan_review APPROVED a157e1bf584a479b74bfaba4f02cb47f2d7f8d40bda775ac3b14325cff645eb4
+PARITY module.golang golang.new-web-framework-projects runtime_scan_review APPROVED 66360c40eded6bf0b664e71e05205da1b9af90f609fdeee4a257ba629973b61b
 
 ## golang.new-generator-projects
 
 前审处置核可。核 Go-Zero、Buffalo、Hugo 和 Cobra 的安装、GOPATH 取值及生成器参数。受控环境未落入系统生成器。非法启动与活动任务被拒，不代替成功步骤。
 
-PARITY module.golang golang.new-generator-projects runtime_scan_review APPROVED 9c9dc72ccf2d59c5cd599b34b566176e69f70a4612c11f22d6c2b9dba63b32b0
+PARITY module.golang golang.new-generator-projects runtime_scan_review APPROVED b8231486d20f468d6a3b04d89b311f555a9e79465bb30ae59625293781b021a2
 
 ## golang.scan-gvm-runtime
 
@@ -90,7 +90,7 @@ installations.coexist golang.mac.installations.coexist 用同一安装表中的�
 
 cache.restart golang.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.golang golang.scan-gvm-runtime runtime_scan_review APPROVED cbb9209b5a807ff35ee15b6f0e30982d826073b1226ee580be9567f928e703f3
+PARITY module.golang golang.scan-gvm-runtime runtime_scan_review APPROVED bd0731b4d0aa793cb34dc5e3c1af8d7db237d8f2d89cc7d0e689cb8d10d9ef95
 
 ## golang.official-static-archives
 
@@ -106,7 +106,7 @@ static.partial golang.mac.static.partial 25% 读数对应 44.5/179pt，完成后
 
 static.cancel golang.mac.static.cancel 公共归档控制器核取消、失败重试与跨页恢复。Zig 真实解包中止后缓存保留，坏缓存仅重取一次。此项只外推共用阶段，模块本体另验。
 
-PARITY module.golang golang.official-static-archives runtime_scan_review APPROVED 2cdf5c53670f4b38f78e7dbe48fb967ebd5d2d36f05ad1dfb52ae1c31cef866b
+PARITY module.golang golang.official-static-archives runtime_scan_review APPROVED 7818834d34740b1f56853810e2023acfad9aa81cbe93dd8aa898298df9801983
 
 ## golang.package-sources
 
@@ -120,31 +120,31 @@ upgrade.preview golang.mac.upgrade.preview 公共 Homebrew 测试核 stable、re
 
 tasks.partial golang.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.golang golang.package-sources runtime_scan_review APPROVED d30a83ba1d5271dc65b53e2ec230e84b52bd33fbdcc5b2f82271f2ece0998e49
+PARITY module.golang golang.package-sources runtime_scan_review APPROVED 9d3c50a440bbe5428e5e57feb9f1665c7ad607501ec9dce589ecf7c75a70ef04
 
 ## golang.gvm-manager-bootstrap
 
 前审处置核可。核缺 scripts/gvm 时只显示安装入口，用户确认才发起 moovweb 的脚本。go-gvm-manager 在带引号的私有根回放取消、失败、重试与重开，用受控脚本验证，未在宿主家目录安装。
 
-PARITY module.golang golang.gvm-manager-bootstrap runtime_scan_review APPROVED 0f03765b9e8f7030ef7df4ff3a6ea3209a46992978ce13cb35d101386996e006
+PARITY module.golang golang.gvm-manager-bootstrap runtime_scan_review APPROVED e9253811c3d17e8f17512c1ef6e9e6d06d3fe9f0b776828d6ea5d9fe672317bc
 
 ## golang.gvm-catalog
 
 前审处置核可。核 gvm/catalog.rs 中分别 source 后并发 listall 与 list。原版回归和双进程汇合夹具均验证三段稳定版去重、数字倒序、=> 默认，拒绝预发行与异常串。平台目录独立于 Static。
 
-PARITY module.golang golang.gvm-catalog runtime_scan_review APPROVED 394acacfeb954dc3a2c425f988fd7e5000ac810ff87c661be650322a016f300e
+PARITY module.golang golang.gvm-catalog runtime_scan_review APPROVED 6d9031189abdedfd4349e6c2d6553a40c347d1480fc4d0c17497145d40a0604b
 
 ## golang.gvm-table
 
 前审处置核可。核 Gvm.tsx 的四列、59pt 虚拟行和 name、version 过滤。go-gvm-manager 及 gvm12 实窗观察安装态、默认项和搜索，重开可选 go1.26.2，相似目录保持独立。
 
-PARITY module.golang golang.gvm-table runtime_scan_review APPROVED effd6fd5472d2885dde8c7065fc3ff4a406efd302e8799be3d673ba5f88ceae4
+PARITY module.golang golang.gvm-table runtime_scan_review APPROVED 59f279e81910563ebea8dc535ccc61faf33e37dbdc1392ac0fb60e8e3bd22d9b
 
 ## golang.gvm-release-operations
 
 前审处置核可。核 gvm-operation.sh 的失效 GOROOT 清理、install -B、use --default 及精确卸载。私有真实 GVM 安装 go1.26.2 和 .5 后依次切默认，修复失效目录并仅删除 .5 的默认和安装，留存版本真实 go version 正确。
 
-PARITY module.golang golang.gvm-release-operations runtime_scan_review APPROVED ceb89503f9aaac1d157dbe8c06c54b8293894da67cc05dfcda1f9399b86021a9
+PARITY module.golang golang.gvm-release-operations runtime_scan_review APPROVED 464a2797d01d40935bad3cce5566b7e5d3f3441ee90c564ee3a0b1a672170a1d
 
 ## 2026-12-30 macOS 增量后审
 
@@ -169,3 +169,15 @@ PARITY module.golang golang.gvm-release-operations runtime_scan_review APPROVED 
 `LCR7`、`golang.new-standard-project`、`golang.new-web-framework-projects`、`golang.new-generator-projects`、`golang.gvm-catalog`、`golang.gvm-manager-bootstrap`、`golang.gvm-release-operations`、`golang.gvm-table` 仅因公共探针回执变化而重算摘要。新建模板、GOPATH 及 GVM 的初始化、版本表和默认切换仍按原终端和工具链作用域运行，未把包源表格的新选项带入 GVM。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+GVM 目录、默认版本、发布源及模板创建各有自己的控制器。查找或重新读取登记文件不改变命令路径或模板运行环境。项目文档另见 shared-files-1。
+
+仅因共享文件探针回执变化而复核的记录为 `LCR7`、`golang.gvm-catalog`、`golang.gvm-manager-bootstrap`、`golang.gvm-release-operations`、`golang.gvm-table`、`golang.new-generator-projects`、`golang.new-standard-project`、`golang.new-web-framework-projects`、`golang.official-static-archives`、`golang.package-sources`、`golang.runtime-entry`、`golang.scan-gvm-runtime`。原实现和双向观察均未变。
+
+`golang.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

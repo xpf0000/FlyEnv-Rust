@@ -262,7 +262,7 @@ fn ready(addr: SocketAddr, path: &str) -> Result<()> {
 }
 
 #[cfg(test)]
-fn dashboards(app: &AppContext, root: &Path, bin: &Path, pid: &Value) -> Result<()> {
+fn dashboards(app: &AppContext, base: &Path, root: &Path, bin: &Path, pid: &Value) -> Result<()> {
     let instances = root.join("opensearch/opensearch-dashboards/instances");
     let generation = call(
         app,
@@ -305,10 +305,7 @@ fn dashboards(app: &AppContext, root: &Path, bin: &Path, pid: &Value) -> Result<
         info["dashboard"]["nodeBin"],
         json!(
             ({
-                let copy = root
-                    .parent()
-                    .unwrap()
-                    .join("Cellar/opensearch-dashboards/3.9.0/bin/node");
+                let copy = base.join("Cellar/opensearch-dashboards/3.9.0/bin/node");
                 if copy.is_file() {
                     copy
                 } else {
@@ -393,7 +390,19 @@ exit 7"#,
 
 #[cfg(test)]
 pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
-    let root = base.join("data");
+    // The desktop profile contains spaces even when the Homebrew keg does not.
+    let root = base.join("data/Application Support/PhpWebStudy");
+    fs::create_dir_all(&root)?;
+    let scratch = || -> Result<usize> {
+        Ok(fs::read_dir(base.join("tmp"))?
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("flyenv-opensearch-")
+            })
+            .count())
+    };
     let app = open(&root)?;
     let package = fs::read(base.join("opensearch-package"))?;
     let digest = format!("{:x}", Sha256::digest(&package));
@@ -434,6 +443,7 @@ pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
             .any(|r| r["bin"] == json!(bin) && r["version"] == "3.9.0"),
         "{scan}"
     );
+    assert_eq!(scratch()?, 0, "version probe left JVM files");
     restore_preferences(&app, base, &dir, &bin)?;
     documents(&app, &dir, &bin)?;
     drop((http, transport));
@@ -443,11 +453,13 @@ pub(super) fn verify(base: &Path, url: &str) -> Result<()> {
     assert!(pid.as_u64().unwrap() > 1);
     assert_eq!(status()?["pid"], *pid);
     ready(address, "/")?;
+    assert_eq!(scratch()?, 1, "running JVM lost its private scratch");
     assert!(
         fs::read_to_string(dir.join("libexec/logs/flyenv-live.log"))?
             .contains("[org.opensearch.node.Node] [private] started")
     );
-    dashboards(&app, &root, &bin, pid)?;
+    dashboards(&app, base, &root, &bin, pid)?;
+    assert_eq!(scratch()?, 0, "stopped JVM left temporary files");
     assert_eq!(status()?["state"], "stopped");
     assert!(TcpStream::connect(address).is_err() && TcpStream::connect(peer).is_err());
     call(&app, "plugins.toggle", json!({"id":KEY,"enabled":false}))?;

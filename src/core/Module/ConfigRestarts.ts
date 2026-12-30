@@ -11,7 +11,7 @@ interface RestartOwner {
   restart(bin: string, generation: number): Promise<Service>
   observe(service: Service): void
   activity(delta: number): void
-  fail(error: unknown): void
+  fail(error: unknown, state?: Service): void
 }
 
 interface Target {
@@ -128,14 +128,14 @@ export class ConfigRestarts {
 
   private async apply(target: Target, document: object | undefined, save: Save, retries: number) {
     target.applying = new Map([[document, save]])
-    let received = false
+    let received: Service | undefined
     let retry = false
     this.owner.activity(1)
     try {
       while (this.current(target)) {
-        received = false
+        received = undefined
         const state = await this.owner.restart(target.bin, target.generation)
-        received = true
+        received = state
         if (!this.current(target)) return
         this.owner.observe(state)
         if (state.state !== "running" || state.bin !== target.bin || !state.generation) {
@@ -167,7 +167,7 @@ export class ConfigRestarts {
       // A retry for this failure also applies that pending write.
       if (!each && save.changed) retries = 0
       retry = !!retryable && retries < 1
-      if (!retry) this.owner.fail(error)
+      if (!retry) this.owner.fail(error, received)
     } finally {
       const pending = target.applying
       target.applying = undefined

@@ -1,5 +1,5 @@
-import { Image, openUrl, reduceMotion, signal, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { PanelButton } from "../../components/UI/PanelButton"
+import { openUrl, signal, Text, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
@@ -78,15 +78,9 @@ export function createTemporalModule() {
           </View>}
           tools={() => <If when={hasRunningRow()}>
             <View class="ml-0.5 h-11 justify-center">
-              <Button testID="temporal-web"
-                class="h-8 w-10 items-center justify-center rounded-md hover:bg-accent active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring"
-                accessibilityLabel={t("temporal.openWeb")} disabled={opening() || list.serviceBusy()}
-                busy={opening()} onPress={() => void openWeb()}>
-                <Image src={icon(opening() ? "Loading" : "http")}
-                  class={(opening() ? "size-[14px] " : "size-5 ") +
-                    (uiState() === "error" ? "tint-[#f56c6c]" : "tint-[#01cc74]") +
-                    (opening() && !reduceMotion() ? " animate-spin" : "")} />
-              </Button>
+              <PanelButton id="temporal-web" label={t("temporal.openWeb")}
+                opening={opening()} failed={uiState() === "error"} disabled={list.serviceBusy()}
+                onPress={() => void openWeb()} />
             </View>
           </If>} /> },
       { id: "versions", title: () => t("versions"), page: () =>

@@ -50,7 +50,16 @@ fn node_user_config_is_profile_bound() {
 fn exercise(home: &Path) {
     let file = home.join(".npmrc");
     let root = home.join("Library/Application Support/FlyEnv");
+    // A broken desktop plugin registry must not block built-in configuration
+    // routes or be replaced while those routes save unrelated preferences.
+    let catalog = home.join("legacy/plugins.json");
+    fs::create_dir_all(catalog.parent().unwrap()).unwrap();
+    fs::write(&catalog, "{invalid").unwrap();
     let app = AppContext::open(root).unwrap();
+    assert_eq!(
+        app.request("plugins.catalog", "{}").unwrap_err().code,
+        "plugin_state"
+    );
     let target = r#"{"target":"npmrc"}"#;
     let read = || app.request("node.configRead", target);
     let current = || serde_json::from_str::<Value>(&read().unwrap()).unwrap();
@@ -91,6 +100,7 @@ fn exercise(home: &Path) {
     assert_eq!(current(), original);
     let saved = save("audit=true\n", &original["revision"]).unwrap();
     assert_eq!(fs::read(&file).unwrap(), b"audit=true\r\n");
+    assert_eq!(fs::read_to_string(catalog).unwrap(), "{invalid");
     assert_eq!(
         fs::metadata(&file).unwrap().permissions().mode() & 0o777,
         0o600

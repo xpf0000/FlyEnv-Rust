@@ -80,7 +80,7 @@ export function createRabbitMQModule(sessions: TerminalSessions) {
       { id: "service", title: () => t("service"), page: () =>
         <ServiceManager provider={provider} onNavigate={navigation.choose} tools={() =>
           <If when={list.running() && list.service()?.bin === list.current()?.bin}>
-            <IconButton id="rabbitmq-management" name="http" label={t("rabbitmq.management")} onPress={() => void openManagement()} />
+            <IconButton id="rabbitmq-management" name="http" size={20} label={t("rabbitmq.management")} onPress={() => void openManagement()} />
           </If>} /> },
       { id: "versions", title: () => t("versions"), page: () => <VersionManager provider={{catalogs, operations}} /> },
       { id: "config", title: () => t("config"), page: documents.config },

@@ -80,7 +80,7 @@ impl AppContext {
             root.clone(),
         ));
         let terminals = Arc::default();
-        let plugins = Arc::new(plugins::Catalog::new(&root));
+        let plugins = Arc::new(plugins::Catalog::open(&root));
         #[cfg(windows)]
         let windows_privilege: Arc<windows_privilege::Access> = Arc::default();
         #[cfg(windows)]

@@ -408,6 +408,44 @@ mod tests {
     }
 
     #[test]
+    fn stale_desktop_actions_do_not_stop_a_service_when_the_catalog_cannot_be_verified()
+    -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let profile = tmp.path().join("profile");
+        let run = tmp.path().join("run");
+        std::fs::create_dir(&run)?;
+        let catalog = Catalog::test_desktop(&profile, &run);
+        let calls = install(&catalog.runtime.services, OPENSEARCH, false)?;
+        let registry = ModuleRegistry::default();
+        let license = crate::licensing::Authority::new(&profile);
+        let records = run.join("plugins.json");
+        for raw in [
+            "{invalid",
+            r#"{"version":2,"plugins":{"opensearch":{"activeVersion":"0.1.1","installToken":"unavailable"}}}"#,
+            r#"{"version":2,"plugins":{}}"#,
+        ] {
+            std::fs::write(&records, raw)?;
+            for (action, input) in [
+                ("toggle", r#"{"id":"opensearch","enabled":false}"#),
+                ("uninstall", r#"{"id":"opensearch"}"#),
+            ] {
+                assert!(catalog.change(&registry, &license, action, input).is_err());
+                assert_eq!(calls.load(Ordering::SeqCst), 0);
+                assert_eq!(std::fs::read_to_string(&records)?, raw);
+            }
+        }
+        crate::plugins::changes::tests::publish(
+            &catalog, OPENSEARCH, "0.1.1", OPENSEARCH, "entry",
+        )?;
+        let request = r#"{"id":"opensearch","enabled":false}"#;
+        assert!(catalog.change(&registry, &license, "toggle", request)?);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        let saved: Value = serde_json::from_slice(&std::fs::read(records)?).unwrap();
+        assert_eq!(saved["plugins"][OPENSEARCH]["enabled"], false);
+        Ok(())
+    }
+
+    #[test]
     fn withdrawal_visible_before_waiting_for_active_request_and_cleared_on_failure() {
         let gate = Slot::default();
         let active = gate.0.read().unwrap();

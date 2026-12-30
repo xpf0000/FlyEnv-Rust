@@ -43,10 +43,10 @@ export function Configuration(p: {
   onError?(error: unknown): void
   userFile?: { reloadNeeded(): boolean }
   drawer?: boolean
-  searchRefresh?: boolean
+  inSheet?: boolean
   editorId: string
   header?: JSX.Element
-  toolbar?: () => JSX.Element
+  toolbar?: (fileTools: JSX.Element) => JSX.Element
   monacoLayout?: boolean
   fileCard?: boolean
   reloadNeeded?: () => boolean
@@ -70,9 +70,17 @@ export function Configuration(p: {
     ? { ...monacoEditorLook, classes: { ...monacoEditorLook.classes, ...lineNumbers } }
     : monacoEditorLook
   const showDefault = () => !p.fileOnly && !p.userFile
+  const updatingSearch = signal(false)
   const loadFile = async () => {
+    const before = draft()
     await p.document.load()
-    if (alive && config()) checkDefault()
+    if (!alive || !config()) return
+    checkDefault()
+    // The native editor does not recount an unchanged query on external edits.
+    if (find() && query() && draft() !== before) {
+      updatingSearch.set(true)
+      setTimeout(() => { if (alive) updatingSearch.set(false) }, 0)
+    }
   }
   const commonValid = signal(true)
   const canSave = () => mode() === "code" || commonValid()
@@ -199,6 +207,14 @@ export function Configuration(p: {
     selectMode("code")
     find.set(true)
   }
+  const fileTools = () => (
+    <FileSearchRefresh kind="config" mainPage={!p.drawer && !p.inSheet && !p.toolbar} search={showFind} refresh={() => {
+      p.flushCommon?.()
+      void loadFile()
+    }} loading={loading()}
+      searchDisabled={!config() || !!p.missingFile}
+      refreshDisabled={!!p.missingFile || loading() || saving() || pending() || !!p.commonPending?.()} />
+  )
   keymap.bind("mod+s", () => void saveFile())
   keymap.bind("mod+f", showFind)
   keymap.bind(platform.os === "macos" ? "mod+alt+f" : "mod+h", showFind)
@@ -241,8 +257,8 @@ export function Configuration(p: {
               tabSize={4}
               lineNumbers
               activeLine
-              search={{ query: find() ? query() : "" }}
-              onSearchChange={({ result }) => matches.set(result.count)}
+              search={find() && !updatingSearch() ? { query: query() } : null}
+              onSearchChange={({ result }) => { if (!updatingSearch()) matches.set(result.count) }}
               onFindWithSelection={({ query: q }) => {
                 showFind()
                 query.set(q)
@@ -283,7 +299,7 @@ export function Configuration(p: {
           })}
         </If>
       </If>
-      {p.toolbar ? p.toolbar() : <View class={fileCard ? "min-h-[69px] flex-row flex-wrap items-center gap-3 px-5 py-[18px] border-t " + CardAppearance().divider :
+      {p.toolbar ? p.toolbar(fileTools()) : <View class={fileCard ? "min-h-[69px] flex-row flex-wrap items-center gap-3 px-5 py-[18px] border-t " + CardAppearance().divider :
         "min-h-[60px] flex-row flex-wrap items-center gap-3 bg-form-nav px-5 py-[14px]"}>
         <If when={!!p.common}>
           <Tabs class="flex-row items-center">
@@ -398,12 +414,7 @@ export function Configuration(p: {
               onPress={() => p.check?.run()}
             />
           </If>
-          <If when={p.searchRefresh !== false}>
-            <FileSearchRefresh kind="config" search={showFind} refresh={() => void loadFile()}
-              loading={loading()}
-              searchDisabled={!config() || !!p.missingFile}
-              refreshDisabled={!!p.missingFile || loading() || saving() || pending() || !!p.commonPending?.()} />
-          </If>
+          {fileTools()}
         </View>
       </View>}
     </View>

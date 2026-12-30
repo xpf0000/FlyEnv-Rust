@@ -10,6 +10,8 @@ const signal = value => Object.assign(() => value, { set(next) { value = next } 
 const language = signal("en")
 const clock = new Map()
 const calls = []
+const localReads = []
+const marketReads = []
 const old = Promise.withResolvers()
 const obsolete = Promise.withResolvers()
 const delayed = Promise.withResolvers()
@@ -26,12 +28,13 @@ async function request(route, args) {
   calls.push([route, args])
   switch (route) {
     case "plugins.market":
+      if (marketReads.length) return marketReads.shift().promise
       generation++
       if (generation === 1) return old.promise
       if (generation === 3) return obsolete.promise
       return sources.length ? [...official, ...third] : official
     case "plugins.installed": return official.filter(row => row.installed)
-    case "plugins.catalog": return { items: [], diagnostics: [] }
+    case "plugins.catalog": return localReads.shift()?.promise ?? { items: [], diagnostics: [] }
     case "plugins.sources": return sources
     case "plugins.addSource":
       assert.equal(args.url, fixtures.source)
@@ -66,10 +69,171 @@ const hooks = registerHooks({
     return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(mocks.get(specifier)) }
   },
 })
-const { market, comparePluginVersions: compare, actionFor, pluginDescription } = await import(path)
+const { market, createPluginMarket, comparePluginVersions: compare, actionFor, pluginDescription } = await import(path)
 hooks.deregister()
 delete globalThis.marketTest
 const realTimers = { setTimeout, clearTimeout }
+const tick = () => new Promise(resolve => setImmediate(resolve))
+const scan = () => {
+  const pending = Promise.withResolvers()
+  localReads.push(pending)
+  return pending
+}
+const expireReads = async () => {
+  await tick()
+  for (const [timer, ms] of clock) {
+    assert.equal(ms, 120_000)
+    clock.delete(timer)
+    timer()
+  }
+  await tick()
+}
+
+async function desktopStartup() {
+  const enabled = { items: [{ id: "opensearch", executable: true }], diagnostics: [] }
+  const disabled = { items: [], diagnostics: [] }
+  const start = calls.length
+  const owner = createPluginMarket(), seen = []
+  const first = scan()
+  owner.observeLocal(value => seen.push(value))
+  await expireReads()
+  assert.equal(owner.loading(), false)
+  assert.deepEqual(seen, [])
+  first.resolve(enabled)
+  await tick()
+  assert.deepEqual(seen, [enabled], "initial authorization can take longer than a market query")
+  assert.equal(owner.report(), enabled)
+  assert.deepEqual(calls.slice(start).map(([route]) => route), ["plugins.catalog"])
+
+  const rejected = createPluginMarket(), unauthorized = scan()
+  rejected.observeLocal(value => seen.push(value))
+  await expireReads()
+  unauthorized.reject(Error("unavailable"))
+  await tick()
+  assert.deepEqual(seen, [enabled])
+  assert.deepEqual(rejected.report(), disabled)
+  assert.equal(calls.length, start + 2, "a denied scan must not retry")
+
+  // Opening the market while macOS is still asking transfers startup to
+  // the newest local scan. The market deadline still ends its own UI work.
+  const overlapping = createPluginMarket(), visible = []
+  const startup = scan()
+  overlapping.observeLocal(value => visible.push(value))
+  const oldRead = scan(), previous = overlapping.refresh()
+  startup.resolve(disabled)
+  await tick() // The retired startup's finally must leave the next scan in charge.
+  const latest = scan(), current = overlapping.refresh(true)
+  oldRead.resolve(disabled)
+  await previous
+  assert.equal(overlapping.loading(), true)
+  assert.deepEqual(visible, [])
+  await expireReads()
+  await current
+  assert.equal(overlapping.loading(), false)
+  assert.equal(overlapping.error(), "Timeout")
+  const before = overlapping.report()
+  latest.resolve(enabled)
+  await tick()
+  assert.deepEqual(visible, [enabled])
+  assert.equal(overlapping.report(), before)
+  assert.equal(overlapping.error(), "Timeout")
+  const expired = scan(), later = overlapping.refresh()
+  await expireReads()
+  await later
+  expired.resolve(disabled)
+  await tick()
+  assert.deepEqual(visible, [enabled], "later market timeouts must discard late responses")
+  assert.equal(overlapping.report(), before)
+
+  for (const denied of [true, false]) {
+    const next = createPluginMarket(), delivered = []
+    const removed = scan()
+    next.observeLocal(() => delivered.push("retired listener"))
+    const stale = scan()
+    next.observeLocal(value => delivered.push(value))
+    removed.resolve(enabled)
+    await tick()
+    const response = scan(), refresh = next.refresh()
+    if (denied) response.reject(Error("denied"))
+    else response.resolve(disabled)
+    await refresh
+    stale.resolve(enabled)
+    await tick()
+    assert.deepEqual(delivered, denied ? [] : [disabled])
+    assert.equal(next.error(), denied ? "denied" : "")
+    if (!denied) assert.equal(next.report(), disabled)
+  }
+  // An ordinary market read may have started before a desktop listener
+  // existed, or while the previous desktop was still registered.
+  for (const registered of [false, true]) {
+    for (const fails of [false, true]) {
+      const next = createPluginMarket(), delivered = []
+      const listener = value => delivered.push(value)
+      if (registered) {
+        const initial = scan()
+        next.observeLocal(listener)
+        initial.resolve(enabled)
+        await tick()
+        assert.deepEqual(delivered.splice(0), [enabled])
+      }
+      const previous = scan(), refresh = next.refresh()
+      const replacement = scan()
+      next.observeLocal(listener)
+      replacement.resolve(disabled)
+      await tick()
+      if (fails) previous.reject(Error("retired"))
+      else previous.resolve(enabled)
+      await refresh
+      assert.deepEqual(delivered, [disabled])
+      assert.equal(next.report(), disabled)
+      assert.equal(next.loading(), false)
+      assert.equal(next.error(), "")
+    }
+  }
+
+  const again = createPluginMarket(), responses = []
+  const same = value => responses.push(value)
+  const firstRead = scan()
+  again.observeLocal(same)
+  const middle = scan()
+  again.observeLocal(() => responses.push("retired"))
+  const last = scan()
+  again.observeLocal(same)
+  last.resolve(disabled)
+  await tick()
+  firstRead.resolve(enabled)
+  middle.resolve(enabled)
+  await tick()
+  assert.deepEqual(responses, [disabled])
+  assert.equal(again.report(), disabled)
+
+  // A retired local failure may already be waiting in the batch when
+  // another market source is still pending.
+  for (const fails of [false, true]) {
+    const next = createPluginMarket()
+    const remote = Promise.withResolvers()
+    marketReads.push(remote)
+    const older = scan(), refresh = next.refresh()
+    older.reject(Error("retired"))
+    await tick()
+    assert.equal(next.loading(), true)
+    const fresh = scan()
+    next.observeLocal(() => {})
+    fresh.resolve(enabled)
+    await tick()
+    if (fails) remote.reject(Error("remote"))
+    else remote.resolve(official)
+    await refresh
+    assert.equal(next.report(), enabled)
+    assert.equal(next.loading(), false)
+    assert.equal(next.error(), fails ? "remote" : "")
+  }
+  assert.equal(clock.size, 0)
+  assert.equal(localReads.length, 0)
+  assert.equal(marketReads.length, 0)
+  console.log("PASS delayed desktop authorization, overlapping refresh, replacement, rejection and timeouts")
+}
+
 globalThis.setTimeout = (callback, ms) => { clock.set(callback, ms); return callback }
 globalThis.clearTimeout = key => clock.delete(key)
 try {
@@ -133,13 +297,19 @@ try {
     timer()
   }
   await assert.rejects(slow, /Timeout/)
-  assert.equal(market.busyById().size, 0)
+  // A timeout releases the observer, not the in-flight native uninstall.
+  assert(market.busyById().has(official[2].id))
   const count = calls.length
-  delayed.resolve(false)
-  await new Promise(resolve => setImmediate(resolve))
-  assert.equal(market.restartRequired(), false)
+  await assert.rejects(market.uninstall(official[2]), /Changed/)
   assert.equal(calls.length, count)
+  delayed.resolve(false)
+  await tick()
+  assert.equal(market.busyById().size, 0)
+  assert.equal(market.restartRequired(), true)
+  assert.deepEqual(calls.slice(count).map(([route]) => route),
+    ["plugins.market", "plugins.installed", "plugins.sources", "plugins.catalog"])
   console.log("PASS plugin market controller fixtures", calls.length, "mock requests")
+  await desktopStartup()
 } finally {
   Object.assign(globalThis, realTimers)
 }

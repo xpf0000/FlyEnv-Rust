@@ -1,4 +1,4 @@
-import { cleanup, effect, Image, signal, Text, View, windowSize } from "nsh"
+import { cleanup, effect, Image, signal, Text, View, windowSize, type JSX } from "nsh"
 import { Button, Sheet } from "nsh/base"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import type { Installation } from "../../bridge"
@@ -92,7 +92,7 @@ export function SiteVhost(p: {
   cleanup(() => {alive = false; setDefault(null); p.stateChanged(false,false)})
   const tools = {...p.client.configTools, reveal, defaults:() => defaults}
   const unavailable = () => !document.file() || document.loading() || document.saving() || closing()
-  function siteTools() {
+  function siteTools(fileTools: JSX.Element) {
     const buttonClass = "rounded bg-dialog border-form-border"
     return <View testID="site-vhost-tools" class="h-[60px] shrink-0 flex-row items-center bg-background px-5">
       <IconButton fileTool class={buttonClass} joined="first" toolWidth={52} size={16} id="config-reveal"
@@ -101,6 +101,8 @@ export function SiteVhost(p: {
       <IconButton fileTool class={buttonClass} joined="last" toolWidth={52} size={16} id="config-save"
         name="Save" label={siteText("vhostSave")} disabled={unavailable()}
         onPress={() => void document.save()} />
+      <View class="flex-1" />
+      {fileTools}
     </View>
   }
   return <Sheet open side="right" onOpenChange={e => { if (!e.open) void close() }}

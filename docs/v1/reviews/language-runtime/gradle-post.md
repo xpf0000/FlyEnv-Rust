@@ -68,7 +68,7 @@ installations.path gradle.mac.installations.path 核实 command-env/env/gradle �
 
 installations.rows gradle.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.gradle gradle.runtime-installations runtime_scan_review APPROVED b3114ea40163789dd6b5144d2ac1df5c54e0388af98b342027f6326693365b61
+PARITY module.gradle gradle.runtime-installations runtime_scan_review APPROVED 67df225caade00d793e9be374b69e0a6baf3f957657b5a517c5a6fe5786ded81
 
 ## GRD2
 
@@ -149,3 +149,11 @@ PARITY module.gradle GRD6 runtime_scan_review APPROVED 261d772003a88189e500f11b3
 SearchBrew 用同一 VersionManager 复现 Gradle 夹具从 55 pt 缩至 49 pt，修正后语言行距恢复为 55 pt，搜索行距在 49 到 50 pt 之间。
 
 补跑 Gradle 的 SegmentCorners 通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 普通安装表增量
+
+本轮由 `source_review` 独立核准普通安装表的 S3 影响，`shared_post` 核对范围后登记。保留原审查登记键和历史结论。
+
+Gradle 本轮没有文件工具回执变更。source_review 对照普通安装表和服务表两条路径，确认 Gradle 仍使用 InstallationsController，未引入服务启动、消息过滤或重试。保留原有版本发现与目录隔离的正反向证据。
+
+本次仅更新 `gradle.runtime-installations`。

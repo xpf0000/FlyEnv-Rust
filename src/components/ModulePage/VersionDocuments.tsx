@@ -109,7 +109,7 @@ function FilePage(p: PageProps) {
     const { configId, language, fileCard, sourceOnly } = p.files.display
     return <Configuration editorId={configId} language={language} fileCard={fileCard} monacoLayout={sourceOnly}
       onError={sourceOnly ? messageError : undefined}
-      userFile={sourceOnly ? {reloadNeeded: () => false} : undefined} searchRefresh={!sourceOnly}
+      userFile={sourceOnly ? {reloadNeeded: () => false} : undefined}
       missingFile={message} document={p.files.document({ kind: "" })} tools={p.owner.tools("")} />
   }
   return <If when={rows().length} else={<NoSelection />}>
@@ -166,7 +166,7 @@ function BoundFile(p: PageProps & {target: Target}) {
   return <Configuration drawer={p.files.display.drawer} fileCard={p.files.display.fileCard}
     onError={sourceOnly ? messageError : undefined}
     onExported={sourceOnly ? () => messageSuccess("success") : undefined}
-    userFile={sourceOnly ? {reloadNeeded: document.dirty} : undefined} monacoLayout={sourceOnly} searchRefresh={!sourceOnly}
+    userFile={sourceOnly ? {reloadNeeded: document.dirty} : undefined} monacoLayout={sourceOnly}
     reloadNeeded={p.files.display.fileCard ? document.dirty : undefined} tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
     document={document} check={p.owner.check} language={p.files.display.language} documentation={p.files.display.documentation}
     common={common ? setValid => common(document, setValid) : undefined} />

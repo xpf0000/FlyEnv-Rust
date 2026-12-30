@@ -42,6 +42,15 @@ __pycache__/
 # Optional local data root for FLYENV_POC_HOME
 /.flyenv-poc/
 
+# Local plugin identity and state when RunPath points at the checkout
+.plugin-install-secret
+/.plugin-stage-*/
+/.plugins-*.tmp
+/plugin-data/
+/plugins.json
+# Installed releases live under an ID and version. Keep plugin source trees.
+/plugins/*/[0-9]*.[0-9]*.[0-9]*/
+
 # Environment overrides and private signing material
 .env
 .env.*

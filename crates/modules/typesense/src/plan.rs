@@ -1,6 +1,49 @@
+mod legacy;
 use super::*;
 use flyenv_core::{files, web_panel::owned_connection};
 use std::io::{Read, Write};
+
+pub(super) enum Index {
+    Known,
+    Empty,
+    Split(Arc<legacy::Stable>),
+    Legacy(legacy::Existing),
+}
+
+impl Index {
+    fn binding(&self) -> Option<Arc<legacy::Stable>> {
+        match self {
+            Self::Legacy(existing) => Some(existing.stable.clone()),
+            Self::Split(stable) => Some(stable.clone()),
+            _ => None,
+        }
+    }
+
+    pub(super) fn before_launch(&self, plan: &Plan) -> Result<()> {
+        plan.check_binding()?;
+        match self {
+            Self::Legacy(existing) => existing.before_launch(&plan.settings.data),
+            Self::Split(stable) => stable.check(&plan.settings.data),
+            _ => Ok(()),
+        }
+    }
+
+    pub(super) fn ready(&self, plan: &Plan) -> Result<()> {
+        plan.check_binding()?;
+        match self {
+            Self::Legacy(existing) => existing.record(&plan.settings.data, &plan.version),
+            Self::Split(stable) => stable.check(&plan.settings.data),
+            _ => Ok(()),
+        }
+    }
+}
+
+fn different_version() -> Error {
+    Error::new(
+        "dataVersion",
+        "Choose a separate data directory for this Typesense release",
+    )
+}
 
 pub(super) struct Plan {
     pub bin: PathBuf,
@@ -8,33 +51,48 @@ pub(super) struct Plan {
     pub settings: settings::Settings,
     pub work: tempfile::TempDir,
     pub root: PathBuf,
+    // Owned by the active plan and a possible rollback. The engine rebuilds
+    // db during boot, so its old identity must never be part of this binding.
+    binding: Option<Arc<legacy::Stable>>,
 }
 impl Plan {
-    pub fn prepare(module: &TypesenseModule, bin: &Path) -> Result<Self> {
+    pub(super) fn check_binding(&self) -> Result<()> {
+        if let Some(stable) = &self.binding {
+            stable.check(&self.settings.data)?;
+        }
+        Ok(())
+    }
+
+    pub fn prepare(module: &TypesenseModule, bin: &Path) -> Result<(Self, Index)> {
         let version = module.verified_version(bin)?;
         let settings = module.settings()?;
         let work = tempfile::Builder::new()
             .prefix("server-")
             .tempdir_in(module.owner.create_subdirectory(Path::new("runtime"))?)?;
-        let plan = Self {
+        let binding = lock(&module.runtime)?
+            .as_ref()
+            .filter(|active| active.settings.data == settings.data)
+            .and_then(|active| active.binding.clone());
+        let mut plan = Self {
             bin: bin.to_owned(),
             version,
             settings,
             root: module.files_root()?,
             work,
+            binding,
         };
-        plan.paths(module, false)?;
+        let index = plan.paths(module)?;
+        if plan.binding.is_none() {
+            plan.binding = index.binding();
+        }
         let mut file = tempfile::NamedTempFile::new_in(plan.work.path())?;
         file.write_all(plan.settings.ini.as_bytes())?;
         file.persist_noclobber(plan.work.path().join("typesense.ini"))
             .map_err(|e| e.error)?;
-        Ok(plan)
+        Ok((plan, index))
     }
-    pub fn paths(
-        &self,
-        module: &TypesenseModule,
-        claim: bool,
-    ) -> Result<Option<flyenv_core::release_claim::ReleaseClaim>> {
+    pub fn paths(&self, module: &TypesenseModule) -> Result<Index> {
+        self.check_binding()?;
         if module.files_root()? != self.root {
             return Err(Error::new(
                 "ownership",
@@ -63,6 +121,19 @@ impl Plan {
         }
         let log = flyenv_shared::managed::create_subdirectory_in(root, Path::new("log"))?;
         let existed = self.settings.data.try_exists()?;
+        // Only the desktop server root can contain an original FlyEnv
+        // index. Never let a new empty name take an existing Raft store.
+        let sibling = if cfg!(target_os = "macos") && root != &module.owner.path {
+            legacy::sibling(&self.settings.data)?
+        } else {
+            None
+        };
+        if !existed
+            && let Some(side) = &sibling
+            && (side.try_exists()? || side.is_symlink())
+        {
+            return Err(legacy::unknown());
+        }
         let directory = flyenv_shared::managed::create_subdirectory_in(root, relative)?;
         // The original only waits for the initial data-directory creation.
         if !existed {
@@ -75,25 +146,41 @@ impl Plan {
         if marker.try_exists()? {
             files::checked_private_file(&marker, root)?;
             if fs::read_to_string(marker)?.trim() != self.version {
-                return Err(Error::new(
-                    "dataVersion",
-                    "Choose a separate data directory for this Typesense release",
-                ));
+                return Err(different_version());
             }
             private_index_tree(&directory)?;
-            return Ok(None);
+            if sibling.is_some() {
+                return legacy::Stable::marked(root, &directory).map(|s| Index::Split(Arc::new(s)));
+            }
+            return Ok(Index::Known);
         }
         if fs::read_dir(&directory)?.next().is_some() {
-            return Err(Error::new(
-                "ownership",
-                "Existing index has no verified release ownership",
-            ));
+            // The original INI can specify a nested private directory.
+            // Bind its root to this module's desktop server directory, then
+            // verify both stores against the full path recorded by Typesense.
+            let base = relative
+                .iter()
+                .next()
+                .and_then(|v| v.to_str())
+                .ok_or_else(legacy::unknown)?;
+            if !cfg!(target_os = "macos")
+                || !flyenv_core::user_config::desktop_default(
+                    &module.owner.path,
+                    &root.join(base),
+                    base,
+                )?
+            {
+                return Err(legacy::unknown());
+            }
+            private_index_tree(&directory)?;
+            return legacy::Existing::verify(root, &directory, &self.version).map(Index::Legacy);
         }
-        if claim {
-            return flyenv_core::release_claim::ReleaseClaim::create(&directory, &self.version)
-                .map(Some);
+        if let Some(side) = &sibling
+            && (side.try_exists()? || side.is_symlink())
+        {
+            return Err(legacy::unknown());
         }
-        Ok(None)
+        Ok(Index::Empty)
     }
     fn get(&self, pid: u32, path: &str, key: bool) -> Result<serde_json::Value> {
         let mut http = owned_connection(pid, self.settings.api)?;

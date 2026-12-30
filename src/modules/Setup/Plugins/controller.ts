@@ -54,21 +54,40 @@ export function createPluginMarket() {
   const acknowledgedSources = new Set<string>()
   const inFlight = new Map<string, Promise<void>>()
   let refreshSeq = 0
-  let onLocal: ((snapshot: PluginCatalog) => void) | undefined
+  let localSeq = 0
+  type Listener = (snapshot: PluginCatalog) => void
+  let onLocal: Listener | undefined
+  let starting = false
   function publish(snapshot: PluginCatalog) {
     report.set(snapshot)
     onLocal?.(snapshot)
   }
   type BeginChange = (id: string) => false | undefined | ((committed: boolean) => void)
   let beginChange: BeginChange | undefined
-  function observeLocal(listener: (snapshot: PluginCatalog) => void, begin?: BeginChange) {
+  // Replacing a listener supersedes only the local scan. The rest of an
+  // existing market refresh still owns its loading state and remote results.
+  function beginLocalRead() {
+    const seq = ++localSeq
+    return () => seq === localSeq
+  }
+
+  // The desktop's first local scan may be waiting for macOS authorization.
+  // Only the current scan can register modules or retire that startup wait.
+  async function startupCatalog(current: () => boolean, deliver: Listener) {
+    try {
+      const snapshot = await request<PluginCatalog>("plugins.catalog")
+      if (current()) deliver(snapshot)
+      return snapshot
+    } finally {
+      if (current()) starting = false
+    }
+  }
+
+  function observeLocal(listener: Listener, begin?: BeginChange) {
     beginChange = begin
     onLocal = listener
-    // Startup reads only local state. A later market refresh owns the next snapshot.
-    const seq = refreshSeq
-    void bounded(request<PluginCatalog>("plugins.catalog")).then(snapshot => {
-      if (seq === refreshSeq && listener === onLocal) publish(snapshot)
-    }).catch(() => {})
+    starting = true
+    void startupCatalog(beginLocalRead(), publish).catch(() => {})
   }
 
   function shared(key: string, operation: () => Promise<void>, fresh = false) {
@@ -84,16 +103,22 @@ export function createPluginMarket() {
   function refresh(fresh = false) {
     return shared("refresh", async () => {
       const seq = ++refreshSeq
+      const currentLocal = beginLocalRead()
+      const startup = starting && onLocal
       loading.set(true)
       error.set("")
-      const errors: string[] = []
+      const errors: { message: string; current: () => boolean }[] = []
       // A registry failure must not hide local installations or diagnostics.
-      async function read<T>(operation: Promise<T>, apply: (value: T) => void) {
+      async function read<T>(
+        operation: Promise<T>,
+        apply: (value: T) => void,
+        current = () => seq === refreshSeq,
+      ) {
         try {
           const value = await bounded(operation)
-          if (seq === refreshSeq) apply(value)
+          if (current()) apply(value)
         } catch (e) {
-          if (seq === refreshSeq) errors.push(e instanceof Error ? e.message : String(e))
+          if (current()) errors.push({ message: e instanceof Error ? e.message : String(e), current })
         }
       }
       try {
@@ -101,12 +126,21 @@ export function createPluginMarket() {
           read(request<MarketItem[]>("plugins.market"), value => catalog.set(value)),
           read(request<MarketItem[]>("plugins.installed"), value => installed.set(value)),
           read(request<string[]>("plugins.sources"), value => sources.set(value)),
-          read(request<PluginCatalog>("plugins.catalog"), publish),
+          // A refresh during startup takes over desktop registration. Share
+          // its scan, but keep the market's own result under the usual timer.
+          read(
+            startup ? startupCatalog(currentLocal, startup) : request<PluginCatalog>("plugins.catalog"),
+            startup ? value => report.set(value) : publish,
+            currentLocal,
+          ),
           read(hasActiveLicense(), value => licensed.set(value)),
         ])
       } finally {
         if (seq === refreshSeq) {
-          error.set([...new Set(errors)].join("\n"))
+          // A new desktop may have replaced a failed local scan while
+          // the remote sources were still pending.
+          const messages = errors.filter(e => e.current()).map(e => e.message)
+          error.set([...new Set(messages)].join("\n"))
           loading.set(false)
         }
       }

@@ -53,7 +53,15 @@ impl From<Stat> for Stamp {
     }
 }
 
+#[cfg(target_os = "macos")]
+mod desktop;
+mod identity;
+#[cfg(target_os = "macos")]
+mod protection;
+
 pub(super) struct Anchor {
+    #[cfg(target_os = "macos")]
+    desktop: desktop::Location,
     path: PathBuf,
     identity: Mutex<Option<File>>,
     plugins: Mutex<Option<File>>,
@@ -69,11 +77,17 @@ impl Anchor {
         let file = open(&path, DIR, Mode::empty()).ok().map(File::from);
         Self {
             path,
+            #[cfg(target_os = "macos")]
+            desktop: desktop::Location::Private,
             identity: Mutex::new(file),
             plugins: Mutex::new(None),
         }
     }
     pub(super) fn inspect<T: Default>(&self, run: impl FnOnce(&Scope) -> Result<T>) -> Result<T> {
+        #[cfg(target_os = "macos")]
+        if let desktop::Location::Unavailable(error) = &self.desktop {
+            return Err(error.clone());
+        }
         let mut identity = lock(&self.identity)?;
         let current = match open(&self.path, DIR, Mode::empty()) {
             Ok(fd) => File::from(fd),
@@ -106,6 +120,8 @@ impl Anchor {
         };
         verify_plugins(&current, &mut bound)?;
         let scope = Scope {
+            #[cfg(target_os = "macos")]
+            desktop: self.desktop.clone(),
             base: current,
             root: self.path.clone(),
             plugins: RefCell::new(bound.as_ref().map(File::try_clone).transpose()?),
@@ -138,6 +154,8 @@ fn object(file: &File) -> Result<(u64, u64)> {
 }
 
 pub(super) struct Scope {
+    #[cfg(target_os = "macos")]
+    desktop: desktop::Location,
     base: File,
     root: PathBuf,
     plugins: RefCell<Option<File>>,

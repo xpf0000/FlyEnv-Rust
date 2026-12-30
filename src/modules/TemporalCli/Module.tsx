@@ -1,11 +1,10 @@
-import { Image, openUrl, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { PanelButton } from "../../components/UI/PanelButton"
+import { openUrl, Text, View } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { button } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import VersionManager from "../../components/VersionManager/Index"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
@@ -73,10 +72,8 @@ export function createTemporalCliModule() {
             <Text class="text-sm text-muted-foreground">{t("temporalCli.empty")}</Text>
           </View>}
           tools={() => <If when={hasRunningRow()}>
-            <Button testID="temporal-cli-web" class={button + " ml-0.5 h-[26px] w-9"}
-              accessibilityLabel={t("temporalCli.openWeb")} onPress={() => void openWeb()}>
-              <Image src={icon("http")} class="ml-[10px] size-5 tint-[#01cc74]" />
-            </Button>
+            <PanelButton id="temporal-cli-web" class="ml-0.5" label={t("temporalCli.openWeb")}
+              onPress={() => void openWeb()} />
           </If>} /> },
       { id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></> },

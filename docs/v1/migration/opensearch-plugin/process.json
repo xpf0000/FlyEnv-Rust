@@ -9,7 +9,8 @@
       "crates/modules/opensearch/src/discovery.rs",
       "crates/platform/src/discovery.rs",
       "crates/platform/src/discovery/version_order.rs",
-      "crates/platform/src/discovery_env.rs"
+      "crates/platform/src/discovery_env.rs",
+      "crates/modules/opensearch/src/discovery/jvm.rs"
     ],
     "acceptance": "docs/v1/modules/opensearch-plugin.md",
     "depends": [
@@ -45,7 +46,8 @@
     "evidence": [
       "docs/v1/evidence/macos/opensearch-plugin.md",
       "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
-      "docs/v1/evidence/macos/search-engines/opensearch/checks.md"
+      "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {
@@ -171,7 +173,9 @@
       "plugins/opensearch/fork/OpenSearch/index.ts"
     ],
     "implementation": [
-      "crates/modules/opensearch/src/service.rs"
+      "crates/modules/opensearch/src/service.rs",
+      "crates/modules/opensearch/src/discovery.rs",
+      "crates/modules/opensearch/src/discovery/jvm.rs"
     ],
     "acceptance": "docs/v1/modules/opensearch-plugin.md",
     "depends": [
@@ -208,7 +212,8 @@
       "docs/v1/evidence/macos/opensearch-plugin.md",
       "docs/v1/evidence/macos/search-engines/opensearch/parity.md",
       "docs/v1/evidence/macos/search-engines/opensearch/checks.md",
-      "docs/v1/evidence/macos/search-engines/processes.md"
+      "docs/v1/evidence/macos/search-engines/processes.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {

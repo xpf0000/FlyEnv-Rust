@@ -207,7 +207,8 @@
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/plugin-market/README.md",
-      "docs/v1/evidence/macos/plugin-market.md"
+      "docs/v1/evidence/macos/plugin-market.md",
+      "docs/v1/evidence/macos/plugin-desktop.md"
     ],
     "platformRuns": {
       "macos": {
@@ -261,7 +262,8 @@
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/plugin-market/README.md",
-      "docs/v1/evidence/macos/plugin-market.md"
+      "docs/v1/evidence/macos/plugin-market.md",
+      "docs/v1/evidence/macos/plugin-desktop.md"
     ],
     "platformRuns": {
       "macos": {
@@ -279,7 +281,10 @@
     ],
     "implementation": [
       "crates/application/src/plugins/disk/transaction.rs",
-      "crates/application/src/plugins/inspect.rs"
+      "crates/application/src/plugins/inspect.rs",
+      "crates/application/src/plugins/disk/desktop.rs",
+      "crates/application/src/plugins/disk/identity.rs",
+      "crates/application/src/plugins/disk/protection.rs"
     ],
     "acceptance": "docs/v1/modules/plugin-host.md",
     "depends": [],
@@ -312,11 +317,16 @@
       {
         "stage": "post",
         "resolution": "见市场后审与 macOS 验证记录，运行时与历史兼容待验。"
+      },
+      {
+        "stage": "post",
+        "resolution": "macOS 正式入口接续原版 v2 身份。E1 至 E4 见 docs/v1/reviews/plugin-desktop-pre.md 与 plugin-desktop-post.md。其余系统和 v1 补录仍待验证。"
       }
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/plugin-market/README.md",
-      "docs/v1/evidence/macos/plugin-market.md"
+      "docs/v1/evidence/macos/plugin-market.md",
+      "docs/v1/evidence/macos/plugin-desktop.md"
     ],
     "platformRuns": {
       "macos": {
@@ -371,7 +381,8 @@
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/plugin-market/README.md",
-      "docs/v1/evidence/macos/plugin-market.md"
+      "docs/v1/evidence/macos/plugin-market.md",
+      "docs/v1/evidence/macos/plugin-desktop.md"
     ],
     "platformRuns": {
       "macos": {
@@ -757,7 +768,8 @@
     ],
     "evidence": [
       "docs/v1/evidence/macos/original/plugin-market/README.md",
-      "docs/v1/evidence/macos/plugin-market.md"
+      "docs/v1/evidence/macos/plugin-market.md",
+      "docs/v1/evidence/macos/plugin-desktop-late.md"
     ],
     "platformRuns": {
       "macos": {

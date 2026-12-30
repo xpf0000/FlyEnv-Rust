@@ -1,11 +1,10 @@
-import { Image, openUrl, reduceMotion, signal, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { PanelButton } from "../../components/UI/PanelButton"
+import { openUrl, signal, Text, View } from "nsh"
 import { BackendError, type Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { button } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import VersionManager from "../../components/VersionManager/Index"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
@@ -99,12 +98,9 @@ export function createClickHouseModule() {
             <Text class="text-sm text-muted-foreground">{t("clickhouse.empty")}</Text>
           </View>}
           tools={() => <If when={panelAvailable()}>
-            <Button testID="clickhouse-web" class={button + " ml-[10px] h-[26px] w-9"}
-              accessibilityLabel={t("clickhouse.openPanel")} disabled={opening() || list.serviceBusy()}
-              onPress={() => void open()}>
-              <Image src={icon(opening() ? "icon_refresh" : "http")}
-                class={"size-5 tint-success" + (opening() && !reduceMotion() ? " animate-spin" : "")} />
-            </Button>
+            <PanelButton id="clickhouse-web" class="ml-[10px]" label={t("clickhouse.openPanel")}
+              opening={opening()} openingIcon="icon_refresh" disabled={list.serviceBusy()}
+              onPress={() => void open()} />
           </If>} /> },
       { id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></> },

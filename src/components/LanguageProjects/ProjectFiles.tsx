@@ -115,12 +115,11 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
               } : undefined
               if (doc)
                 return (
-                  <Configuration
+                  <Configuration inSheet
                     editorId={environment() ? "project-environment-editor" : "project-config-editor"}
                     fileOnly={environment()}
                     drawer={!!runtime && !environment()}
                     monacoLayout={runtime}
-                    searchRefresh={!runtime}
                     document={doc}
                     onExported={success}
                     language={environment() ? "ini" :
@@ -129,7 +128,7 @@ export function ProjectFileDrawer(p: { files: ProjectDocuments; client: ProjectF
                   />
                 )
               return (
-                <LogView
+                <LogView inSheet
                   editorId="project-log-editor"
                   presentation={runtime ? "project" : undefined}
                   label={selected.path}

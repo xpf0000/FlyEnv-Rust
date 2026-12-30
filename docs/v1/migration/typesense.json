@@ -22,7 +22,10 @@
       "src/components/ServiceManager/Installations.ts",
       "crates/modules/typesense/src/lib.rs",
       "crates/application/src/composition/mcp/services/lifecycle.rs",
-      "crates/modules/typesense/src/plan.rs"
+      "crates/modules/typesense/src/plan.rs",
+      "crates/modules/typesense/src/plan/legacy.rs",
+      "crates/modules/typesense/src/plan/legacy/boot.rs",
+      "crates/modules/typesense/src/plan/legacy/state.rs"
     ],
     "acceptance": "docs/v1/modules/typesense.md",
     "depends": [
@@ -45,7 +48,8 @@
       "docs/v1/evidence/macos/typesense-service.md",
       "docs/v1/evidence/macos/search-engines/typesense/parity.md",
       "docs/v1/evidence/macos/search-engines/typesense/checks.md",
-      "docs/v1/evidence/macos/search-engines/processes.md"
+      "docs/v1/evidence/macos/search-engines/processes.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {
@@ -189,7 +193,8 @@
       "src/modules/Typesense/Module.tsx",
       "src/core/Module/VersionPreferences.ts",
       "crates/modules/typesense/src/document.rs",
-      "crates/core/src/user_config/server.rs"
+      "crates/core/src/user_config/server.rs",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/typesense.md",
     "depends": [
@@ -206,7 +211,8 @@
       "docs/v1/evidence/macos/search-engines/typesense/parity.md",
       "docs/v1/evidence/macos/search-engines/typesense/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "acceptanceTarget": "module.typesense",
     "parity": {

@@ -148,7 +148,8 @@
       "src/modules/Elasticsearch/Module.tsx",
       "crates/modules/elasticsearch/src/document.rs",
       "crates/modules/elasticsearch/src/distribution.rs",
-      "crates/modules/elasticsearch/src/service.rs"
+      "crates/modules/elasticsearch/src/service.rs",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/elasticsearch.md",
     "depends": [
@@ -171,7 +172,8 @@
       "docs/v1/evidence/macos/search-engines/elasticsearch/parity.md",
       "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "acceptanceTarget": "module.elasticsearch",
     "parity": {
@@ -299,7 +301,8 @@
       "src/components/Conf/index.tsx",
       "crates/modules/elasticsearch/src/lib.rs",
       "crates/modules/elasticsearch/src/document.rs",
-      "crates/application/src/composition/mcp/services/lifecycle.rs"
+      "crates/application/src/composition/mcp/services/lifecycle.rs",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/elasticsearch.md",
     "depends": [
@@ -324,7 +327,9 @@
       "docs/v1/evidence/macos/search-engines/elasticsearch/checks.md",
       "docs/v1/evidence/macos/search-engines/processes.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {

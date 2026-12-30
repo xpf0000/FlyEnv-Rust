@@ -180,7 +180,7 @@ export function createPhpModules(active: () => string, sessions: TerminalSession
           restart: client.restartSaved,
           observe: () => { void runs.refresh() },
           activity: delta => configFlights.update(count => count + delta),
-          fail,
+          fail: error => fail(error),
         })
         restartOwners.set(bin, owner)
       }

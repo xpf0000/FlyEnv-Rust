@@ -76,7 +76,8 @@ Homebrew 的版本检测运行 brew --version。版本库还会读取配方、�
 - macOS 的用户配置和浏览器数据优先使用已存在的 `~/Library/Application Support/PhpWebStudy`，其余使用同级的 `FlyEnv`。继续读写原 `user.json`，只改相应字段。独立测试可指定绝对路径 `FLYENV_POC_HOME`，此时不接入正式用户配置和浏览器数据。
 - Linux 使用 `$XDG_CONFIG_HOME/FlyEnv` 或 `~/.config/FlyEnv`。Windows 普通安装从 `%APPDATA%\PhpWebStudy` 或同级 `FlyEnv` 读取旧数据，原生受保护文件仍在 `%LOCALAPPDATA%\FlyEnv-Native-PoC`。便携版使用 `%PORTABLE_EXECUTABLE_DIR%\FlyEnv-Data`。
 - macOS 正常启动沿用原版全局数据根。优先使用非空的 `FLYENV_DATA_ROOT`，否则已有 `~/Library/PhpWebStudy` 时选它，其余情况使用 `~/Library/FlyEnv`。公共安装扫描从该根下的 `app` 发现已下载版本。
-- 对照本机语言版本时，先确认预览与原版使用同一个数据根。NodeJS 的 `.npmrc` 页面直接打开 `~/.npmrc`，无需选择 Node 版本。显式设置 `FLYENV_POC_HOME` 会隔离个人配置。若两个变量都只为临时测试而设置，可用 `env -u FLYENV_POC_HOME -u FLYENV_DATA_ROOT nsh run App.tsx --target macos` 打开日常环境。使用自定义原版数据根时保留对应的 `FLYENV_DATA_ROOT`。
+- macOS 的正式入口从同一全局数据根读取 `plugins.json`、`plugins/`、`.plugin-install-secret` 和 `plugin-data/`。原版 OpenSearch 同时需要启用官方插件和找到实际引擎。系统可能要求当前用户授权 FlyEnv 读取自己的安装身份。若拒绝，原凭据保留；下次正常打开应用可重试。只有当前账户的标准用户配置根、未覆盖全局数据根且未指定便携目录时才调用系统校验。自选目录与临时用户不会借用日常账户的钥匙串。若全局目录没有插件记录、身份或已有包与数据，旧 Rust 用户配置里的独立安装继续原地使用。两套都存在时优先使用全局目录，不合并或搬移。
+- 对照本机已有安装时，先确认预览与原版使用同一用户配置和数据根。NodeJS 的 `.npmrc` 页面直接打开 `~/.npmrc`，无需选择 Node 版本。显式设置 `FLYENV_POC_HOME` 会隔离个人配置。若两个变量都只为临时测试而设置，可用 `env -u FLYENV_POC_HOME -u FLYENV_DATA_ROOT FLYENV_PLUGIN_WORKER_BIN="${CARGO_TARGET_DIR:-$PWD/target}/debug/flyenv-plugin-worker" nsh run App.tsx --target macos` 打开日常环境。使用自定义原版数据根时保留对应的 `FLYENV_DATA_ROOT`。
 - Nginx 使用该根下的 `server/nginx/common`。保存配置、恢复后保存及清空日志会直接影响原版文件。两端不要同时运行同一前缀。静态包安装到 `app/nginx-版本`，缓存位于 `server/cache`。旧版安装无需补写新版收据。版本页可定位安装目录，输入 Force Delete 确认后才删除。
 - 显式设置 `FLYENV_POC_HOME` 时，Nginx 的配置、日志和安装写入继续使用隔离的 `nginx/common` 和 `nginx/packages`。隔离扫描时另设临时 `FLYENV_DATA_ROOT`。旧 PoC 的偏好、包和配置不会被搬移或覆盖。
 - 使用其他监听地址或自定义配置时，按实际错误处理端口或文件权限。应用不会自动申请 root 权限。

@@ -59,7 +59,8 @@
       "src/core/Module/VersionPreferences.ts",
       "src/components/VersionManager/ManagedService.tsx",
       "src/components/Log/index.tsx",
-      "src/components/Conf/index.tsx"
+      "src/components/Conf/index.tsx",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/zincsearch.md",
     "depends": [],
@@ -97,7 +98,8 @@
       "docs/v1/evidence/macos/search-engines/zincsearch/parity.md",
       "docs/v1/evidence/macos/search-engines/zincsearch/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {
@@ -295,7 +297,8 @@
       "src/core/Module/ModuleInstalledItem.ts",
       "src/components/ServiceManager/Installations.ts",
       "src/modules/ZincSearch/Module.tsx",
-      "crates/core/src/user_config/server.rs"
+      "crates/core/src/user_config/server.rs",
+      "src/components/UI/FileSearchRefresh.tsx"
     ],
     "acceptance": "docs/v1/modules/zincsearch.md",
     "depends": [
@@ -335,7 +338,8 @@
       "docs/v1/evidence/macos/search-engines/zincsearch/parity.md",
       "docs/v1/evidence/macos/search-engines/zincsearch/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {
@@ -440,7 +444,8 @@
       "docs/v1/evidence/macos/zincsearch.md",
       "docs/v1/evidence/macos/search-engines/zincsearch/parity.md",
       "docs/v1/evidence/macos/search-engines/zincsearch/checks.md",
-      "docs/v1/evidence/macos/search-engines/processes.md"
+      "docs/v1/evidence/macos/search-engines/processes.md",
+      "docs/v1/evidence/macos/search-startup.md"
     ],
     "platformRuns": {
       "macos": {
@@ -507,7 +512,8 @@
       "src/theme/index.ts",
       "src/components/UI/ModuleCard.tsx",
       "src/components/VersionManager/ManagedService.tsx",
-      "crates/modules/zincsearch/src/settings.rs"
+      "crates/modules/zincsearch/src/settings.rs",
+      "src/components/UI/PanelButton.tsx"
     ],
     "acceptance": "docs/v1/modules/zincsearch.md",
     "depends": [
@@ -547,7 +553,8 @@
       "docs/v1/evidence/macos/search-engines/zincsearch/parity.md",
       "docs/v1/evidence/macos/search-engines/zincsearch/checks.md",
       "docs/v1/evidence/macos/search-engines/display.md",
-      "docs/v1/evidence/macos/search-engines/sidebar.md"
+      "docs/v1/evidence/macos/search-engines/sidebar.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "platformRuns": {
       "macos": {

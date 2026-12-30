@@ -24,6 +24,7 @@ export function LogView(p: {
   label: string
   header?: JSX.Element
   fileCard?: boolean
+  inSheet?: boolean
   missingFile?: boolean
   read(cursor?: LogCursor): Promise<LogChunk>
   observe?(): Promise<{stamp: string; empty?: boolean}>
@@ -58,7 +59,6 @@ export function LogView(p: {
   const editorWidth = signal(0)
   const tools = signal(false)
   const project = p.presentation === "project"
-  const inlineRefresh = project || p.presentation === "file"
   const drawer = project || p.presentation === "drawer"
   const application = p.presentation === "application"
   const fileCard = p.fileCard || !!p.header || (!drawer && !application)
@@ -274,11 +274,6 @@ export function LogView(p: {
           disabled={!available()}
           onPress={() => void p.reveal().catch(p.fail)}
         />
-        <If when={inlineRefresh}>
-          <IconButton fileTool toolWidth={toolWidth} id="log-refresh" name="Refresh"
-            label={t("refresh")} loading={loading()} disabled={!available()}
-            onPress={() => void refresh(true)} />
-        </If>
         <IconButton
           toolWidth={toolWidth}
           id="log-clear"
@@ -288,12 +283,11 @@ export function LogView(p: {
           disabled={!available()}
           onPress={() => void clear()}
         />
-        <If when={!application && !inlineRefresh}>
-          <View class="flex-1" />
-          <FileSearchRefresh kind="log" search={() => tools.set(true)} refresh={() => void refresh(true)}
-            loading={loading()} searchDisabled={!available()}
-            refreshDisabled={!available() && !(p.observe && readError() && !clearing())} />
-        </If>
+        <View class="flex-1" />
+        <FileSearchRefresh kind="log" mainPage={!drawer && !application && !p.inSheet}
+          search={() => tools.set(true)} refresh={() => void refresh(true)}
+          loading={loading()} searchDisabled={!available()}
+          refreshDisabled={!available() && !(p.observe && readError() && !clearing())} />
       </View>
     </View>
   )

@@ -34,7 +34,7 @@ sql N/A Rust 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A Rust 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.rust RST1 runtime_scan_review APPROVED 9cdcadad7de10a5d8154aee44cf9dab25b8d9cf64d4876e3d8e85a337da8a8c6
+PARITY module.rust RST1 runtime_scan_review APPROVED 3f3020d6393c11fcd6e309b01afc54de82de68a3d876faf32d70fa7353617cc5
 
 ## rust.runtime-installations
 
@@ -56,7 +56,7 @@ installations.path rust.mac.installations.path 核实 command-env/env/rust 位�
 
 installations.rows rust.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.rust rust.runtime-installations runtime_scan_review APPROVED d5660ac499e3be6aead13d9f09f9417427b5205d52013f9e5b5ec945284b91c1
+PARITY module.rust rust.runtime-installations runtime_scan_review APPROVED aaa1e3518d90b066cc8494c0160658dfe15fe2d4dd3d4eee8a659096f4d115aa
 
 ## RST2
 
@@ -66,7 +66,7 @@ installations.coexist rust.mac.installations.coexist 用同一安装表中的两
 
 cache.restart rust.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.rust RST2 runtime_scan_review APPROVED 70ea93a7de87b6f77727d0175fbd3ce782d8a008e8c437d9f723e09548435e53
+PARITY module.rust RST2 runtime_scan_review APPROVED cb0fa33ade150b936186c863f21d55ae986d954a8a32db7faeb8db74bdb3ff6c
 
 ## RST3
 
@@ -84,7 +84,7 @@ tasks.owner rust.mac.tasks.owner 核所属模块的任务保留与会话回收�
 
 terminal.session rust.mac.terminal.session 复核 TerminalProviders 的双所有者、一个退出和另一个继续、同键复挂。项目的一次性系统终端另按 project_terminal 审查，未视作可复挂后台服务。
 
-PARITY module.rust RST3 runtime_scan_review APPROVED 67591429433c30bc476d6262a7da506dd2c172c3b091c985b65d09b4cac673ef
+PARITY module.rust RST3 runtime_scan_review APPROVED 201feed9ff3c03c688beb5d914fecd2b046ef150e3d3484be45fe0f44756c299
 
 ## RST4
 
@@ -100,7 +100,7 @@ static.partial rust.mac.static.partial 25% 读数对应 44.5/179pt，完成后�
 
 static.cancel rust.mac.static.cancel 公共归档控制器核取消、失败重试与跨页恢复。Zig 真实解包中止后缓存保留，坏缓存仅重取一次。此项只外推共用阶段，模块本体另验。
 
-PARITY module.rust RST4 runtime_scan_review APPROVED a584d2025f96b18fac27fe0adbbd50b994e693e88206add0028028da0a450e24
+PARITY module.rust RST4 runtime_scan_review APPROVED a4231ab257c085933d75fdeafa31353e49aca42d2706620e6ae53db9806d92be
 
 ## rust.brew-package-source
 
@@ -114,25 +114,25 @@ upgrade.preview rust.mac.upgrade.preview 公共 Homebrew 测试核 stable、revi
 
 tasks.partial rust.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.rust rust.brew-package-source runtime_scan_review APPROVED bb357d2321d37c331a3628fc07a725bd78999586a04c5bb231ba95d471597879
+PARITY module.rust rust.brew-package-source runtime_scan_review APPROVED cfbae5d9f6d871b69902acdd7d9f9e025a5fa7df8ffcdfec92d4316b73081920
 
 ## RST5
 
 前审处置核可。核 CARGO_HOME、Rustup 探测和静态表分别加载，逐个读 cargo、默认标识和目标。原版直接列目标，Native 既有 show active-toolchain 后按 --toolchain 定向查询。移除 1.85.0 主机架构后保留同号 x86_64 和 stable，单个 cargo 缺失不抹掉其他行。
 
-PARITY module.rust RST5 runtime_scan_review APPROVED 38d176adcc12b153576b3d9c1d41029ddf3ba3eb8152d928ba5cb32cd201fe43
+PARITY module.rust RST5 runtime_scan_review APPROVED 98d81476e6bce08a7cc06b6de8ff6d2901dc5c9654086c1d8d82496204b4b4da
 
 ## rust.rustup-bootstrap
 
 前审处置核可。核缺失时入口和私有命令夹具。应用代理为 3999，手动交互后 bootstrap 仅一次，终端结束与确认后分别读取。重开未重复引导。取消回收另由同一会话的版本安装验证，未改动用户目录。
 
-PARITY module.rust rust.rustup-bootstrap runtime_scan_review APPROVED 374d8f836ebe86a5d28986f5c25620c622443d143eac96cfd671b8d6fffc235a
+PARITY module.rust rust.rustup-bootstrap runtime_scan_review APPROVED 74a534ee516e7814724395f61f9dc923402ae9cc034b2c8786614a365a65ff17
 
 ## RST6
 
 前审处置核可。核 RustupActions.tsx 在退出和确认后两次读取，非 default 才加入应用代理。受控实窗有 1.84.0 完整工具链默认名、1.83.0 装卸和目标增删。保留原有 --toolchain、主机及目录身份保护，防同号跨架构误删。中止收回 PID，退出 23 后重试通过，重开可操作。
 
-PARITY module.rust RST6 runtime_scan_review APPROVED 2369712ae2c79c8b08ea0c7f19d562d3f34eef7839ca59b6434b9e5a4e34bbf6
+PARITY module.rust RST6 runtime_scan_review APPROVED 62ea3930e7839f5cb4f3589af28dd2037a4e2b1b5e36c29116d004d5d2878081
 
 ## 2026-12-30 macOS 增量后审
 
@@ -157,3 +157,15 @@ PARITY module.rust RST6 runtime_scan_review APPROVED 2369712ae2c79c8b08ea0c7f19d
 `RST3`、`RST5`、`RST6`、`rust.rustup-bootstrap` 仅因公共探针回执变化而重算摘要。RustRover、Rustup 首装及目标增删仍走原终端路径。Static 目录与本地 Rustup 选择仍能独立返回。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+rustc 探测、项目工具链、静态归档及 Rustup 目标管理仍按原参数、路径和权限执行。项目文件查看器不设置默认工具链，另见 shared-files-2。
+
+仅因共享文件探针回执变化而复核的记录为 `RST1`、`RST2`、`RST3`、`RST4`、`RST5`、`RST6`、`rust.brew-package-source`、`rust.rustup-bootstrap`。原实现和双向观察均未变。
+
+`rust.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

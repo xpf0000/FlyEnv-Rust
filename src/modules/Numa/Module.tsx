@@ -1,14 +1,14 @@
+import { PanelButton } from "../../components/UI/PanelButton"
 import { CatalogOperations } from "../../components/VersionManager/CatalogOperations"
 import { PackageSources } from "../../components/VersionManager/PackageSources"
 import type { TerminalSessions } from "../../components/Terminal/Sessions"
-import { platform, Image, openUrl, Text, View } from "nsh"
-import { Button, Tooltip } from "nsh/base"
+import { platform, openUrl, Text, View } from "nsh"
+import { Tooltip } from "nsh/base"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { button } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import VersionManager from "../../components/VersionManager/Index"
 import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
@@ -81,13 +81,11 @@ export function createNumaModule(sessions: TerminalSessions) {
             <Text class="text-sm text-muted-foreground">{t("numa.empty")}</Text>
           </View>}
           tools={() => <If when={hasRunningRow()}>
-            <Button testID="numa-web" class={button + " ml-1 h-[26px] w-[26px]"}
-              accessibilityLabel={t("numa.openWeb")} onPress={() => void openWeb()}
+            <PanelButton id="numa-web" class="ml-1" label={t("numa.openWeb")}
+              onPress={() => void openWeb()}
               tooltip={<Tooltip placement="bottom" delay={600} class="rounded bg-foreground px-3 py-1.5">
                 <Text class="text-xs text-card">Numa UI</Text>
-              </Tooltip>}>
-              <Image src={icon("http")} class="size-5 tint-[#01cc74]" />
-            </Button>
+              </Tooltip>} />
           </If>} /> },
       { id: "versions", title: () => t("versions"), page: () =>
         <><VersionManager provider={versions} /><RemovalPrompt /></> },

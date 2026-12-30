@@ -86,23 +86,46 @@ impl Catalog {
             .collect())
     }
 
-    pub(crate) fn new(root: &Path) -> Self {
-        #[cfg(unix)]
+    pub(crate) fn open(profile: &Path) -> Self {
+        #[cfg(target_os = "macos")]
+        {
+            Self::with_anchor(profile, disk::Anchor::for_profile(profile))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            Self::new(profile)
+        }
+    }
+
+    // A caller supplying a registry owns a private installation, even if its
+    // profile path happens to coincide with the desktop profile.
+    pub(crate) fn new(profile: &Path) -> Self {
+        #[cfg(target_os = "macos")]
+        {
+            Self::with_anchor(profile, disk::Anchor::new(profile))
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
         {
             Self {
-                root: disk::Anchor::new(root),
-                #[cfg(target_os = "macos")]
-                operations: Default::default(),
-                #[cfg(target_os = "macos")]
-                runtime: runtime::Runtime::new(root),
+                root: disk::Anchor::new(profile),
             }
         }
         #[cfg(not(unix))]
         {
-            let _ = root;
+            let _ = profile;
             Self {}
         }
     }
+
+    #[cfg(target_os = "macos")]
+    fn with_anchor(profile: &Path, root: disk::Anchor) -> Self {
+        Self {
+            runtime: runtime::Runtime::new(profile, root.path()),
+            operations: Default::default(),
+            root,
+        }
+    }
+
     pub(crate) fn read(&self, registry: &ModuleRegistry) -> Result<Report> {
         let report = self.inspect_report(registry)?;
         #[cfg(target_os = "macos")]

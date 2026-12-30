@@ -136,10 +136,20 @@ dependency N/A 没有要求先打开其他语言模块才能取得的工程依�
 
 drawer N/A 无独立抽屉业务。目录、别名、文件与确认弹窗分别验证。
 
+## 2026-12-31 文件工具、面板和启动增量
+
+以 Rust 5ec12a2d 加桌面接续改动为起点。shared_post 独立通过 [F1–F3 后审](file-tools-post.md)中 2026-12-31 的文件工具与面板部分，source_review 独立通过 [S1–S4 后审](search-compat-post.md)中的启动与错误部分。此处只合并两份结论。保留 search_post 历史登记键、原意见、排除范围和观察修订。两位审查者均未批准本人前审的部分。
+
+本页复核 3 条和 35 个既有场景键。另核 ConfigActionsReview 两例、ConfigScrollbar 一例和 LogReader 六例的更新回执。[工具栏实窗](../evidence/macos/file-tools-and-panels.md)和[启动验证](../evidence/macos/search-startup.md)区分公共探针与目标实际操作。平台限 macOS arm64 开发宿主。
+
+- typesense.installed-service。两版的同版无标记原库接续按 S1 新增受限分支。只在原版私有目录内，确认最后完整会话和数据、状态归属，启动通过认证、双监听及就绪复核才独占写入发行标记。分离布局须核实后台线程的去空格和加载记录。运行期间替换同名旁目录的四次重启均在停旧进程前被拒。旧 PID、监听和文档仍可用，跨版及未知归属继续拒绝。
+- TS-UI。29.1、30.2 两种布局的服务行和侧栏共读回旧文档 8 次，清日志后保存重启另验 4 次。S3 核重启失败能再次操作。单个 INI 源码页及 server 日志有唯一右组，日志仍按文件身份核游标和清空，密钥遮蔽与导入导出保护保留。未添加常用页或网页面板。
+- TS-REL。仅引用同一模块和安装表，包安装、tap、公式查询、确认及失败重试不经查找或服务通知。两版本实测没有修改用户原库，真实 30.2 仅检查未标记证据。
+
 ## 双向核对摘要
 
-PARITY module.typesense typesense.installed-service search_post APPROVED 4d9c9d7318c962a6a41a38cdacac83f15f7dfb5959076c0d2ca3f7596de1115c
+PARITY module.typesense typesense.installed-service search_post APPROVED 2e2697f6bee62cb46f414c9060edc098dbc2306189c38a791b0caa0ad4485e47
 
-PARITY module.typesense TS-UI search_post APPROVED 3a8ac0595ef2db9324a39fafe12aa15552dba00446586c8042cf39676754fba9
+PARITY module.typesense TS-UI search_post APPROVED ac48859462e5e8124aae5c7d465fac21c60308edefa94bc66f13bb16b3c9540b
 
-PARITY module.typesense TS-REL search_post APPROVED a83055076baae5e0a163e59151a8648bbd9767f0b03f8e4266244289a433d0a2
+PARITY module.typesense TS-REL search_post APPROVED 479eee7e56ce9a788e62d00dc8ca420f6f6355bb9595087a7c7746c760038b52

@@ -5,6 +5,7 @@ import sys
 import json
 
 from migration_probes import top_error
+from file_toolbar import file_toolbar
 
 from native_window import live_window
 
@@ -21,7 +22,8 @@ with tempfile.TemporaryDirectory(prefix="flyenv-nginx-logs-") as tmp:
         access, errors = logs / "access.log", logs / "error.log"
         step('''await app.press("id:tab-accessLog")
 await app.waitUntil(()=>app.texts().some(t=>t==="No Logs"))
-for (const id of ["log-clear","log-reveal","log-refresh"]) expect(app.enabled("id:"+id)).toBe(false)''')
+for (const id of ["log-clear","log-reveal","log-refresh"]) expect(app.enabled("id:"+id)).toBe(false)
+''' + file_toolbar(log=True, disabled=True, right=1200 - 63))
         assert not access.exists()
         access.write_text("keep-this-access\n")
         errors.write_text("separate-error\n")
@@ -50,7 +52,8 @@ await app.waitUntil(()=>!app.count("id:notice-close"),{{timeout:5500}})''')
             step('''await app.waitFor("text:Toast motion verified",{timeout:2000})
 await app.press("id:notice-close")''')
         step('''await app.press("id:tab-errorLog")
-await app.waitUntil(()=>app.texts().some(t=>t.includes("separate-error")))''')
+await app.waitUntil(()=>app.texts().some(t=>t.includes("separate-error")))
+''' + file_toolbar(log=True, right=1200 - 63))
         assert access.read_bytes() == b"" and errors.read_text() == "separate-error\n"
         access.unlink()
         access.symlink_to(home / "outside")

@@ -18,7 +18,9 @@ import sys
 import tempfile
 
 from migration_probes import top_error
+from file_toolbar import file_toolbar
 from native_window import live_window
+from panel_button import panel_button
 from node_window import application_environment
 from search_window import file_tooltips, show_search_navigation
 
@@ -32,7 +34,7 @@ DISMISS = ('for (let i = 0; i < 3 && app.shows("id:message-close"); i++) await a
            'if (app.shows("id:notice-close")) await app.press("id:notice-close")\n')
 
 
-def profile(base, key, locale, theme, *, controlled_brew=False, alternate=False, duplicates=False):
+def profile(base, key, locale, theme, *, controlled_brew=False, alternate=False, duplicates=False, policy_output=None):
     version, digest = VERSION, DIGEST
     archive = ROOT.parent / "FlyEnv/dist/plugins-release" / f"{key}-{version}.flyenv-plugin"
     manifest = ROOT / f"crates/application/src/plugins/{key}.json"
@@ -111,6 +113,8 @@ def profile(base, key, locale, theme, *, controlled_brew=False, alternate=False,
             policy += f'(allow process-exec (literal {json.dumps(str(other))}))'
     assert subprocess.check_output(["/usr/bin/sandbox-exec", "-p", policy, fixture, "--version"],
                                    env={"HOME": str(base)}) == b"Version: 2.19.0\n"
+    if policy_output:
+        policy_output.write_text(policy)
     wrapper.write_text('#!/bin/sh\nexec /usr/bin/sandbox-exec -p ' + shlex.quote(policy)
                        + ' ' + shlex.quote(executable) + ' "$@"\n')
     wrapper.chmod(0o700)
@@ -292,13 +296,13 @@ for (const [key, dims] of Object.entries({json.dumps(edges)})) {{
 def documents(step, shot, cert, key, zh, width):
     step(press("tab-config") + wait("opensearch-config-files") + wait("opensearch-config-0")
          + displayed("cluster.name: local-search") + wait("tab-common") + shot("config-yaml")
-         + file_tooltips("opensearch", zh)
+         + file_toolbar() + file_tooltips("opensearch", zh)
          + press("tab-jvm.options") + wait("opensearch-config-1") + displayed("-Xms512m")
          + absent("tab-common") + shot("config-jvm")
-         + file_tooltips("opensearch", zh, common=False)
+         + file_toolbar() + file_tooltips("opensearch", zh, common=False)
          + press("tab-log4j2.properties") + wait("opensearch-config-2") + displayed("rootLogger.level")
          + absent("tab-common") + shot("config-log4j")
-         + file_tooltips("opensearch", zh, common=False)
+         + file_toolbar() + file_tooltips("opensearch", zh, common=False)
          + press("tab-opensearch.yml") + displayed("cluster.name: local-search") + press("tab-common")
          + enabled("opensearch-dev-mode") + enabled("opensearch-tls")
          + enabled("opensearch-choose-caCert") + enabled("opensearch-choose-caKey")
@@ -378,7 +382,7 @@ def exercise(step, shot, ref, root, cert, key):
     documents(step, shot, cert, key, zh, ref["width"])
     step(press("tab-service") + enabled(start) + press(start) + absent("opensearch-dashboard")
          + 'await app.hover("id:tab-service")\n' + shot("service-busy", 0) + enabled(stop) + DISMISS + enabled("opensearch-dashboard")
-         + shot("service-running"))
+         + panel_button("opensearch-dashboard") + shot("service-running"))
     first, = starts.read_text().splitlines()
     assert source.read_text() == YAML
     # Explicit HTTPS rejection is distinct from the Electron dev-mode error.
@@ -405,7 +409,7 @@ def exercise(step, shot, ref, root, cert, key):
     tls(step, shot, config, cert, zh)
     log = root / "logs/local-search.log"
     step(press("tab-logs") + wait("opensearch-log") + displayed("[localhost] started")
-         + enabled("log-refresh") + shot("log-service") + file_tooltips("opensearch", zh, log=True))
+         + enabled("log-refresh") + shot("log-service") + file_toolbar(log=True) + file_tooltips("opensearch", zh, log=True))
     if not zh:
         with log.open("a") as writer:
             writer.write("search appended\n")
@@ -428,6 +432,52 @@ def exercise(step, shot, ref, root, cert, key):
          + wait("brew-missing") + enabled("brew-install")
          + displayed("如需安装 Homebrew, 可点击安装按钮进行安装" if zh else
                      "To install Homebrew, click the install button to proceed") + shot("initial-no-brew"))
+
+
+def startup_error(base, output):
+    """The launcher and the diagnostic collector must share one window error."""
+    root = seed(base)
+    # The sandbox self-test runs the unmodified fixture directly. Only the
+    # application's version probe and service launch should leave receipts.
+    home, env = profile(base, KEY, "zh-CN", "light")
+    binary = root / "bin/opensearch"
+    banner = binary.read_text().split("exec /usr/bin/perl", 1)[0]
+    banner = banner.replace("    echo 'Version:", '    echo "$OPENSEARCH_TMPDIR" > "$0.probe"\n    echo \'Version:')
+    binary.write_text(banner + """test "$TMPDIR" = "$OPENSEARCH_TMPDIR"
+echo "$OPENSEARCH_TMPDIR" > "$0.launch"
+echo 'warning: test JVM command' >&2
+echo 'Error: test launch failure' >&2
+echo 'Caused by: test classpath' >&2
+exit 1
+""")
+    home = home.rename(base / "Application Support")
+    previous = set()
+
+    def retired(stage):
+        path = Path(binary.with_suffix("." + stage).read_text().strip())
+        assert path.name.startswith("flyenv-opensearch-") and " " not in str(path)
+        assert not path.exists() and path not in previous
+        previous.add(path)
+
+    start = "service-start-" + quote(str(binary), safe="")
+    no_footer = ('expect(app.texts().some(s=>s.startsWith("OpenSearch exited"))).toBe(false)\n'
+                 'expect(app.count("id:notice-close")).toBe(0)\n')
+    with live_window("App.tsx", home, env=env, startup_timeout=1200) as step:
+        step(press("nav-opensearch") + wait("opensearch-tabs") + press("tab-service") + enabled(start))
+        retired("probe")
+        for attempt, trigger in enumerate((start, "switch-opensearch")):
+            step(press(trigger) + top_error("test launch failure", window_width=1200)
+                 + 'expect(app.accessibility("id:message-error").label).toContain("OpenSearch exited")\n'
+                 + enabled(start) + no_footer + 'await app.hover("id:message-error")\nawait app.wait(3200)\n'
+                 + 'expect(app.count("id:message-error")).toBe(1)\n' + no_footer)
+            if output:
+                output.mkdir(exist_ok=True, parents=True)
+                step('await app.screenshot(' + json.dumps(str((output / f"launch-error-{attempt}.png").resolve())) + ')\n')
+            close = press("message-close") if not attempt else 'await app.hover("id:tab-service")\n'
+            step(close + absent("message-error") + 'await app.wait(1200)\n' + no_footer
+                 + absent("message-error") + enabled(start))
+            retired("launch")
+    print("PASS one top error per failed row/sidebar launch, hover, close, timeout and retry")
 
 
 def desktop_defaults(base, output):
@@ -510,10 +560,15 @@ if __name__ == "__main__":
     cli.add_argument("--screenshots-dir", type=Path)
     cli.add_argument("--seed-only", action="store_true")
     cli.add_argument("--desktop", action="store_true")
+    cli.add_argument("--startup-error", action="store_true")
     args = cli.parse_args()
     if sys.platform != "darwin" or os.uname().machine != "arm64" or not __debug__:
         cli.error("The arm64 macOS test requires Python assertions")
     os.umask(0o077)
+    if args.startup_error:
+        with tempfile.TemporaryDirectory(prefix="flyenv-os-error-") as tmp:
+            startup_error(Path(tmp).resolve(), args.screenshots_dir)
+        raise SystemExit(0)
     if args.desktop:
         with tempfile.TemporaryDirectory(prefix="flyenv-profile-") as tmp:
             desktop_defaults(Path(tmp).resolve(), args.screenshots_dir and args.screenshots_dir.resolve())

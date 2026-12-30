@@ -57,7 +57,10 @@
     "id": "PH16",
     "owner": "plugins 模块注册",
     "source": [
-      "src/render/core/AppModules.ts"
+      "src/render/core/AppModules.ts",
+      "src/main/Application.ts",
+      "src/main/plugins/PluginManager.ts",
+      "src/render/core/Plugin.ts"
     ],
     "implementation": [
       "src/app/Composition.ts",
@@ -97,7 +100,8 @@
       }
     ],
     "evidence": [
-      "docs/v1/evidence/macos/ai-memory.md"
+      "docs/v1/evidence/macos/ai-memory.md",
+      "docs/v1/evidence/macos/plugin-desktop-late.md"
     ],
     "platformRuns": {
       "macos": {

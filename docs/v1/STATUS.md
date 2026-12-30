@@ -1,5 +1,13 @@
 # IN_PROGRESS
 
+2026-12-31 [macOS arm64 本地归档](evidence/macos/search-preview.md#本地归档)两轮冷启动核对六个内置安装。复验用 `python3 -B tests/ui/verify-existing-search.py --app "$APP"`。五个模块的导航和选中项由开发宿主验证。锁屏时未完成归档窗口交互，Developer ID 公证、Intel 和其他平台仍待验证。
+
+2026-12-31 [搜索引擎和公共组件复核](evidence/macos/search-preview.md)已通过 5 个搜索目标和 16 个关联语言目标的单目标验收。全库仍有起点相同的 130 条失败。桌面首次读取[等待系统授权](evidence/macos/plugin-desktop-late.md)时，市场查找仍按原期限结束，迟到的有效结果只供当前桌面注册。复验用 `node --experimental-transform-types tests/ui/verify-plugin-market-controller.mjs`。
+
+2026-12-31 [文件工具栏和服务面板](evidence/macos/file-tools-and-panels.md)在 macOS arm64 核对 34 处配置入口和 36 处日志入口。四个内置搜索引擎的 24 组窗口和 20 个目标的 180 个公共用例通过。参照[启动复测](evidence/macos/search-startup.md)用隔离实例重放 Typesense 两版已有文档、OpenSearch 3.9.0 的带空格路径与失败提示。用户原索引仅做只读检查。Homebrew node@22 的动态库缺失仍在，面板联调用已有 fnm Node 22。其他平台和无法确认最后写入版本的索引未验收。
+
+2026-12-31 [旧版插件和搜索安装原地接续](evidence/macos/plugin-desktop.md)已在 macOS arm64 开发宿主验证。原版 c39c72df，Rust 起点 5ec12a2d。正式入口直接识别五个搜索模块七个版本，旧版退出后读取浏览器偏好。复验用 `python3 -B tests/ui/verify-existing-search.py`。签名发行包、Intel、Windows、Linux、自选根的系统保护身份与 v1 记录仍待验。此项只确认安装发现与打开，不代表引擎启动成功。
+
 2026-12-30 [搜索引擎分类](evidence/macos/search-engines/README.md)按原版 c39c72df 核对四个内置模块和启用的 OpenSearch 插件。macOS arm64 的服务、版本源、配置、日志、托盘和启动组可从正式窗口复验。原版三种宽度下的内置模块共 102 帧，其中 90 帧用于布局核对，另有菜单和错误行 12 帧，OpenSearch 四组窗口另列。Elasticsearch 关闭 JVM 的实测时间可超过 30 秒，保留 60 秒等待。失效程序路径可保留在启动组，避免停错有效服务。界面保留 NSH 原生外框、文件选择器及编辑器，数据和进程保护差异逐项记录在各模块 parity.md。五个目标的双向记录和独立后审已更新。
 
 五个搜索目标的 `--target <库存 ID> --self-test` 分别通过 56 项自检。受公共控件和服务逻辑影响的 16 个语言目标复核后也通过逐目标检查。全库 `python3 -B scripts/check-migration.py` 仍先在 Apache 的 `apache.foreground-service` 停下。逐条对照任务起点和本轮结果，后审已失效的 130 个行为 ID 集合相同。`cargo test --workspace --locked --offline --no-run` 编译通过 223 个测试目标。实际运行范围见[代码检查](evidence/macos/search-engines/README.md#代码检查)。`cargo clippy --workspace --all-targets --locked --offline -- -D warnings` 在 `crates/modules/tools/src/json_converter.rs` 停下，四处报错均在起点单独复现。用 `cargo clippy --all-targets --workspace --locked --offline --no-deps --keep-going --message-format=json` 检查所有目标，告警主位置均在本轮未改动的文件中。

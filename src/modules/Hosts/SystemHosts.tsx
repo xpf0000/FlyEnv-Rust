@@ -6,6 +6,8 @@ import { Button, Editor, Sheet, type EditorRef } from "nsh/base"
 import { Action, confirm, monacoEditorLook, Empty, Glyph, IconButton } from "../../components/UI"
 import { SiteRefresh, SiteSpinner } from "../../components/SiteTable"
 import { hostsConfirmation, HostsConfirmationDialog } from "./HostsConfirmation"
+import { FileSearchRefresh } from "../../components/UI/FileSearchRefresh"
+import { EditorFindPanel } from "../../components/UI/EditorFindPanel"
 import { MessageLayer } from "../../components/UI/MessageLayer"
 import { messageError, messageSuccess, showHelperNotice } from "../../core/Notification"
 import { BackendError } from "../../bridge"
@@ -222,7 +224,7 @@ export function SystemHosts(p: { reveal?():Promise<boolean>; read(): Promise<Sys
   const previewTabs = () => <View class="flex-row flex-wrap gap-2">
     {(["currentFile","plannedEntries","mergedFile"] as const).map(key =>
       <Action id={"hosts-" + key} label={text(key)} disabled={tab() === key || busy()}
-        onPress={() => tab.set(key)} />)}
+        onPress={() => { find.set(false); tab.set(key) }} />)}
   </View>
   const compact = () => windowSize().width < 800
   const available = () => {
@@ -231,6 +233,16 @@ export function SystemHosts(p: { reveal?():Promise<boolean>; read(): Promise<Sys
     if (tab() === "currentFile") return true
     return (tab() === "plannedEntries" ? result.entries : result.merged) != null
   }
+  const find = signal(false)
+  const query = signal("")
+  const matches = signal(0)
+  const editorWidth = signal(0)
+  const hasEditor = () => available() && (value().length > 0 || (tab() === "currentFile" && !!status()?.available))
+  const refreshDisabled = () => busy() || (missingHelper() !== undefined && helperBusy())
+  const showFind = () => {
+    if (hasEditor() && !loading()) find.set(true)
+  }
+  keymap.bind("mod+f", showFind)
   // An immediate missing-Helper response can open the global question.
   // Start once the sheet is in the overlay stack, so the question stays on top.
   let started = false
@@ -253,8 +265,9 @@ export function SystemHosts(p: { reveal?():Promise<boolean>; read(): Promise<Sys
         </Button>
         <View class="flex-1" />
         <If when={!!data() && !compact()}>{previewTabs()}</If>
-        <SiteRefresh id="hosts-refresh" loading={loading()} disabled={busy() || (missingHelper() !== undefined && helperBusy())}
-          refresh={() => void refresh()} />
+        <If when={!data()}>
+          <SiteRefresh id="hosts-refresh" loading={loading()} disabled={refreshDisabled()} refresh={() => void refresh()} />
+        </If>
       </View>
       <If when={!loading() && !!data() && !status()?.available}>
         <View class="flex-row items-center gap-3 px-4 py-2">
@@ -297,13 +310,23 @@ export function SystemHosts(p: { reveal?():Promise<boolean>; read(): Promise<Sys
           <If when={tab() === "mergedFile"}>
             <Text class="px-3 py-1 text-sm text-muted-foreground">{text(data()?.merged === data()?.content ? "hostsSame" : "hostsChanged")}</Text>
           </If>
-          <If when={value().length > 0 || (tab() === "currentFile" && status()?.available)} else={<Empty label={text(tab() === "plannedEntries" ? "noHostEntries" : "emptyHostsFile")} />}>
-            <Editor testID="hosts-content" value={value()} readOnly={tab() !== "currentFile" || !writable()}
-              onChange={({value}) => { if (tab() === "currentFile" && writable()) draft.set(value) }}
-              lineNumbers activeLine softWrap={false} scrollBeyondLastLine={false} tabSize={4} {...monacoEditorLook} language="ini" ref={editor}
-              highlighting={false} decorations={ini.colors()}
-              onLayout={() => void ini.update()} onScroll={() => void ini.update()}
-              fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}/>
+          <If when={hasEditor()} else={<Empty label={text(tab() === "plannedEntries" ? "noHostEntries" : "emptyHostsFile")} />}>
+            <View class="min-h-0 flex-1" onLayout={({bounds}) => editorWidth.set(bounds.size.width)}>
+              <Editor testID="hosts-content" value={value()} readOnly={tab() !== "currentFile" || !writable()}
+                onChange={({value}) => { if (tab() === "currentFile" && writable()) draft.set(value) }}
+                lineNumbers activeLine softWrap={false} scrollBeyondLastLine={false} tabSize={4} {...monacoEditorLook} language="ini" ref={editor}
+                highlighting={false} decorations={ini.colors()}
+                search={find() ? {query: query()} : null}
+                onSearchChange={({result}) => matches.set(result.count)}
+                onFindWithSelection={({query: selection}) => { query.set(selection); showFind() }}
+                onLayout={() => void ini.update()} onScroll={() => void ini.update()}
+                fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}/>
+              <If when={find()}>
+                <EditorFindPanel kind="config" width={editorWidth()} query={query()} matches={matches()}
+                  change={v => query.set(v)} previous={() => editor?.run("findPrevious")}
+                  next={() => editor?.run("findNext")} close={() => find.set(false)} />
+              </If>
+            </View>
           </If>
         </If>}>
           <Empty label={t("loading")} />
@@ -325,6 +348,13 @@ export function SystemHosts(p: { reveal?():Promise<boolean>; read(): Promise<Sys
           <View class="flex-row flex-wrap items-center gap-2">
             <Action id="hosts-sync" label={text("syncHosts")} disabled={dirty() || busy() || loading() || data()?.merged == null} onPress={() => void write("sync")} />
             <Action id="hosts-clear" label={text("clearHosts")} disabled={dirty() || busy() || loading()} onPress={() => void write("clear")} />
+          </View>
+        </If>
+        <If when={!!data()}>
+          <View class="ml-auto pl-3 shrink-0">
+            <FileSearchRefresh kind="config" refreshId="hosts-refresh" search={showFind}
+              searchDisabled={!hasEditor() || loading()} refreshDisabled={refreshDisabled() || loading()}
+              refresh={() => void refresh()} loading={loading()} />
           </View>
         </If>
       </View>

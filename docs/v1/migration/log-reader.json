@@ -13,7 +13,10 @@
       "src/components/Log/Overview.tsx",
       "src/modules/Setup/EditorSettings.tsx",
       "src/modules/Nginx/Files.tsx",
-      "src/modules/Redis/Module.tsx"
+      "src/modules/Redis/Module.tsx",
+      "src/components/UI/FileSearchRefresh.tsx",
+      "src/components/UI/EditorFindPanel.tsx",
+      "src/components/LanguageProjects/ProjectFiles.tsx"
     ],
     "acceptance": "docs/v1/modules/log-reader.md",
     "depends": [
@@ -36,7 +39,8 @@
       "docs/v1/evidence/macos/log-toolbar/README.md",
       "docs/v1/evidence/macos/log-error.png",
       "docs/v1/evidence/macos/release-preflight-1044e6e.md",
-      "docs/v1/evidence/macos/release-preflight-9fcd5da.md"
+      "docs/v1/evidence/macos/release-preflight-9fcd5da.md",
+      "docs/v1/evidence/macos/file-tools-and-panels.md"
     ],
     "reviewDecisions": {
       "pre": {

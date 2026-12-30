@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from file_toolbar import file_toolbar
 from native_window import live_window
 from nginx_window import host_pid
 from site_window import nav, prepare, press, show_site_navigation, wait
@@ -71,6 +72,7 @@ expect(folder.x).toBe(drawer.x+20)
 expect(save.x).toBe(folder.x+51)
 expect(app.enabled("id:config-save")).toBe(true)
 for(const id of ["config-import","config-export","config-default","config-refresh"]) expect(app.count("id:"+id)).toBe(0)
+{file_toolbar(right="drawer.x+drawer.width-20")}
 await app.screenshot({json.dumps(str(shot))})
 ''')
             if finder:
@@ -105,7 +107,7 @@ const first=()=>Number(app.accessibility(rail)?.value?.match(/[0-9]+/)?.[0] ?? 0
 await app.waitUntil(()=>first()===1)
 await app.press(rail,{position:{x:10,y:200}})
 await app.waitUntil(()=>first()>50)
-await app.keyboard.press("mod+f")
+await app.press("id:config-search")
 await app.waitFor("id:config-find")
 await app.type("id:config-find","319")
 await app.press("id:config-find-next")

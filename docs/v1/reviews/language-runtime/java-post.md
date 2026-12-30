@@ -34,7 +34,7 @@ sql N/A Java 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A Java 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.java java.runtime-entry runtime_scan_review APPROVED 29ca9bdbedab6673763e833e904f59d432a5ace2a3bd0b0e36f3b2e1fc6e78f4
+PARITY module.java java.runtime-entry runtime_scan_review APPROVED c5240e23e5774f2377f928494faf6d6557fea9e3e55dd961376703674df72aae
 
 ## java.runtime-installations
 
@@ -56,7 +56,7 @@ installations.path java.mac.installations.path 核实 command-env/env/java 位�
 
 installations.rows java.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.java java.runtime-installations runtime_scan_review APPROVED d04eff9bb4795e653fc47cd0226999849414c6e2820dfb800ecf6c8a336c6140
+PARITY module.java java.runtime-installations runtime_scan_review APPROVED c510c2f0534a573760c42627cb35fc289e6587d2c1680ee67ec6314914c4c16b
 
 ## java.installed-jdks
 
@@ -66,7 +66,7 @@ installations.coexist java.mac.installations.coexist 用同一安装表中的两
 
 cache.restart java.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.java java.installed-jdks runtime_scan_review APPROVED 1855e2d124b70619dde5ae1a1ccc7db135b4b402034341a38d13a5cc9003c09f
+PARITY module.java java.installed-jdks runtime_scan_review APPROVED 2e30d0e87a574ce7cba380532c2b6548423ac694e2bf97e2629178cccda8c360
 
 ## java.vendor-static-archives
 
@@ -82,7 +82,7 @@ static.partial java.mac.static.partial 25% 读数对应 44.5/179pt，完成后�
 
 static.cancel java.mac.static.cancel 公共归档控制器核取消、失败重试与跨页恢复。Zig 真实解包中止后缓存保留，坏缓存仅重取一次。此项只外推共用阶段，模块本体另验。
 
-PARITY module.java java.vendor-static-archives runtime_scan_review APPROVED d5b595d1e39ab51e080316c11b875c9eefc9b5adda215634c609af6c167fcc9b
+PARITY module.java java.vendor-static-archives runtime_scan_review APPROVED da44cc1e98b5bc6c11293f8e02fd072ec967bfdafa9070e132f077da38639d2d
 
 ## java.jdk-package-sources
 
@@ -96,49 +96,49 @@ upgrade.preview java.mac.upgrade.preview 公共 Homebrew 测试核 stable、revi
 
 tasks.partial java.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.java java.jdk-package-sources runtime_scan_review APPROVED 455c8a9e9d91aab3c2ca598f33f67c12477a8d2250fc0e2c932e8f740d928e4c
+PARITY module.java java.jdk-package-sources runtime_scan_review APPROVED c2a71e02c778895f88c9073a71cdcd8b1a32466d8a397af65df22bcd6dee64b3
 
 ## java.maven-installed-and-catalogs
 
 前审处置核可。逐一比较三尺寸两条同数据 Maven 本地表，均无受管环境，默认 Local 后另有四源。实际 3.9.13、4.0.0-rc-5 重开后恢复，空和无效目录分别核诊断。pick-java-2 在 Static 修改 Maven 目录后仍保留该来源，Java 偏好字节不变。
 
-PARITY module.java java.maven-installed-and-catalogs runtime_scan_review APPROVED 6483d5cb1d5703375cdcb27dd24af686deb15afade79758e5b140eb6a64a4e3c
+PARITY module.java java.maven-installed-and-catalogs runtime_scan_review APPROVED 54c07974b6d95eb9e6fa56d6a2f338717ec0fec20fa6625605b1116de3486a5c
 
 ## maven.static-release-archives
 
 前审处置核可。核 one-env 中的 Maven 源、版本与平台无关的 bin/mvn 层级。真实 3.9.16 解包、重开、探测与删除通过，另核 rc 标识。旧版重复目录仅就包内 jansi-native 处理。保留私有发布与删除凭据，缓存离线时替换目标仍不能获权。
 
-PARITY module.java maven.static-release-archives runtime_scan_review APPROVED efc053600d6bb28e53c8a66947eaf2d5f6c6dad5232a2ff4898959b35704eebb
+PARITY module.java maven.static-release-archives runtime_scan_review APPROVED 9b6fe0fe0a561881548e8aef18e8ed5430d9500452e94b7ba6af6cc9dce2ba9e
 
 ## java.maven-package-sources
 
 前审处置核可。核 Maven 的 Brew 直查与 Port 名称和描述过滤，已装按 /opt/local/share/java 对应 bin/mvn 检查。maven-installed 实窗有 MacPorts maven3，Brew 以实现和公共探针核，不将可选的 --brew 路径计作实机装卸。切源未改 Java。
 
-PARITY module.java java.maven-package-sources runtime_scan_review APPROVED 38010f46d0e9284f254013eebf1441fcc7cd60efd4551c6605c749b2df8ee531
+PARITY module.java java.maven-package-sources runtime_scan_review APPROVED 14fc1c5750a3a3b134d40682fa2dc38d874f7ba7632e4b83ef9f77b9bf0329c7
 
 ## sdkman.java-maven-catalog
 
 前审处置核可。核 sdkman-java-parser 的新旧列和厂商续行、identifier 与 local 标记。独立真实 SDKMAN 副本读取 Java 8.0.472-amzn、Maven 4.0.0-rc-5、Gradle 9.4.1 的当前状态。未知种类在启动 shell 前被拒。
 
-PARITY module.java sdkman.java-maven-catalog runtime_scan_review APPROVED a8e1041f7b2bbac77206c447f5349b0f77408fa20d994496fe7d1de2af1b4bad
+PARITY module.java sdkman.java-maven-catalog runtime_scan_review APPROVED 6027fcbf45f8320fb058d70bfff815e4b35df77e1a7fa376f86f6d1a1f7fbf9d
 
 ## sdkman.java-package-actions
 
 前审处置核可。核 source、应用代理及按 identifier 执行，再分别刷新候选和安装表。实窗 8.0.512.0+8.1-amzn 的 javac 和 JVM 成功，另一次仅卸 8.0.472-amzn。原版命令之外，起点已有确认及过期候选保护。代理反例由同一执行器的 Gradle 夹具验证。
 
-PARITY module.java sdkman.java-package-actions runtime_scan_review APPROVED eb3cc69f4c0c8b47053a3e16a37a86a22ae21a19489605236e1665d5539f3e72
+PARITY module.java sdkman.java-package-actions runtime_scan_review APPROVED 116e2e09c3fc1dd4b3ec838f173d1eab1c24db091f77aaa498d36d735a451abc
 
 ## sdkman.maven-package-actions
 
 前审处置核可。核候选固定为 maven，参数分开传入。真实 3.9.11 在受管 PTY 安装再卸载，重开验证 Java 与 Maven 4 未动。沿用起点确认及目录身份检查，未确认和伪造标识被拒。代理按共用候选执行器核查。
 
-PARITY module.java sdkman.maven-package-actions runtime_scan_review APPROVED 29ec95f71e608d411aaadaa328458f05be88e179dff5c1decc14ee206fc9b5df
+PARITY module.java sdkman.maven-package-actions runtime_scan_review APPROVED 78471bd6e63b69a47a452347de58876cc83fbec027e50cd67e35ffae21646d61
 
 ## sdkman.manager-bootstrap
 
 前审处置核可。核缺失管理器时才出现入口，macOS 先安装 Brew bash 再用它执行 get.sdkman.io。中英文受控实窗有确认、取消、复挂和成功重探测。保留起点确认，初始化未加入候选装卸专用代理，未实际修改宿主 bash。
 
-PARITY module.java sdkman.manager-bootstrap runtime_scan_review APPROVED 84b53f2f6cb42ef9ed370547a23cca500036c4d46d535ed638a951cc01425ee4
+PARITY module.java sdkman.manager-bootstrap runtime_scan_review APPROVED a87bf800285ae490d9f60842ef5b14b77188126bf10c396f5388340c68321bbb
 
 ## 2026-12-30 macOS 增量后审
 
@@ -163,3 +163,15 @@ PARITY module.java sdkman.manager-bootstrap runtime_scan_review APPROVED 84b53f2
 `sdkman.manager-bootstrap`、`sdkman.java-maven-catalog` 仅因公共探针回执变化而重算摘要。SDKMAN 初装顺序和 Java、Maven 的候选解析没有接入新 tap 查询或搜索服务会话。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具与普通安装表增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。普通安装表的 S3 部分由 `source_review` 独立核准。保留原审查登记键和历史结论。
+
+JDK 和 Maven 各自保留版本及来源。文件工具不调用 SDKMAN、发行包安装或默认版本动作。Maven 的普通安装表仍无服务生命周期。项目文件和目录偏好分别见 shared-files-1、shared-files-3。
+
+仅因共享文件探针回执变化而复核的记录为 `java.installed-jdks`、`java.jdk-package-sources`、`java.maven-package-sources`、`java.runtime-entry`、`java.vendor-static-archives`、`maven.static-release-archives`、`sdkman.java-maven-catalog`、`sdkman.java-package-actions`、`sdkman.manager-bootstrap`、`sdkman.maven-package-actions`。原实现和双向观察均未变。
+
+`java.maven-installed-and-catalogs`、`java.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
+
+已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

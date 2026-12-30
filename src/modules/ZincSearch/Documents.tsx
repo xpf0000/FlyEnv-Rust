@@ -24,7 +24,7 @@ export function createDocuments(client: ModuleClient<Installation, Operations>,
       })
     }
     const document = config
-    return <Configuration onError={fail} searchRefresh={false} monacoLayout onExported={() => messageSuccess("success")}
+    return <Configuration onError={fail} monacoLayout onExported={() => messageSuccess("success")}
         editorId="zincsearch-config-editor" fileCard language="ini"
       documentation="https://zincsearch-docs.zinc.dev/quickstart/" document={document} tools={tools} />
   }

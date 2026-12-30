@@ -64,7 +64,8 @@ function setup(operations = {}) {
   const state = { row, service, busy: false, confirm: false, dirty: false, loads: 0, prompts: 0 }
   const list = {
     current: () => state.row, service: () => state.service, serviceBusy: () => state.busy,
-    refreshStatus: async () => true,
+    serviceErrorReported(error, response) { state.reported = [error.message, response] },
+    async refreshAfterService() { state.refreshed = true; return true },
     restartSaved: (bin, generation) => request("restart", { bin, generation }),
   }
   const request = (name, args) => {
@@ -264,10 +265,25 @@ test("disable warns, preserves drafts, restarts only the captured generation, re
     if (replaced) assert.equal(calls.length, 1)
     else {
       assert.deepEqual(calls[1], ["restart", { bin: row.bin, generation: 9 }])
+      assert.deepEqual(state.reported, ["restart failed", undefined])
+      assert.equal(state.refreshed, true)
       expected.push("restart failed")
     }
     assert.deepEqual(notices.slice(offset), expected)
   }
+})
+
+test("the developer-mode restart notice retains the failed service generation", async () => {
+  const failed = { ...service, generation: 10, state: "error", error: "start failed" }
+  const { state, binding } = setup({
+    applyDevMode: async () => true,
+    restart: async () => failed,
+  })
+  state.confirm = true
+  await binding.apply(true)
+  assert.deepEqual(notices, ["devModeRestartTip", "start failed"])
+  assert.deepEqual(state.reported, ["start failed", failed])
+  assert.equal(state.refreshed, true)
 })
 
 test("failed write unlocks retry and does not request restart or reload", async () => {

@@ -11,6 +11,11 @@ export async function checkConfigurationSearch(app: App) {
   expect(reload.width).toBe(52)
   expect(reload.x - search.x).toBe(51)
   expect(search.y).toBe(app.layout("id:config-save")!.y)
+  await app.press("text:Editing")
+  await app.waitUntil(() => app.layout("id:config-reload")!.x === reload.x + 20)
+  expect(app.layout("id:config-save")!.y).toBe(search.y)
+  await app.press("text:Editing")
+  await app.waitUntil(() => app.layout("id:config-reload")!.x === reload.x)
   await app.press("id:config-search")
   await app.waitFor("id:config-find")
   const during = app.layout("id:review-editor")!
@@ -24,6 +29,12 @@ export async function checkConfigurationSearch(app: App) {
   expect(app.layout("id:config-overview")!.x).toBe(overview.x)
   await app.type("id:config-find", "disk")
   await app.waitFor("text:1 matches")
+  for (const [text, count] of [["changed", "0"], ["disk", "1"]]) {
+    await app.press("text:External edit")
+    await app.press("id:config-reload")
+    await app.waitFor("text:state " + text + " | " + text + " | 0 | ")
+    await app.waitFor("text:" + count + " matches")
+  }
   await app.press("id:config-find-close")
   await app.waitUntil(() => !app.count("id:config-find"))
   expect(app.layout("id:review-editor")!.width).toBe(before.width)

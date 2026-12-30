@@ -11,6 +11,7 @@ use std::{
 
 pub(super) struct Runtime {
     _work: tempfile::TempDir,
+    _jvm_scratch: Option<tempfile::TempDir>,
     output: Capture,
 }
 
@@ -96,7 +97,7 @@ impl OpenSearchModule {
                 omission: b"[OpenSearch diagnostic omitted]\n",
             },
         )?;
-        let mut cmd = install.command(work.path(), &install.config);
+        let (mut cmd, scratch) = install.command(work.path(), &install.config)?;
         cmd.arg("-p").arg(&pid_file);
         install.verify()?;
         {
@@ -108,6 +109,7 @@ impl OpenSearchModule {
             owner.attach(child);
             *lock(&self.runtime)? = Some(Runtime {
                 _work: work,
+                _jvm_scratch: scratch,
                 output,
             });
             if let ServiceAction::RestartSaved { ref mut generation } = action {

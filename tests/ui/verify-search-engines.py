@@ -8,6 +8,7 @@ import tempfile
 from urllib.parse import quote
 
 from migration_probes import top_error
+from file_toolbar import file_toolbar
 from native_window import live_window
 from search_window import empty_switch_hint, file_tooltips, show_search_navigation
 from node_window import application_environment
@@ -129,6 +130,23 @@ def log_path(module, tab, run, binary):
     return server / f"{module}-{PROFILES[module][0][0]}-start-{stream}.log"
 
 
+def main_toolbar(log, width, tool, ai):
+    right = width - (63 if tool or ai else 43)
+    code = file_toolbar(log, right=right)
+    for name, shown in (("tool", tool), ("ai", ai)):
+        code += f'expect(app.shows("id:float-{name}")).toBe({json.dumps(shown)})\n'
+        if shown:
+            code += f'expect(app.layout("id:float-{name}").x > {right}).toBe(true)\n'
+    return code
+
+
+def reload_edge(name):
+    return (f'await app.waitUntil(()=>app.enabled("id:{name}"))\n'
+            f'await app.press("id:{name}",{{position:{{x:49,y:26}}}})\n'
+            'expect(app.shows("id:tools-workspace")).toBe(false)\n'
+            'expect(app.shows("id:float-ai-close")).toBe(false)\n')
+
+
 def observe_log(step, shot, path, tab):
     neighbors = {p: p.read_bytes() for p in path.parent.glob("*.log") if p != path}
     seen = lambda label: f'app.texts().join("").includes({json.dumps(label)})'
@@ -142,7 +160,7 @@ def observe_log(step, shot, path, tab):
     previous = path.with_suffix(".1")
     path.rename(previous)
     path.write_text(replacement + "\n")
-    step(press("log-refresh") + f'await app.waitUntil(()=>{seen(replacement)} && !{seen(marker)})\n'
+    step(reload_edge("log-refresh") + f'await app.waitUntil(()=>{seen(replacement)} && !{seen(marker)})\n'
          + shot("rotated-" + tab) + 'app.onDialog(()=>"Cancel")\n' + press("log-clear") + 'await app.wait(400)\n')
     assert path.read_text() == replacement + "\n"
     step('app.onDialog(()=>"Confirm")\n' + press("log-clear")
@@ -171,6 +189,12 @@ def verify(base, module, shots, size, empty, run, interactions):
     width, lang, theme = size
     home = base / "Library/Application Support/FlyEnv"
     env, bins = isolated(base, home, run, module, lang, theme, empty)
+    # Both default buttons, each button alone at minimum width, and the
+    # no-floater desktop from the toolbar reference screenshots.
+    tool = width == 1200 or (width == 800 and module in ("elasticsearch", "zincsearch"))
+    ai = width == 1200 or (width == 800 and not tool)
+    prefs = home / "settings.json"
+    put(prefs, {**json.loads(prefs.read_text()), "showTool": tool, "showAIRobot": ai})
     if module in CONFIG:
         server = run / "server" / module
         server.mkdir(parents=True)
@@ -245,7 +269,13 @@ def verify(base, module, shots, size, empty, run, interactions):
         else:
             step('expect(!!app.accessibility("id:tab-brew")).toBe(false)\n')
         for i, (tab, editor) in enumerate(TABS[module], 2):
-            step(press("tab-" + tab) + wait(editor) + shot("tab" + str(i)))
+            step(press("tab-" + tab) + wait(editor) + shot("tab" + str(i))
+                 + main_toolbar(tab in ("logs", "error-log"), width, tool, ai))
+            if interactions and module == "elasticsearch" and tab == "config-0":
+                path = bins[0].parent.parent / "config/elasticsearch.yml"
+                path.write_text("# external update at the right edge\n")
+                step(reload_edge("config-reload") +
+                     'await app.waitUntil(()=>app.texts().join("").includes("external update at the right edge"))\n')
             if interactions and width >= 1200:
                 step(file_tooltips(module, lang == "zh", tab in ("logs", "error-log")))
             if interactions and width == 1200 and tab in ("logs", "error-log"):

@@ -6,7 +6,6 @@ use crate::{licensing::Authority, registry::ModuleRegistry, routes::parse};
 use flyenv_shared::{Error, Result, lock};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, Weak},
@@ -106,10 +105,7 @@ fn previous(dir: &Scope, report: &Report, state: &Value, id: &str) -> Result<Opt
     }
     let raw = dir.text(&path.join("plugin.json"), 1024 * 1024)?;
     let secret = dir.install_secret(true)?;
-    let expected = format!(
-        "{:x}",
-        Sha256::digest(format!("{secret}:{id}:{version}:{raw}"))
-    );
+    let expected = inspect::install_token(&secret, id, version, &raw);
     Ok((token == expected).then_some(path))
 }
 
@@ -218,7 +214,7 @@ impl Catalog {
                         return Err(Error::new("plugin_api", "Unsupported plugin API"));
                     }
                     let data = retrieve::download(&item, None)?;
-                    let stage = self.root.stage()?;
+                    let stage = self.root.stage_install()?;
                     let unpack = stage.path().join("new");
                     std::fs::create_dir(&unpack)?;
                     let package = archive::extract(&data, &unpack)?;
@@ -239,19 +235,31 @@ impl Catalog {
                     if input.enabled {
                         return self.edit(registry, &input.id, Some(true));
                     }
-                    self.runtime.replacing(&input.id, || {
-                        self.edit(registry, &input.id, Some(input.enabled))
-                    })
+                    self.withdraw(registry, &input.id, Some(false))
                 }
                 "uninstall" => {
                     let input: Uninstall = parse(body)?;
-                    self.runtime
-                        .replacing(&input.id, || self.edit(registry, &input.id, None))
+                    self.withdraw(registry, &input.id, None)
                 }
                 _ => Err(Error::new("method", method)),
             },
         )
     }
+    fn withdraw(&self, registry: &ModuleRegistry, id: &str, enabled: Option<bool>) -> Result<bool> {
+        // PluginManager checks its loaded state and installation before stop.
+        // A stale desktop action must not retire a service after a failed scan.
+        // Drop the disk lock before waiting for the worker. edit() checks again
+        // under the commit transaction, even if the preflight succeeded.
+        if self.root.desktop_installation() {
+            self.root.transaction(|dir| {
+                let report = inspect::scan(dir, registry)?;
+                active(&report, id).map(drop)
+            })?;
+        }
+        self.runtime
+            .replacing(id, || self.edit(registry, id, enabled))
+    }
+
     fn edit(&self, registry: &ModuleRegistry, id: &str, enabled: Option<bool>) -> Result<bool> {
         let stage = if enabled.is_none() {
             Some(self.root.stage()?)
@@ -368,10 +376,7 @@ impl Catalog {
                 .values()
                 .any(|v| v["installToken"].is_string());
             let secret = dir.install_secret(existing)?;
-            let token = format!(
-                "{:x}",
-                Sha256::digest(format!("{secret}:{id}:{}:{raw}", manifest.version))
-            );
+            let token = inspect::install_token(&secret, id, &manifest.version, &raw);
             let mut record = old.as_object().cloned().unwrap_or_default();
             let upgrading = prior.is_some_and(|r| r.version != manifest.version);
             if upgrading {
@@ -427,4 +432,4 @@ impl Catalog {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

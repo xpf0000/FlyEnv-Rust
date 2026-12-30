@@ -22,7 +22,7 @@ function Probe() {
   const fields = commonDraft(document)
   const summary = (text: string) => text.split("\n").filter(line => line.includes("=")).join("|")
   return <View class="flex-1">
-    <Configuration document={document} editorId="meili-probe-editor" fileCard monacoLayout searchRefresh={false}
+    <Configuration document={document} editorId="meili-probe-editor" fileCard monacoLayout
       tools={{
         readMode: async () => true, setMode: async common => common, reveal: async () => {},
         defaults: async () => source, compareWithImported: true,

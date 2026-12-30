@@ -1,6 +1,6 @@
 // FlyEnv c39c72d plugins/frp{c,s}/render/{Module.ts,aside.vue,Index.vue,Logs.vue}.
-import { cleanup, Image, openUrl, reduceMotion, Text, View } from "nsh"
-import { Button } from "nsh/base"
+import { PanelButton } from "../../components/UI/PanelButton"
+import { cleanup, openUrl, Text, View } from "nsh"
 import { FlyEnv } from "flyenv-native"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
@@ -8,7 +8,7 @@ import { LogView } from "../../components/Log"
 import ModulePage from "../../components/ModulePage/Index"
 import ServiceManager from "../../components/ServiceManager/Index"
 import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { button, Glyph, Tip } from "../../components/UI"
+import { Tip } from "../../components/UI"
 import { icon } from "../../components/UI/icons"
 import VersionManager from "../../components/VersionManager/Index"
 import { versionTabs } from "../../components/VersionManager/Navigation"
@@ -77,12 +77,10 @@ function createRuntime(id: "frpc" | "frps", current: () => boolean) {
     let visible = true
     cleanup(() => { visible = false })
     return <If when={!!instance()}>
-      <Button testID="frps-dashboard" accessibilityLabel={tr("dashboard")} tooltip={<Tip text={tr("dashboard")} fileTool />}
-        class={button + " ml-1 flex-row h-[26px] px-[3px]"} disabled={dashboard.opening()} onPress={() => void dashboard.show(() => visible)}>
-        <If when={dashboard.opening()}><Image src={icon("Loading")}
-          class={"mr-1.5 size-3.5 tint-success" + (reduceMotion() ? "" : " animate-spin")} /></If>
-        <Glyph name="http" size={20} success />
-      </Button>
+      <PanelButton id="frps-dashboard" class="ml-1" label={tr("dashboard")}
+        opening={dashboard.opening()}
+        onPress={() => void dashboard.show(() => visible)}
+        tooltip={<Tip text={tr("dashboard")} fileTool />} />
     </If>
   }
 

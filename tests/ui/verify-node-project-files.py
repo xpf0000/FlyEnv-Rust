@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 from uuid import uuid4
 
+from file_toolbar import file_toolbar
 from native_window import live_window, root as workspace
 from node_window import application_environment, show_node_navigation
 
@@ -50,12 +51,8 @@ def fill(text):
 dismiss = 'await app.keyboard.press("escape")\nawait app.waitUntil(()=>!app.count("id:project-file-tabs"),{timeout:12000})\n'
 def drawer(kind):
     return ('expect(app.count("id:project-file-close")).toBe(0)\n'
-            + ('expect(app.count("id:config-search")).toBe(0)\n'
-               'expect(app.count("id:config-reload")).toBe(0)\n'
-               'expect(app.enabled("id:config-default")).toBe(false)\n' if kind == "config" else
-               'expect(app.count("id:log-find")).toBe(0)\n'
-               'expect(app.layout("id:log-refresh").x).toBeGreaterThan(app.layout("id:log-reveal").x)\n'
-               'expect(app.layout("id:log-clear").x).toBeGreaterThan(app.layout("id:log-refresh").x)\n'))
+            + file_toolbar(kind != "config", right=1200 - (20 if kind == "config" else 12))
+            + ('expect(app.enabled("id:config-default")).toBe(false)\n' if kind == "config" else ""))
 
 
 with tempfile.TemporaryDirectory(prefix="flyenv-project-files-") as tmp:
@@ -103,9 +100,11 @@ with tempfile.TemporaryDirectory(prefix="flyenv-project-files-") as tmp:
 
     with live_window("App.tsx",data,env=env,startup_timeout=900) as steps:
         steps('await app.setViewport(1200,800)\n'+click("nav-" + module)+click("tab-projects")+displayed("Private project 0")+
-              configs(first, 0)+drawer("config")+
+              configs(first, 0)+drawer("config")+click("config-search")+
+              'await app.type("id:config-find","first.ini")\nawait app.waitFor("text:1 matches")\n'+
+              click("config-find-close")+
               label("Second")+displayed("project 0 second.ini")+
-              fill("active=1\n")+'app.onDialog(()=>"Cancel")\n'+label("First")+
+              fill("active=1\n")+'app.onDialog(()=>"Cancel")\n'+click("config-reload")+displayed("active=1")+label("First")+
               displayed("active=1")+click("config-save")+displayed("Success"))
         assert (a/"second.ini").read_text()=="active=1\n"
         assert (a/"first.ini").read_text()=="project 0 first.ini\n" and (b/"second.ini").read_text()=="project 1 second.ini\n"
@@ -119,24 +118,34 @@ with tempfile.TemporaryDirectory(prefix="flyenv-project-files-") as tmp:
         assert outside.read_text()=="external unchanged\n" and (a/"second.ini").read_text()=="external update\n"
         steps(dismiss+configs(second, 1)+
               dismiss+row_action("environment", first)+displayed("project 0 .flyenv")+
+              file_toolbar(right=1200 - 20)+
               dismiss+row_action("logs", first)+displayed("No Logs")+drawer("log")+
               'expect(app.count("id:config-export")).toBe(0)\n'+
               'expect(app.enabled("id:log-clear")).toBe(false)\n'+label("Error Log")+displayed("stderr for 0")+
               label("Audit")+displayed("project 0 audit.log")+
               'await app.setViewport(860,640)\n'+shot(module+"-project-log.png")+
+              file_toolbar(log=True, right=860 - 12)+
               'app.onDialog(()=>"Cancel")\n'+click("log-clear"))
         assert (a/"audit.log").read_text()=="project 0 audit.log\n"
-        steps('app.onDialog(()=>"Confirm")\n'+click("log-clear")+displayed("Success"))
+        # Let the clear notice finish dismissing. Its overlay also owns
+        # Escape, which we test separately on the log drawer below.
+        steps('app.onDialog(()=>"Confirm")\n'+click("log-clear")+displayed("Success")+
+              'await app.waitUntil(()=>!app.count("id:notice-close"),{timeout:8000})\n')
         assert (a/"audit.log").read_bytes()==b""
         with (a/"audit.log").open("a") as file: file.write("added after truncation\n")
-        steps(click("log-refresh")+displayed("added after truncation"))
+        steps(click("log-refresh")+displayed("added after truncation")+click("log-find")+
+              'await app.type("id:log-search","truncation")\nawait app.waitFor("text:1 matches")\n'
+              'expect(app.shows("text:Replace all")).toBe(false)\n')
         rotated = a / "audit.log.1"
         (a/"audit.log").rename(rotated)
         (a/"audit.log").write_text("輪替後·" * 10000 + "\nnew generation ✓\n")
-        steps(click("log-refresh")+displayed("new generation")+
+        steps(click("log-refresh")+'await app.waitFor("text:0 matches")\n'+click("log-tools-close")+
+              'await app.waitUntil(()=>!app.count("id:log-tools-close"))\n'
+              'expect(app.value("id:project-log-editor")).toContain("new generation")\n'+
               'expect(app.texts().some(s=>s.includes("added after truncation"))).toBe(false)\n'+
-              'await app.waitUntil(()=>app.enabled("id:log-refresh"))\nawait app.wait(400)\n'+dismiss+
-              row_action("logs", second)+label("Audit")+displayed("project 1 audit.log"))
+              'await app.waitUntil(()=>app.enabled("id:log-refresh"))\n')
+        steps(dismiss)
+        steps(row_action("logs", second)+label("Audit")+displayed("project 1 audit.log"))
         assert (b/"audit.log").read_text()=="project 1 audit.log\n"
         assert (logs/(first+".err.log")).read_text()=="stderr for 0\n"
         if module == "roadrunner":

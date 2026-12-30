@@ -18,7 +18,7 @@ config.persist bun.mac.config.persist 导入即保存未改原件，编辑后显
 config.effective bun.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 bun 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate bun.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.bun bun.project-file-bindings review_shared APPROVED 77b7aae8cebefe258c2fabb7481354eab126b7b331adaa6441b885c71033a96c
+PARITY module.bun bun.project-file-bindings review_shared APPROVED d63df4a5dc735a37842d49aa65c461b6963a3de3735e3a4f9244749b5c777397
 
 ### deno.project-file-bindings
 
@@ -32,7 +32,7 @@ config.persist deno.mac.config.persist 导入即保存未改原件，编辑后�
 config.effective deno.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 deno 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate deno.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.deno deno.project-file-bindings review_shared APPROVED a1361725462738638a0e8824798db1523652a1cf226c409882ba47687d57617d
+PARITY module.deno deno.project-file-bindings review_shared APPROVED abca9078184b83be5b8a042a7f05e14f4163f21d616db9e0268c3aae13602d9d
 
 ### dotnet.project-file-bindings
 
@@ -46,7 +46,7 @@ config.persist dotnet.mac.config.persist 导入即保存未改原件，编辑后
 config.effective dotnet.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 dotnet 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate dotnet.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.dotnet dotnet.project-file-bindings review_shared APPROVED b451175a345365a158306fbb7e9aa59aee8c148530fcad6705afcb013cdd8b83
+PARITY module.dotnet dotnet.project-file-bindings review_shared APPROVED 8046d57bf7d0ef74bf44514e9fc026d591ebcc7f45b287128a90780390ba20e3
 
 ### erlang.project-file-bindings
 
@@ -60,7 +60,7 @@ config.persist erlang.mac.config.persist 导入即保存未改原件，编辑后
 config.effective erlang.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 erlang 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate erlang.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.erlang erlang.project-file-bindings review_shared APPROVED 803d5c7fd50f75e73482d68b11ad816c1454ec34bebdf1bbf1a7aba41f60e30a
+PARITY module.erlang erlang.project-file-bindings review_shared APPROVED 3b698b42d94edba7638ea002458309142e885932b63b923febfd8737a24934f2
 
 ### golang.project-file-bindings
 
@@ -74,7 +74,7 @@ config.persist golang.mac.config.persist 导入即保存未改原件，编辑后
 config.effective golang.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 golang 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate golang.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.golang golang.project-file-bindings review_shared APPROVED e12d865b9e6940b22c5280cbf9e73a7bfa5272c1bb07bb81cf0c04f95ad6f1f0
+PARITY module.golang golang.project-file-bindings review_shared APPROVED 03768d1ddfe17cb5e1c7f3b421c7fe5dd4efcc1e71cb8021d12f338dbc051493
 
 ### java.project-file-bindings
 
@@ -88,7 +88,7 @@ config.persist java.mac.config.persist 导入即保存未改原件，编辑后�
 config.effective java.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 java 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate java.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.java java.project-file-bindings review_shared APPROVED 23fbdd3e3d3c8249c8aa5600da3c977bdd096c3188d6f48588f073333e6e937a
+PARITY module.java java.project-file-bindings review_shared APPROVED 5a9acfe944a44f9b54350196b32a2012f96367e21cc4649be3162c720b6af348
 
 ## 2026-12-30 增量后审
 
@@ -105,3 +105,13 @@ PARITY module.java java.project-file-bindings review_shared APPROVED 23fbdd3e3d3
 调用方未提供 DocumentColors。对照旧版 360 组配置和 300 组日志的初始化结果，保留原语言选择、行号和可见区着色。
 
 补跑 SegmentCorners、ConfigActionsReview、ConfigScrollbar 和 LogReader 均通过。已核对回执、命令和输入摘要。原业务断言与所引实测未改，按上述范围复用。
+
+## 2026-12-31 文件工具增量
+
+本轮由 `shared_post` 独立核对[文件工具的共同影响](../file-tools-post.md#2026-12-31-文件工具与面板按钮)。保留原审查登记键和历史结论。
+
+本页六个绑定经同一 ProjectFileDrawer。保留按项目与文件键选择、草稿确认、磁盘修订冲突和原生文件面板。按用户图 1–4 替换旧的隐藏条件，右侧各一个查找和刷新。复核 Node、RoadRunner 两套代表实窗的切换、外改、第二项目不变及日志换代。此处逐语言磁盘、导入与导出证据沿用原记录，未将旧截图当作新按钮位置的依据。
+
+直接引用文件组件的记录为 `bun.project-file-bindings`、`deno.project-file-bindings`、`dotnet.project-file-bindings`、`erlang.project-file-bindings`、`golang.project-file-bindings`、`java.project-file-bindings`。
+
+已对照本页涉及的 6 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。

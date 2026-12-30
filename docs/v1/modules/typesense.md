@@ -1,5 +1,9 @@
 # Typesense
 
+macOS 换装可直接接续原版 INI 所指的同版索引。已有版本标记优先。旧目录没有标记时，先核对桌面路径、两个 RocksDB 存储和最近一次完整启动、退出记录，核实服务版本、认证和两处监听后再记录归属。缺失证明、版本不符或目录被替换时仍拒绝。见[启动与反例](../evidence/macos/search-startup.md)。
+
+29.1 和 30.2 可能把含空格的末级目录中的 Raft 状态放在去掉空格的同级目录中。只有原启动记录和私有目录能唯一对应时才按原布局使用。运行期间保留目录身份，原路径被替换时拒绝重启并保留当前服务。停止后释放句柄。
+
 搜索引擎 → Typesense 的原版入口适用于 macOS 和 Linux。四个标签依次为服务、版本管理、配置文件和日志。macOS 默认 Static，另有 Homebrew。没有 MacPorts、独立访问日志或网页按钮。本轮在 macOS arm64 验收。
 
 发行目录取 `app/typesense/V/typesense-server`，缓存取 `server/cache/typesense-V.tar.gz`。原版的包裹目录和扁平包均核对目标文件。仅本模块支持从退出码 1 的版本输出识别 Typesense，实测 29.1 和 30.2。
