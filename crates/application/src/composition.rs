@@ -1,4 +1,4 @@
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 pub(crate) mod desktop_environment;
 #[cfg(target_os = "macos")]
 mod mcp;
@@ -1178,7 +1178,7 @@ pub(crate) fn register(
             )))
         })?;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(unix, windows))]
     {
         use flyenv_temporal::{CLI_MANIFEST, Cli, SERVER_MANIFEST, Server, TemporalModule};
         let directory = root.to_owned();
@@ -1202,7 +1202,7 @@ pub(crate) fn register(
             )?))
         })?;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(unix, windows))]
     {
         let directory = root.to_owned();
         let cache = cache.clone();
@@ -1228,7 +1228,7 @@ pub(crate) fn register(
             )?))
         })?;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(unix, windows))]
     {
         let directory = root.to_owned();
         let cache = cache.clone();
@@ -1241,7 +1241,7 @@ pub(crate) fn register(
             )?))
         })?;
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(unix, windows))]
     {
         let directory = root.to_owned();
         let cache = cache.clone();

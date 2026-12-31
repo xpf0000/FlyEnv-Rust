@@ -18,7 +18,7 @@ config.persist bun.mac.config.persist 导入即保存未改原件，编辑后显
 config.effective bun.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 bun 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate bun.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.bun bun.project-file-bindings review_shared APPROVED d63df4a5dc735a37842d49aa65c461b6963a3de3735e3a4f9244749b5c777397
+PARITY module.bun bun.project-file-bindings review_shared APPROVED 2c55968e00d354d7bbf00716c25f35d93e061450d827d24a83f9bac1dade6aae
 
 ### deno.project-file-bindings
 
@@ -32,7 +32,7 @@ config.persist deno.mac.config.persist 导入即保存未改原件，编辑后�
 config.effective deno.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 deno 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate deno.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.deno deno.project-file-bindings review_shared APPROVED abca9078184b83be5b8a042a7f05e14f4163f21d616db9e0268c3aae13602d9d
+PARITY module.deno deno.project-file-bindings review_shared APPROVED acfd94826eafe1a384ab7e6b7f73b21c460ef244013d9c3d590fccaeff272bbe
 
 ### dotnet.project-file-bindings
 
@@ -46,7 +46,7 @@ config.persist dotnet.mac.config.persist 导入即保存未改原件，编辑后
 config.effective dotnet.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 dotnet 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate dotnet.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.dotnet dotnet.project-file-bindings review_shared APPROVED 8046d57bf7d0ef74bf44514e9fc026d591ebcc7f45b287128a90780390ba20e3
+PARITY module.dotnet dotnet.project-file-bindings review_shared APPROVED 0d7f01bca6b096a7380016b064190e57cc7c463a21065a004a91ea884a522b33
 
 ### erlang.project-file-bindings
 
@@ -60,7 +60,7 @@ config.persist erlang.mac.config.persist 导入即保存未改原件，编辑后
 config.effective erlang.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 erlang 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate erlang.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.erlang erlang.project-file-bindings review_shared APPROVED 3b698b42d94edba7638ea002458309142e885932b63b923febfd8737a24934f2
+PARITY module.erlang erlang.project-file-bindings review_shared APPROVED 389803bad7195d7de82e376ccaedc743344d8c08c9d1fd039cb2f018932d9ad1
 
 ### golang.project-file-bindings
 
@@ -74,7 +74,7 @@ config.persist golang.mac.config.persist 导入即保存未改原件，编辑后
 config.effective golang.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 golang 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate golang.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.golang golang.project-file-bindings review_shared APPROVED 03768d1ddfe17cb5e1c7f3b421c7fe5dd4efcc1e71cb8021d12f338dbc051493
+PARITY module.golang golang.project-file-bindings review_shared APPROVED af91188df922e40fa3f14faeabaa4e3498cd1cb61b5304db90b8955e73adc3a9
 
 ### java.project-file-bindings
 
@@ -88,7 +88,7 @@ config.persist java.mac.config.persist 导入即保存未改原件，编辑后�
 config.effective java.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 java 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate java.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.java java.project-file-bindings review_shared APPROVED 5a9acfe944a44f9b54350196b32a2012f96367e21cc4649be3162c720b6af348
+PARITY module.java java.project-file-bindings review_shared APPROVED 054a823ec9648b25547ae5efb71fe97daa09af49cba9ff48070f6e053a14b427
 
 ## 2026-12-30 增量后审
 
@@ -115,3 +115,11 @@ PARITY module.java java.project-file-bindings review_shared APPROVED 5a9acfe944a
 直接引用文件组件的记录为 `bun.project-file-bindings`、`deno.project-file-bindings`、`dotnet.project-file-bindings`、`erlang.project-file-bindings`、`golang.project-file-bindings`、`java.project-file-bindings`。
 
 已对照本页涉及的 6 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `review_shared`。适用项为`bun.project-file-bindings`、`deno.project-file-bindings`、`dotnet.project-file-bindings`、`erlang.project-file-bindings`、`golang.project-file-bindings`、`java.project-file-bindings`。六项仅共用原生扩展文件。变化在别名定位的平台条件，工程配置切换、环境导入和日志清空仍绑定发起项目。详见[公共改动增量后审](../governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `review_shared`。直接引用编辑器的记录为 `bun.project-file-bindings`、`deno.project-file-bindings`、`dotnet.project-file-bindings`、`erlang.project-file-bindings`、`golang.project-file-bindings`、`java.project-file-bindings`。六类项目按文件键挂载同一编辑器。首项、环境文件、当前日志及外部变更检查未改。详见[共享编辑器增量后审](../governance-shared-editor-post.md)。

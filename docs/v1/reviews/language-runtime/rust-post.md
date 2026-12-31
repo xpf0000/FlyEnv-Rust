@@ -34,7 +34,7 @@ sql N/A Rust 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A Rust 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.rust RST1 runtime_scan_review APPROVED 3f3020d6393c11fcd6e309b01afc54de82de68a3d876faf32d70fa7353617cc5
+PARITY module.rust RST1 runtime_scan_review APPROVED ee18ae20e1f109230e9135394fc89540fb524735e9d5982ba0a453c79077b036
 
 ## rust.runtime-installations
 
@@ -56,7 +56,7 @@ installations.path rust.mac.installations.path 核实 command-env/env/rust 位�
 
 installations.rows rust.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.rust rust.runtime-installations runtime_scan_review APPROVED aaa1e3518d90b066cc8494c0160658dfe15fe2d4dd3d4eee8a659096f4d115aa
+PARITY module.rust rust.runtime-installations runtime_scan_review APPROVED a6c172c3e42f89d34a4ac2e609f9c83a8d2d99b36665d861ff27dd441ba8768e
 
 ## RST2
 
@@ -66,7 +66,7 @@ installations.coexist rust.mac.installations.coexist 用同一安装表中的两
 
 cache.restart rust.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.rust RST2 runtime_scan_review APPROVED cb0fa33ade150b936186c863f21d55ae986d954a8a32db7faeb8db74bdb3ff6c
+PARITY module.rust RST2 runtime_scan_review APPROVED 03d9f9d0050ebd176729ebc343b761aa8d5e243d9cc299ccfd4067a7a25ab295
 
 ## RST3
 
@@ -84,7 +84,7 @@ tasks.owner rust.mac.tasks.owner 核所属模块的任务保留与会话回收�
 
 terminal.session rust.mac.terminal.session 复核 TerminalProviders 的双所有者、一个退出和另一个继续、同键复挂。项目的一次性系统终端另按 project_terminal 审查，未视作可复挂后台服务。
 
-PARITY module.rust RST3 runtime_scan_review APPROVED 201feed9ff3c03c688beb5d914fecd2b046ef150e3d3484be45fe0f44756c299
+PARITY module.rust RST3 runtime_scan_review APPROVED 98211232ccdb3ee45d647bbb7f80d1ef89b85269da1106f69abac5bcd3a9fd7a
 
 ## RST4
 
@@ -100,7 +100,7 @@ static.partial rust.mac.static.partial 25% 读数对应 44.5/179pt，完成后�
 
 static.cancel rust.mac.static.cancel 公共归档控制器核取消、失败重试与跨页恢复。Zig 真实解包中止后缓存保留，坏缓存仅重取一次。此项只外推共用阶段，模块本体另验。
 
-PARITY module.rust RST4 runtime_scan_review APPROVED a4231ab257c085933d75fdeafa31353e49aca42d2706620e6ae53db9806d92be
+PARITY module.rust RST4 runtime_scan_review APPROVED 339c2c1285d7d7a9aff63397e5dd6539c97eaf9eafe24cafa4a5d886262df334
 
 ## rust.brew-package-source
 
@@ -114,25 +114,25 @@ upgrade.preview rust.mac.upgrade.preview 公共 Homebrew 测试核 stable、revi
 
 tasks.partial rust.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.rust rust.brew-package-source runtime_scan_review APPROVED cfbae5d9f6d871b69902acdd7d9f9e025a5fa7df8ffcdfec92d4316b73081920
+PARITY module.rust rust.brew-package-source runtime_scan_review APPROVED 7209577613f7f5fde072a28bdd2cafc77c20f8d12f0296607e6a252c33aca07b
 
 ## RST5
 
 前审处置核可。核 CARGO_HOME、Rustup 探测和静态表分别加载，逐个读 cargo、默认标识和目标。原版直接列目标，Native 既有 show active-toolchain 后按 --toolchain 定向查询。移除 1.85.0 主机架构后保留同号 x86_64 和 stable，单个 cargo 缺失不抹掉其他行。
 
-PARITY module.rust RST5 runtime_scan_review APPROVED 98d81476e6bce08a7cc06b6de8ff6d2901dc5c9654086c1d8d82496204b4b4da
+PARITY module.rust RST5 runtime_scan_review APPROVED 7b5a3cd8875d24b3e06b72eb3ec651a9b807af4f43d1a4345de2b6330e7cff96
 
 ## rust.rustup-bootstrap
 
 前审处置核可。核缺失时入口和私有命令夹具。应用代理为 3999，手动交互后 bootstrap 仅一次，终端结束与确认后分别读取。重开未重复引导。取消回收另由同一会话的版本安装验证，未改动用户目录。
 
-PARITY module.rust rust.rustup-bootstrap runtime_scan_review APPROVED 74a534ee516e7814724395f61f9dc923402ae9cc034b2c8786614a365a65ff17
+PARITY module.rust rust.rustup-bootstrap runtime_scan_review APPROVED c21ba6f629f15aa68d6ec26ce8cc4023939c07efb107fb62318588824f3020fa
 
 ## RST6
 
 前审处置核可。核 RustupActions.tsx 在退出和确认后两次读取，非 default 才加入应用代理。受控实窗有 1.84.0 完整工具链默认名、1.83.0 装卸和目标增删。保留原有 --toolchain、主机及目录身份保护，防同号跨架构误删。中止收回 PID，退出 23 后重试通过，重开可操作。
 
-PARITY module.rust RST6 runtime_scan_review APPROVED 62ea3930e7839f5cb4f3589af28dd2037a4e2b1b5e36c29116d004d5d2878081
+PARITY module.rust RST6 runtime_scan_review APPROVED 197e2ddec8d3bbacecf6d9bdd219bfc65d3049ca156bb4bb721473d7e5d2904e
 
 ## 2026-12-30 macOS 增量后审
 
@@ -169,3 +169,7 @@ rustc 探测、项目工具链、静态归档及 Rustup 目标管理仍按原参
 `rust.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`RST2`、`RST4`、`rust.brew-package-source`、`rust.runtime-installations`。RUSTUP_HOME、工具链根与架构分别核验。静态来源沿用目录中指定的地址，Brew 继续直接查 rust，无旁系版本搜索。详见[公共改动增量后审](../governance-shared-post.md)。

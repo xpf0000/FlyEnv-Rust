@@ -249,6 +249,49 @@ def close(root, entry, items, plans, needed, required, artifact, report=None, ol
     require(required <= covered, f"{name}: add reviewed behavior for {sorted(required-covered)} in docs/v1/reviews")
 
 
+def frozen_document_owner(previous, draft, frozen):
+    """Resolve only an open, handbook-only match, using both frozen component trees."""
+    kind, slug = previous["id"].split(".", 1)
+    if (kind != "module" or previous["status"] != "IN_PROGRESS" or draft["status"] != "IN_PROGRESS"
+            or "acceptanceTarget" in draft or Path(draft["acceptance"]).stem != slug
+            or draft["id"].startswith(slug + ".") or previous["source"] in draft["source"]):
+        return None
+    modules = [e for e in frozen.values() if e["id"].startswith("module.")]
+    components = {Path(p).parent for p in draft["source"] if p.startswith("src/render/components/")}
+    if len(components) != 1:
+        return None
+    sources = {e["id"] for e in modules if Path(e["source"]).parent in components}
+    consumers = {e["id"] for e in modules if e.get("current") in draft["implementation"]}
+    if len(sources) != 1 or sources != consumers or previous["id"] in sources:
+        return None
+    owner = frozen[sources.pop()]
+    return owner if owner["status"] == "IN_PROGRESS" else None
+
+
+def check_document_binding(root, owner, entries, draft, item, plans, artifact):
+    """Recheck this ID at its proven consumer without crediting the handbook's module."""
+    name, bid = owner["id"], draft["id"]
+    entry = entries.get(name, {})
+    require(entry.get("status") == "VERIFIED" and item.get("acceptanceTarget") == name
+            and all(owner.get(k) == entry.get(k) for k in ("source", "current", "entry"))
+            and owner["source"] in item["source"] and owner["current"] in item["implementation"],
+            "missing verified consumer or explicit binding")
+    pre, plan = plans.get(bid, (None, {}))
+    require(plan.get("target") == name and plan.get("source") in draft["source"],
+            "missing reviewed plan for original source")
+    index = acceptance.DIRECTORY / (name + ".json")
+    report = json.loads(artifact(root, str(index), acceptance.DIRECTORY, ".json").read_text(),
+                        object_pairs_hook=acceptance.read_unique)
+    cases = {k: v for k, v in report["checks"].items() if v.get("behavior") == bid}
+    expected = {f"{g}.{k}" for g in acceptance.RULES.keys() - report["excluded"].keys()
+                for k in acceptance.RULES[g]}
+    require(report["target"] == name and cases and cases.keys() <= expected, "missing linked acceptance checks")
+    verify(root, item, pre, plan, artifact, entry, report, draft)
+    review = (root / item["reviews"]["post"]).read_text()
+    acceptance.check_cases(root, name, cases, {bid: acceptance.assertions(item)}, {bid: item},
+                           {bid: review}, acceptance.effects.infer(root, entry)[1], artifact)
+
+
 def evaluate(root, catalog, items, paths, artifact, target=None, planned=None):
     commit.cache_clear()
     case_revision.cache_clear()
@@ -293,8 +336,19 @@ def evaluate(root, catalog, items, paths, artifact, target=None, planned=None):
         registered = {bid for bid, (_, row) in plans.items() if row["target"] == name}
         needed = (related.keys() & pending) if strict else (registered & pending)
         required = set()
+        bindings = {}
         if strict:
-            needed |= registered | (before.keys() - related.keys())
+            displaced = before.keys() - related.keys()
+            for bid in sorted(displaced):
+                owner = frozen_document_owner(previous, before[bid], frozen)
+                if owner:
+                    try:
+                        check_document_binding(root, owner, entries, before[bid], current[bid], plans, artifact)
+                        bindings[bid] = owner["id"]
+                    except (KeyError, ValueError, TypeError, AttributeError, OSError) as error:
+                        if not planned:
+                            raise ValueError(f"{name}/{bid} via {owner['id']}: {error}") from error
+            needed |= registered | (displaced - bindings.keys())
             if full:
                 needed |= related.keys() - {b for b, i in before.items() if i["status"] == "N/A" and b not in delta}
                 required = categories(acceptance.RULES.keys() - report["excluded"].keys()
@@ -325,6 +379,7 @@ def evaluate(root, catalog, items, paths, artifact, target=None, planned=None):
                 "legacy": BASELINE, "boundary": BOUNDARY, "mode": "FULL" if full else "DELTA",
                 "categories": sorted(categories(planned["required"]) | required),
                 "directions": ["forward", "reverse"], "shared": planned["probes"],
+                "sharedBindings": bindings,
                 "mappings": {b: {key: plans[b][1].get(key) for key in
                                  ("source", "scope", "categories", "forward", "reverse")} for b in sorted(registered)},
                 "missingBehavior": sorted(needed - related.keys()),

@@ -2,7 +2,7 @@ use super::*;
 use flyenv_core::download::{client, network, read_bounded, request_io};
 use flyenv_core::{
     download::{Progress, managed_zip},
-    files::checked_private_file,
+    service_files::checked_private_file,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
 use flyenv_platform::discovery::version_components;
@@ -16,14 +16,20 @@ impl VersionProvider for ConsulModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         self.packages.catalog(&self.owner)
     }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        self.packages.removal_identity(&self.owner, version)
+    }
     fn install(&self, version: &str) -> Result<Progress> {
         self.packages.install(&self.owner, version)
     }
     fn progress(&self) -> Result<Progress> {
-        self.packages.transfer.snapshot()
+        self.packages.transfer_for(None)?.snapshot()
+    }
+    fn progress_for(&self, version: &str) -> Result<Progress> {
+        self.packages.transfer_for(Some(version))?.snapshot()
     }
     fn cancel(&self) -> Result<Progress> {
-        self.packages.transfer.cancel()
+        self.packages.transfer_for(None)?.cancel()
     }
     fn requires_delete_phrase(&self) -> bool {
         true
@@ -56,7 +62,7 @@ impl ConsulModule {
                     Phase::Starting | Phase::Running | Phase::Stopping
                 ) || lock(&self.service)?.has_child();
                 if active && status.bin.as_ref().is_none_or(|b| b.starts_with(dir)) {
-                    let bin = dir.join("consul");
+                    let bin = dir.join(HashiCorp::EXECUTABLE);
                     if identity.is_none()
                         || status.bin.as_ref() != Some(&bin)
                         || status.state != Phase::Running
@@ -82,16 +88,8 @@ impl ConsulModule {
 const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
 const TTL: Duration = Duration::from_secs(3600);
 const TIMEOUT: Duration = Duration::from_secs(30);
-const ARCH: &str = if cfg!(target_arch = "aarch64") {
-    "arm64"
-} else {
-    "amd64"
-};
-const CACHE: &str = if cfg!(target_arch = "aarch64") {
-    "versions-mac-arm64.json"
-} else {
-    "versions-mac-amd64.json"
-};
+use flyenv_core::download::github_release::CACHE;
+use flyenv_core::download::github_release::{GOARCH as ARCH, GOOS, catalog_parameters};
 
 #[derive(Deserialize)]
 struct Catalog {
@@ -145,19 +143,29 @@ async fn metadata(request: reqwest::RequestBuilder, expected: &str) -> Result<Ve
 }
 
 fn filename(version: &str) -> String {
-    format!("consul_{version}_darwin_{ARCH}.zip")
+    format!("consul_{version}_{GOOS}_{ARCH}.zip")
 }
 fn endpoint(version: &str) -> String {
     format!("https://releases.hashicorp.com/consul/{version}")
 }
 
-// Only publisher digests fetched by this instance are trusted. A restart
-// requires access to the checksum list even if the ZIP cache is intact.
 #[derive(Default)]
 pub(super) struct HashiCorp;
 
 impl Publisher for HashiCorp {
     const BIN: &'static str = "consul";
+    #[cfg(windows)]
+    const EXECUTABLE: &'static str = "consul.exe";
+    const CACHED_ARCHIVE_PROGRESS: bool = true;
+    const NATIVE_DESKTOP_LAYOUT: bool = true;
+    const INSTALLED_ROW_REMOVAL: bool = cfg!(windows);
+
+    fn desktop_layout(version: &str) -> Option<(PathBuf, String)> {
+        Some((
+            Path::new("consul").join(version),
+            format!("consul-{version}.zip"),
+        ))
+    }
 
     fn url(version: &str) -> String {
         format!("{}/{}", endpoint(version), filename(version))
@@ -172,17 +180,15 @@ impl Publisher for HashiCorp {
             && SystemTime::now()
                 .duration_since(modified)
                 .is_ok_and(|age| age < TTL)
-            && let Ok(json) = flyenv_core::files::import_config(&file)
+            && let Ok(json) = flyenv_core::service_files::import_config(&file)
             && let Ok(list) = serde_json::from_str::<Vec<String>>(&json)
             && !list.is_empty()
             && list.iter().all(|v| Self::valid(v))
         {
             return Ok(list);
         }
-        let arch = if ARCH == "arm64" { "arm" } else { "x86" };
-        let request = client()?
-            .post(CATALOG)
-            .json(&serde_json::json!({"app":"consul","os":"mac","arch":arch}));
+
+        let request = client()?.post(CATALOG).json(&catalog_parameters("consul"));
         let bytes = request_io(metadata(request, CATALOG))?;
         let list = versions(serde_json::from_slice(&bytes).map_err(|e| Error::new("catalog", e))?)?;
         if !list.is_empty()
@@ -202,7 +208,7 @@ impl Publisher for HashiCorp {
             let entry = entry?;
             if !matches!(
                 entry.file_name().to_str(),
-                Some(Self::BIN | managed_zip::RECEIPT | "LICENSE.txt")
+                Some(Self::EXECUTABLE | managed_zip::RECEIPT | "LICENSE.txt")
             ) || !entry.file_type()?.is_file()
             {
                 return Err(Error::new(
@@ -221,10 +227,11 @@ impl Publisher for HashiCorp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::{MetadataExt, symlink};
 
     #[test]
-    fn flyenv_rows_require_the_exact_macos_community_zip() {
+    fn flyenv_rows_require_the_exact_platform_community_zip() {
         let rows = |items: Vec<Entry>| {
             versions(Catalog {
                 code: 200,
@@ -290,19 +297,29 @@ mod tests {
     fn replacing_a_receipt_invalidates_open_confirmation_even_after_refresh() {
         let tmp = tempfile::tempdir().unwrap();
         let (module, dir) = fixture(tmp.path());
-        let bin = dir.join("consul");
+        let bin = dir.join(HashiCorp::EXECUTABLE);
         let receipt = dir.join(".flyenv-install.json");
         let foreign = tmp.path().join("other");
         fs::write(&foreign, "preserved").unwrap();
+        #[cfg(unix)]
         symlink(&foreign, &bin).unwrap();
+        #[cfg(windows)]
+        fs::hard_link(&foreign, &bin).unwrap();
         assert!(!module.catalog().unwrap()[0].installed);
         assert!(module.install("2.1.1").is_err());
         assert!(module.uninstall("2.1.1").is_err());
         fs::remove_file(&bin).unwrap();
         fs::write(&bin, "fixture").unwrap();
+        #[cfg(unix)]
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
-        let meta = dir.metadata().unwrap();
-        let data=serde_json::json!({"url":HashiCorp::url("2.1.1"),"sha256":"34".repeat(32),"directory":(meta.dev(),meta.ino()),"executable":Fingerprint::read(&bin).unwrap()}).to_string();
+        #[cfg(unix)]
+        let directory = {
+            let meta = dir.metadata().unwrap();
+            (meta.dev(), meta.ino())
+        };
+        #[cfg(windows)]
+        let directory = flyenv_platform::windows_private::directory_index(&dir).unwrap();
+        let data=serde_json::json!({"url":HashiCorp::url("2.1.1"),"sha256":"34".repeat(32),"directory":directory,"executable":Fingerprint::read(&bin).unwrap()}).to_string();
         fs::write(&receipt, &data).unwrap();
         let token = module
             .catalog()

@@ -1,0 +1,248 @@
+[
+  {
+    "id": "rnacos.sources",
+    "owner": "Rnacos / sources",
+    "acceptanceTarget": "module.rnacos",
+    "source": [
+      "src/render/components/Rnacos/Module.ts",
+      "src/fork/module/Rnacos/index.ts",
+      "src/render/components/VersionManager/static/index.vue",
+      "src/render/components/VersionManager/static/setup.ts",
+      "src/render/components/ServiceManager/VersionDeleteController.ts",
+      "src/render/core/Module/ModuleStaticItem.ts",
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Rnacos/Module.tsx",
+      "crates/modules/rnacos/src/lib.rs",
+      "src/components/VersionManager/Index.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/InstalledReleaseActions.ts",
+      "src/components/VersionManager/RemovalIdentity.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/components/VersionManager/Provider.ts",
+      "crates/core/src/download/mod.rs",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/managed_zip/catalog.rs",
+      "crates/core/src/download/managed_zip/flyenv.rs",
+      "crates/core/src/download/github_release.rs",
+      "crates/core/src/release_claim.rs",
+      "crates/core/src/release_claim/unix.rs",
+      "crates/core/src/release_claim/windows.rs",
+      "crates/shared/src/archive.rs",
+      "crates/shared/src/archive/zip_entries.rs",
+      "crates/modules/rnacos/src/packages.rs",
+      "crates/modules/rnacos/src/releases.rs"
+    ],
+    "acceptance": "docs/v1/modules/rnacos.md",
+    "depends": [
+      "ManagedArchiveSource",
+      "InstallContext"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-rnacos-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/rnacos/parity.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.rnacos-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-releases.py --damaged-cache --module rnacos --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module rnacos --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G5–G6、R1 Static 和卸载。以 r-nacos 查目录，rnacos-V.tgz 解至 rnacos/V/rnacos，显示 R-Nacos-V，macOS 流式解压新建可执行文件，不继承缓存包的扩展属性。沿用受信来源、解压边界、程序身份和受管卸载凭据。外部安装不能据目录名物理删除。"
+      }
+    ],
+    "assertions": {
+      "rnacos.versions-catalog": "PASSED",
+      "rnacos.versions-change": "PASSED",
+      "rnacos.static-initial": "PASSED",
+      "rnacos.static-partial": "PASSED",
+      "rnacos.static-cancel": "PASSED",
+      "rnacos.tasks-owner": "PASSED",
+      "rnacos.tasks-partial": "PASSED",
+      "rnacos.sources.forward": "PASSED",
+      "rnacos.sources.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "以 r-nacos 查目录，rnacos-V.tgz 解至 rnacos/V/rnacos，显示 R-Nacos-V，macOS 流式解压新建可执行文件，不继承缓存包的扩展属性。沿用受信来源、解压边界、程序身份和受管卸载凭据。外部安装不能据目录名物理删除。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "rnacos.sources.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "原版目录键 r-nacos 得到 4 行。归档 rnacos-0.8.10.tgz 按正式入口发布 app/rnacos/0.8.10/rnacos，首次选择的文件是 server/rnacos/rnacos.env。损坏包重取后的 SHA-256 为 2b54f4e4820738b9075b83f0d2671f92dca29087a41a98e155d02cd88e5221fd。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        },
+        "rnacos.sources.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "重复目录查询未改缓存时间。取消保留完整归档并清除暂存，替换程序或删除确认不符不移除安装。核对传输调用，没有为成功路径新增摘要清单请求。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "rnacos.packages",
+    "owner": "Rnacos / packages",
+    "acceptanceTarget": "module.rnacos",
+    "source": [
+      "src/render/components/Rnacos/Module.ts",
+      "src/fork/module/Rnacos/index.ts",
+      "src/render/components/Rnacos/Index.vue",
+      "src/render/components/VersionManager/brew/index.vue",
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/render/components/VersionManager/brew/Controller.ts",
+      "src/fork/module/Brew/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Rnacos/Module.tsx",
+      "crates/modules/rnacos/src/lib.rs",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "src/components/VersionManager/ManagerTable.tsx",
+      "src/components/VersionManager/Provider.ts",
+      "src/components/VersionManager/ManagerContent.tsx",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/module-api/src/package_catalog.rs",
+      "crates/modules/rnacos/src/packages.rs"
+    ],
+    "acceptance": "docs/v1/modules/rnacos.md",
+    "depends": [
+      "CatalogOperations",
+      "PTY"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "FIXTURE_VERIFIED",
+      "windows": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-rnacos-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/rnacos/parity.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.rnacos-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/native-running.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/native-tab3-1.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/native.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original-running.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original-tab3-1.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-packages.py --module rnacos --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "nsh test tests/ui/GovernancePlatform.test.tsx",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G7、R1 Homebrew。列出 tap，缺失先加 r-nacos/r-nacos，再查 r-nacos，错误沿查询传播，无 MacPorts。沿用第三方 tap 和管理器授权，拒绝时不执行写入。"
+      }
+    ],
+    "assertions": {
+      "rnacos.packages-partial": "PASSED",
+      "rnacos.packages-trust": "PASSED",
+      "rnacos.upgrade-preview": "PASSED",
+      "rnacos.terminal-session": "PASSED",
+      "rnacos.packages.forward": "PASSED",
+      "rnacos.packages.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "列出 tap，缺失先加 r-nacos/r-nacos，再查 r-nacos，错误沿查询传播，无 MacPorts。沿用第三方 tap 和管理器授权，拒绝时不执行写入。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "rnacos.packages.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "初次缺少 r-nacos/r-nacos 时先查 tap，确认后只写一次，再查 r-nacos 并按行安装。重进 PTY 仍能看到原任务。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        },
+        "rnacos.packages.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "拒绝时无 tap 写命令，没有越过依赖提前安装。窗口无 MacPorts，也没有 Consul 的 tap 或命令。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        }
+      }
+    }
+  }
+]

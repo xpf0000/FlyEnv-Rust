@@ -1,5 +1,21 @@
 # IN_PROGRESS
 
+2026-12-31 [原版 Consul、R-Nacos 与共享编辑器](evidence/macos/service-governance/existing.md)复验用户报告的启动、配置和日志问题。macOS arm64 从正式窗口首次接续和重开均能读回同一业务值。已单独取得本机 Consul 目录权限与一次性离线恢复授权，保留旧元数据备份，产品继续拒绝过期节点。五项共 27 对配置和日志缩略图同宽，配置不可用和恢复保持底栏位置。[Linux arm64](evidence/linux/service-governance-existing.md)离线实跑五轮，含 R-Nacos 0.7.10 的健康路由和切换。Windows 仅交叉检查，仍需在真实 Windows 桌面用隔离原库复验锁、启动、切换与停止。私有 R-Nacos 业务请求曾一次 404，全套复跑和定向三次均通过，复现入口见上述记录。
+
+本轮最后在本机预览核对 Consul 和 R-Nacos 正常运行，两个控制台均为 HTTP 200。1200×800 的 etcd、R-Nacos、Consul 配置与日志实测均为 x=1084、宽 85、底栏 y=729。[五个治理模块后审](reviews/governance-existing-post.md)及[共享入口后审](reviews/governance-shared-editor-post.md)均已完成。五个治理目标和另 20 个共享目标逐个通过 57 项自检。全仓检查仍首先停在 Apache 旧后审，按相同逻辑逐项比对 410 个行为，原有 130 条未通过记录无新增或丢失。后续需按所属模块补验旧后审及 PostgreSQL 声明。
+
+2026-12-31 [服务治理旧数据回归](evidence/macos/service-governance/legacy.md)补验两个用户报错。macOS arm64 已用旧版默认布局的 etcd 3.7.1、3.6.14 原址重开并读回原键，首次归属不明、锁定、截断、换包或换库均拒绝。Temporal 1.31.2 复用了同根的 UI 2.52.1，断网重复打开未请求 GitHub。缺包失败文案及红态与固定原版中英文相符。旧 UI 在 Chrome 159 有上游白屏问题，按用户选择保留 2.52.1 并使用 Safari。[Linux arm64 离线来宾](evidence/linux/service-governance-legacy.md)也已验证两版旧库、WAL 占用、清日志重开和本地 UI 2.52.1 的工作流接口。Windows x64 本轮仅交叉编译，下一次在独立原版运行根按[开发手册](../DEVELOPMENT.md#验证服务治理)重放启停、回执、占用及面板场景。
+
+2026-12-31 [服务治理](evidence/macos/service-governance/README.md)覆盖 Consul、etcd、R-Nacos、Temporal 与 Temporal CLI。五项各从正式入口核对，共 36 项双向行为、174 个场景、25 项可测效果和 46 个公共探针。macOS arm64 核对 135 对原版和新版整窗、真实客户端数据重开、安装失败重试、启动组、托盘动作和 MCP 调度。保留已监管服务的显隐规则、进程和数据归属检查、受限监听与公共网页按钮尺寸。逐项差异见[独立前审](reviews/governance-pre.md)和[模块对照](../FEATURE-MAPPING.md#服务治理)。
+
+五项目标的 `--target --self-test` 均通过，每次含 57 项回归。[共享后审](reviews/governance-shared-post.md)所列 21 个已有目标也逐一通过。共用验收文档的 TM4 仍由 Temporal CLI 独立举证，见[归属复核](reviews/governance-binding-post.md)。默认全库检查仍在 Apache 的旧签章处失败。按同一验证器对比起点的 374 项和当前 410 项，失败的 130 个 ID 和原因类别相同，其中 129 项为签章问题，1 项为沿用既有消费者的依据不成立。新增 36 项均通过。复验时先运行 `python3 -B scripts/check-migration.py`，历史审批由各原工作包结合实测逐项补审。
+
+macOS 通过模块及共享库常规 Rust 测试、定向 Clippy、改动文件 rustfmt、架构运行时和反例、104 项 DTO 与枚举和 682 个模块方法的协议检查。NSH 构建、类型检查、注册表、Gate0、编辑器命令和外观测试通过。全库 `cargo fmt --all --check` 仍有插件清单、Caddy 测试、AI CLI 和 PHP 四处既有差异。全量 Clippy 仍报 llama-cpp 和工具模块等旧问题。ohmyrust 扫描从 1186 个文件增至 1197 个，358 项发现中含 87 个错误，按文件、规则、级别和消息比对无增减。
+
+另跑历史私有目录的四个 macOS 窗口脚本。Consul 2.1.1 和 etcd 3.6.14、3.7.1 的 KV 重开、运行时替换程序及原进程回收通过。两模块 `static_packages` 的四项真实归档用例也通过。R-Nacos 0.8.6 读回原数据，安装及删除 0.8.9 后保留缓存和配置。Temporal Server 1.32.3 与 CLI 1.10.4 从英文窗口切换到中文窗口重开，工作流首条事件均保持，运行中逐个卸载后验证三份数据库。此轮直接检查 CLI 的本机 Web API，没有打开系统浏览器。
+
+[Linux arm64](evidence/linux/service-governance.md) 已在离线 Debian 来宾跑 GTK 中英文窗口及安装、启停、卸载。下一步在[真实 Windows 桌面](evidence/windows/service-governance.md)以隔离 HOME 复跑五个官方包、进程和 ACL 场景。当前 Windows 只有 x86_64 GNU 交叉编译、真实归档和模拟条件验证。Intel Mac、Linux x86_64、Wayland、签名发行包和对系统包管理器的真实写入也未验。复现命令和测试边界见[开发手册](../DEVELOPMENT.md#验证服务治理)。
+
 2026-12-31 [Linux arm64 搜索归档与桥接](evidence/linux/search-archive.md)已通过工作区全目标交叉检查及隔离来宾 101 项测试。三个已注册的搜索模块可用 `cargo test --locked -p flyenv-application --test wire -- search::registered_search_routes --exact` 单独复验。Linux 完整桥接仍停在站点样本的 `hosts.ext.siteQr`。未验 Linux 桌面和真实 JVM。
 
 2026-12-31 [macOS arm64 本地归档](evidence/macos/search-preview.md#本地归档)两轮冷启动核对六个内置安装。复验用 `python3 -B tests/ui/verify-existing-search.py --app "$APP"`。五个模块的导航和选中项由开发宿主验证。锁屏时未完成归档窗口交互，Developer ID 公证、Intel 和其他平台仍待验证。
@@ -104,7 +120,7 @@
 | .NET | [DNT1–5](modules/dotnet.md) 普通入口接入，双 SDK、运行时探测、官方缓存安装与离线删除、MacPorts 及 [双语实拍](evidence/macos/dotnet.md) 已测。已完成在线直连安装、缓存重装与卸载。 |
 | Rust | [RST1–6](modules/rust.md) 四页已接入。两套真实编译器项目、双语窗口、1.100.1 官方 arm64 下载、1.48.0 官方 Intel 包经 Rosetta 安装卸载和私有 Rustup PTY 已[实测](evidence/macos/rust.md)。系统写入、桌面系统交互、MCP、旧数据和 Intel Mac 待验。[独立后审](reviews/rust-post.md) |
 | ClickHouse | VERIFIED · macOS arm64 · [CH1–CH6](modules/clickhouse.md) · [33/33 断言](acceptance/module.clickhouse.json) · [实测与限制](evidence/macos/clickhouse/delta/README.md) · [后审](reviews/clickhouse-post.md) |
-| Temporal 和 Temporal CLI | [TM1–7](modules/temporal.md) 两套原版四页已转写并接入。官方 CLI 冷网、Server 与 UI 缓存、两个服务并行、Web 打开、真实工作流重开和运行时卸载均已在 macOS arm64 实测。原版语言加载器实证中文空表并复拍三个受影响模块。旧数据、跨版本、MCP、托盘和 Intel Mac 待验。[双语正常窗口](evidence/macos/temporal.md) · [独立后审](reviews/temporal-post.md) |
+| Temporal 和 Temporal CLI | [TM1–7](modules/temporal.md) 两套原版四页已转写并接入。官方 CLI 冷网、Server 与 UI 缓存、两个服务并行、Web 打开、真实工作流重开和运行时卸载均已在 macOS arm64 实测。原版语言加载器实证中文空表并复拍三个受影响模块。[正式入口](evidence/macos/service-governance/temporal/checks.md)补验旧版路径、隐藏 CLI、MCP、托盘动作与切换。相对路径打开的三个 SQLite 库在重开和卸载后保留。[CLI](evidence/macos/service-governance/temporal-cli/checks.md) 独立留证。Intel Mac 待验。[双语正常窗口](evidence/macos/temporal.md) · [独立后审](reviews/temporal-post.md) |
 | Neo4j | [COMPLETE · macOS arm64 V1](modules/neo4j.md) · NEO1–6 全部 VERIFIED，34 条断言通过。生产 2111be14。[验收报告](evidence/macos/neo4j/delta/README.md) · [独立后审](reviews/neo4j-post.md) |
 | ZincSearch | [模块说明](modules/zincsearch.md) · [本轮验证](evidence/macos/search-engines/zincsearch/checks.md)。0.4.10 与 beta3 验证认证搜索、重开、共享环境文件、双日志、浏览器和回收。浏览器保留旧连接时可以重新启动，冲突监听仍失败。[此前双版验证](evidence/macos/zincsearch.md) |
 | RustFS | VERIFIED · macOS arm64 · [RFS1–6](modules/rustfs.md) 32 项通过。[实机](evidence/macos/rustfs-delta.md) · [后审](reviews/rustfs-post.md) |
@@ -183,10 +199,10 @@
 | Ruby 和 Perl | [实测](evidence/macos/ruby-perl.md)四个真实解释器通过项目 HTTP、重开、日志和独立回收。冷启动组与列表刷新同时触发的扫描互相取消已修复并独立复跑。包目录只做隔离查询，公共环境操作另核。 |
 | Bun 和 Deno | [四窗口](evidence/macos/bun-deno-window.md)分别实测双项目、双版本 HTTP、独立停止、日志、跨页和重开。已修复仅改备注换 PID 和原路径换版无法重选。[Static](evidence/macos/bun-deno-static.md)已核对真实目录、摘要和取消，Homebrew 仅 Deno。[公共项目表](evidence/macos/project-rows.md)已恢复七列、悬停、快编、排序和操作菜单，接入现有 .flyenv 编辑与普通无 PID 的一次性终端派发。[新增和编辑](evidence/macos/project-editor.md)已实测右抽屉、损坏端口修复和命令原文保存。两个官方 ZIP 的窗口安装和确认卸载分别通过。继续核对授权跳转、目录环境合并、系统选择器与双击。真实用户环境、外部消费者与旧数据待验。 |
 | Qdrant | [VERIFIED · macOS arm64](modules/qdrant.md) · [旧库登记、在线安装、MCP 与窗口验收](evidence/macos/qdrant-delta.md) |
-| R-Nacos | [普通窗口](evidence/macos/rnacos-window.md)实测 0.8.6 读写、三监听和重开。0.8.9 已复验首启失败恢复、日志段改名及截短保护。[Static](evidence/macos/rnacos-static.md) 与隔离 Homebrew 的安装和卸载通过，[后审](reviews/rnacos-post.md)与[九组视觉对照](evidence/macos/original/rnacos/README.md)已复核。旧版通配监听、跨版本库、完整网络传输及系统包写入未验。 |
-| Consul | 原版 1.22.7、2.1.1 和原生 2.0.3 均验证 Web、DNS、KV、重启与端口回收。普通窗口已验配置保存、日志和替换程序后保留旧成员。[三来源](evidence/macos/consul-sources.md)已通过私有包操作、真实 ZIP 和独立复审。已修复存储文件缺失导致的空库启动、切换恢复和版本回退，[服务复审](reviews/consul-post.md)通过。系统选择器和新包待验。[窗口](evidence/macos/consul-window.md) · [后端](evidence/macos/consul-backend.md) · [原版](reviews/consul-pre.md) |
+| R-Nacos | [普通窗口](evidence/macos/rnacos-window.md)实测 0.8.6 读写、三监听和重开。0.8.9 已复验首启失败恢复、日志段改名及截短保护。[Static](evidence/macos/rnacos-static.md) 与隔离 Homebrew 的安装和卸载通过，[后审](reviews/rnacos-post.md)与[九组视觉对照](evidence/macos/original/rnacos/README.md)已复核。[正式入口](evidence/macos/service-governance/rnacos/checks.md)复验 0.8.10 官方包、配置持久化和 0.8.9 与 0.8.6 切换。0.7.10 旧版通配监听、真实用户跨版本库及系统包写入未验。 |
+| Consul | 原版 1.22.7、2.1.1 和原生 2.0.3 均验证 Web、DNS、KV、重启与端口回收。普通窗口已验配置保存、日志和替换程序后保留旧成员。[三来源](evidence/macos/consul-sources.md)已通过私有包操作、真实 ZIP 和独立复审。已修复存储文件缺失导致的空库启动、切换恢复和版本回退，[服务复审](reviews/consul-post.md)通过。[正式入口](evidence/macos/service-governance/consul/checks.md)已复验原生文件面板和 2.1.1 官方包。[窗口](evidence/macos/consul-window.md) · [后端](evidence/macos/consul-backend.md) · [原版](reviews/consul-pre.md) |
 | 关于页 | 普通设置已接本地构建版本、主页、仓库及支持链接。签名组件夹具两次实拍和独立复核已完成，[集成签名包](evidence/macos/release-preflight-6319a55.md)导航、三条链接及版本比对通过。更新和反馈能力另计。[实测](evidence/macos/settings-about-local.md) · [独立后审](reviews/settings-about-post.md) |
-| etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生正常窗口已通过双版切换、配置、日志和 KV 重开。修复了旧安装被替换时的误停、重启前未识别数据库移走、回滚误入空库。独立复跑通过。既有服务签名窗口已通过。Static 3.7.4 已验证官方归档、安装、重开和删除。已验双版删除回退、过期确认保留 PID、私有 Homebrew 行和两层确认。[来源复审](reviews/etcd-sources-post.md)通过。旧库导入、代理、升级清理及新包仍待验。[版本来源](evidence/macos/etcd-sources.md) · [实测](evidence/macos/etcd-service.md) · [独立后审](reviews/etcd-service-post.md) · [原版实测与裁决](reviews/etcd-pre.md) |
+| etcd | macOS 已安装服务通过独立前审。固定原版 3.6.14 与 3.7.1 共八次真实启动。独立核对默认及相对数据路径均以所选安装目录为基准，双监听、SIGTERM 和 KV 重开通过。原生正常窗口已通过双版切换、配置、日志和 KV 重开。修复了旧安装被替换时的误停、重启前未识别数据库移走、回滚误入空库。独立复跑通过。既有服务签名窗口已通过。Static 3.7.4 已验证官方归档、安装、重开和删除。已验双版删除回退、过期确认保留 PID、私有 Homebrew 行和两层确认。[来源复审](reviews/etcd-sources-post.md)通过。[正式入口](evidence/macos/service-governance/etcd/checks.md)复验 3.7.5 官方包、双日志和同一受管库重开。无归属旧库继续保护，用户现场导入、代理与升级清理待验。[版本来源](evidence/macos/etcd-sources.md) · [实测](evidence/macos/etcd-service.md) · [独立后审](reviews/etcd-service-post.md) · [原版实测与裁决](reviews/etcd-pre.md) |
 | Tomcat | COMPLETE — Tomcat macOS V1 · arm64。10 项行为、20 条双向断言、37 个目标场景通过，独立后审已签结。[NOW](modules/tomcat.md) · [证据](evidence/macos/tomcat-gate.md) |
 | Memcached | 1.6.42 的正常窗口、配置检查、真实 TCP SET/GET、诊断日志与退出重开通过。外部占用候选端口时原缓存还可读取。已完成固定原版服务表的同状态对照，原版适用的 macOS 软件源继续迁移。[实测](evidence/macos/memcached-service.md) |
 | Cron | 正常窗口创建、执行、重开及删除私有任务。真实退出码 7 的输出和错误均可查回，实际工作目录有回执。原版日历规则和表达式兼容已复验。Unix 调度从正常页面确认启用、停用和恢复刷新，使用私有 crontab 进程验证旧包装脚本、工作目录、失败回滚及回执丢失。真实 macOS crontab 和定时触发待验。[实测](evidence/macos/cron.md) · [调度夹具](evidence/macos/cron-unix-scheduler.md) |

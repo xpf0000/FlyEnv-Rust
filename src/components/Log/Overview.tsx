@@ -1,6 +1,6 @@
 import { Canvas, computed, PanResponder, signal, View } from "nsh"
 import { registerMessages, t } from "../../lang"
-import { drawOverviewRows, previewLineHeight as rowHeight } from "../UI/OverviewCanvas"
+import { drawOverviewRows, overviewWidth, previewGutter, previewLineHeight as rowHeight } from "../UI/OverviewCanvas"
 
 registerMessages("logOverview", {
   label: ["Log overview", "日志缩略图"],
@@ -8,7 +8,8 @@ registerMessages("logOverview", {
 })
 
 export function LogOverview(p: {
-  wide?: boolean
+  editorWidth: number
+  fontSize: number
   lines: string[]
   first: number
   scroll: { top: number; viewport: number; total: number }
@@ -16,16 +17,18 @@ export function LogOverview(p: {
   scrollTo(top: number): void
 }) {
   // The preview uses 2 pt fixed-width glyphs, about 1.25 pt per column.
-  const columns = p.wide ? 96 : 64
+  const width = computed(() => overviewWidth(p.editorWidth, p.fontSize))
+  const columns = computed(() => Math.max(1, Math.floor((width() - previewGutter) / 1.25)))
   const height = signal(0)
   const hover = signal(false)
   const dragging = signal(false)
   let drag: { top: number; scrollPerPoint: number } | undefined
 
   const starts = computed(() => {
+    const count = columns()
     const offsets = new Uint32Array(p.lines.length + 1)
     for (let i = 0; i < p.lines.length; i++)
-      offsets[i + 1] = offsets[i] + Math.max(1, Math.ceil(p.lines[i].length / columns))
+      offsets[i + 1] = offsets[i] + Math.max(1, Math.ceil(p.lines[i].length / count))
     return offsets
   })
   const lineAt = (previewRow: number) => {
@@ -78,7 +81,7 @@ export function LogOverview(p: {
     onPanResponderTerminate: release,
   })
 
-  return <View testID="log-overview" class={"relative shrink-0 overflow-hidden bg-editor " + (p.wide ? "w-[120px]" : "w-20")}
+  return <View testID="log-overview" class="relative shrink-0 overflow-hidden bg-editor" style={{ width: width() }}
     role="scrollbar" accessible
     accessibilityLabel={t("logOverview.label")}
     accessibilityValue={{
@@ -95,7 +98,7 @@ export function LogOverview(p: {
       const offsets = starts()
       const row = Math.min(offsets[p.lines.length] - 1, Math.max(0, Math.floor(position.y / rowHeight) * stride))
       const line = lineAt(row)
-      const column = (row - offsets[line]) * columns
+      const column = (row - offsets[line]) * columns()
       const code = p.lines[line].charCodeAt(column)
       p.jump(line, column > 0 && code >= 0xdc00 && code <= 0xdfff ? column - 1 : column)
     }}>
@@ -104,12 +107,13 @@ export function LogOverview(p: {
         if (!p.lines.length) return
         const offsets = starts()
         const { rows, stride } = sampling()
+        const count = columns()
         drawOverviewRows(ctx, rows, index => {
           const row = index * stride
           const line = lineAt(row)
-          const start = (row - offsets[line]) * columns
-          return p.lines[line].slice(start, start + columns)
-        })
+          const start = (row - offsets[line]) * count
+          return p.lines[line].slice(start, start + count)
+        }, previewGutter)
       }} />
     <If when={metrics().travel > 0 && (hover() || dragging())}>
       <View testID="log-overview-thumb" accessible={false} class="absolute inset-x-0 bg-log-text/20"

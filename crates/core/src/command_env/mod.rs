@@ -177,6 +177,21 @@ impl Bindings {
 }
 
 fn home(root: &Path) -> Result<Option<PathBuf>> {
+    #[cfg(target_os = "linux")]
+    let home = if flyenv_platform::paths::is_desktop_profile(root) {
+        let directory = PathBuf::from(
+            std::env::var_os("HOME")
+                .ok_or_else(|| Error::new("ownership", "Missing home directory"))?,
+        );
+        if !directory.is_absolute() || directory.parent().is_none() {
+            return Err(Error::new("ownership", "Invalid home directory"));
+        }
+        flyenv_platform::paths::check_profile(&directory)?;
+        Some(directory.canonicalize()?)
+    } else {
+        None
+    };
+    #[cfg(not(target_os = "linux"))]
     let home = shell::profile::home(root);
     if home.is_some() && std::env::var_os("FLYENV_POC_HOME").is_some() {
         return Err(Error::new(

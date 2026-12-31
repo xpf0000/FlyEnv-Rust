@@ -20,18 +20,17 @@ struct Config {
     log_outputs: Vec<String>,
 }
 pub(super) const DEFAULT: &str = r#"name: "etcd-flyenv-test"
-listen-client-urls: "http://127.0.0.1:2379"
-listen-peer-urls: "http://127.0.0.1:2380"
+listen-client-urls: "http://0.0.0.0:2379"
+listen-peer-urls: "http://0.0.0.0:2380"
 advertise-client-urls: "http://127.0.0.1:2379"
 initial-advertise-peer-urls: "http://127.0.0.1:2380"
 log-level: "info"
-log-outputs: ["stdout"]
-# FlyEnv assigns a private data directory and WAL to each verified release.
-"#;
+log-outputs: ["stdout"]"#;
 pub(super) struct Settings {
     pub api: u16,
     pub peer: u16,
     pub yaml: String,
+    pub legacy: Option<PathBuf>,
 }
 fn port(url: &str) -> Result<u16> {
     url.strip_prefix("http://127.0.0.1:")
@@ -46,12 +45,19 @@ fn port(url: &str) -> Result<u16> {
 }
 impl Config {
     fn parse(text: &str) -> Result<Self> {
-        let config: Self = serde_yaml_ng::from_str(text).map_err(|e| {
+        let mut config: Self = serde_yaml_ng::from_str(text).map_err(|e| {
             Error::new(
                 "config",
                 format!("Invalid or unsupported single-member etcd YAML: {e}"),
             )
         })?;
+        // Original generated YAML uses wildcard listeners and advertises loopback.
+        // Keep its bytes intact on disk, restricting only the supervised invocation.
+        for url in [&mut config.listen_client_urls, &mut config.listen_peer_urls] {
+            if let Some(port) = url.strip_prefix("http://0.0.0.0:") {
+                *url = format!("http://127.0.0.1:{port}");
+            }
+        }
         let client = port(&config.listen_client_urls)?;
         let peer = port(&config.listen_peer_urls)?;
         if client == peer
@@ -101,46 +107,54 @@ impl Config {
         Ok(config)
     }
 }
-pub(super) fn validate(text: &str) -> Result<()> {
+#[cfg(test)]
+fn validate(text: &str) -> Result<()> {
     Config::parse(text).map(|_| ())
 }
-pub(super) fn effective(text: &str, bin: &Path, profile: &Path) -> Result<Settings> {
+pub(super) fn effective(
+    text: &str,
+    bin: &Path,
+    profile: &Path,
+    desktop_bin: Option<&Path>,
+) -> Result<Settings> {
     let mut config = Config::parse(text)?;
     let install = bin
         .parent()
         .ok_or_else(|| Error::new("selection", "Missing installation directory"))?;
-    for (field, value, expected) in [
-        ("data-dir", &mut config.data_dir, profile.join("data")),
-        ("wal-dir", &mut config.wal_dir, profile.join("wal")),
-    ] {
-        if let Some(raw) = value {
-            let old = install.join(raw);
-            if old != expected {
-                return Err(Error::new(
-                    "outsideRoot",
-                    format!(
-                        "etcd {field} resolves to {}. Existing members require explicit import; the managed destination is {}",
-                        old.display(),
-                        expected.display()
-                    ),
-                ));
-            }
-        } else if field == "data-dir" {
-            let old = install.join(format!("{}.etcd", config.name));
-            if old.try_exists()? {
-                return Err(Error::new(
-                    "ownership",
-                    format!(
-                        "Existing etcd member at {} requires explicit import",
-                        old.display()
-                    ),
-                ));
-            }
+    let old = install.join(format!("{}.etcd", config.name));
+    let legacy = if config.data_dir.is_none() && (old.is_symlink() || old.try_exists()?) {
+        if desktop_bin != Some(bin) || config.wal_dir.is_some() {
+            return Err(legacy::unverified(&old));
         }
-        *value = Some(expected);
-    }
+        // The original cwd was the executable directory. Leave wal-dir
+        // absent so etcd continues using this member's own member/wal.
+        config.data_dir = Some(old.clone());
+        Some(old)
+    } else {
+        for (field, value, expected) in [
+            ("data-dir", &mut config.data_dir, profile.join("data")),
+            ("wal-dir", &mut config.wal_dir, profile.join("wal")),
+        ] {
+            if let Some(raw) = value {
+                let target = install.join(raw);
+                if target != expected {
+                    return Err(Error::new(
+                        "outsideRoot",
+                        format!(
+                            "etcd {field} resolves to {} outside the managed location {}",
+                            target.display(),
+                            expected.display()
+                        ),
+                    ));
+                }
+            }
+            *value = Some(expected);
+        }
+        None
+    };
     config.initial_cluster = Some(format!("{}={}", config.name, config.listen_peer_urls));
     Ok(Settings {
+        legacy,
         api: port(&config.listen_client_urls)?,
         peer: port(&config.listen_peer_urls)?,
         yaml: serde_yaml_ng::to_string(&config).map_err(|e| Error::new("config", e))?,
@@ -160,19 +174,20 @@ mod tests {
         let bin = install.join("etcd");
         let profile = root.join("app data").join("profiles/3.6.14");
         let yaml = format!(
-            "{DEFAULT}data-dir: '{}' # assigned store\nwal-dir: '{}'\n",
+            "{DEFAULT}\ndata-dir: '{}' # assigned store\nwal-dir: '{}'\n",
             profile.join("data").display(),
             profile.join("wal").display()
         );
         let config: Config =
-            serde_yaml_ng::from_str(&effective(&yaml, &bin, &profile).unwrap().yaml).unwrap();
+            serde_yaml_ng::from_str(&effective(&yaml, &bin, &profile, None).unwrap().yaml).unwrap();
         assert_eq!(config.data_dir.as_ref(), Some(&profile.join("data")));
         assert_eq!(config.wal_dir.as_ref(), Some(&profile.join("wal")));
         for (field, path) in [("data-dir", "../prior DB"), ("wal-dir", "separate WAL")] {
             let error = effective(
-                &format!("{DEFAULT}{field}: '{path}' # legacy\n"),
+                &format!("{DEFAULT}\n{field}: '{path}' # legacy\n"),
                 &bin,
                 &profile,
+                None,
             )
             .err()
             .unwrap();
@@ -181,7 +196,7 @@ mod tests {
         let legacy = install.join("etcd-flyenv-test.etcd");
         fs::create_dir(&legacy).unwrap();
         assert!(
-            effective(DEFAULT, &bin, &profile)
+            effective(DEFAULT, &bin, &profile, None)
                 .err()
                 .unwrap()
                 .message
@@ -198,10 +213,10 @@ mod tests {
             DEFAULT.replace("127.0.0.1:2380", "127.0.0.1:80"),
             DEFAULT.replace("[\"stdout\"]", "[\"/tmp/external.log\"]"),
             DEFAULT.replace("\"info\"", "invalid"),
-            format!("{DEFAULT}initial-cluster: 'foreign=http://127.0.0.1:2380'"),
-            format!("{DEFAULT}discovery: http://127.0.0.1:3900"),
-            format!("{DEFAULT}data-dir: [not,a,path]"),
-            format!("{DEFAULT}name: duplicate"),
+            format!("{DEFAULT}\ninitial-cluster: 'foreign=http://127.0.0.1:2380'"),
+            format!("{DEFAULT}\ndiscovery: http://127.0.0.1:3900"),
+            format!("{DEFAULT}\ndata-dir: [not,a,path]"),
+            format!("{DEFAULT}\nname: duplicate"),
         ] {
             assert!(validate(&text).is_err(), "{text}");
         }

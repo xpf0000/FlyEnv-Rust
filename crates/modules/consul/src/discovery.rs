@@ -1,7 +1,10 @@
 use super::*;
 use flyenv_module_api::service::{Installation, InstallationScan};
 use flyenv_platform::{
-    discovery::{DiscoveryLayout, discover_with_layout, version_components},
+    discovery::{
+        DiscoveryLayout, discover_for_version_sort, padded_version_key, version_components,
+        version_in_banner,
+    },
     scan,
     version_cache::Fingerprint,
 };
@@ -13,6 +16,12 @@ pub(super) struct Install {
     pub identity: Fingerprint,
 }
 impl InstallationProvider for ConsulModule {
+    #[cfg(target_os = "linux")]
+    fn check_command_target(&self, _bin: &std::path::Path) -> Result<()> {
+        // The registry revalidates both this scan and its executable identity.
+        Ok(())
+    }
+
     fn installation_revision(&self) -> u64 {
         self.packages
             .revision
@@ -40,7 +49,7 @@ impl InstallationProvider for ConsulModule {
             system_roots: &[],
         };
         let packages = self.owner.path.join("packages");
-        let candidates = discover_with_layout(
+        let candidates = discover_for_version_sort(
             layout,
             Some(&packages),
             dirs,
@@ -51,6 +60,7 @@ impl InstallationProvider for ConsulModule {
         let mut report = InstallationScan::default();
         let mut verified = BTreeMap::new();
         for c in candidates {
+            permit.check()?;
             if c.source == "PoC" && !packages::Packages::owned_bin(&packages, &c.bin) {
                 continue;
             }
@@ -64,10 +74,11 @@ impl InstallationProvider for ConsulModule {
                     |bin| {
                         let home = self.owner.create_subdirectory(Path::new("home"))?;
                         let mut command = probe(bin, &home);
-                        parse(
-                            permit
-                                .command_output(&mut command, std::time::Duration::from_secs(8))?,
-                        )
+                        let output = permit
+                            .command_output(&mut command, std::time::Duration::from_secs(8))?;
+                        parse(&output).map_err(|error| {
+                            scan::version_probe_error(bin, "version", &output, &error.message)
+                        })
                     },
                 )
                 .map(|(version, identity)| {
@@ -97,7 +108,7 @@ impl InstallationProvider for ConsulModule {
         }
         report
             .items
-            .sort_by_key(|row| std::cmp::Reverse(version_components(&row.version)));
+            .sort_by_key(|row| std::cmp::Reverse(padded_version_key(&row.version)));
         let mut existing = lock(&self.verified)?;
         permit.check()?;
         *existing = verified;
@@ -106,33 +117,19 @@ impl InstallationProvider for ConsulModule {
 }
 
 pub(super) fn probe(bin: &Path, home: &Path) -> std::process::Command {
-    let mut command = std::process::Command::new(bin);
-    command
-        .env_clear()
-        .current_dir(home)
-        .env("HOME", home)
-        .env("TMPDIR", home)
-        .env("PATH", "/usr/bin:/bin")
-        .arg("version");
+    let mut command = flyenv_platform::process::service_probe(bin, home);
+    command.arg("version");
     command
 }
 
-pub(super) fn parse(out: std::process::Output) -> Result<String> {
+pub(super) fn parse(out: &std::process::Output) -> Result<String> {
     if !out.status.success() {
         return Err(Error::new("version", "The Consul version command failed"));
     }
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
-    let version = stdout
-        .lines()
-        .chain(stderr.lines())
-        .find_map(|line| line.trim().strip_prefix("Consul v"))
-        .map(|v| {
-            v.split(|c: char| !c.is_ascii_digit() && c != '.')
-                .next()
-                .unwrap_or_default()
-        })
-        .filter(|s| version_components(s).is_some())
+    let version = version_in_banner(&stdout, "v")
+        .or_else(|| version_in_banner(&stderr, "v"))
         .ok_or_else(|| Error::new("version", "Expected the consul server version banner"))?;
     Ok(version.to_owned())
 }

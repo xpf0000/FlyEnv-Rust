@@ -64,7 +64,6 @@ export function LogView(p: {
   const fileCard = p.fileCard || !!p.header || (!drawer && !application)
   const toolWidth = drawer || fileCard ? 52 : undefined
   let follow = true
-  let contentHeight = -1
   const scroll = signal({ top: 0, viewport: 0, total: 0 })
   const loaded = signal(!!p.missingFile)
   const loading = signal(false)
@@ -222,12 +221,13 @@ export function LogView(p: {
                   softWrap
                   decorations={colors()}
                   onScroll={({ offset, contentSize, size }) => {
+                    const previous = scroll()
                     scroll.set({ top: offset.y, viewport: size.height, total: contentSize.height })
-                    // Growth moves the bottom before the scheduled reveal. Only a
-                    // scroll in the same buffer should pause following the tail.
+                    // Reserving the overview can emit a second layout event at
+                    // the same offset before the first reveal reaches the tail.
                     const atEnd = offset.y + size.height >= contentSize.height - 1
-                    if (atEnd || contentHeight === contentSize.height) follow = atEnd
-                    contentHeight = contentSize.height
+                    if (atEnd || (offset.y !== previous.top && previous.total === contentSize.height
+                      && previous.viewport === size.height)) follow = atEnd
                     void onScroll()
                   }}
                   scrollBeyondLastLine={false}
@@ -242,7 +242,7 @@ export function LogView(p: {
                   {...look}
                   fontFamily={editorFamily()} fontSize={editorSize().fontSize} lineHeight={editorSize().lineHeight}
                 />
-                <LogOverview wide={p.monacoLayout}
+                <LogOverview editorWidth={editorWidth()} fontSize={editorSize().fontSize}
                   lines={lines()}
                   first={visible().start.line}
                   scroll={scroll()}

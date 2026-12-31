@@ -33,7 +33,8 @@ export interface ServiceManagerProvider<Item extends InstalledVersion = Installe
   moduleId?: string
   installations(): Item[]
   issues?(): InstallationIssue[]
-  issueDetails?: { neutralPath: boolean }
+  issueDetails?: { neutralPath: boolean; rawError?: boolean }
+  issueActions?(item: InstallationIssue): InstallationAction[]
   /** Show a clipped path independently of the delayed version error. */
   pathOverflow?: boolean
   issueVersion?(issue: InstallationIssue): string | undefined

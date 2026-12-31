@@ -1,5 +1,13 @@
 {
   "module": "rnacos",
-  "Selected": {"bin": "string"},
-  "operations": {"consoleUrl": {"args": "Selected", "result": "string"}}
+  "shared": "version-transfers",
+  "Selected": {
+    "bin": "string"
+  },
+  "operations": {
+    "consoleUrl": {
+      "args": "Selected",
+      "result": "string"
+    }
+  }
 }

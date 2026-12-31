@@ -30,7 +30,7 @@ ui.extras roadrunner.mac.ui.extras RoadRunner Project 之后是 Service、Versio
 
 wire.contract roadrunner.mac.wire.contract 核对 roadrunner 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.roadrunner RR1 runtime_scan_review APPROVED be01944ded4d4a6c72be0100465582b23c753fa2f328d851e21bff2a011506a8
+PARITY module.roadrunner RR1 runtime_scan_review APPROVED d758ae046b8dace6d59ad74791f288e0c8867169e0a92d8106a0146bd1b02021
 
 ### RR2 RoadRunner 发现、探测和缓存及服务表
 
@@ -56,7 +56,7 @@ installations.rows roadrunner.mac.installations.rows Version、Path、Remark、E
 
 cache.restart roadrunner.mac.cache.restart test13/cache.log 的 roadrunner 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.roadrunner RR2 runtime_scan_review APPROVED 05ef0ce982748b8ea13c7cb125b8c1a58a208f45ef323789866af118e4cb5853
+PARITY module.roadrunner RR2 runtime_scan_review APPROVED 30fdbe16f066fccaa431dbff32d7867b7feab086e89db1188ab1a9e3974d44ba
 
 ### RR3 RoadRunner 版本来源、下载和受管清理
 
@@ -74,7 +74,7 @@ static.cancel roadrunner.mac.static.cancel 共享 managed_zip 的坏缓存仅重
 
 tasks.partial roadrunner.mac.tasks.partial 移除取消后文件和状态仍在。再次确认时只清对应受管目录，外部 rr 在重开的项目中仍可启动。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.roadrunner RR3 runtime_scan_review APPROVED 0422fb7b8dd09ac007e2ca8997b07eee7cb78f405155514dd18725a848ee531c
+PARITY module.roadrunner RR3 runtime_scan_review APPROVED 789e710b12870325980526b3d12a06c4cbc2a7076a2b184054b70a7d2adf9c8b
 
 ### RR4 RoadRunner 预设、文件选择和命令
 
@@ -92,13 +92,13 @@ tasks.owner roadrunner.mac.tasks.owner 切页后任务仍归原项目或包管�
 
 terminal.session roadrunner.mac.terminal.session TerminalProviders 的同号句柄分别绑定 alpha、beta，隐藏的 alpha 退出 17 后仍可恢复状态。同键隔离由 test13/pty 的真实 PTY 分开核对，不推断系统提权已执行。
 
-PARITY module.roadrunner RR4 runtime_scan_review APPROVED ca58be2fd0ef067c918be462ec22eac08ae8f766ad2cb02136c01e6d9cf31486
+PARITY module.roadrunner RR4 runtime_scan_review APPROVED 518ee7f87380c3e347302c1b67ade51cf69109a4b1f7af232b7c5ea2c2cae311
 
 ### RR5 RoadRunner 配置、快编、启动和进程回收
 
 原版加号即时生成与保存同步由 I/roadrunner_project.rs 和专属编辑器承接。模板、首个地址、只改托管 Worker 的 command、未改不重写、手改冲突及无关字段有正反例。test13/api 在不换版本时删除 .flyenv，快编后 RR 重建而 Ruby 不重建。先核验归属、旧内容与停止结果，冲突时保留外改，这是原版直接改文件与受保护写入的差别。verify-runtime-examples.py 从正式窗口保存、启动、停止，test13/examples 中 3000 的 /health.json、3001 的 /health 与 /json 均返回 200，检查了正文、两个进程槽、pipes 和 max_jobs 64。样例来自相邻仓库本地忽略的 test/roadrunner 与 test/roadrunner-php。固定原版提交不含它们，复核副本输入文件摘要、私有 PHP CLI 和既有 vendor 后，仅用作运行验证，未据此要求 PHP 模块变更。
 
-PARITY module.roadrunner RR5 runtime_scan_review APPROVED 90cd24ce783bff5c484cc0ed3e46b9ee609b9178519d2fdb802f34a157367b44
+PARITY module.roadrunner RR5 runtime_scan_review APPROVED 1b5b26fbe0f6974e1d12ece524a81915e0fac50ffdbc2ca983954e3278cea1c6
 
 ### RR6 RoadRunner 独立 MCP 和文件消费者
 
@@ -106,7 +106,7 @@ PARITY module.roadrunner RR5 runtime_scan_review APPROVED 90cd24ce783bff5c484cc0
 
 补核 scripts/check-migration.py 和 scripts/test-check-migration.py。I/roadrunner_service.rs 第 27 行直接嵌入 I/roadrunner.yaml，RR6 实现清单同时列入这两个文件，内容均参与指纹计算。仅当 RR6 列有该消费者时，门禁才接受此模板路径。test13/embedded-red 记录先前误拒，embedded-green 中配对通过，只有模板、替换为同目录其他 YAML 或换行为编号仍被拒绝。final14/module.roadrunner 的 55 项自检与迁移记录检查通过。
 
-PARITY module.roadrunner RR6 runtime_scan_review APPROVED 81be687050dcac0ff5f9fb533815dd10084066109f6899211ffe2386917f0104
+PARITY module.roadrunner RR6 runtime_scan_review APPROVED 4a72c067968183269fc39d2971f238853d5b466838e748c893f911db534c1649
 
 ## 条件组核对
 
@@ -163,3 +163,7 @@ RoadRunner 的运行时探测、安装包、项目模板、启动与停止仍按
 `RR2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`RR2`、`RR3`、`RR6`。版本命令回退与 Static 目录按既定规则处理。另核独立 MCP 服务的前台进程组、停止和宿主退出回收，保持独立服务与项目权限隔离。详见[公共改动增量后审](../governance-shared-post.md)。

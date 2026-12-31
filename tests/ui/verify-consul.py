@@ -10,7 +10,8 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from search_window import show_search_navigation
 
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -56,11 +57,7 @@ with tempfile.TemporaryDirectory(prefix="consul-window-", dir="/tmp") as tmp:
     base = Path(tmp).resolve()
     home = base / "app"
     home.mkdir()
-    show_node_navigation(home)
-    visibility = home / "module-visibility.json"
-    settings = json.loads(visibility.read_text())
-    settings["showItem"].update(consul=True, node=False)
-    visibility.write_text(json.dumps(settings))
+    show_search_navigation(home, "consul")
     env = application_environment(base, base / "fnm", base / "nvm")
     banner = subprocess.check_output([args.bin, "version"], env={"HOME": str(base)}, text=True)
     version = banner.splitlines()[0].split("Consul v")[1].strip()
@@ -92,8 +89,8 @@ with tempfile.TemporaryDirectory(prefix="consul-window-", dir="/tmp") as tmp:
                 doc = json.dumps(config, indent=2)
                 steps('await app.paste("id:consul-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
                       + 'await app.paste("id:consul-config-editor",{text:' + json.dumps(doc) + '})\n'
-                      + 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'
-                      + press("notice-close") + press("tab-service"))
+                      + 'await app.keyboard.press("mod+s")\nawait app.waitFor("id:message-success")\n'
+                      + press("message-close") + press("tab-service"))
                 assert live.read_text() == doc
             steps(press(start) + wait(stop) + wait("consul-web")
                   + 'await app.waitUntil(()=>app.enabled("id:consul-choose"))\n'
@@ -124,7 +121,10 @@ with tempfile.TemporaryDirectory(prefix="consul-window-", dir="/tmp") as tmp:
             if reopen:
                 binary.rename(binary.with_name("previous-consul"))
                 shutil.copy2(args.bin, binary)
-                steps(press(stop) + press("notice-close"))
+                # A status poll may already have detached the row before NSH reattaches.
+                steps(f'if (app.count("id:{stop}")) {{\n' + press(stop)
+                      + 'await app.waitUntil(()=>app.accessibility("id:message-error")?.label.includes("executable changed"))\n'
+                      + press("message-close") + '}\n' + wait(start))
                 assert int((root / "consul.pid").read_text()) == pid
                 assert http("/v1/kv/private/ui?raw") == "retained"
                 steps(press("service-refresh") + wait(start)

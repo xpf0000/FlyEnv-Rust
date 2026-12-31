@@ -1,21 +1,52 @@
+mod original;
+mod raft;
 use super::*;
 use flyenv_core::{
-    files,
     release_claim::{MARKER, ReleaseClaim},
+    service_files as files,
 };
+#[cfg(windows)]
+use flyenv_platform::windows_private;
+pub(crate) use original::Original;
 use serde::{Deserialize, Serialize};
-use std::{
-    io::{Read, Write},
-    os::unix::fs::MetadataExt,
-};
+use std::io::{Read, Write};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+
+fn same_default(pending: &Path, default: &Path) -> bool {
+    #[cfg(windows)]
+    if let (Some(p), Some(d)) = (pending.to_str(), default.to_str()) {
+        use flyenv_platform::discovery::windows::external_path;
+        return Path::new(&external_path(p)) == Path::new(&external_path(d));
+    }
+    pending == default
+}
+
+fn directory_id(path: &Path) -> Result<(u64, u64)> {
+    #[cfg(unix)]
+    {
+        let meta = path.metadata()?;
+        Ok((meta.dev(), meta.ino()))
+    }
+    #[cfg(windows)]
+    Ok(windows_private::directory_index(path)?)
+}
+
+/// Only a directory selected in the native panel may update the per-bin choice.
+/// MCPTools.startServiceImpl passes no DATA_DIR to the original fork.
+pub(super) enum DirectorySource<'a> {
+    Desktop,
+    ForkDefault,
+    Picker(&'a Path),
+}
 
 #[derive(Default, Serialize, Deserialize)]
 struct Registry {
     choices: BTreeMap<PathBuf, PathBuf>,
     records: BTreeMap<PathBuf, Record>,
 }
-#[derive(Serialize, Deserialize)]
-struct Record {
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Record {
     major: String,
     dev: u64,
     ino: u64,
@@ -23,9 +54,13 @@ struct Record {
     // Earlier records have only the node ID. Bind them after a verified reopen.
     #[serde(default)]
     wal: Option<WalIdentity>,
+    // Original desktop members have a pinned node-id file instead of a
+    // native .flyenv-release marker in their existing Raft directory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    original: Option<(u64, u64)>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
 struct WalIdentity {
     directory: (u64, u64),
     metadata: (u64, u64),
@@ -61,7 +96,7 @@ impl Registry {
         f.persist(path).map_err(|e| e.error)?;
         Ok(())
     }
-    fn check(&self, path: &Path, major: &str) -> Result<()> {
+    fn check_location(&self, path: &Path) -> Result<()> {
         if !path.is_absolute()
             || path.canonicalize()? != path
             || !path.is_dir()
@@ -72,6 +107,10 @@ impl Registry {
         {
             return Err(ownership());
         }
+        Ok(())
+    }
+    fn check(&self, path: &Path, major: &str) -> Result<()> {
+        self.check_location(path)?;
         let Some(record) = self.records.get(path) else {
             return if fs::read_dir(path)?.next().is_none() {
                 Ok(())
@@ -79,9 +118,14 @@ impl Registry {
                 Err(ownership())
             };
         };
-        let meta = path.metadata()?;
-        if record.major != major || (record.dev, record.ino) != (meta.dev(), meta.ino()) {
+        if record.major != major || (record.dev, record.ino) != directory_id(path)? {
             return Err(ownership());
+        }
+        if record.original.is_some() {
+            if &original::record(path, major)? != record {
+                return Err(ownership());
+            }
+            return Ok(());
         }
         if path.join(MARKER).try_exists()? || path.join(MARKER).is_symlink() {
             let marker = files::checked_private_file(&path.join(MARKER), path)?;
@@ -119,11 +163,30 @@ impl Registry {
 // WAL segments rotate, so only the directory and metadata file are pinned.
 impl WalIdentity {
     fn read(data: &Path) -> Result<Self> {
+        #[cfg(windows)]
+        {
+            // Windows defaults to BoltDB. Keep existing WAL profiles readable
+            // without accepting a missing store as a new member.
+            let raft = data.join("raft");
+            let db = raft.join("raft.db");
+            if db.is_symlink() || db.try_exists()? {
+                files::checked_private_file(&db, &raft).map_err(|_| ownership())?;
+                // BoltDB holds a byte-range lock. Check the file index and the
+                // two required metadata pages without taking that lock.
+                if fs::symlink_metadata(&db)?.len() < 8192 {
+                    return Err(ownership());
+                }
+                return Ok(Self {
+                    directory: directory_id(&raft)?,
+                    metadata: windows_private::shared_file_index(&db)?,
+                });
+            }
+        }
         let wal = data.join("raft/wal");
         if wal.canonicalize().ok().as_ref() != Some(&wal) || !wal.is_dir() {
             return Err(ownership());
         }
-        let directory = wal.metadata()?;
+        let directory = directory_id(&wal)?;
         let metadata = wal_file(&wal.join("wal-meta.db"), &wal)?;
         let mut found = false;
         for entry in fs::read_dir(&wal)? {
@@ -152,7 +215,7 @@ impl WalIdentity {
             return Err(ownership());
         }
         Ok(Self {
-            directory: (directory.dev(), directory.ino()),
+            directory,
             metadata,
         })
     }
@@ -163,13 +226,29 @@ impl WalIdentity {
 fn wal_file(path: &Path, wal: &Path) -> Result<(u64, u64)> {
     files::checked_private_file(path, wal).map_err(|_| ownership())?;
     let mut file = fs::File::open(path)?;
+    #[cfg(unix)]
     let meta = file.metadata()?;
+    #[cfg(windows)]
+    let id = windows_private::shared_file_index(path)?;
     let mut prefix = [0; 32];
     file.read_exact(&mut prefix).map_err(|_| ownership())?;
-    if prefix == [0; 32] || meta.nlink() != 1 {
+    if prefix == [0; 32] {
         return Err(ownership());
     }
-    Ok((meta.dev(), meta.ino()))
+    #[cfg(windows)]
+    {
+        if id != windows_private::shared_file_index(path)? {
+            return Err(ownership());
+        }
+        Ok(id)
+    }
+    #[cfg(unix)]
+    {
+        if meta.nlink() != 1 {
+            return Err(ownership());
+        }
+        Ok((meta.dev(), meta.ino()))
+    }
 }
 
 fn node_id(path: &Path) -> Result<String> {
@@ -188,9 +267,19 @@ fn inspect(path: &Path) -> Result<()> {
             let item = entry?;
             let kind = item.file_type()?;
             if kind.is_dir() {
+                #[cfg(windows)]
+                windows_private::directory_index(&item.path())?;
                 stack.push(item.path())
-            } else if !kind.is_file() || item.metadata()?.nlink() != 1 {
-                return Err(ownership());
+            } else {
+                if !kind.is_file() {
+                    return Err(ownership());
+                }
+                #[cfg(unix)]
+                if item.metadata()?.nlink() != 1 {
+                    return Err(ownership());
+                }
+                #[cfg(windows)]
+                windows_private::shared_file_index(&item.path())?;
             }
         }
     }
@@ -198,20 +287,65 @@ fn inspect(path: &Path) -> Result<()> {
 }
 
 impl ConsulModule {
-    fn default_path(&self, major: &str) -> PathBuf {
-        self.owner.path.join(format!("consul-{major}-data"))
+    fn default_path(&self, db: &Registry, major: &str) -> Result<PathBuf> {
+        let name = format!("consul-{major}-data");
+        let old = self.owner.path.join(&name);
+        if db.records.contains_key(&old) || old.try_exists()? || old.is_symlink() {
+            return Ok(old);
+        }
+        #[cfg(unix)]
+        self.prepare_permissions(major)?;
+        Ok(flyenv_core::user_config::server_directory(&self.owner.path)?.join(name))
+    }
+    fn create_default(&self, path: &Path, major: &str) -> Result<()> {
+        let name = format!("consul-{major}-data");
+        if path.starts_with(&self.owner.path) {
+            self.owner.create_subdirectory(Path::new(&name))?;
+            return Ok(());
+        }
+        #[cfg(windows)]
+        fs::create_dir_all(path)?;
+        #[cfg(unix)]
+        use std::os::unix::fs::DirBuilderExt;
+        #[cfg(unix)]
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(path)?;
+        if !flyenv_core::user_config::desktop_default(&self.owner.path, path, &name)? {
+            return Err(ownership());
+        }
+        Ok(())
     }
     fn pending(&self, db: &Registry, bin: &Path, major: &str) -> Result<Option<PathBuf>> {
         if db.choices.contains_key(bin) {
             return Ok(None);
         }
-        flyenv_core::user_config::desktop_directory(
+        let default = self.default_path(db, major)?;
+        let pending = flyenv_core::user_config::desktop_directory(
             &self.owner.path,
             "flyenv-consul-storage-dir",
             bin,
             format!("consul/consul-{major}-data"),
-            db.records.contains_key(&self.default_path(major)),
-        )
+            db.records.contains_key(&default),
+        )?;
+        // The old renderer did not write a per-bin preference for its default.
+        // Only a proven member at that exact path can skip the native picker.
+        if pending
+            .as_deref()
+            .is_some_and(|p| same_default(p, &default))
+            && (db
+                .records
+                .get(&default)
+                .is_some_and(|r| r.original.is_some())
+                || (!db.records.contains_key(&default)
+                    && db
+                        .preview(self, bin, &default, major)
+                        .is_ok_and(|p| p.is_some())))
+        {
+            return Ok(None);
+        }
+        Ok(pending)
     }
     pub(super) fn pending_storage(&self, bin: &Path) -> Result<Option<PathBuf>> {
         let _guard = lock(&self.files)?;
@@ -222,87 +356,99 @@ impl ConsulModule {
         let _guard = lock(&self.files)?;
         let install = self.verified_installation(bin)?;
         let db = Registry::read(&self.owner.path)?;
-        let root = self.default_path(install.major());
+        let root = self.default_path(&db, install.major())?;
         if self.pending(&db, bin, install.major())?.is_some() {
             return Err(ownership());
         }
         let path = db.choices.get(bin).unwrap_or(&root).clone();
         if path == root && !db.records.contains_key(&path) && !path.try_exists()? {
-            self.owner
-                .create_subdirectory(Path::new(&format!("consul-{}-data", install.major())))?;
+            self.create_default(&path, install.major())?;
         }
         if path != root && !db.records.contains_key(&path) {
             return Err(ownership());
         }
-        db.check(&path, install.major())?;
+        db.preview(self, bin, &path, install.major())?;
         Ok(Storage { root, path })
     }
     /// Called only by the host after a user chooses the directory in the native picker.
     pub fn set_storage(&self, bin: &Path, path: &Path) -> Result<PathBuf> {
         let _guard = lock(&self.files)?;
         let version = self.verified_installation(bin)?;
-        self.register_directory(bin, version.major(), Some(path))
+        self.register_directory(bin, version.major(), DirectorySource::Picker(path))
+            .map(|(path, _)| path)
     }
     pub(super) fn register_directory(
         &self,
         bin: &Path,
         major: &str,
-        chosen: Option<&Path>,
-    ) -> Result<PathBuf> {
+        source: DirectorySource<'_>,
+    ) -> Result<(PathBuf, Option<Original>)> {
         let root = &self.owner.path;
         let mut db = Registry::read(root)?;
-        let default = self.default_path(major);
-        if chosen.is_none() && self.pending(&db, bin, major)?.is_some() {
-            return Err(ownership());
-        }
-        let path = chosen
-            .or_else(|| db.choices.get(bin).map(PathBuf::as_path))
-            .unwrap_or(&default)
-            .to_owned();
+        let default = self.default_path(&db, major)?;
+        let picked = matches!(source, DirectorySource::Picker(_));
+        let path = match source {
+            DirectorySource::Desktop => {
+                if self.pending(&db, bin, major)?.is_some() {
+                    return Err(ownership());
+                }
+                db.choices.get(bin).unwrap_or(&default).clone()
+            }
+            DirectorySource::ForkDefault => default.clone(),
+            DirectorySource::Picker(path) => path.to_owned(),
+        };
         if path == default && !db.records.contains_key(&path) && !path.try_exists()? {
-            self.owner
-                .create_subdirectory(Path::new(&format!("consul-{major}-data")))?;
+            self.create_default(&path, major)?;
         }
         if path != default
-            && (path.starts_with(root) || (chosen.is_none() && !db.records.contains_key(&path)))
+            && (path.starts_with(root) || (!picked && !db.records.contains_key(&path)))
         {
             return Err(ownership());
         }
-        db.check(&path, major)?;
+        if !picked && path == default {
+            if let Some(existing) = db.preview(self, bin, &path, major)? {
+                return Ok((path, Some(existing)));
+            }
+        } else {
+            db.check(&path, major)?;
+        }
         let mut changed = false;
         if !db.records.contains_key(&path) {
-            let meta = path.metadata()?;
+            let (dev, ino) = directory_id(&path)?;
             db.records.insert(
                 path.clone(),
                 Record {
-                    dev: meta.dev(),
-                    ino: meta.ino(),
+                    dev,
+                    ino,
                     major: major.into(),
                     node_id: None,
                     wal: None,
+                    original: None,
                 },
             );
             changed = true;
         }
-        if chosen.is_some() {
+        if picked {
             db.choices.insert(bin.to_path_buf(), path.clone());
             changed = true;
         }
         if changed {
             db.save(root)?;
         }
-        Ok(path)
+        Ok((path, None))
     }
-    pub(super) fn check_directory(&self, path: &Path, major: &str) -> Result<()> {
-        let db = Registry::read(&self.owner.path)?;
-        if !db.records.contains_key(path) {
-            return Err(ownership());
-        }
+    pub(super) fn check_directory(&self, path: &Path, major: &str) -> Result<Record> {
+        let mut db = Registry::read(&self.owner.path)?;
         db.check(path, major)?;
-        inspect(path)
+        let record = db.records.remove(path).ok_or_else(ownership)?;
+        inspect(path)?;
+        Ok(record)
     }
     pub(super) fn claim(&self, path: &Path, major: &str) -> Result<Option<ReleaseClaim>> {
-        self.check_directory(path, major)?;
+        if self.check_directory(path, major)?.original.is_some() {
+            original::available(path)?;
+            return Ok(None);
+        }
         if path.join(MARKER).try_exists()? {
             Ok(None)
         } else {
@@ -323,4 +469,30 @@ impl ConsulModule {
         }
         Ok(())
     }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn same_default_only_translates_the_windows_namespace() {
+    for (normal, extended) in [
+        (r"C:\FlyEnv\consul-2-data", r"\\?\C:\FlyEnv\consul-2-data"),
+        (
+            r"\\local\share\consul-2-data",
+            r"\\?\UNC\local\share\consul-2-data",
+        ),
+    ] {
+        assert!(same_default(Path::new(normal), Path::new(extended)));
+        assert!(!same_default(
+            Path::new(normal),
+            Path::new(&format!("{extended}-other"))
+        ));
+    }
+    assert!(!same_default(
+        Path::new(r"D:\FlyEnv\consul-2-data"),
+        Path::new(r"\\?\C:\FlyEnv\consul-2-data")
+    ));
+    assert!(!same_default(
+        Path::new(r"\\local\other\consul-2-data"),
+        Path::new(r"\\?\UNC\local\share\consul-2-data")
+    ));
 }

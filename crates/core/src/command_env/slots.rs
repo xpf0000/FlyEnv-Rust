@@ -1,6 +1,8 @@
 //! Private env/<flag> entries. The caller holds the command environment lock.
 //! Keep the record on the entry itself (never on the installation it links
-//! to), so macOS can publish or exchange the entire binding in one rename.
+//! to), so a single rename publishes or exchanges the entire binding.
+//! Linux disallows user xattrs on symlinks. Place the link in its own
+//! directory and bind the record to both identities on that platform.
 use flyenv_module_api::service::Installation;
 use flyenv_shared::{Error, Result, managed::ManagedDirectory};
 use rustix::fs::{CWD, RenameFlags, XattrFlags, lgetxattr, lsetxattr, renameat_with};
@@ -20,7 +22,10 @@ pub(super) struct Slot {
     pub paths: Vec<PathBuf>,
 }
 
+#[cfg(not(target_os = "linux"))]
 const ATTRIBUTE: &str = "com.flyenv.path-binding";
+#[cfg(target_os = "linux")]
+const ATTRIBUTE: &str = "user.com.flyenv.path-binding";
 const MAX_RECORD: usize = 16 * 1024;
 
 #[derive(Serialize, Deserialize, PartialEq)]
@@ -29,6 +34,8 @@ struct Binding {
     bin: PathBuf,
     inode: u64,
     target: Target,
+    #[cfg(target_os = "linux")]
+    link: Option<(u64, i64, i64)>,
 }
 
 #[derive(Serialize, Deserialize, PartialEq)]
@@ -115,6 +122,20 @@ pub(super) enum Layout {
     Python,
 }
 
+fn installation_link(path: &Path) -> PathBuf {
+    if cfg!(target_os = "linux") {
+        path.join("installation")
+    } else {
+        path.to_path_buf()
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn link_identity(path: &Path) -> io::Result<(u64, i64, i64)> {
+    let meta = path.symlink_metadata()?;
+    Ok((meta.ino(), meta.ctime(), meta.ctime_nsec()))
+}
+
 fn prepare(path: &Path, flag: &str, item: &Installation, layout: Layout) -> Result<()> {
     let root = &item.install_dir;
     if !executable(&item.bin)
@@ -129,13 +150,21 @@ fn prepare(path: &Path, flag: &str, item: &Installation, layout: Layout) -> Resu
     let target = if matches!(layout, Layout::Python) {
         shims(path, item)?
     } else {
-        symlink(root, path)?;
+        #[cfg(target_os = "linux")]
+        fs::create_dir(path)?;
+        symlink(root, installation_link(path))?;
         Target::Installation(root.clone())
     };
     let binding = Binding {
         flag: flag.to_owned(),
         bin: item.bin.clone(),
         inode: path.symlink_metadata()?.ino(),
+        #[cfg(target_os = "linux")]
+        link: if matches!(target, Target::Installation(_)) {
+            Some(link_identity(&installation_link(path))?)
+        } else {
+            None
+        },
         target,
     };
     let data = serde_json::to_vec(&binding).map_err(|e| Error::new("invalidInstallation", e))?;
@@ -157,7 +186,17 @@ fn inspect(path: &Path, flag: &str) -> Result<Binding> {
     }
     match &binding.target {
         Target::Installation(root) => {
-            if !meta.is_symlink() || fs::read_link(path)? != *root || !binding.bin.starts_with(root)
+            let entry = installation_link(path);
+            #[cfg(target_os = "linux")]
+            if !meta.is_dir()
+                || fs::read_dir(path)?.count() != 1
+                || binding.link != Some(link_identity(&entry)?)
+            {
+                return Err(foreign());
+            }
+            if !entry.is_symlink()
+                || fs::read_link(&entry)? != *root
+                || !binding.bin.starts_with(root)
             {
                 return Err(foreign());
             }
@@ -213,9 +252,9 @@ pub(super) fn read(owner: &ManagedDirectory) -> Result<Vec<Slot>> {
         if !executable(&binding.bin) {
             continue;
         }
-        let root = match binding.target {
-            Target::Installation(root) => root,
-            Target::Shims { .. } => path.clone(),
+        let (root, path) = match binding.target {
+            Target::Installation(root) => (root, installation_link(&path)),
+            Target::Shims { .. } => (path.clone(), path),
         };
         let mut paths = vec![path.clone()];
         if let Some(dir) = [path.join("bin"), path.join("sbin")]

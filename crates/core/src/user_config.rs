@@ -1,11 +1,11 @@
 //! The desktop shares Electron's user.json. Never expose the whole document
 //! over the bridge. Consumers read and edit only the keys they own.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 mod server;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use server::{
     desktop_default, prepare_server_root, read_server_config, save_server_config,
-    server_config_path, server_file_root,
+    server_config_path, server_directory, server_file_root,
 };
 
 use crate::files;

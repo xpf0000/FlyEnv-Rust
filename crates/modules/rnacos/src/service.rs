@@ -1,5 +1,6 @@
 use super::plan::Plan;
 use super::*;
+use flyenv_core::download::managed_zip::directory_entry_matches;
 use flyenv_module_api::service::{Phase, ServiceAction, ServiceStatus};
 use flyenv_platform::{command::check_active, process::OwnedProcess};
 use std::{
@@ -38,8 +39,12 @@ impl RnacosModule {
         ) || (action == ServiceAction::Start && bin != Some(plan.bin.as_path()));
         if will_retire {
             let pid_file = self.owner.path.join("rnacos.pid");
-            flyenv_core::files::checked_private_file(&pid_file, &self.owner.path)?;
-            if fs::read_to_string(pid_file)?.trim().parse::<u32>().ok() != status.pid {
+            flyenv_core::service_files::checked_private_file(&pid_file, &self.owner.path)?;
+            if !lock(&plan.pid_file)?
+                .as_ref()
+                .is_some_and(|f| directory_entry_matches(&pid_file, f).unwrap_or(false))
+                || fs::read_to_string(pid_file)?.trim().parse::<u32>().ok() != status.pid
+            {
                 return Err(Error::new("ownership", "The R-Nacos PID file changed"));
             }
             self.check_directory()?;
@@ -51,6 +56,9 @@ impl RnacosModule {
         {
             let mut service = lock(&self.service)?;
             service.check_before_stop(action)?;
+            #[cfg(windows)]
+            service.stop_owned_job()?;
+            #[cfg(unix)]
             if !service.begin_interrupt_stop()? {
                 service.request_stop(|_| {
                     Err(Error::new("platform", "R-Nacos requires Unix supervision"))
@@ -67,10 +75,9 @@ impl RnacosModule {
                 return Ok(status);
             }
             if Instant::now() >= until {
-                return Err(Error::new(
-                    "stopping",
-                    "Waiting for the R-Nacos server to exit",
-                ));
+                return Err(
+                    lock(&self.service)?.stop_timeout("Waiting for the R-Nacos server to exit")
+                );
             }
             thread::sleep(Duration::from_millis(35));
         }
@@ -79,7 +86,9 @@ impl RnacosModule {
         require_active()?;
         lock(&self.service)?.require_intent(*action)?;
         plan.require_current(self)?;
-        self.begin_data(&plan.data)?;
+        if plan.pending().is_none() {
+            self.begin_data(&plan.data)?;
+        }
         let result = self.launch(plan, action);
         if result.is_err() && lock(&self.service)?.has_child() {
             self.stop(ServiceAction::Stop)?;
@@ -90,6 +99,7 @@ impl RnacosModule {
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let work = plan.work.path();
         let receipt = work.join("launched.pid");
+        let records = flyenv_core::service::DesktopPidFiles::service(&self.owner.path)?;
         let pid_file = self.owner.path.join("rnacos.pid");
         if pid_file.is_symlink() || pid_file.try_exists()? {
             return Err(Error::new(
@@ -107,10 +117,8 @@ impl RnacosModule {
                     .parent()
                     .ok_or_else(|| Error::new("selection", "Missing R-Nacos bin directory"))?,
             )
-            .envs(&plan.settings.env)
-            .env("HOME", home)
-            .env("TMPDIR", work)
-            .env("PATH", "/usr/bin:/bin")
+            .envs(&plan.settings.env);
+        flyenv_platform::process::service_environment(&mut cmd, &home, work)
             .env("RNACOS_DATA_DIR", &plan.data)
             .arg("-e")
             .arg(work.join("rnacos.env"));
@@ -122,15 +130,17 @@ impl RnacosModule {
             service.require_intent(*action)?;
             require_active()?;
             plan.require_current(self)?;
+            plan.before_spawn(self)?;
             let child = OwnedProcess::start_group(cmd, out, err, &receipt)?;
             service.starting(&plan.bin);
             if let ServiceAction::RestartSaved { generation } = action {
                 *generation = service.observe("R-Nacos")?.generation;
             }
-            service.attach(child);
+            service.attach_with_pid_files(child, records);
             *lock(&self.runtime)? = Some(plan.clone());
         }
-        let until = Instant::now() + Duration::from_secs(30);
+        let launched = Instant::now();
+        let until = launched + Duration::from_secs(30);
         loop {
             require_active()?;
             lock(&self.service)?.require_intent(*action)?;
@@ -138,13 +148,13 @@ impl RnacosModule {
             if status.state != Phase::Starting {
                 return Err(startup_error(&stderr, start, &status, &plan.settings));
             }
-            if let Ok(raw) = fs::read_to_string(&receipt)
+            if launched.elapsed() >= Duration::from_millis(1500)
+                && let Ok(raw) = fs::read_to_string(&receipt)
                 && let Ok(pid) = raw.trim().parse::<u32>()
                 && pid > 1
                 && lock(&self.service)?.owns_group_member(pid)
                 && plan.ready(pid).is_ok()
             {
-                self.remember_data()?;
                 require_active()?;
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*action)?;
@@ -154,7 +164,11 @@ impl RnacosModule {
                     use std::io::Write;
                     let mut tmp = tempfile::NamedTempFile::new_in(&self.owner.path)?;
                     writeln!(tmp, "{pid}")?;
-                    tmp.persist_noclobber(&pid_file).map_err(|e| e.error)?;
+                    // A concurrent creator must not leave a data receipt or lose
+                    // their PID file, even if it contains this child's number.
+                    *lock(&plan.pid_file)? =
+                        Some(tmp.persist_noclobber(&pid_file).map_err(|e| e.error)?);
+                    plan.bind_data(self)?;
                     owner.ready(pid);
                     return Ok(owner.observe("R-Nacos")?);
                 }
@@ -178,14 +192,19 @@ impl ServiceProvider for RnacosModule {
             if let Some(plan) = runtime.take() {
                 // A failed launch can leave either an empty directory or a
                 // complete store. Only checkpoint files observed after exit.
-                let checkpoint = if fs::read_dir(&plan.data).is_ok_and(|mut d| d.next().is_none()) {
+                let checkpoint = if plan.pending().is_some()
+                    || fs::read_dir(&plan.data).is_ok_and(|mut d| d.next().is_none())
+                {
                     Ok(())
                 } else {
                     self.remember_data()
                 };
                 let p = self.owner.path.join("rnacos.pid");
-                if p.try_exists()? || p.is_symlink() {
-                    flyenv_core::files::checked_private_file(&p, &self.owner.path)?;
+                if let Some(owned) = lock(&plan.pid_file)?.take()
+                    && p.try_exists()?
+                    && directory_entry_matches(&p, &owned)?
+                {
+                    flyenv_core::service_files::checked_private_file(&p, &self.owner.path)?;
                     if fs::read_to_string(&p)?.trim()
                         == fs::read_to_string(plan.work.path().join("launched.pid"))?.trim()
                     {
@@ -315,14 +334,18 @@ fn startup_error(
     state: &ServiceStatus,
     settings: &settings::Settings,
 ) -> Error {
-    use std::os::unix::fs::FileExt;
+    use flyenv_platform::process::read_log_at;
     let mut message = state
         .error
         .clone()
         .unwrap_or_else(|| "R-Nacos exited during startup".into());
     let mut bytes = [0u8; 2048];
     if let Ok(meta) = stderr.metadata()
-        && let Ok(len) = stderr.read_at(&mut bytes, start.max(meta.len().saturating_sub(2048)))
+        && let Ok(len) = read_log_at(
+            stderr,
+            &mut bytes,
+            start.max(meta.len().saturating_sub(2048)),
+        )
     {
         let mut detail = String::from_utf8_lossy(&bytes[..len]).into_owned();
         for (key, value) in &settings.env {

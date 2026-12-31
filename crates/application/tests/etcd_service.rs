@@ -133,7 +133,7 @@ fn real_members_with_private_ports_and_reopen() {
             .unwrap()
             .replace("2379", &ports[0].to_string())
             .replace("2380", &ports[1].to_string())
-            + "# retained comment\n";
+            + "\n# retained comment\n";
         let saved = save(&app, &yaml);
         assert_eq!(saved["text"], yaml);
         if i == 0 {

@@ -125,8 +125,64 @@ impl ChildHandle {
     }
 }
 
+/// Set the isolated home and scratch locations after any per-release
+/// variables have been applied. Do not inherit a desktop user's secrets.
+pub fn service_environment<'a>(
+    command: &'a mut Command,
+    home: &Path,
+    temp: &Path,
+) -> &'a mut Command {
+    command.env("HOME", home).env("TMPDIR", temp);
+    #[cfg(unix)]
+    command.env("PATH", "/usr/bin:/bin");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        command
+            .creation_flags(CREATE_NO_WINDOW)
+            .env("USERPROFILE", home)
+            .env("TMP", temp)
+            .env("TEMP", temp);
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            command
+                .env("SystemRoot", &root)
+                .env("windir", &root)
+                .env("PATH", Path::new(&root).join("System32"));
+        }
+    }
+    command
+}
+
+/// Keep command arguments in the module. The version probe itself must
+/// remain isolated from either a running server or the user's CLI settings.
+pub fn service_probe(bin: &Path, home: &Path) -> Command {
+    let mut command = Command::new(bin);
+    command.env_clear();
+    #[cfg(unix)]
+    command.current_dir(home);
+    #[cfg(windows)]
+    command.current_dir(bin.parent().unwrap_or(home));
+    service_environment(&mut command, home, home);
+    command
+}
+
+/// Read the tail of the current failed launch, excluding earlier diagnostics.
+pub fn read_log_at(file: &File, bytes: &mut [u8], offset: u64) -> io::Result<usize> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::FileExt::read_at(file, bytes, offset)
+    }
+    #[cfg(windows)]
+    {
+        std::os::windows::fs::FileExt::seek_read(file, bytes, offset)
+    }
+}
+
 #[cfg(windows)]
 mod windows_service;
+#[cfg(windows)]
+pub use windows_service::{owns_tcp_connection, windows_listeners};
 
 pub struct OwnedProcess {
     #[cfg(windows)]
@@ -317,7 +373,7 @@ impl OwnedProcess {
     /// The foreground executable replaces the group leader, so waitid observes
     /// its actual exit code or signal. A member of the same private group watches
     /// the control pipe and retires the group on host death.
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     pub fn start_foreground_group(
         command: Command,
         stdout: File,
@@ -325,19 +381,39 @@ impl OwnedProcess {
     ) -> io::Result<Self> {
         use std::os::unix::process::CommandExt;
         check_active()?;
-        let mut supervisor = Command::new("/bin/zsh");
+        // POSIX shells ignore SIGINT in asynchronous jobs. The service must
+        // be the foreground exec, including for programs with a default INT handler.
+        #[cfg(target_os = "macos")]
+        let (shell, options) = ("/bin/zsh", "-dfc");
+        #[cfg(not(target_os = "macos"))]
+        let (shell, options) = ("/bin/sh", "-c");
+        let mut supervisor = Command::new(shell);
+        // A runner started as a background job may itself ignore SIGINT.
+        // Linux /bin/sh cannot undo a disposition ignored on entry with
+        // `trap - INT`. Restore it before exec so the foreground service
+        // receives its normal interrupt, including Go's default handler.
+        #[cfg(target_os = "linux")]
+        // SAFETY: signal is async-signal-safe and only affects the forked child.
+        unsafe {
+            supervisor.pre_exec(|| {
+                if libc::signal(libc::SIGINT, libc::SIG_DFL) == libc::SIG_ERR {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
         supervisor
             .process_group(0)
             .args([
-                "-dfc",
+                options,
                 r#"
 exec 3<&0
 (
     trap '' TERM
     IFS= read -r message <&3
-    kill -TERM -- -$$
+    kill -TERM -$$
     /bin/sleep 2
-    kill -KILL -- -$$
+    kill -KILL -$$
 ) >/dev/null 2>&1 &
 trap - INT TERM
 exec "$@" </dev/null 3<&-

@@ -14,6 +14,7 @@ interface Owner {
   label: string
   tap?: string
   tapCommand?: string
+  requireTap?: boolean
   warnSeries?: boolean
   inlineBrew?: boolean
   showFormulaNames?: boolean
@@ -26,6 +27,7 @@ interface Owner {
 
 export class CatalogOperations extends PackageTaskController {
   private checked = false
+  private offered?: object
   private visitedBrew = false
   get inlineBrew() { return this.owner.inlineBrew }
   get showFormulaNames() { return this.owner.showFormulaNames }
@@ -134,7 +136,19 @@ export class CatalogOperations extends PackageTaskController {
   // this source is mounted. Leaving a declined offer available permits retry.
   checkTap(mounted: () => boolean) {
     const attempted = this.owner.tapAttempted
-    if (!attempted || this.checked || !this.tap) return
+    if (!this.tap) return
+    const source = this.catalogs.brew.tap ?? this.catalogs.brew
+    const error = source.error()
+    // A required tap precedes the formula lookup. Offer it once per
+    // missing-tap response, leaving a declined offer available for retry.
+    if (this.owner.requireTap && error?.code === "tapMissing") {
+      if (this.active && mounted() && !this.brewBusy() && this.offered !== error) {
+        this.offered = error
+        void this.prepare()
+      }
+      return
+    }
+    if (!attempted || this.checked) return
     this.checked = true
     void attempted(false).then(async initiated => {
       if (initiated || !this.active) return
@@ -142,7 +156,7 @@ export class CatalogOperations extends PackageTaskController {
         this.checked = false
         return
       }
-      if ((this.catalogs.brew.tap ?? this.catalogs.brew).data()?.missingTap) await this.prepare()
+      if (source.data()?.missingTap || source.error()?.code === "tapMissing") await this.prepare()
       await attempted(true)
     }).catch(error => { if (this.active) fail(error) })
   }

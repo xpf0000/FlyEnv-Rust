@@ -76,18 +76,21 @@ export function ManagerTable(p: {
     .filter(line => port() ? line !== oldPortIndexNotice : !line.startsWith("catalogFormat:"))
   const presence = () => port() && !!p.operations?.portPresenceOnly
   effect(() => {
-    if (port() || !taps().data() || taps().error() || taps().loading()) return
+    if (port() || taps().loading()) return
+    const problem = taps().error()
+    if (problem ? problem.code !== "tapMissing" : !taps().data()) return
     let mounted = true
     untracked(() => p.operations?.checkTap?.(() => mounted))
     return () => { mounted = false }
   })
-  const inline = () => (!p.insetLibrary && !!p.operations?.inlineBrew) || port()
-  const versionWidth = () => formulaNames() ? Math.min(150, width() * 0.21) : Math.min(port() ? 200 : 150, width() * 0.24)
+  const inline = () => !p.insetLibrary && (!!p.operations?.inlineBrew || port())
+  const fixedPort = () => port() && p.insetLibrary && width() >= 610
+  const versionWidth = () => fixedPort() ? 200 : formulaNames() ? Math.min(150, width() * 0.21) : Math.min(port() ? 200 : 150, width() * 0.24)
   const installedWidth = () => formulaNames() ? Math.min(130, width() * 0.16) : Math.min(port() ? 120 : 170, width() * 0.24)
   // The original Homebrew table gives its flexible columns minimum widths of 80 and 210.
   // Element Plus allocates the surplus to the two flexible cells, 80:210.
   // Rounding goes to the first cell. Retain the compact fallback below 610 pt.
-  const actionWidth = () => p.insetLibrary && width() >= 610
+  const actionWidth = () => fixedPort() ? 120 : p.insetLibrary && width() >= 610
     ? Math.floor((width() - versionWidth() - installedWidth()) * 210 / 290)
     : formulaNames() ? Math.min(190, width() * 0.28) : port() ? Math.min(120, width() * 0.23)
     : Math.min(width() * (inline() ? 0.52 : 0.46), (width() - versionWidth() - installedWidth()) * 210 / 290)
@@ -155,7 +158,10 @@ export function ManagerTable(p: {
           </If>
         </View>
       </If>
-      <If when={!port() && !!taps().data()?.missingTap && taps().data()?.missingTap === p.operations?.tap && !taps().error()}>
+      <If when={!port() && !!p.operations?.tap && (
+        (!!p.catalog.tap && taps().error()?.code === "tapMissing") ||
+        (!taps().error() && taps().data()?.missingTap === p.operations?.tap)
+      )}>
         <View class="flex-row items-center px-3 py-1">
           <Action id="catalog-add-tap" label={t("managerCatalog.tap", { tap: p.operations?.tap ?? "" })}
             disabled={taps().loading() || busy()} onPress={() => p.operations?.prepare?.()} />

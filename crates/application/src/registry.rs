@@ -190,7 +190,7 @@ impl ModuleRegistry {
         action()
     }
 
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, unix))]
     pub(crate) fn command_item(
         &self,
         id: &str,

@@ -10,6 +10,8 @@ function Probe() {
   const rows = signal<StaticVersion[]>([
     ["Elasticsearch", "8.19.27"], ["MeiliSearch", "1.24.0"],
     ["Typesense", "30.2"], ["ZincSearch", "0.4.10"],
+    ["Consul", "2.1.1"], ["Etcd", "3.7.5"], ["R-Nacos", "0.8.10"],
+    ["Temporal", "1.33.0"], ["Temporal CLI", "1.11.0"],
   ].map(([name, v]) => ({ name: name + "-" + v, version: v!, url: "fixture:" + v, installed: false })))
   const transfers = signal(new Map<string, Transfer>())
   const progress = (version: string, bytes: number, total: number | null, state: Transfer["state"] = "downloading") => {

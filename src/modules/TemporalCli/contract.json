@@ -1,6 +1,6 @@
 {
   "module": "temporal-cli",
-  "Empty": {},
+  "shared": "version-transfers",
   "operations": {
     "webUrl": {
       "args": "Empty",

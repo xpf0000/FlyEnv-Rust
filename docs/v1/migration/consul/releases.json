@@ -1,0 +1,248 @@
+[
+  {
+    "id": "consul.sources",
+    "owner": "Consul / sources",
+    "acceptanceTarget": "module.consul",
+    "source": [
+      "src/render/components/Consul/Module.ts",
+      "src/fork/module/Consul/index.ts",
+      "src/render/components/VersionManager/static/index.vue",
+      "src/render/components/VersionManager/static/setup.ts",
+      "src/render/components/ServiceManager/VersionDeleteController.ts",
+      "src/render/core/Module/ModuleStaticItem.ts",
+      "src/fork/module/Base/index.ts"
+    ],
+    "implementation": [
+      "src/modules/Consul/Module.tsx",
+      "crates/modules/consul/src/lib.rs",
+      "src/components/VersionManager/Index.tsx",
+      "src/components/VersionManager/ManagedArchiveSource.ts",
+      "src/components/VersionManager/InstalledReleaseActions.ts",
+      "src/components/VersionManager/RemovalIdentity.ts",
+      "src/components/VersionManager/StaticTable.tsx",
+      "src/components/VersionManager/Provider.ts",
+      "crates/core/src/download/mod.rs",
+      "crates/core/src/download/managed_zip.rs",
+      "crates/core/src/download/managed_zip/catalog.rs",
+      "crates/core/src/download/managed_zip/flyenv.rs",
+      "crates/core/src/download/github_release.rs",
+      "crates/core/src/release_claim.rs",
+      "crates/core/src/release_claim/unix.rs",
+      "crates/core/src/release_claim/windows.rs",
+      "crates/shared/src/archive.rs",
+      "crates/shared/src/archive/zip_entries.rs",
+      "crates/modules/consul/src/packages.rs"
+    ],
+    "acceptance": "docs/v1/modules/consul.md",
+    "depends": [
+      "ManagedArchiveSource",
+      "InstallContext"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-consul-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/consul/parity.md",
+      "docs/v1/evidence/macos/service-governance/consul/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.consul-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-releases.py --damaged-cache --module consul --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/consul/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module consul --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G5–G6、C1 Static 和卸载。按 consul 查列表，缓存 consul-V.zip，目录 consul/V/consul，行名 Consul-V，缓存命中不再查网。沿用受信来源、解压边界、程序身份和受管卸载凭据。外部安装不能据目录名物理删除。"
+      }
+    ],
+    "assertions": {
+      "consul.versions-catalog": "PASSED",
+      "consul.versions-change": "PASSED",
+      "consul.static-initial": "PASSED",
+      "consul.static-partial": "PASSED",
+      "consul.static-cancel": "PASSED",
+      "consul.tasks-owner": "PASSED",
+      "consul.tasks-partial": "PASSED",
+      "consul.sources.forward": "PASSED",
+      "consul.sources.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "按 consul 查列表，缓存 consul-V.zip，目录 consul/V/consul，行名 Consul-V，缓存命中不再查网。沿用受信来源、解压边界、程序身份和受管卸载凭据。外部安装不能据目录名物理删除。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "consul.sources.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "原版目录键 consul 得到 7 行。归档 consul-2.1.1.zip 按正式入口发布 app/consul/2.1.1/consul，首次选择的文件是 server/consul/consul-2.json。损坏包重取后的 SHA-256 为 f8ab4b38edbabb4fe789491e007711122d47a4ef3c60f81cf1d82f3ce071bad2。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        },
+        "consul.sources.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "重复目录查询未改缓存时间。取消保留完整归档并清除暂存，替换程序或删除确认不符不移除安装。核对传输调用，没有为成功路径新增摘要清单请求。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "consul.packages",
+    "owner": "Consul / packages",
+    "acceptanceTarget": "module.consul",
+    "source": [
+      "src/render/components/Consul/Module.ts",
+      "src/fork/module/Consul/index.ts",
+      "src/render/components/Consul/Index.vue",
+      "src/render/components/VersionManager/brew/index.vue",
+      "src/render/components/VersionManager/brew/setup.ts",
+      "src/render/components/VersionManager/brew/Controller.ts",
+      "src/fork/module/Brew/index.ts",
+      "src/render/components/VersionManager/port/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Consul/Module.tsx",
+      "crates/modules/consul/src/lib.rs",
+      "src/components/VersionManager/CatalogOperations.ts",
+      "src/components/VersionManager/ManagerTable.tsx",
+      "src/components/VersionManager/Provider.ts",
+      "src/components/VersionManager/ManagerContent.tsx",
+      "crates/core/src/package_manager/catalog/brew.rs",
+      "crates/module-api/src/package_catalog.rs",
+      "crates/modules/consul/src/catalog.rs"
+    ],
+    "acceptance": "docs/v1/modules/consul.md",
+    "depends": [
+      "CatalogOperations",
+      "PTY"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "FIXTURE_VERIFIED",
+      "windows": "N/A"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-consul-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/consul/parity.md",
+      "docs/v1/evidence/macos/service-governance/consul/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.consul-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/consul/native-port.png",
+      "docs/v1/evidence/macos/service-governance/consul/native-running.png",
+      "docs/v1/evidence/macos/service-governance/consul/native.png",
+      "docs/v1/evidence/macos/service-governance/consul/original-port.png",
+      "docs/v1/evidence/macos/service-governance/consul/original-running.png",
+      "docs/v1/evidence/macos/service-governance/consul/original.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-packages.py --module consul --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/consul/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "nsh test tests/ui/GovernancePlatform.test.tsx",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G7、C2 两种包管理器。首次空表并行补 hashicorp/tap 和查 consul，新增后尝试刷新，MacPorts 核描述、版本与可执行文件。原有第三方 tap 写入、管理器身份及命令执行需授权。"
+      }
+    ],
+    "assertions": {
+      "consul.packages-partial": "PASSED",
+      "consul.packages-trust": "PASSED",
+      "consul.upgrade-preview": "PASSED",
+      "consul.terminal-session": "PASSED",
+      "consul.packages.forward": "PASSED",
+      "consul.packages.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "首次空表并行补 hashicorp/tap 和查 consul，新增后尝试刷新，MacPorts 核描述、版本与可执行文件。原有第三方 tap 写入、管理器身份及命令执行需授权。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "consul.packages.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "首次空表同时发起 hashicorp/tap 的授权流程及 consul 查询。隔离管理器核对新增后重读、MacPorts 描述、安装状态和 clean 后 install 的顺序。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        },
+        "consul.packages.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "拒绝添加 tap 的日志没有写操作。MacPorts 复制 sudo port 短命令，实际执行仍用已确认的私有管理器。取消卸载无变更。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        }
+      }
+    }
+  }
+]

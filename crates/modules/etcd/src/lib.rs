@@ -1,7 +1,8 @@
 //! Private single-member etcd service with owned client and peer listeners.
-#![cfg(target_os = "macos")]
+#![cfg(any(unix, windows))]
 mod discovery;
 mod document;
+mod legacy;
 mod packages;
 mod plan;
 mod releases;
@@ -13,7 +14,7 @@ use flyenv_core::{service::OwnedService, version_preferences};
 use flyenv_module_api::{
     module::{
         CheckProvider, ConfigProvider, InstallationProvider, LogProvider, ModuleManifest,
-        ServiceProvider, SoftwareModule, VersionProvider,
+        ModuleOperation, ServiceProvider, SoftwareModule, VersionProvider,
     },
     preferences::{VersionPreferences, VersionPreferencesProvider},
 };
@@ -23,10 +24,11 @@ use flyenv_platform::{
     version_cache::{Fingerprint, VersionCache},
 };
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::{
     collections::BTreeMap,
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -40,7 +42,10 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
         "config",
         "logs",
         "versions",
+        #[cfg(unix)]
         "packageCatalog",
+        #[cfg(unix)]
+        "terminal",
     ],
 };
 pub struct EtcdModule {
@@ -63,18 +68,20 @@ impl EtcdModule {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "etcd")?;
+        #[cfg(unix)]
         fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
+        #[cfg(windows)]
+        flyenv_platform::paths::check_profile(&owner.path)?;
         for name in ["runtime", "home", "profiles"] {
             owner.create_subdirectory(Path::new(name))?;
         }
-        document::initialize(&owner.path)?;
         owner.mark_initialized()?;
         Ok(Self {
             owner,
             cache,
             environment,
             scans: Default::default(),
-            packages: Default::default(),
+            packages: packages::Packages::per_version(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -82,6 +89,11 @@ impl EtcdModule {
             runtime: Default::default(),
         })
     }
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+
     fn verified_installation(&self, bin: &Path) -> Result<discovery::Install> {
         let rows = lock(&self.verified)?;
         let install = rows
@@ -99,13 +111,19 @@ impl EtcdModule {
     }
 }
 impl VersionPreferencesProvider for EtcdModule {
+    fn versioned_notes(&self) -> bool {
+        true
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_installation(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_installation(path)?.version,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -116,7 +134,7 @@ impl SoftwareModule for EtcdModule {
         _bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
-        let root = &self.owner.path;
+        let root = self.file_root()?;
         if !logs {
             return Ok([document::LIVE, document::DEFAULT]
                 .into_iter()
@@ -133,7 +151,7 @@ impl SoftwareModule for EtcdModule {
         Ok(["out", "error"]
             .into_iter()
             .map(|channel| {
-                let path = self.log_path(&version, channel);
+                let path = document::log_path(&root, &version, channel);
                 (format!("start-{channel}"), path)
             })
             .collect())
@@ -144,6 +162,7 @@ impl SoftwareModule for EtcdModule {
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
     }
+    #[cfg(unix)]
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(flyenv_module_api::package_catalog::CatalogSpec {
             package: "etcd",
@@ -174,11 +193,13 @@ impl SoftwareModule for EtcdModule {
     fn versions(&self) -> Option<&dyn VersionProvider> {
         Some(self)
     }
+    fn operations(&self) -> Vec<ModuleOperation<'_>> {
+        self.packages.transfer_operations(&self.owner).into()
+    }
     fn shutdown(&self) -> Result<()> {
         let transfer = self
             .packages
-            .transfer
-            .shutdown(std::time::Duration::from_secs(5));
+            .shutdown_transfers(std::time::Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
             .and(transfer)
@@ -201,11 +222,7 @@ fn managed_files_etcd_are_read_only() -> Result<()> {
     )?;
     let root = &module.owner.path;
     let expected = ["etcd.yaml", "etcd.yaml.default"].map(|p| root.join(p));
-    for file in &expected {
-        if file.exists() {
-            std::fs::remove_file(file)?;
-        }
-    }
+    assert!(expected.iter().all(|path| !path.exists()));
     let files = module.managed_files(None, None, false)?;
     assert_eq!(
         files.into_iter().map(|(_, p)| p).collect::<Vec<_>>(),

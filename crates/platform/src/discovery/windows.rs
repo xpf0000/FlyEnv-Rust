@@ -262,6 +262,38 @@ pub fn installation_root(bin: &Path) -> Option<&Path> {
     )
 }
 
+#[derive(Clone, Copy)]
+#[repr(u16)]
+pub enum PeMachine {
+    Amd64 = 0x8664,
+    Arm64 = 0xaa64,
+}
+
+/// Check the PE signature, machine and executable characteristics before
+/// running an official Windows release. A DLL is not a foreground program.
+pub fn matches_executable(path: &Path, expected: PeMachine) -> io::Result<bool> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path)?;
+    let mut dos = [0u8; 64];
+    file.read_exact(&mut dos)?;
+    if dos[..2] != *b"MZ" {
+        return Ok(false);
+    }
+    let offset = u32::from_le_bytes([dos[60], dos[61], dos[62], dos[63]]);
+    if offset < 64 || u64::from(offset) + 26 > file.metadata()?.len() {
+        return Ok(false);
+    }
+    file.seek(SeekFrom::Start(u64::from(offset)))?;
+    let mut header = [0; 26];
+    file.read_exact(&mut header)?;
+    let machine = u16::from_le_bytes([header[4], header[5]]);
+    let flags = u16::from_le_bytes([header[22], header[23]]);
+    Ok(header[..4] == *b"PE\0\0"
+        && machine == expected as u16
+        && flags & 0x2002 == 2
+        && header[24..26] == [0x0b, 2])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

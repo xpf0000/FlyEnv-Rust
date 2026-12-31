@@ -24,6 +24,7 @@ export interface ModuleDefinition {
   moduleType: string
   label: { en: string; zh: string }
   icon: string
+  asideLabel?: { en: string; zh: string }
   sidebarColors?: boolean
   asideIcon?: { size: number; originalColors?: boolean; contain?: boolean; expandedEndPadding?: number }
   asideIndex: number

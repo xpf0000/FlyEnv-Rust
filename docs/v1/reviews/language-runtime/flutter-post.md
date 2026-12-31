@@ -38,7 +38,7 @@ sql N/A Flutter 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A Flutter 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.flutter FLT1 runtime_scan_review APPROVED e7c900b0410709c4a2d0e65621d6e6c16b5f3a99188d6208250c3890f0757182
+PARITY module.flutter FLT1 runtime_scan_review APPROVED 610d2ee2a72ea43eb8c1bd777d0f47b9c582139202c4023fb4b9ee875e5e5c5b
 
 ## flutter.runtime-installations
 
@@ -58,7 +58,7 @@ installations.path flutter.mac.installations.path 核实 command-env/env/flutter
 
 installations.rows flutter.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.flutter flutter.runtime-installations runtime_scan_review APPROVED 0e0bc759719c065091cc2eb5ee50c13d4fcb5f05ffc1a79915ec66f0b537c454
+PARITY module.flutter flutter.runtime-installations runtime_scan_review APPROVED c448834e9e27bbf5a788cf164096a5b9e6c1a1e588a05202d8223b6fd1943ce1
 
 ## FLT2
 
@@ -68,7 +68,7 @@ installations.coexist flutter.mac.installations.coexist 用同一安装表中的
 
 cache.restart flutter.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.flutter FLT2 runtime_scan_review APPROVED 24e1e2eeb40a75ef67b530a9148aa27db1e4216bd0b023b74c1fabf5d37cdeb7
+PARITY module.flutter FLT2 runtime_scan_review APPROVED 1f79cdf84a2d3ba1b3f02e82473d5b1ec2e53806671ba7db7dda93b900e80609
 
 ## FLT3
 
@@ -86,19 +86,19 @@ static.cancel flutter.mac.static.cancel 公共归档控制器核取消、失败�
 
 tasks.partial flutter.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.flutter FLT3 runtime_scan_review APPROVED b29d0e919ff3af6b5d46dc6cfd5027db68c53ba48cf7ca7dbb300efc31915088
+PARITY module.flutter FLT3 runtime_scan_review APPROVED 11d28d0722fad8434ec91942bfcc46585eb3bd86aacd3ff50b55285c4b93d8e8
 
 ## FLT4
 
 前审处置核可。核 GeneralState.mount 中四路立即派发。flutter-general.mjs 挂住 SDK 时 doctor 已回 ready，切频道成功后旧 SDK 回来未覆盖新值。真实窗口另核 SDK 详情、doctor 和来源清单，失败隔离按分路回调核。
 
-PARITY module.flutter FLT4 runtime_scan_review APPROVED 993b4e42ea5cf2438eb7bd27ecadb49f8af21298ad6fe4aca9bb778b35823dda
+PARITY module.flutter FLT4 runtime_scan_review APPROVED cc6c0fe2701be81fa679bb3da115be2b04dd062341035a1ea398f7af7af034b8
 
 ## flutter.general-commands
 
 前审处置核可。核正式窗口实际执行 channel-list 和清空输出。flutter_commands 集成夹具在隔离 SDK 逐项记录 16 个动作的程序、argv 和工作目录，format 使用 dart。缺 pubspec 或非法频道无调用，非零退出保留 stderr，含中文的长输出恰取末 120000 字。SDK 变更成功才重查，不代替真实升级。
 
-PARITY module.flutter flutter.general-commands runtime_scan_review APPROVED b98934a880fa0d6458379329ec265368d2e4ff869244658546e51f056068aea9
+PARITY module.flutter flutter.general-commands runtime_scan_review APPROVED be53c43588c354f94c999af47abcbc9b0dfcf64922980bdc2f0b559436c977a3
 
 ## FLT5
 
@@ -106,31 +106,31 @@ PARITY module.flutter flutter.general-commands runtime_scan_review APPROVED b989
 
 [实窗复制复测](../../evidence/macos/language-runtime/flutter/doctor.md)首轮在等待 SDK 版号时超出测试脚本的 20 秒。改为分段等待后，Flutter 3.50.4 英文浅色与中文深色窗口各点击一次复制。两次用 pbpaste 读到的多行原文均与诊断框全文相同，本次各 2107 字符。45 秒超时及重试顺序仍由受控时钟验证。
 
-PARITY module.flutter FLT5 runtime_scan_review APPROVED 924c6308a8783bb1b399d354d64f9f05183f5c3592a67d2cc37cf619e82e38ca
+PARITY module.flutter FLT5 runtime_scan_review APPROVED 4840aeb058ea80ef591f2d45f6bf81091a5e82eed8aedfd31a436fe17656b0a4
 
 ## flutter.adb-device-actions
 
 前审处置核可。核 Android 先取 SDK 的 platform-tools/adb，另置失败的 PATH 版本。受控 devices -l 返回四种状态，目标留在进程内，对 fixture 的 get-state、shell getprop、disconnect 各有对应结果，空设备被拒。未连接实体设备。
 
-PARITY module.flutter flutter.adb-device-actions runtime_scan_review APPROVED f2f42c49bbf2cf13ca3b7868ebf9167789e6c18f020ba998a40aa2c6414f7bfe
+PARITY module.flutter flutter.adb-device-actions runtime_scan_review APPROVED b414febb88368b5f5f7e74b84bbb1e55d1d2199975f18339df79788d5ba25df2
 
 ## flutter.android-quick-actions
 
 前审处置核可。核正式接口的 quickAction 与 General 的 APK debug 分开。隔离 SDK 记录未选设备和两种设备下各三条命令。只有 run 对选定设备附 -d，build apk、build appbundle 均无设备参数。实查带空格目录，缺 pubspec 三条均拒绝，无真实构建。
 
-PARITY module.flutter flutter.android-quick-actions runtime_scan_review APPROVED 0c650a1bf7af5e0506185ff72f667c5be177d900eab1b102f00ff1d95f539d53
+PARITY module.flutter flutter.android-quick-actions runtime_scan_review APPROVED 76fde4399fd468eb16920a75c2616a3bcd056423975d64c9218772df305bc69a
 
 ## flutter.android-shell-fix
 
 前审处置核可。核实窗和 flutter_android 的隔离配置。首次缺 platform-tools 时仅 SDK 两行成功，创建后补 PATH，再次执行字节相同。落点是应用隔离根的 command-env/profiles/.zshrc，未写同级 .bashrc 或临时 HOME 直下的 .zshrc。
 
-PARITY module.flutter flutter.android-shell-fix runtime_scan_review APPROVED 38c63c29ef72c016d31af66253f881ed496b8403dc419e6839f866129bf0eef4
+PARITY module.flutter flutter.android-shell-fix runtime_scan_review APPROVED fd5a7eda385e76a5b4d9a94096c4a6e509c3d3fda1a6769f1527d2fc4483495a
 
 ## FLT6
 
 前审处置核可。核抽屉五种模板与默认 com.example。实窗从 App 切 Plugin 再返回，用原生目录面板选定位置。Native-Demo 变为 native_demo，等待冷扫后选 SDK，真实生成 pubspec 与 lib/main.dart 后才登记非服务项。既有目录由受控反例验证，未实建五份项目。
 
-PARITY module.flutter FLT6 runtime_scan_review APPROVED f75f78b9786b25a56d7e181d2d129e11b53ace7eedcd5e4aa3c4a8aa62462233
+PARITY module.flutter FLT6 runtime_scan_review APPROVED 3073c51d7d32684d098ac372395c1a115876f59983b8f74ff50a55d1556566f1
 
 ## flutter.edit-project
 
@@ -140,25 +140,25 @@ ui.controls flutter.mac.ui.controls 核 path 行初始 accessibility.checked 为
 
 EFFECT labels flutter.mac.ui.controls 对照中英文浅深窗口，path、any、prod、dev、移除和保存时查更新都能定位，选中颜色和滑块同步变化。核 App 和 Plugin 两态均列出 App、Package、Plugin、Module、Skeleton。
 
-PARITY module.flutter flutter.edit-project runtime_scan_review APPROVED a48587f662942c1f003bcd2e31eaa22bf1c8451ef08e835a14bb5c121a99ead8
+PARITY module.flutter flutter.edit-project runtime_scan_review APPROVED 09ce522a0fcc441fbf94585f109d2f9dc19b0fdd8704fffe947ffabae00ec181
 
 ## flutter.pub-search
 
 前审处置核可。核 flutter_pub.rs 在 macOS 对首 25 个详情并发、按原顺序返回，失败保留名字，版本上限 80。live_catalog 实际 pub.dev 通过。空查询、非法路径、迟到响应、同名普通和开发依赖分别核对。
 
-PARITY module.flutter flutter.pub-search runtime_scan_review APPROVED 480e0391846b2d8c0d63e01aa3c872c21cc95b0e93547df9686a073cb3cfdff8
+PARITY module.flutter flutter.pub-search runtime_scan_review APPROVED e04083bc9bf4894876e9b6adafc35f86bad6064aa5b770eea2a0d2a8894fb294
 
 ## flutter.project-files
 
 前审处置核可。核 KTS 与 Groovy、Java 和 Kotlin、Manifest、Apple 工程与 Web 清单的读写。六个 Firebase 目标按模块映射，实测 Android 文件与图标局部失败。保留 SDK 和复杂依赖，图标插件 ^0.14.4。版本冲突、越界和链接写入受保护。
 
-PARITY module.flutter flutter.project-files runtime_scan_review APPROVED 780eebc8733e485754261759739f394ac6138d67cebfdc2ba3b5a16025e72d22
+PARITY module.flutter flutter.project-files runtime_scan_review APPROVED 72a6574b5a6d6b193b7989e7e567fae102205dd0cc3a4932c1840d9114912e81
 
 ## flutter.post-write-commands
 
 前审处置核可。核模板自带项排除在用户提交计数之外。无命名项不执行 pub get，有选择时注入离线失败，仍读到 latest 2.0。仅 Linux 图标时另捕获生成器警告。未选过期检查时跳过，独立错误未回滚写入。
 
-PARITY module.flutter flutter.post-write-commands runtime_scan_review APPROVED 7bf5ab024104a30e23f41b604ddfec0462c5d11fe95ea66f0a93aef051ffc270
+PARITY module.flutter flutter.post-write-commands runtime_scan_review APPROVED d956a92192cbd0421c878c23d77574642cc9efa9a65e59af853f586ed60376df
 
 ## 2026-12-30 macOS 增量后审
 
@@ -195,3 +195,7 @@ PARITY module.flutter flutter.post-write-commands runtime_scan_review APPROVED 7
 `flutter.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`FLT2`、`FLT3`、`flutter.runtime-installations`。PATH、SDK 候选与冷暖探测沿用原入口。机器输出与文本回退互补，Static 仍隔离 Stable 和 Beta，诊断行不能绑定 SDK。详见[公共改动增量后审](../governance-shared-post.md)。

@@ -247,6 +247,15 @@ fn real_local_server_reopens_after_switch_and_handles_stale_requests() {
     assert_eq!(console(&m, &a).unwrap(), url);
     fs::write(
         base.join("rnacos.conf"),
+        format!("  RNACOS_HTTP_CONSOLE_PORT = '{http}'\nRNACOS_HTTP_CONSOLE_PORT={console_port}\n"),
+    )
+    .unwrap();
+    assert_eq!(
+        console(&m, &a).unwrap(),
+        format!("http://127.0.0.1:{http}/rnacos/")
+    );
+    fs::write(
+        base.join("rnacos.conf"),
         format!(" RNACOS_HTTP_CONSOLE_PORT = '{busy}'\n"),
     )
     .unwrap();

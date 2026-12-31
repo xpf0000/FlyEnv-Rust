@@ -52,16 +52,24 @@ let qdrantFixture: URL? = {
     guard CommandLine.arguments[2] == "nsh-app-flyenv-native-macos-host" else { return nil }
     let file = URL(fileURLWithPath: CommandLine.arguments[4]).resolvingSymlinksInPath()
     let base = file.deletingLastPathComponent()
-    // Only allow the exact, generated search-engine documents under the
-    // runtime panel fixture. Never navigate to a real installation.
-    let searchFiles = [
+    // Only allow the exact, generated documents under the runtime panel
+    // fixture. Never navigate to a real installation.
+    let runtimeFiles = [
+        "server/consul/consul-2.json", "server/consul/consul.log",
+        "server/etcd/etcd.yaml", "server/etcd/etcd-3.7.1-start-out.log",
+        "server/etcd/etcd-3.7.1-start-error.log", "server/rnacos/rnacos.env",
+        "server/rnacos/rnacos-0.8.6-start-out.log", "server/rnacos/rnacos-0.8.6-start-error.log",
+        "server/temporal/config/temporal-v1.31.2.yaml", "server/temporal/config/temporal-ui.yaml",
+        "server/temporal/temporal-1.31.2-start-out.log", "server/temporal/temporal-1.31.2-start-error.log",
+        "server/temporal/temporal-ui-start-out.log", "server/temporal/temporal-ui-start-error.log",
+        "server/temporal-cli/temporal-cli-v1.8.1.conf", "server/temporal-cli/temporal-cli-1.8.1-start-out.log",
         "server/meilisearch/meilisearch.toml", "server/typesense/typesense-server.ini",
         "server/zincsearch/zincsearch.env", "app/elasticsearch/v9.4.4/config/elasticsearch.yml",
         "app/opensearch/2.19.0/config/opensearch.yml",
     ]
     let reveal = CommandLine.arguments[3] == "verify-finder-selection"
     if reveal || ["verify-site-save-folder", "export-private-config"].contains(CommandLine.arguments[3]) {
-        for relative in searchFiles {
+        for relative in runtimeFiles {
             var root = reveal ? file : file.appendingPathComponent("document")
             for _ in ("legacy/" + relative).split(separator: "/") { root.deleteLastPathComponent() }
             guard isPrivateFixture(root, prefix: "flyenv-runtime-files-") else { continue }
@@ -94,7 +102,7 @@ let qdrantFixture: URL? = {
         let root = base.deletingLastPathComponent()
         guard isPrivateFixture(root, prefix: "flyenv-runtime-files-"),
               base.lastPathComponent == "Runtime-Export",
-              ["apache-custom.ini", "apache-custom.ps1", "apache-custom.conf", "apache-custom.yml", "apache-custom.env"].contains(file.lastPathComponent),
+              ["apache-custom.ini", "apache-custom.ps1", "apache-custom.conf", "apache-custom.yml", "apache-custom.yaml", "apache-custom.env"].contains(file.lastPathComponent),
               (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
         return root
     case "cancel-open-panel", "cancel-save-panel":
@@ -606,6 +614,7 @@ func choosePrivateFolder() -> Int32 {
           requested.lastPathComponent.hasPrefix("FlyEnv-Positive-"),
           (try? requested.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
     else { return 6 }
+    if runtimeFolderPicker { focusPrivatePanel(["Open", "Choose", "Select"]) }
     if postgresPicker || flutterPicker || runtimeFolderPicker || phpProjectPicker || llamaPicker || sslPicker || imagePicker || sitePathPicker {
         _ = application.activate(options: [])
         guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { return 18 }
@@ -710,15 +719,16 @@ func confirmConfigExport(in folder: URL) -> Int32 {
 }
 
 // Activate only the verified development host after its own sheet is visible.
-func focusApachePanel(_ title: String) {
-    guard qdrantFixture?.lastPathComponent.hasPrefix("flyenv-apache-delta-") == true,
-          waitFor({ filePanel(accepting: [title]) != nil }) else { return }
+func focusPrivatePanel(_ titles: [String]) {
+    guard runtimeFolderPicker || qdrantFixture?.lastPathComponent.hasPrefix("flyenv-apache-delta-") == true
+          || qdrantFixture?.lastPathComponent.hasPrefix("flyenv-runtime-files-") == true,
+          waitFor({ filePanel(accepting: titles) != nil }) else { return }
     let status = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-    print("Apache panel activation", status.rawValue)
+    print("Private panel activation", status.rawValue)
 }
 
 func exportPrivateConfig() -> Int32 {
-    focusApachePanel("Save")
+    focusPrivatePanel(["Save"])
     let folder = URL(fileURLWithPath: identifier, isDirectory: true).resolvingSymlinksInPath()
     guard qdrantFixture != nil || (isPrivateFixture(folder.deletingLastPathComponent())
            && folder.lastPathComponent.hasPrefix("FlyEnv-Config-Export-")) || base64Picker || jsonConverterPicker || imagePicker || qrPicker || siteBackupPicker,
@@ -841,7 +851,7 @@ func hasRuntimeWitness(_ panel: AXUIElement, named name: String) -> Bool {
 }
 
 func openPrivateConfig() -> Int32 {
-    focusApachePanel("Open")
+    focusPrivatePanel(["Open"])
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
     let fixture = folder.deletingLastPathComponent()
@@ -893,6 +903,50 @@ func openPrivateConfig() -> Int32 {
     return 0
 }
 
+func finderSelectedItem(_ file: URL, in window: AXUIElement, known: Bool, allowHiddenExtension: Bool) -> Bool {
+    let names = (allowHiddenExtension ? [file.lastPathComponent, file.deletingPathExtension().lastPathComponent] : [file.lastPathComponent])
+        .flatMap { [$0, $0.replacingOccurrences(of: ":", with: "/")] }
+    var pending = [(window, false)]
+    var visited = Set<AXUIElement>()
+    while let (node, selectedByParent) = pending.popLast(), visited.count < 320 {
+        guard visited.insert(node).inserted else { continue }
+        let role = attribute(node, "AXRole") as? String ?? ""
+        if selectedByParent || attribute(node, "AXSelected") as? Bool == true {
+            if let url = fileURL(node, "AXURL") {
+                if url.path == file.path { return true }
+            } else if known && names.contains(where: { matchesLabel(node, $0) }) {
+                return true
+            }
+        }
+        // Descend through the view itself, never through other columns'
+        // entire AXRows collections. Prioritize selected/visible rows.
+        for attr in ["AXChildren", "AXSelectedRows", "AXSelectedChildren"] {
+            guard let children = attribute(node, attr) as? [AXUIElement] else { continue }
+            if attr == "AXChildren" && children.count > 128 { continue }
+            let inherited = selectedByParent && ["AXRow", "AXCell"].contains(role)
+            pending += children.map { ($0, inherited || attr != "AXChildren") }
+        }
+    }
+    return false
+}
+
+// Finder column view can expose all /tmp siblings. Check only the small
+// visible leaf lists for the unique file beside our private document.
+func runtimeFinderMarker(_ marker: String, in window: AXUIElement) -> Bool {
+    var pending = [window]
+    var visited = Set<AXUIElement>()
+    while let node = pending.popLast(), visited.count < 480 {
+        guard visited.insert(node).inserted else { continue }
+        if matchesLabel(node, marker) { return true }
+        for name in ["AXChildren", "AXVisibleRows", "AXVisibleChildren"] {
+            if let nodes = attribute(node, name) as? [AXUIElement], nodes.count <= 128 {
+                pending.append(contentsOf: nodes)
+            }
+        }
+    }
+    return false
+}
+
 func verifyFinderReveal() -> Int32 {
     let file = URL(fileURLWithPath: identifier).resolvingSymlinksInPath()
     let folder = file.deletingLastPathComponent()
@@ -913,7 +967,9 @@ func verifyFinderReveal() -> Int32 {
     let previous = Set(attribute(finderApp, "AXWindows") as? [AXUIElement] ?? [])
     let marker = "FlyEnv-Finder-Witness-" + fixture.lastPathComponent
     // The language test presses its exact reveal control through the attached host.
-    var pressed = fixture.lastPathComponent.hasPrefix("flyenv-runtime-files-")
+    let runtime = fixture.lastPathComponent.hasPrefix("flyenv-runtime-files-")
+    var pressed = runtime
+    if runtime { print("Ready to observe Finder"); fflush(stdout) }
     let end = Date().addingTimeInterval(12)
     while Date() < end && !application.isTerminated {
         if !pressed {
@@ -928,10 +984,16 @@ func verifyFinderReveal() -> Int32 {
         }
         if pressed {
             for window in (attribute(finderApp, "AXWindows") as? [AXUIElement] ?? []) {
-                let exactFolder = ["AXDocument", "AXURL"].contains { fileURL(window, $0) == folder }
+                let exactFolder = ["AXDocument", "AXURL"].contains { fileURL(window, $0)?.path == folder.path }
                 let isNew = !previous.contains(window)
-                let privateMarker = isNew && findElement(in: [window]) { matchesLabel($0, marker) } != nil
-                guard (exactFolder || privateMarker) && fileSelected(file, in: window) else { continue }
+                let privateMarker = !exactFolder && isNew && (runtime
+                    ? runtimeFinderMarker(marker, in: window)
+                    : findElement(in: [window]) { matchesLabel($0, marker) } != nil)
+                guard exactFolder || privateMarker else { continue }
+                let selected = runtime
+                    ? finderSelectedItem(file, in: window, known: true, allowHiddenExtension: false)
+                    : fileSelected(file, in: window)
+                guard selected else { continue }
                 let witness = exactFolder ? "folder URL" : "private folder marker"
                 print("Finder \(witness) and selected \(file.lastPathComponent) confirmed")
                 if isNew, let closeButton = attribute(window, "AXCloseButton"),
@@ -954,33 +1016,7 @@ func verifyFinderReveal() -> Int32 {
 // selection in the fixture window without walking unrelated directories.
 func verifySiteSelection(_ file: URL, app finder: AXUIElement) -> Int32 {
     let folder = file.deletingLastPathComponent()
-    let names = [file.lastPathComponent, file.deletingPathExtension().lastPathComponent]
-        .flatMap { [$0, $0.replacingOccurrences(of: ":", with: "/")] }
     var matchedWindow = false
-    func selected(_ window: AXUIElement, known: Bool) -> Bool {
-        var pending = [(window, false)]
-        var visited = Set<AXUIElement>()
-        while let (node, selectedByParent) = pending.popLast(), visited.count < 320 {
-            guard visited.insert(node).inserted else { continue }
-            let role = attribute(node, "AXRole") as? String ?? ""
-            if selectedByParent || attribute(node, "AXSelected") as? Bool == true {
-                if let url = fileURL(node, "AXURL") {
-                    if url.path == file.path { return true }
-                } else if known && names.contains(where: { matchesLabel(node, $0) }) {
-                    return true
-                }
-            }
-            // Descend through the view itself, never through other columns'
-            // entire AXRows collections. Prioritize selected/visible rows.
-            for attr in ["AXChildren", "AXSelectedRows", "AXSelectedChildren"] {
-                guard let children = attribute(node, attr) as? [AXUIElement] else { continue }
-                if attr == "AXChildren" && children.count > 128 { continue }
-                let inherited = selectedByParent && ["AXRow", "AXCell"].contains(role)
-                pending += children.map { ($0, inherited || attr != "AXChildren") }
-            }
-        }
-        return false
-    }
     let found = waitFor {
         let windows = attribute(finder, "AXWindows") as? [AXUIElement] ?? []
         for window in windows {
@@ -991,7 +1027,7 @@ func verifySiteSelection(_ file: URL, app finder: AXUIElement) -> Int32 {
             guard known || columnFolder || title == folder.lastPathComponent ||
                     (file.hasDirectoryPath && title == file.lastPathComponent) else { continue }
             matchedWindow = true
-            if selected(window, known: known || columnFolder) { return true }
+            if finderSelectedItem(file, in: window, known: known || columnFolder, allowHiddenExtension: true) { return true }
         }
         return false
     }
@@ -1477,6 +1513,7 @@ if action == "export-private-image" && imagePicker { exit(exportPrivateConfig())
 
 if ["cancel-open-panel", "cancel-save-panel"].contains(action),
    let fixture = qdrantFixture, isPrivateFixture(fixture, prefix: "flyenv-runtime-files-") {
+    focusPrivatePanel(action == "cancel-save-panel" ? ["Save"] : ["Open", "Choose", "Select"])
     _ = application.activate(options: [])
     guard waitFor({ NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) else { exit(18) }
 }

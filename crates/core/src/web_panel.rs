@@ -1,11 +1,12 @@
 //! Bind an HTTP health probe to its supervised child before sending authentication.
 use flyenv_shared::{Error, Result};
 use socket2::{Domain, Protocol, Socket, Type};
+#[cfg(unix)]
+use std::process::{Command, Output};
 use std::{
     fs, io,
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::Path,
-    process::{Command, Output},
     time::Duration,
 };
 
@@ -170,21 +171,47 @@ pub fn owned_connection_at(pid: u32, addr: SocketAddr) -> Result<TcpStream> {
     let socket = TcpStream::connect_timeout(&addr, timeout)?;
     socket.set_read_timeout(Some(timeout))?;
     socket.set_write_timeout(Some(timeout))?;
-    let endpoint = format!("n{}->{}", socket.peer_addr()?, socket.local_addr()?);
-    let output = sockets(pid, &["-iTCP", "-Fn"])?;
-    if !output.status.success()
-        || !String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .any(|l| l == endpoint)
-    {
+    #[cfg(windows)]
+    if !flyenv_platform::process::owns_tcp_connection(
+        pid,
+        socket.peer_addr()?,
+        socket.local_addr()?,
+    )? {
         return Err(Error::new(
             "ownership",
             "Panel socket ownership not confirmed",
         ));
     }
+    #[cfg(unix)]
+    {
+        let endpoint = format!("n{}->{}", socket.peer_addr()?, socket.local_addr()?);
+        let output = sockets(pid, &["-iTCP", "-Fn"])?;
+        if !output.status.success()
+            || !String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .any(|l| l == endpoint)
+        {
+            return Err(Error::new(
+                "ownership",
+                "Panel socket ownership not confirmed",
+            ));
+        }
+    }
     Ok(socket)
 }
 
+#[cfg(windows)]
+pub fn require_ipv4_listener(pid: u32, port: u16) -> Result<()> {
+    if !flyenv_platform::process::windows_listeners(pid)?.contains(&(Ipv4Addr::LOCALHOST, port)) {
+        return Err(Error::new(
+            "ownership",
+            "IPv4 loopback listener ownership not confirmed",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
 pub fn require_ipv4_listener(pid: u32, port: u16) -> Result<()> {
     let output = sockets(pid, &["-i4TCP", "-sTCP:LISTEN", "-Fn"])?;
     let expected = format!("n127.0.0.1:{port}");
@@ -201,6 +228,7 @@ pub fn require_ipv4_listener(pid: u32, port: u16) -> Result<()> {
     Ok(())
 }
 
+#[cfg(unix)]
 fn sockets(pid: u32, filters: &[&str]) -> Result<Output> {
     let tool = ["/usr/sbin/lsof", "/usr/bin/lsof", "/sbin/lsof"]
         .into_iter()

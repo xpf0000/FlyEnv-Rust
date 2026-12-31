@@ -1,0 +1,378 @@
+[
+  {
+    "id": "consul.navigation",
+    "owner": "Consul / navigation",
+    "acceptanceTarget": "module.consul",
+    "source": [
+      "src/render/components/Consul/Module.ts",
+      "src/render/components/Consul/Index.vue",
+      "src/render/components/Consul/aside.vue",
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/ServiceManager/EXT/index.vue",
+      "src/render/core/AppModules.ts"
+    ],
+    "implementation": [
+      "src/modules/Consul/Module.tsx",
+      "src/core/AppModules.ts",
+      "src/app/layout/Aside.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/VersionManager/ManagedService.tsx"
+    ],
+    "acceptance": "docs/v1/modules/consul.md",
+    "depends": [
+      "AppModules",
+      "ServiceManager"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-consul-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/consul/parity.md",
+      "docs/v1/evidence/macos/service-governance/consul/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.consul-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/consul/native-port.png",
+      "docs/v1/evidence/macos/service-governance/consul/native-running.png",
+      "docs/v1/evidence/macos/service-governance/consul/native.png",
+      "docs/v1/evidence/macos/service-governance/consul/original-port.png",
+      "docs/v1/evidence/macos/service-governance/consul/original-running.png",
+      "docs/v1/evidence/macos/service-governance/consul/original.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance.py --full --actions --module consul --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/consul/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module consul --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G1–G3、C1 侧栏与服务页。Consul 四页，运行行才有网页、数据目录及编辑，服务七列，更多仅 PATH 与别名。沿用项目统一的居中 20 点图标和 32 点点击框。"
+      }
+    ],
+    "assertions": {
+      "consul.core-entry": "PASSED",
+      "consul.core-scope": "PASSED",
+      "consul.ui-frame": "PASSED",
+      "consul.ui-controls": "PASSED",
+      "consul.ui-extras": "PASSED",
+      "consul.installations-rows": "PASSED",
+      "consul.navigation.forward": "PASSED",
+      "consul.navigation.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "Consul 四页，运行行才有网页、数据目录及编辑，服务七列，更多仅 PATH 与别名。沿用项目统一的居中 20 点图标和 32 点点击框。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/evidence/macos/file-tools-and-panels.md",
+        "quote": "PanelButton 固定 32×32，图标为居中的 20×20，开启中占同一位置。"
+      },
+      "proof": {
+        "consul.navigation.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "Consul 的 27 对整窗包含服务、空表、运行、来源、配置和日志。七列表和两项菜单逐一对照。仅运行后出现地球、目录及编辑笔。旧目录未获授权时沿用既有授权处理。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        },
+        "consul.navigation.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "检查服务表头、首行和错误行，再从运行回到停止。版本文字无选择动作，行菜单没有额外删除或克隆项。959 点收起，960 点展开并保留组内距，961 点取消内距。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "consul.discovery",
+    "owner": "Consul / discovery",
+    "acceptanceTarget": "module.consul",
+    "source": [
+      "src/render/components/Consul/Module.ts",
+      "src/fork/module/Consul/index.ts",
+      "src/render/components/Consul/Index.vue",
+      "src/fork/module/Version/index.ts",
+      "src/fork/util/Version.ts",
+      "src/fork/util/BinVersionCache.ts",
+      "src/render/components/ServiceManager/customPath.vue",
+      "src/render/components/ServiceManager/EXT/store.ts"
+    ],
+    "implementation": [
+      "src/modules/Consul/Module.tsx",
+      "crates/modules/consul/src/lib.rs",
+      "crates/modules/consul/src/discovery.rs",
+      "src/components/ServiceManager/Directories.tsx",
+      "src/components/ServiceManager/Commands.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/windows.rs",
+      "crates/platform/src/version_cache.rs",
+      "crates/core/src/command_env/mod.rs",
+      "crates/core/src/command_env/slots.rs",
+      "crates/core/src/command_env/aliases.rs",
+      "crates/core/src/user_config.rs",
+      "crates/application/src/command_env.rs",
+      "crates/application/src/installed.rs",
+      "crates/application/src/composition/desktop_environment.rs"
+    ],
+    "acceptance": "docs/v1/modules/consul.md",
+    "depends": [
+      "VersionCache",
+      "CommandEnvironment"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-consul-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/consul/parity.md",
+      "docs/v1/evidence/macos/service-governance/consul/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.consul-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-discovery.py --module consul --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/consul/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module consul --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G2、G4、C1 已装和当前版本。按 consul version 输出取 v 后数字，实路径去重，缓存有效结果，失效偏好回首个可用项。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。"
+      }
+    ],
+    "assertions": {
+      "consul.interaction-nested": "PASSED",
+      "consul.installations-first": "PASSED",
+      "consul.installations-coexist": "PASSED",
+      "consul.installations-path": "PASSED",
+      "consul.cache-restart": "PASSED",
+      "consul.discovery.forward": "PASSED",
+      "consul.discovery.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "按 consul version 输出取 v 后数字，实路径去重，缓存有效结果，失效偏好回首个可用项。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "equivalence": "复用平台扫描、持久化探测缓存与独立命令绑定。实路径、排序、重扫失效项及偏好均从实际行和磁盘核对。",
+      "proof": {
+        "consul.discovery.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "同一安装根的 consul version 首扫只探测两个有效程序和一个异常程序各一次。重开只重试异常程序，修好并再重开后三个均命中缓存。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        },
+        "consul.discovery.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "移除过期偏好后首个可用版本为 2.1.1，没有选中 2.0.3 或失效副本。备注及 localconsul 经重开保留，可从 Bash 和 Zsh 解析并独立撤销。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "consul.files",
+    "owner": "Consul / files",
+    "acceptanceTarget": "module.consul",
+    "source": [
+      "src/render/components/Consul/Module.ts",
+      "src/render/components/Consul/Config.vue",
+      "src/render/components/Consul/Index.vue",
+      "src/fork/module/Consul/index.ts",
+      "src/render/components/Consul/Logs.vue",
+      "src/render/components/Conf/setup.ts",
+      "src/render/components/Log/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Consul/Module.tsx",
+      "crates/modules/consul/src/lib.rs",
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "crates/modules/consul/src/document.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/files/service_windows.rs",
+      "crates/modules/consul/src/settings.rs",
+      "src/components/UI/OverviewCanvas.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Conf/Overview.tsx",
+      "src/components/Log/index.tsx",
+      "src/components/Log/Overview.tsx",
+      "crates/modules/consul/src/permissions.rs"
+    ],
+    "acceptance": "docs/v1/modules/consul.md",
+    "depends": [
+      "VersionDocuments",
+      "revision"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-consul-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/consul/parity.md",
+      "docs/v1/evidence/macos/service-governance/consul/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.consul-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/consul/native-port.png",
+      "docs/v1/evidence/macos/service-governance/consul/native-running.png",
+      "docs/v1/evidence/macos/service-governance/consul/native.png",
+      "docs/v1/evidence/macos/service-governance/consul/original-port.png",
+      "docs/v1/evidence/macos/service-governance/consul/original-running.png",
+      "docs/v1/evidence/macos/service-governance/consul/original.png",
+      "docs/v1/evidence/macos/service-governance/existing.md",
+      "docs/v1/evidence/macos/service-governance/existing/consul-original-config.png",
+      "docs/v1/evidence/macos/service-governance/existing/consul-1200-refused.png",
+      "docs/v1/evidence/macos/service-governance/existing/consul-1200-recovered.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-panels.py --documents --paths --module consul --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/consul/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module consul --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G9–G10、C3 配置和单日志。主版本共享 consul-M.json 与 consul-M.default，缺主文件时初始化，日志只读 consul.log。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。按用户确认，仅核实原安装、所有者、模板、配置及子树后收紧首次遇到的旧版 0777 模块目录，不递归改文件。"
+      }
+    ],
+    "assertions": {
+      "consul.files-write": "PASSED",
+      "consul.files-collision": "PASSED",
+      "consul.panels-native": "PASSED",
+      "consul.config-persist": "PASSED",
+      "consul.config-effective": "PASSED",
+      "consul.logs-rotate": "PASSED",
+      "consul.files.forward": "PASSED",
+      "consul.files.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "主版本共享 consul-M.json 与 consul-M.default，缺主文件时初始化，日志只读 consul.log。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。按用户确认，仅核实原安装、所有者、模板、配置及子树后收紧首次遇到的旧版 0777 模块目录，不递归改文件。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "consul.files.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "首装正式页读回 server/consul/consul-2.json 的 bootstrap_expect。共享主版本配置，默认副本无 .json 后缀，查看的是单一 consul.log。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        },
+        "consul.files.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "另存至两处不改原文，用户取消覆盖留下 existing=old。保持配置不变时 PID 99851 未重启，实际改 ports.http 后换成 811，新监听为 [58529, 58005, 58006, 58007, 58008]。日志轮转后只操作新文件。",
+          "artifact": "docs/v1/evidence/macos/service-governance/consul/parity.md"
+        }
+      }
+    }
+  }
+]

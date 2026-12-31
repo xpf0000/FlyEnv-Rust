@@ -1,6 +1,32 @@
 {
-  "module":"consul",
-  "Selected":{"bin":"string"},
-  "Storage":{"root":"string","path":"string"},
-  "operations":{"pendingStorage":{"args":"Selected","result":"string?"},"storage":{"args":"Selected","result":"Storage"},"consoleUrl":{"args":"Selected","result":"string"}}
+  "module": "consul",
+  "shared": "version-transfers",
+  "Selected": {
+    "bin": "string"
+  },
+  "Storage": {
+    "root": "string",
+    "path": "string"
+  },
+  "TapState": {
+    "attempted": "boolean"
+  },
+  "operations": {
+    "pendingStorage": {
+      "args": "Selected",
+      "result": "string?"
+    },
+    "storage": {
+      "args": "Selected",
+      "result": "Storage"
+    },
+    "consoleUrl": {
+      "args": "Selected",
+      "result": "string"
+    },
+    "brewInitiated": {
+      "args": "TapState",
+      "result": "boolean"
+    }
+  }
 }

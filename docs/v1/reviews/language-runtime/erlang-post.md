@@ -30,7 +30,7 @@ ui.extras erlang.mac.ui.extras Erlang Project 之后是 Service、Version，来�
 
 wire.contract erlang.mac.wire.contract 核对 erlang 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.erlang ERL1 runtime_scan_review APPROVED 32f49f5425e0f194b17be4ec9a64c997934055836050ea2bb062716ca5ceb8ac
+PARITY module.erlang ERL1 runtime_scan_review APPROVED 48eb4cf98c476e559116fae046c524a491c24f12dce6a00d86c5af4261102b8d
 
 ### ERL2 Erlang 发现、探测和缓存
 
@@ -40,7 +40,7 @@ installations.coexist erlang.mac.installations.coexist 2.10.0、2.9.1 是两个�
 
 cache.restart erlang.mac.cache.restart test13/cache.log 的 erlang 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.erlang ERL2 runtime_scan_review APPROVED abc91a47e9050521d17f93c8d0451997f598d3596a2e09ae2aac25fcf3a45f17
+PARITY module.erlang ERL2 runtime_scan_review APPROVED 5c50d78b96f2a44db10fbf2038d2f05a0b83ce9891ceffb0f9b9329a83ca3b6d
 
 ### ERL3 Erlang 普通项目、启动、终端和环境
 
@@ -58,7 +58,7 @@ tasks.owner erlang.mac.tasks.owner 切页后任务仍归原项目或包管理器
 
 terminal.session erlang.mac.terminal.session TerminalProviders 的同号句柄分别绑定 alpha、beta，隐藏的 alpha 退出 17 后仍可恢复状态。同键隔离由 test13/pty 的真实 PTY 分开核对，不推断系统提权已执行。
 
-PARITY module.erlang ERL3 runtime_scan_review APPROVED 1cf91eb3946f453855f2977ea6ced34249347c7dc1bb2bfb043f1c416d5f0f4e
+PARITY module.erlang ERL3 runtime_scan_review APPROVED 53fd855efabed69f5f8db70ed749b7a797553a2f35ad0757f8ab768d84ccfbb4
 
 ### ERL4 Erlang 服务表与命令环境
 
@@ -80,7 +80,7 @@ installations.path erlang.mac.installations.path 操作失效后检查隔离根 
 
 installations.rows erlang.mac.installations.rows Version、Path、Remark、Env、Alias、Action 六列与表头对应。Native 最前是两行宿主 ERTS，随后为受控 2.10.0 与 2.9.1。环境勾在受控 2.10.0，未移给另一安装。
 
-PARITY module.erlang ERL4 runtime_scan_review APPROVED 459ded8204a4252b84977a1bc11904eb510a37528040ce923db517a8dd17ffc5
+PARITY module.erlang ERL4 runtime_scan_review APPROVED 909e674494585bf6a968e40264c058248a0cf50373ba2744ed338c3e008b6c38
 
 ### ERL5 Erlang 包管理菜单、装态和执行动作
 
@@ -98,7 +98,7 @@ upgrade.preview erlang.mac.upgrade.preview 公共 Homebrew 预览覆盖 stable�
 
 tasks.partial erlang.mac.tasks.partial 受控 MacPorts 首次执行失败后同一端口能重试，已完成的 Brew 命令不随之重做。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.erlang ERL5 runtime_scan_review APPROVED f788fca2e20da39a5009a5d821041a2094d98f08d17e7e315f03683e1de78064
+PARITY module.erlang ERL5 runtime_scan_review APPROVED 0d4e963eda9fc79493d86889fc25619571743a07cbda8833607ef5c90328fe12
 
 ## 条件组核对
 
@@ -153,3 +153,7 @@ Erlang 的 erl 探测、MacPorts 附加搜索目录、包源和项目控制均�
 `ERL4` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`ERL1`、`ERL2`、`ERL3`、`ERL4`、`ERL5`。Erlang 项目沿用独立进程。六列安装表仍以 ERTS 识别版本，Brew 与 Port 的匹配规则和失败隔离保留。详见[公共改动增量后审](../governance-shared-post.md)。

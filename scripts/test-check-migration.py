@@ -833,6 +833,90 @@ class ParityTests(unittest.TestCase):
             gate.check_behaviors(items, {self.source}, self.root)
         gate.parity.evaluate(self.root, self.catalog, items, {i["id"]: self.path for i in items}, gate.artifact)
 
+    def test_shared_document_requires_frozen_consumer_and_current_proof(self):
+        # One unclosed row was linked to a second module only by a common handbook.
+        self.source = "src/render/components/Example/Module.ts"
+        self.entry["source"] = self.row["source"] = self.source
+        self.item.update(source=[self.source], acceptanceTarget=self.entry["id"],
+                         acceptance="docs/v1/modules/suite.md")
+        self.write(self.item["acceptance"], "Shared instructions")
+        other = dict(id="module.suite", source="src/render/components/Suite/Module.ts",
+                     current="src/modules/Suite/Module.tsx", status="VERIFIED")
+        self.write(other["current"], "export const name = 'suite'")
+        old_entry = dict(self.entry, status="IN_PROGRESS")
+        frozen = {other["id"]: dict(other, status="IN_PROGRESS"), self.entry["id"]: old_entry}
+        draft = dict(self.item, status="IN_PROGRESS")
+        del draft["acceptanceTarget"], draft["parity"]
+        historical = {self.name: (self.path, draft)}
+        index = gate.acceptance.DIRECTORY / "module.example.json"
+        case = dict(behavior=self.name, assertion="F", revision=self.sha, quote="opened default",
+                    artifact=self.log, result="PASSED")
+        report = dict(target=self.entry["id"], checks={"core.entry": case},
+                      excluded={g: "fixture" for g in gate.acceptance.RULES if g not in {"core", "ui"}})
+        self.write(index, json.dumps(report))
+        self.catalog["entries"].append(other)
+        required = set()
+        def check(plan=None):
+            gate.parity.evaluate(self.root, self.catalog, [self.item], {self.name: self.path},
+                                 gate.artifact, other["id"], plan)
+
+        with (mock.patch.object(gate.parity, "snapshot", return_value=(frozen, {}, historical, set())),
+              mock.patch.object(gate.acceptance, "check_probes"),
+              mock.patch.object(gate.acceptance, "required_groups", return_value=required)):
+            # Sign only the actual consumer. The sibling cannot inherit its categories.
+            with mock.patch.object(gate.parity, "snapshot", return_value=(frozen, {}, {}, set())):
+                self.prepare()
+            self.write(self.post, (self.root/self.post).read_text() + "\ncore.entry F opened")
+            approved = (self.root/self.post).read_text()
+            check()
+            plan = {"required": [], "probes": []}
+            check(plan)
+            self.assertEqual(plan["parity"]["sharedBindings"], {self.name: self.entry["id"]})
+            self.assertEqual(plan["parity"]["missingBehavior"], [])
+            required.add("core")
+            with self.assertRaisesRegex(ValueError, "add reviewed behavior"):
+                check()
+            required.clear()
+            for record, edit in (
+                (draft, dict(status="VERIFIED")), (draft, dict(acceptanceTarget=other["id"])),
+                (draft, dict(source=[other["source"], self.source])),
+                (draft, dict(source=["src/render/components/Unknown/Module.ts", self.source])),
+                (draft, dict(source=["src/render/components/Other/Index.vue"])),
+                (draft, dict(implementation=[other["current"], self.native])),
+                (draft, dict(implementation=[])),
+                (old_entry, dict(status="VERIFIED")), (frozen[other["id"]], dict(status="VERIFIED")),
+                (self.entry, dict(status="IN_PROGRESS")), (self.entry, dict(current=other["current"])),
+                (self.entry, dict(entry="/different")),
+                (self.entry, dict(source=other["source"])), (self.item, dict(status="IN_PROGRESS")),
+                (self.item, dict(acceptanceTarget="module.unknown")),
+            ):
+                with self.subTest(edit=edit), mock.patch.dict(record, edit), self.assertRaises(ValueError):
+                    check()
+            with mock.patch.object(gate.parity, "read_plans", return_value={}), self.assertRaises(ValueError):
+                check()
+            with self.assertRaisesRegex(ValueError, "restore removed IDs"):
+                gate.parity.evaluate(self.root, self.catalog, [], {}, gate.artifact, other["id"])
+            for wrong in [dict(report, target=other["id"]), dict(report, checks={}),
+                          dict(report, checks={"unknown.key": case}),
+                          dict(report, checks={"core.entry": dict(case, result="FAILED")})]:
+                self.write(index, json.dumps(wrong))
+                with self.assertRaises(ValueError):
+                    check()
+            (self.root/index).unlink()
+            with self.assertRaisesRegex(ValueError, "missing or empty reference"):
+                check()
+            self.write(index, json.dumps(dict(report, checks={**report["checks"],
+                                                             "core.scope": {"behavior": "unrelated"}})))
+            check()
+            self.write(index, json.dumps(report))
+            self.write(self.post, approved.replace("APPROVED", "REJECTED"))
+            with self.assertRaisesRegex(ValueError, "stale independent post review"):
+                check()
+            check(plan)
+            self.assertEqual(plan["parity"]["missingBehavior"], [self.name])
+            self.write(self.post, approved)
+            check()
+
     def test_full_closure(self):
         # A fresh target consuming the shared UI, with all original cases passing.
         fixture = AcceptanceTests()

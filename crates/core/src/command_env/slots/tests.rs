@@ -35,10 +35,13 @@ fn slots_survive_reopen_and_only_remove_the_current_version() {
     assert!(!owner.path.join("env").exists());
     change(&owner, "ruby", &side, true, false).unwrap();
     change(&owner, "nginx", &first, true, false).unwrap();
-    let path = owner.path.join("env/nginx");
+    let path = installation_link(&owner.path.join("env/nginx"));
     let old = read(&owner).unwrap();
     assert_eq!(old[0].paths, [path.clone(), path.join("sbin")]);
-    assert_eq!(old[1].paths, [owner.path.join("env/ruby")]);
+    assert_eq!(
+        old[1].paths,
+        [installation_link(&owner.path.join("env/ruby"))]
+    );
     change(&owner, "nginx", &second, true, false).unwrap();
     drop(owner);
     let owner = ManagedDirectory::open(base.path(), "command-env").unwrap();
@@ -106,8 +109,9 @@ fn damaged_or_missing_installation_cannot_hide_or_replace_other_slots() {
     assert!(change(&owner, "perl", &ruby, true, false).is_err());
     assert_eq!(read(&owner).unwrap()[0].bin, perl.bin);
     change(&owner, "ruby", &perl, true, false).unwrap();
-    let slot = owner.path.join("env/ruby");
-    fs::remove_file(&slot).unwrap();
+    let slot = installation_link(&owner.path.join("env/ruby"));
+    let displaced = owner.path.join("displaced");
+    fs::rename(&slot, &displaced).unwrap();
     symlink(&perl.install_dir, &slot).unwrap();
     assert!(change(&owner, "ruby", &perl, false, false).is_err());
     assert!(change(&owner, "ruby", &perl, true, false).is_err());

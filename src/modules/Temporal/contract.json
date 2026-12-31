@@ -1,6 +1,6 @@
 {
   "module": "temporal",
-  "Empty": {},
+  "shared": "version-transfers",
   "operations": {
     "openPanel": {
       "args": "Empty",

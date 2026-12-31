@@ -1,10 +1,15 @@
-use flyenv_core::files;
+use flyenv_core::service_files as files;
 use flyenv_shared::{Error, Result};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
     path::{Component, Path, PathBuf},
 };
+
+pub(super) struct RuntimeConfig {
+    pub listeners: Listeners,
+    pub relative_sqlite: bool,
+}
 
 #[derive(Clone)]
 pub(super) struct Listeners {
@@ -49,7 +54,7 @@ fn flags(text: &str) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
-pub(super) fn cli_arguments(text: &str, root: &Path) -> Result<(Vec<String>, Listeners)> {
+pub(super) fn cli_arguments(text: &str, root: &Path) -> Result<(Vec<String>, RuntimeConfig)> {
     let mut args = vec!["server".into(), "start-dev".into()];
     let mut settings = BTreeMap::new();
     for (key, value) in flags(text) {
@@ -89,10 +94,17 @@ pub(super) fn cli_arguments(text: &str, root: &Path) -> Result<(Vec<String>, Lis
             .filter(|&port| port != 0)
             .or_else(|| grpc.checked_add(1000));
     }
-    if let Some(path) = settings.get("db-filename") {
-        validate_sqlite_file(root, Path::new(path))?;
+    let database = settings.get("db-filename").map(Path::new);
+    if let Some(path) = database {
+        validate_sqlite_file(root, path)?;
     }
-    Ok((args, listeners.validate()?))
+    Ok((
+        args,
+        RuntimeConfig {
+            listeners: listeners.validate()?,
+            relative_sqlite: database.is_some_and(Path::is_relative),
+        },
+    ))
 }
 
 #[derive(Deserialize)]
@@ -147,9 +159,10 @@ struct UiConfig {
     port: Option<u16>,
 }
 
-pub(super) fn server_listeners(text: &str, root: &Path) -> Result<Listeners> {
+pub(super) fn server_config(text: &str, root: &Path) -> Result<RuntimeConfig> {
     let config: ServerConfig =
         serde_yaml_ng::from_str(text).map_err(|err| Error::new("config", err))?;
+    let mut relative_sqlite = false;
     if let Some(persistence) = config.persistence {
         for sql in persistence
             .datastores
@@ -157,7 +170,9 @@ pub(super) fn server_listeners(text: &str, root: &Path) -> Result<Listeners> {
             .filter_map(|store| store.sql.as_ref())
         {
             if sql.plugin_name == "sqlite" {
-                validate_sqlite_file(root, Path::new(&sql.database_name))?;
+                let path = Path::new(&sql.database_name);
+                validate_sqlite_file(root, path)?;
+                relative_sqlite |= path.is_relative();
             }
         }
     }
@@ -193,13 +208,26 @@ pub(super) fn server_listeners(text: &str, root: &Path) -> Result<Listeners> {
     {
         extra.push(port);
     }
-    Listeners {
+    let listeners = Listeners {
         grpc,
         http: front.http_port.filter(|&port| port != 0),
         ui: None,
         extra,
     }
-    .validate()
+    .validate()?;
+    Ok(RuntimeConfig {
+        listeners,
+        relative_sqlite,
+    })
+}
+
+pub(super) fn cli_web_port(text: &str) -> u16 {
+    text.lines()
+        .find(|line| line.trim().starts_with("ui-port"))
+        .and_then(|line| line.rsplit('=').next())
+        .and_then(|value| value.trim().parse::<u16>().ok())
+        .filter(|port| *port != 0)
+        .unwrap_or(8233)
 }
 
 pub(super) fn ui_port(text: &str) -> Result<u16> {
@@ -209,6 +237,21 @@ pub(super) fn ui_port(text: &str) -> Result<u16> {
 }
 
 fn validate_sqlite_file(root: &Path, value: &Path) -> Result<()> {
+    #[cfg(windows)]
+    let normalized = if value.is_absolute() {
+        let text = value
+            .to_str()
+            .ok_or_else(|| Error::new("path", "Invalid SQLite path"))?;
+        let plain = flyenv_platform::discovery::windows::external_path(text);
+        Some(
+            flyenv_platform::discovery::windows::stored_path(&plain)
+                .ok_or_else(|| Error::new("outsideRoot", "Invalid SQLite path"))?,
+        )
+    } else {
+        None
+    };
+    #[cfg(windows)]
+    let value = normalized.as_deref().map(Path::new).unwrap_or(value);
     let path = root.join(value);
     let rel = path.strip_prefix(root).map_err(|_| {
         Error::new(
@@ -222,6 +265,10 @@ fn validate_sqlite_file(root: &Path, value: &Path) -> Result<()> {
             return Err(Error::new("outsideRoot", "Invalid Temporal SQLite path"));
         };
         current.push(part);
+        #[cfg(windows)]
+        if current != path {
+            flyenv_platform::paths::check_profile(&current)?;
+        }
         if current.is_symlink() {
             return Err(Error::new(
                 "ownership",
@@ -255,9 +302,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn web_port_is_read_independently_of_the_cli_argument_map() {
+        assert_eq!(
+            cli_web_port("# ui-port=1\n ui-port = 8501\nui-port=8502"),
+            8501
+        );
+        assert_eq!(cli_web_port("ui-port=x=8601"), 8601);
+        assert_eq!(cli_web_port("ui-port=\nui-port=3"), 8233);
+    }
+
+    #[test]
     fn dev_flags_keep_order_and_first_equals() -> Result<()> {
         let root = tempfile::tempdir()?;
-        let (args, listeners) = cli_arguments(
+        let (args, config) = cli_arguments(
             " # skip = foo\nnamespace = first\nno equals\n = missing\nignored= \nport=14840\nheadless=true\nnamespace=second=next\n",
             root.path(),
         )?;
@@ -272,8 +329,36 @@ mod tests {
                 "--namespace=second=next",
             ]
         );
-        assert_eq!(listeners.grpc, 14840);
-        assert_eq!(listeners.ui, None);
+        assert_eq!(config.listeners.grpc, 14840);
+        assert_eq!(config.listeners.ui, None);
+        assert!(!config.relative_sqlite);
+        Ok(())
+    }
+
+    #[test]
+    fn cli_keeps_the_relative_argument_bound_to_the_validated_directory() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let (args, config) = cli_arguments("db-filename=data/dev.db", root.path())?;
+        assert!(config.relative_sqlite);
+        assert_eq!(args[2], "--db-filename=data/dev.db");
+        Ok(())
+    }
+
+    #[test]
+    fn any_relative_sqlite_store_sets_the_server_directory() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let config = r#"
+services: {frontend: {rpc: {grpcPort: 7233}}}
+persistence:
+  datastores:
+    default: {sql: {pluginName: sqlite, databaseName: data/default.db}}
+    visibility: {sql: {pluginName: postgres, databaseName: temporal_visibility}}
+"#;
+        assert!(server_config(config, root.path())?.relative_sqlite);
+        assert!(
+            !server_config(&config.replace("sqlite", "postgres"), root.path())?.relative_sqlite
+        );
+        assert!(server_config(&config.replace("data/", "../"), root.path()).is_err());
         Ok(())
     }
 
@@ -281,8 +366,18 @@ mod tests {
     fn rejects_aliasing_another_sqlite_directory() -> Result<()> {
         let root = tempfile::tempdir()?;
         let elsewhere = tempfile::tempdir()?;
-        std::os::unix::fs::symlink(elsewhere.path(), root.path().join("data"))?;
-        assert!(cli_arguments("db-filename=data/dev.db", root.path()).is_err());
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(elsewhere.path(), root.path().join("data"))?;
+            assert!(cli_arguments("db-filename=data/dev.db", root.path()).is_err());
+        }
+        #[cfg(windows)]
+        {
+            let foreign = elsewhere.path().join("elsewhere.db");
+            std::fs::write(&foreign, b"foreign")?;
+            std::fs::hard_link(&foreign, root.path().join("dev.db"))?;
+            assert!(cli_arguments("db-filename=dev.db", root.path()).is_err());
+        }
         assert!(cli_arguments("db-filename=../dev.db", root.path()).is_err());
         Ok(())
     }

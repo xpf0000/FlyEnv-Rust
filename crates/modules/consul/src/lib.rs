@@ -1,9 +1,12 @@
-//! A supervised single-server Consul agent for installed macOS releases.
-#![cfg(target_os = "macos")]
+//! A supervised single-server Consul agent for installed releases.
+#![cfg(any(unix, windows))]
+#[cfg(unix)]
 mod catalog;
 mod discovery;
 mod document;
 mod packages;
+#[cfg(unix)]
+mod permissions;
 mod plan;
 mod service;
 mod settings;
@@ -23,13 +26,21 @@ use flyenv_platform::{
     version_cache::{Fingerprint, VersionCache},
 };
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::{
     collections::BTreeMap,
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+
+#[cfg(unix)]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TapState {
+    attempted: bool,
+}
 
 pub const MANIFEST: ModuleManifest = ModuleManifest {
     type_flag: "consul",
@@ -40,7 +51,10 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
         "config",
         "logs",
         "versions",
+        #[cfg(unix)]
         "packageCatalog",
+        #[cfg(unix)]
+        "terminal",
     ],
 };
 pub struct ConsulModule {
@@ -53,7 +67,7 @@ pub struct ConsulModule {
     files: Mutex<()>,
     operation: Mutex<()>,
     service: Mutex<OwnedService>,
-    runtime: Mutex<Option<Arc<plan::Plan>>>,
+    runtime: Mutex<Option<service::Runtime>>,
 }
 
 impl ConsulModule {
@@ -63,7 +77,10 @@ impl ConsulModule {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "consul")?;
+        #[cfg(unix)]
         fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
+        #[cfg(windows)]
+        flyenv_platform::paths::check_profile(&owner.path)?;
         for name in ["runtime", "home"] {
             owner.create_subdirectory(Path::new(name))?;
         }
@@ -73,7 +90,7 @@ impl ConsulModule {
             cache,
             environment,
             scans: Default::default(),
-            packages: Default::default(),
+            packages: packages::Packages::per_version(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -105,6 +122,9 @@ impl ConsulModule {
 }
 
 impl VersionPreferencesProvider for ConsulModule {
+    fn versioned_notes(&self) -> bool {
+        true
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
         self.desktop_preferences().read()
     }
@@ -125,9 +145,8 @@ impl SoftwareModule for ConsulModule {
         _bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
-        let root = &self.owner.path;
         if logs {
-            return Ok(vec![("log".into(), root.join("consul.log"))]);
+            return Ok(vec![("log".into(), self.log_root()?.join("consul.log"))]);
         }
         let Some(major) = version
             .and_then(|v| v.split('.').next())
@@ -147,6 +166,7 @@ impl SoftwareModule for ConsulModule {
     fn installations(&self) -> Option<&dyn InstallationProvider> {
         Some(self)
     }
+    #[cfg(unix)]
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         Some(catalog::SPEC)
     }
@@ -180,17 +200,24 @@ impl SoftwareModule for ConsulModule {
         struct Selected {
             bin: PathBuf,
         }
-        vec![
+        let mut operations = vec![
+            #[cfg(unix)]
+            ModuleOperation::new("brewInitiated", |args: TapState| {
+                let _guard = lock(&self.files)?;
+                catalog::brew_initiated(&self.owner.path, args)
+            }),
             ModuleOperation::new("storage", |p: Selected| self.storage(&p.bin)),
             ModuleOperation::new("pendingStorage", |p: Selected| self.pending_storage(&p.bin)),
             ModuleOperation::new("consoleUrl", |p: Selected| self.console_url(&p.bin)),
-        ]
+        ];
+        operations.extend(self.packages.transfer_operations(&self.owner));
+        operations
     }
+
     fn shutdown(&self) -> Result<()> {
         let transfer = self
             .packages
-            .transfer
-            .shutdown(std::time::Duration::from_secs(5));
+            .shutdown_transfers(std::time::Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
             .and(transfer)

@@ -8,7 +8,7 @@ review_shared 核准下列各项的前审处置并独立核对交付候选。固
 
 Directories.tsx 的变更标记、保存冲突重读、关闭刷新与原版 CustomPath 的约束一致。前审记录的 600 是声明参数，原版样式覆盖后在 1200 窗口居中有效宽 500，核 test9/custom 和 Node、Gradle 实窗。AppKit 两次取消不变，新增、替换、移除分步比对 dirs 与关窗后扫描。失败与重试另由 Node 偏好读失败和原版受控失败覆盖。
 
-PARITY module.node language.runtime-directories review_shared APPROVED d3272c2f6f879c90f61f770393830c4d128e53aa0c6a56a4615cd0a64d9843fa
+PARITY module.node language.runtime-directories review_shared APPROVED c2d603057f6a999e11a0067a1e4839a986edb7d3191a0f53e0d37d4b7a3bdaf2
 
 ### language.runtime-notes
 
@@ -16,13 +16,13 @@ Note.tsx 提供铅笔、双击、Enter、失焦和 Esc 分支，VersionPreferenc
 
 补核 verify-runtime-bindings.py 与 shared/bindings.md。test14/recheck 的 16 个语言入口和 Java 下 Maven 按 --module 逐项运行，各有两个独立的 App.tsx 会话和八次交互步骤通过记录。无参命令用于整组复现。每项的两次启动共用同一临时 HOME，选择受控的 2.10.0 可执行文件。Enter 保存时核去除两端空白后的文本及四项键，重开同时核界面和整份偏好。明确清空后只有 notes 变成空对象。该组不承担真实发行版本验证。
 
-PARITY module.node language.runtime-notes review_shared APPROVED 00f894d72987cf5023879d539f89e134b69cbdb9027446bd5584bb771ab40215
+PARITY module.node language.runtime-notes review_shared APPROVED 802394e189d477f8d4f63c5bdb6de7f662a5b6b3a357120aefec7a54a5bcf42d
 
 ### language.runtime-menu
 
 CommandMenu 的悬停与点击分支读取已有命令环境并显示左侧 PATH、别名两项。核 Ruby service-menu、Node 窄窗及三组入口的 command-open 缺席断言。test13/js-command-environment 的受控时钟覆盖并发共享、成功后 60 秒、失败及 20 秒超时释放和旧值不得覆盖写入。
 
-PARITY module.node language.runtime-menu review_shared APPROVED 29df7bc7e9502353ad8c6d601c017ac9948fe54a87d33408fcae148c21337ba4
+PARITY module.node language.runtime-menu review_shared APPROVED 7dfffe56fa7cfcff458325a6b5b03f52cd46ef9f01c1e584a7919b0ad785c977
 
 ### language.runtime-path
 
@@ -30,7 +30,7 @@ PARITY module.node language.runtime-menu review_shared APPROVED 29df7bc7e9502353
 
 重读 17 份逐模块成功日志及命令断言。普通槽位核解析后的安装根，Python 初轮错误要求根链接，不计通过。依据 slots.rs 的 Shims 分支，复测核 python 和 python3 均指向同一受控解释器。重开后在隔离 Bash、Zsh 中分别加载对应配置，先核 command -v 命中该槽位再执行 --version。移除后槽位不存在且无悬空链接，两份配置均无该路径。
 
-PARITY module.node language.runtime-path review_shared APPROVED d1f36cf3693875d975b5cc1947cf4d29c8107ba798e7d447ce02d62f96808c8c
+PARITY module.node language.runtime-path review_shared APPROVED 3f42a3a9839fb0b4cab59878b114e250bf76402e26cee41e965e6a6f9c29d57d
 
 ### language.runtime-alias
 
@@ -40,25 +40,25 @@ test11/alias-new 的 Ruby 新增、非法名称、列表、编辑和删除图与
 
 无参整组复测另核 test15/all-bindings.log 与 all-bindings-pinned.log。首轮 Deno 重开后执行打开菜单和删除别名的组合步骤时超时，屏幕仍有备注和别名，未显示菜单。首轮退出码 1，不计通过。测试改用 CommandMenu 已有的点击固定菜单，等别名列表出现后再单独新增或删除。悬停显示仍由 verify-language-runtime.py 的实窗检查覆盖。最终按库存顺序和 Maven 核完 17 个入口，每项两次启动，每次五组步骤，34 个会话、170 组步骤均通过，test15/status 记录 bindings-pinned=0。保留了重开后的四项备注键、Bash 和 Zsh 的路径及版本、移除后的账本、启动器、槽位和偏好检查。
 
-PARITY module.node language.runtime-alias review_shared APPROVED 973a366ee07e5e38f18391250f11ecff4266692cab131728fd9eac89b40e8af3
+PARITY module.node language.runtime-alias review_shared APPROVED fee68b2130e36a6ab4908b0cd8c5460d03b1cd3c55a83d31a37484acf28dc4c1
 
 ### language.runtime-note-refresh
 
 对照原版 Module.ts 的 pruneNotes、Homebrew 保护参数与 Native 的 VersionPreferencesStore、ModuleInstalledItem。test13/js-scheduling 中跟随的保护请求合并且未推进选中或备注写入。普通刷新仅切换视图候选，未证实删除的旧身份保留。该处按数据保护处置，不沿用原版缺行即删。
 
-PARITY module.node language.runtime-note-refresh review_shared APPROVED f30477706180807d40e6da3a08fdb2aa51ca8e463ca196a076aaeb9867e484bf
+PARITY module.node language.runtime-note-refresh review_shared APPROVED 8d3f241d8f10f802e9d541c34716e8a813017ae372e29649f2eb671761570a88
 
 ### language.runtime-note-removal
 
 ManagedArchiveSource.confirmUninstall 保存确认看到的身份，卸载前复核回执、版本、bin 和目录，成功后按该快照清理。test13/js-runtime-archive 独立覆盖正常与坏行、确认时目录替换和提交后目录离线。本项以控制器和共享受管树核验为主，实际 .NET 窗口另验取消与确认。未将有原版目录回执但未验程序的项提升为有效安装。
 
-PARITY module.bun language.runtime-note-removal review_shared APPROVED c04bfb6c8192ab442212a71b5f134e9f15ac4a30b30bbdd242b284e54bc11ac8
+PARITY module.bun language.runtime-note-removal review_shared APPROVED d78e1c9a40ddcc3e50476e3a64168e542a0a09d58ca3d89d4e85cf261247dc3d
 
 ### node.runtime-note-removal
 
 Nodejs/Versions/State.ts 在明确确认并取得删除结果后从受管 /bin/node 还原安装根。test10/versions-note.log 配合 verify-node-versions.py，取消时四个身份仍在，删除 22.14.0 后及再次打开只丢失对应键。24.14.0、同路径旧版本和同版本另一根均保留，不用语言通用删除回执代替此专用入口。
 
-PARITY module.node node.runtime-note-removal review_shared APPROVED 63efe2d3635e1f5779bb7afca2b9ee019c25cdc63d3fa405abe4974406979dda
+PARITY module.node node.runtime-note-removal review_shared APPROVED a131d6c855015bcfef206c07d10906d6258105434c4ef12430076a6050661a3e
 
 ### language.runtime-issue-rows
 
@@ -68,25 +68,25 @@ core.failure node.mac.core.failure verify-language-runtime.py 先移动私有程
 messages.error node.mac.messages.error Node 1200 英文、1480 中文实际失败图及布局断言均仅有一条 notice-error，无旧 message-error，顶部 16pt 并居中。
 messages.lifetime node.mac.messages.lifetime 对照实际步骤，英文手动关闭、中文等待定时清除，再等 450ms 为零，恢复后没有重复失败。
 
-PARITY module.node language.runtime-issue-rows review_shared APPROVED 58ff3a6f81685c2330816fd185c618507cba7adaaa48d36e6ca46aa7de636a5e
+PARITY module.node language.runtime-issue-rows review_shared APPROVED e8229992220f09c57b03c6c4f9cd90237de861330cbf3ff956ece639f2b804aa
 
 ### java.maven-note-identity
 
 Java 下 Maven 使用本地专用空态与中性问题路径。maven-local-empty、maven-all-invalid 与已装图可辨识，后者检查 3.9.13 和 4.0.0-rc-5。坏行的操作受限且备注以 maven 空版本键保存，切换来源和变更目录仍保留 Java 的独立偏好。没有把问题行当成允许切换版本的按钮。
 
-PARITY module.java java.maven-note-identity review_shared APPROVED 73e3c51820ba4e76614680fbf4be88e40114fb3ebba2815d9a13e6496676bcaf
+PARITY module.java java.maven-note-identity review_shared APPROVED b53bfc3b3398c8e7d97ec87578e723718f9a94bf5cfe0457258828c4b87b2a97
 
 ### node.project-legacy-defaults
 
 stored_runtime 对 typeFlag 匹配的旧记录按索引和内容摘要补身份，读取投影与严格保存分开。partial_runtime_records 和 stored_ports_tests 逐项核同目录两条、重读、重排、无副作用、未知字段、缺项默认与显式损坏值。没有提供来源的损坏口或重复身份不能由默认值取得启动权。
 
-PARITY module.node node.project-legacy-defaults review_shared APPROVED a8564cfe222a293787ff71eacabef14091e864a28881524107d452f4b4d07e7c
+PARITY module.node node.project-legacy-defaults review_shared APPROVED ec3e0e3ee2e3f275e75a34f36b9f306856f070c949215cb1e01a2b5726f87282
 
 ### language.runtime-note-compatibility
 
 runtime-preferences.mjs 验完整键优先、明确编辑才消费已验证 bin 兜底、诊断行不消费旧键、同路径升级互不覆盖和未启用消费者行为不变。version_migration 的 runtime_notes_import_uses_verified_release 用已核身份重复导入，保留精确与旧备注。归一化依赖扫描返回的已解析绝对路径，未对任意字符串路径放宽权限。
 
-PARITY module.node language.runtime-note-compatibility review_shared APPROVED 5f7169e5bffd8aa6314c7440a497f3c8931cca6e125a38dc07c8752845c193c7
+PARITY module.node language.runtime-note-compatibility review_shared APPROVED 52b60478787cc568437b2305678b5c79f0de66736c0b3d2f1f331a7aa21bacc6
 
 ## 2026-12-30 增量后审
 
@@ -128,3 +128,7 @@ PARITY module.node language.runtime-note-compatibility review_shared APPROVED 5f
 本轮由 `shared_post` 独立复核 `language.runtime-path` 通过，保留历史登记键 `review_shared`。对照原版 `c39c72df` 的 ServiceManager/EXT/store.ts 和 Rust 起点 `f5d163d0`，Windows 上次选择的离线目录仍只用于显示。原 Linux 单元测试调用 desktop_directory 时找不到模块。补丁允许测试编译同一校验器，Empty、checked_command 及专用导入仍限 macOS 或 Windows。Linux 正式构建不增加 PATH、别名或配置写入路由。
 
 Linux arm64 全工作区所有目标编译通过。来宾补齐动态库后，命令环境和离线路径的 8 项定向测试通过。同轮桥接样本在 Hosts 的 ext.siteQr 请求处失败，未计入本项通过范围。macOS 应用测试覆盖 Windows 离线路径、UNC、相对路径拒绝、已有记录不覆盖、别名替换和顺序保护。原命令路径、归属、确认与修订逻辑未变。沿用 Ruby 菜单、Java 和 Gradle 环境及 Python 启动器的原正反向观察，保留同目录不同工具不得互相撤销的限制。未将跨平台单元测试计作 Windows 或 Linux 桌面实测。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `review_shared`。适用项为`java.maven-note-identity`、`language.runtime-alias`、`language.runtime-directories`、`language.runtime-issue-rows`、`language.runtime-menu`、`language.runtime-note-compatibility`、`language.runtime-note-refresh`、`language.runtime-note-removal`、`language.runtime-notes`、`language.runtime-path`、`node.runtime-note-removal`。核对 Maven 独立备注、错误行只读、PATH 和别名菜单，以及备注提交、取消、保护刷新和确认删除。目录身份、删除成功与清除精确键的先后顺序未变。详见[公共改动增量后审](../governance-shared-post.md)。

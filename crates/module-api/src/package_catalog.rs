@@ -13,6 +13,9 @@ pub type PortVersionProbe = fn(&str, std::time::Duration) -> flyenv_shared::Resu
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BrewLookup {
     Direct,
+    /// Probe the declared tap and the unqualified base formula independently.
+    /// This does not opt the module into numbered sibling searches.
+    DirectWithTap,
     ExactSearch,
     /// Query only the base and numbered siblings actually returned by search.
     VersionedSearch,
@@ -117,7 +120,10 @@ impl CatalogSpec {
     ) -> flyenv_shared::Result<()> {
         if part.is_some()
             && (source != PackageSource::Brew
-                || !matches!(self.brew_lookup, BrewLookup::TappedVersions { .. }))
+                || !matches!(
+                    self.brew_lookup,
+                    BrewLookup::TappedVersions { .. } | BrewLookup::DirectWithTap
+                ))
         {
             return Err(flyenv_shared::Error::new(
                 "unsupported_capability",

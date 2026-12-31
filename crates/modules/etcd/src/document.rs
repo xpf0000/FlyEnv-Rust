@@ -1,5 +1,5 @@
 use super::*;
-use flyenv_core::files;
+use flyenv_core::{service_files as files, user_config};
 use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
 use std::io::Write;
 
@@ -24,28 +24,36 @@ pub(super) fn initialize(root: &Path) -> Result<()> {
     }
     Ok(())
 }
+pub(super) fn log_path(root: &Path, version: &str, channel: &str) -> PathBuf {
+    root.join(format!("etcd-{version}-start-{channel}.log"))
+}
+
 impl EtcdModule {
+    pub(super) fn file_root(&self) -> Result<PathBuf> {
+        user_config::server_file_root(&self.owner.path, LIVE)
+    }
+
+    // The config page and a launch share one YAML file. Discovery, the
+    // external file list and opening a log do not initialize it.
     pub(super) fn raw(&self) -> Result<ConfigFile> {
-        let path = files::checked_private_file(&self.owner.path.join(LIVE), &self.owner.path)?;
-        files::read_config(&path, &self.owner.path)
+        let root = user_config::prepare_server_root(&self.owner.path, LIVE)?;
+        initialize(&root)?;
+        user_config::read_server_config(&self.owner.path, LIVE)
     }
-    pub(super) fn log_path(&self, version: &str, channel: &str) -> PathBuf {
-        self.owner
-            .path
-            .join(format!("etcd-{version}-start-{channel}.log"))
-    }
+
     pub(super) fn open_logs(&self, version: &str) -> Result<(fs::File, fs::File)> {
+        let root = self.file_root()?;
         let log = |channel| -> Result<fs::File> {
-            let path = self.log_path(version, channel);
+            let path = log_path(&root, version, channel);
             if !path.try_exists()? {
-                let file = tempfile::NamedTempFile::new_in(&self.owner.path)?;
+                let file = tempfile::NamedTempFile::new_in(&root)?;
                 file.persist_noclobber(&path).map_err(|e| e.error)?;
             }
-            files::append_log_handle(&path, &self.owner.path)
+            files::append_log_handle(&path, &root)
         };
         Ok((log("out")?, log("error")?))
     }
-    fn bound_log(&self, kind: &str) -> Result<PathBuf> {
+    fn bound_log(&self, root: &Path, kind: &str) -> Result<PathBuf> {
         let selected = self.get_preferences()?.selected;
         let version = self.verified_installation(Path::new(&selected))?.version;
         // Both the chosen version and binary are part of a delayed UI action.
@@ -53,9 +61,9 @@ impl EtcdModule {
             .into_iter()
             .find(|channel| kind == format!("{channel}:{version}:{selected}"))
             .ok_or_else(|| Error::new("superseded", "etcd log selection changed"))?;
-        let path = self.log_path(&version, channel);
+        let path = log_path(root, &version, channel);
         if path.try_exists()? || path.is_symlink() {
-            files::checked_private_file(&path, &self.owner.path)?;
+            files::checked_private_file(&path, root)?;
         }
         Ok(path)
     }
@@ -67,19 +75,21 @@ impl ConfigProvider for EtcdModule {
     }
     fn default_text(&self) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
-        let path = self.owner.path.join(DEFAULT);
+        let root = self.file_root()?;
+        let path = root.join(DEFAULT);
         if !path.try_exists()? && !path.is_symlink() {
             return Ok(None);
         }
-        files::checked_private_file(&path, &self.owner.path)?;
-        Ok(Some(files::read_config(&path, &self.owner.path)?.text))
+        files::checked_private_file(&path, &root)?;
+        Ok(Some(files::read_config(&path, &root)?.text))
     }
     fn save(&self, text: &str, revision: &str) -> Result<ConfigFile> {
         let _guard = lock(&self.files)?;
-        settings::validate(text)?;
-        files::save_private_config(
-            &self.owner.path.join(LIVE),
+        // Keep unrecognized options and comments in the editor. The supervised
+        // single-member policy is applied to the launch snapshot, never executed here.
+        user_config::save_server_config(
             &self.owner.path,
+            &self.file_root()?.join(LIVE),
             text,
             revision,
         )
@@ -88,14 +98,17 @@ impl ConfigProvider for EtcdModule {
 impl LogProvider for EtcdModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::read_log(&self.bound_log(kind)?, &self.owner.path, kind, cursor)
+        let root = self.file_root()?;
+        files::read_log(&self.bound_log(&root, kind)?, &root, kind, cursor)
     }
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_module_log(&self.bound_log(kind)?, &self.owner.path, kind, Some(id))
+        let root = self.file_root()?;
+        files::clear_module_log(&self.bound_log(&root, kind)?, &root, kind, Some(id))
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_log(&self.bound_log(kind)?, &self.owner.path, kind)
+        let root = self.file_root()?;
+        files::clear_log(&self.bound_log(&root, kind)?, &root, kind)
     }
 }

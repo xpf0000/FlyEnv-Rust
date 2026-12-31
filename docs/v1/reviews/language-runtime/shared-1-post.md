@@ -8,97 +8,97 @@ review_shared 核准下列各项的前审处置并独立核对交付候选。固
 
 核 ProjectHeader、ProjectStore、Projects 的七列布局和大小写过滤。三入口同态图及布局验证覆盖普通行与非服务行，过滤 Local API、worker 目录和绑定版本后切页保留各自查询。edge-list 的 30 条同根记录按 ID 定位，最后一项未挪用首项，过滤不会重写登记。
 
-PARITY module.node LPL1 review_shared APPROVED a7f20bb30794fbc6868e0edae536fcf374d0670ac9748624e5713d2e5a149908
+PARITY module.node LPL1 review_shared APPROVED 678d7d021124456150eed362f1777b3d7a152e73785891bdfb002db5c28dc893
 
 ### LPL2
 
 对照原版与实窗 Node 3000 主端口、4000 和 5000 两个 320×32 附加项。ProjectLinks 打开前按当前行再经 projectUrl 检查。edge-list 验损坏主值 70000 无链接、重复 49139 只有一个入口，js-project-ports 验数值与字符串去重及撤销后的旧动作失效。核到回环 URL 与调用边界，未操作用户外部浏览器。
 
-PARITY module.node LPL2 review_shared APPROVED 1435c70bb93c037c259a280e6e12938b39c86f5c63cb43a70013f307db5f9f85
+PARITY module.node LPL2 review_shared APPROVED 98df98f7850707f2a7ec36ea53a16af1988ebe18f50f6c6b399078469638cf37
 
 ### LPL3
 
 run.rs 的非完整编辑只改备注绕过停服，实际 Node 测试对照相同 PID 和改端口后的新 PID。解释器注册 RoadRunner、Swoole CLI 启用 quick_environment，受控预设测试计数有别于普通备注。js-node-project-runs 验交互重启须使用匹配的新回执，不能重放后台意图。快编无效端口由 Projects:292 在当前通知上绑定取消回调，仅适用 runtimeProjects。完整编辑的内联校验没有使用这一回调。
 
-PARITY module.node LPL3 review_shared APPROVED c85c9125a3c865d799915a99ee19edf191fd2315d5cef963ab9d5debd8475dd2
+PARITY module.node LPL3 review_shared APPROVED 3410904479e98fb3edc8ff8278486d784550c68b51c9317518e1a7175057f6c9
 
 ### LPL4
 
 逐项对照 Node、Python、Go 右端菜单图和 14 项纵坐标断言。配置、package 及 IDE 项受行与模块约束。滑杆拖动仅预览，外点后才改顺序。project_actions 的同位移动不改字节，整表调序不更换原有进程。Flutter 行编辑由其注册扩展处理。
 
-PARITY module.node LPL4 review_shared APPROVED b8eeb813127be51e697fdeb7f40f0dc9b9b67538c54bdab6261a332071537292
+PARITY module.node LPL4 review_shared APPROVED f15732210c829419e75d2fdfff884ed79b1b6d489c4eb4a2511f78d06accfbc2
 
 ### LPL5
 
 ProjectRuns.runGroup 只给即将启动的有效主端口记入集合，损坏值的 0 占位不再互相遮蔽。停止分支直接按所有者。真实 Node HTTP 两项及侧栏整组重启核 PID 和端口回收。test13/js-node-project-runs 补同端口、附加口、部分失败、停失败与迟到事件，未借行级错误重复派发。
 
-PARITY module.node LPL5 review_shared APPROVED 30960045aa291434c70cb6bd5e3ae2b7543e1ffdcf45c4d1e04dd5df751b9e80
+PARITY module.node LPL5 review_shared APPROVED fb16e74d868fd097c1f194742f570a467d3064d472c3fd48eaf1c3f7497b71d5
 
 ### LPE1
 
 原版和 Native 同一新增与编辑状态均为右侧抽屉。ProjectEditor 的普通宽 550、专用预设 600，遮罩不关闭。语言编辑窗口用例核 55 高导航、滚动后 PID、隐藏服务字段再显示及 Esc 后登记字节不变，拒绝编辑仍保留草稿。
 
-PARITY module.node LPE1 review_shared APPROVED 39c1828f3cdd99a732596bd1dab48d189ca57d70cc2d756ff7957f38590cd900
+PARITY module.node LPE1 review_shared APPROVED c9e3cf6ffbce28b8666ad1197f467beef65b3d919911598d2fad11ae9eada792
 
 ### LPE2
 
 核新增默认系统、保存后重开、再清回系统的完整 binVersion、binBin、binPath。ProjectEditor 只从有效候选建立选择，项目绑定与服务表当前版本分开。多路径由身份检查和真实绑定服务交叉验证，未由目录名提升坏行。
 
-PARITY module.node LPE2 review_shared APPROVED e195189a400362688da632980ab68854551dbdcd69d7062aac25780b381ea3ef
+PARITY module.node LPE2 review_shared APPROVED 09b122e5b2c022f1dd8edb7da321a9cf8c5e98f1020a7acf46edad162e8d12c6
 
 ### LPE3
 
 ProjectDraft.startFile 将实际选择的目录与纯文本输入分开。新增 Node 按默认服务、命令、3000 和无 sudo 展开，手输 bin/launch 保留工作目录且空命令补 ./launch。切换保留非空多行命令及文件值，js-project-editor 另验路径边界。
 
-PARITY module.node LPE3 review_shared APPROVED bc43d776d37d5e966e29a9dad667cddd3bbee815a5328a90c706d6c7744bd1b1
+PARITY module.node LPE3 review_shared APPROVED a75bfe3ad9d9e9ddac9d3912c8d4a73f99cd4edb75a24e3e19ea7a9ebd4c91a1
 
 ### LPE4
 
 主端口和附加口在 ProjectDraft、ProjectPorts 与严格请求端分别核查。重复 4000 留在当前表单，未产生 .flyenv，改成 04100 后重开为 4100。受控用例另验十进制上下界、无效格式、重复与存量损坏值不得变成启动输入。
 
-PARITY module.node LPE4 review_shared APPROVED 2ce4ad10cafad8bc486c043e447073e57bc72a75fe9fa1a4466d324160f5f549
+PARITY module.node LPE4 review_shared APPROVED 22fb7a442e582ce5d041b1ef13346f6236beb69cc1a3ded4f0275d64191423f5
 
 ### LPE5
 
 实窗逐项复核指定文本、文件、无环境、配置和日志增删、名称与 PID 回读，追加后删除未影响第一项。配置和日志选择仅补空名，选择后校验活动草稿、目录及行身份。普通 envFile 目录面板和两种专属表单文件面板另见 language.project-env-picker。
 
-PARITY module.node LPE5 review_shared APPROVED 8fb53ae6d0e5035d659a1d4208302a3f43cf6e3fd693e8420cd5e9514ab208f7
+PARITY module.node LPE5 review_shared APPROVED 68ba6b2de553e2528c18329b863f7b5ab1f5b109db86a037a856820d737d4f48
 
 ### LPE6
 
 依 run.rs 的 preflight、stop、persist、restart 复核。Node 完整改备注得到新 PID，快编只改备注保留 PID，更新为 owned.pid 后实际数字与运行记录相同。坏命令、缺启动文件及错误 PID 路径未提前停掉旧服务。终端重启由已提交修订的显式回执触发，真实提权和系统密码未测试。
 
-PARITY module.node LPE6 review_shared APPROVED b1557ab5c306ba4e406eabe5f4abda938b4d9f58dd75c3836e0f617f7b1f1912
+PARITY module.node LPE6 review_shared APPROVED 55170e567680c6b1c7f4ff3731af09286e1635e01305a00937a0d6183bd203d8
 
 ### language.project-rows
 
 ProjectMenu 与项目路由从登记身份派生路径。project_actions 核传给 /usr/bin/open 的目录、终端和 IDE scheme，特殊字符受编码，错误 IDE、过期修订和任意命令没有派发。实际第三方编辑器未启动，剪贴板和语言菜单核到对应调用。ProjectRow:74 与 MessageLayer:39 在任务通知优先消失后，普通成功通知可将 Escape 转交本模块已打开的文件抽屉，通知历史未保留该闭包。
 
-PARITY module.node language.project-rows review_shared APPROVED 2a339efe273f09b7b9f4241f7257fc466ba50c25ecd6554790151e799d84bc4d
+PARITY module.node language.project-rows review_shared APPROVED 5ba8579482eb7ae977112618c8c5805cdd9e421ac13b85dd92dbb104888da787
 
 ### language.project-editor
 
 完整新增与编辑逐字段比对登记，取消与重复口没有落盘，已有项目在外部修订变化后拒绝保存旧草稿。核普通服务和非服务分支及 RoadRunner、Swoole CLI、Flutter 的专用入口，不能用某一预设的必填项阻止其他语言。
 
-PARITY module.node language.project-editor review_shared APPROVED a22e7789c94b38b850b91e4c2d6ec62d83c7bb8f921fb9fcae9bed0fbb488fbd
+PARITY module.node language.project-editor review_shared APPROVED 86ef2756a21c4eb6368aedc1cfb5b76b0601481ff5a6c68f78e845778d5e7ce2
 
 ### language.project-license
 
 verify-node-projects.py 从第二项加至第三项，锁入口进入许可设置，已有行仍可操作。edge-list 过滤后仍按整表计数，js-project-license 覆盖激活、未激活、迟到与草稿保留。授权逻辑不额外触发在线请求，分模块计算。
 
-PARITY module.node language.project-license review_shared APPROVED ce2bbb392cab925ab4fcb26d4f7c8badae3df9f6e5839b532a7ee7c676ade2c2
+PARITY module.node language.project-license review_shared APPROVED f4942d6822a89df27d906cd1ea00c47fc7763eff232249141c86f386566a2b2b
 
 ### language.project-environment
 
 核应用层写入与环境测试。系统版本可有空 .flyenv，选中绑定按 ID 更新有效目录，快编备注和完整保存效果分开。原文件读取失败、目录移动及同目录多个登记按现有边界处理，未让一项撤销其余授权。文件写入与授权分阶段核验。
 
-PARITY module.node language.project-environment review_shared APPROVED 798934d565c6c06f13db03440495bef056de6676cd6fe5bbca97a7c1afea3f0c
+PARITY module.node language.project-environment review_shared APPROVED d12a142e527071105041c7c36e760137532ee766f7795cf9a64f354b2d0c3cd5
 
 ### language.project-runtime-env
 
 variables.rs 和 managed_environment 的来源切换、嵌套等号、引号与不可读可选文件检查一致。Go、Java 项目窗口及 verify-runtime-services 的隔离 venv 和 Flutter SDK 的真实 dart 命令分别回报目录、版本、局部依赖或环境标记。Dart 与 Flutter 命令分路另经受控程序核 argv。失效绑定不回退冒用其他程序。
 
-PARITY module.node language.project-runtime-env review_shared APPROVED c33cd428f2993ff05c11bb4761346c1127774b40779d08d47cb141e995544935
+PARITY module.node language.project-runtime-env review_shared APPROVED fab56298f27b6abddff30dcfa6d2f18806e840f6da6fc423dc1f18db48e08163
 
 ## 2026-12-30 增量后审
 
@@ -131,3 +131,7 @@ LPL3 与 language.project-rows 引用 ProjectFiles。实际差异仅为配置和
 仅因共享文件探针回执变化而复核的记录为 `LPE1`、`LPE2`、`LPE3`、`LPE4`、`LPE5`、`LPE6`、`LPL1`、`LPL2`、`LPL4`、`LPL5`、`language.project-editor`、`language.project-environment`、`language.project-license`、`language.project-runtime-env`。原实现和双向观察均未变。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `review_shared`。适用项为`language.project-license`。应用组合文件仅调整平台条件，原有项目授权入口、许可判断和取消行为保持原样。详见[公共改动增量后审](../governance-shared-post.md)。

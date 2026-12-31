@@ -1,0 +1,375 @@
+[
+  {
+    "id": "rnacos.navigation",
+    "owner": "Rnacos / navigation",
+    "acceptanceTarget": "module.rnacos",
+    "source": [
+      "src/render/components/Rnacos/Module.ts",
+      "src/render/components/Rnacos/Index.vue",
+      "src/render/components/Rnacos/aside.vue",
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/ServiceManager/EXT/index.vue",
+      "src/render/core/AppModules.ts"
+    ],
+    "implementation": [
+      "src/modules/Rnacos/Module.tsx",
+      "src/core/AppModules.ts",
+      "src/app/layout/Aside.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/VersionManager/ManagedService.tsx"
+    ],
+    "acceptance": "docs/v1/modules/rnacos.md",
+    "depends": [
+      "AppModules",
+      "ServiceManager"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-rnacos-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/rnacos/parity.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.rnacos-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/native-running.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/native-tab3-1.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/native.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original-running.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original-tab3-1.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance.py --full --actions --module rnacos --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module rnacos --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G1–G3、R1 侧栏与服务页。R-Nacos 图标无内距，四页，运行时显示网页，日志内二级切换，服务七列与两项菜单。沿用项目统一的居中 20 点图标和 32 点点击框。"
+      }
+    ],
+    "assertions": {
+      "rnacos.core-entry": "PASSED",
+      "rnacos.core-scope": "PASSED",
+      "rnacos.ui-frame": "PASSED",
+      "rnacos.ui-controls": "PASSED",
+      "rnacos.ui-extras": "PASSED",
+      "rnacos.installations-rows": "PASSED",
+      "rnacos.navigation.forward": "PASSED",
+      "rnacos.navigation.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "R-Nacos 图标无内距，四页，运行时显示网页，日志内二级切换，服务七列与两项菜单。沿用项目统一的居中 20 点图标和 32 点点击框。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/evidence/macos/file-tools-and-panels.md",
+        "quote": "PanelButton 固定 32×32，图标为居中的 20×20，开启中占同一位置。"
+      },
+      "proof": {
+        "rnacos.navigation.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "R-Nacos 的 27 对整窗包含服务、空表、运行、来源、配置和日志。七列表和两项菜单逐一对照。宽形标志无填充。日志在卡头内切换，运行时带网页按钮。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        },
+        "rnacos.navigation.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "检查服务表头、首行和错误行，再从运行回到停止。版本文字无选择动作，行菜单没有额外删除或克隆项。959 点收起，960 点展开并保留组内距，961 点取消内距。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "rnacos.discovery",
+    "owner": "Rnacos / discovery",
+    "acceptanceTarget": "module.rnacos",
+    "source": [
+      "src/render/components/Rnacos/Module.ts",
+      "src/fork/module/Rnacos/index.ts",
+      "src/render/components/Rnacos/Index.vue",
+      "src/fork/module/Version/index.ts",
+      "src/fork/util/Version.ts",
+      "src/fork/util/BinVersionCache.ts",
+      "src/render/components/ServiceManager/customPath.vue",
+      "src/render/components/ServiceManager/EXT/store.ts"
+    ],
+    "implementation": [
+      "src/modules/Rnacos/Module.tsx",
+      "crates/modules/rnacos/src/lib.rs",
+      "crates/modules/rnacos/src/discovery.rs",
+      "src/components/ServiceManager/Directories.tsx",
+      "src/components/ServiceManager/Commands.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/windows.rs",
+      "crates/platform/src/version_cache.rs",
+      "crates/core/src/command_env/mod.rs",
+      "crates/core/src/command_env/slots.rs",
+      "crates/core/src/command_env/aliases.rs",
+      "crates/core/src/user_config.rs",
+      "crates/application/src/command_env.rs",
+      "crates/application/src/installed.rs",
+      "crates/application/src/composition/desktop_environment.rs"
+    ],
+    "acceptance": "docs/v1/modules/rnacos.md",
+    "depends": [
+      "VersionCache",
+      "CommandEnvironment"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-rnacos-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/rnacos/parity.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.rnacos-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-discovery.py --module rnacos --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module rnacos --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G2、G4、R1 已装与缓存。Cellar 查 r-nacos，运行 rnacos --version，识别大小写和可选 v，失败可重试。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。"
+      }
+    ],
+    "assertions": {
+      "rnacos.interaction-nested": "PASSED",
+      "rnacos.installations-first": "PASSED",
+      "rnacos.installations-coexist": "PASSED",
+      "rnacos.installations-path": "PASSED",
+      "rnacos.cache-restart": "PASSED",
+      "rnacos.discovery.forward": "PASSED",
+      "rnacos.discovery.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "Cellar 查 r-nacos，运行 rnacos --version，识别大小写和可选 v，失败可重试。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "equivalence": "复用平台扫描、持久化探测缓存与独立命令绑定。实路径、排序、重扫失效项及偏好均从实际行和磁盘核对。",
+      "proof": {
+        "rnacos.discovery.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "同一安装根的 rnacos --version 首扫只探测两个有效程序和一个异常程序各一次。重开只重试异常程序，修好并再重开后三个均命中缓存。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        },
+        "rnacos.discovery.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "移除过期偏好后首个可用版本为 0.8.6，没有选中 0.7.10 或失效副本。备注及 localrnacos 经重开保留，可从 Bash 和 Zsh 解析并独立撤销。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "rnacos.files",
+    "owner": "Rnacos / files",
+    "acceptanceTarget": "module.rnacos",
+    "source": [
+      "src/render/components/Rnacos/Module.ts",
+      "src/render/components/Rnacos/Config.vue",
+      "src/render/components/Rnacos/Index.vue",
+      "src/fork/module/Rnacos/index.ts",
+      "src/render/components/Rnacos/Logs.vue",
+      "src/render/components/Conf/setup.ts",
+      "src/render/components/Log/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Rnacos/Module.tsx",
+      "crates/modules/rnacos/src/lib.rs",
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "crates/modules/rnacos/src/document.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/files/service_windows.rs",
+      "crates/modules/rnacos/src/settings.rs",
+      "src/components/UI/OverviewCanvas.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Conf/Overview.tsx",
+      "src/components/Log/index.tsx",
+      "src/components/Log/Overview.tsx"
+    ],
+    "acceptance": "docs/v1/modules/rnacos.md",
+    "depends": [
+      "VersionDocuments",
+      "revision"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-rnacos-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/rnacos/parity.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.rnacos-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/rnacos/native-running.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/native-tab3-1.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/native.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original-running.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original-tab3-1.png",
+      "docs/v1/evidence/macos/service-governance/rnacos/original.png",
+      "docs/v1/evidence/macos/service-governance/existing.md",
+      "docs/v1/evidence/macos/service-governance/existing/rnacos-original-config.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-panels.py --documents --paths --module rnacos --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module rnacos --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G9–G10、R2 配置与日志。配置页按语言创建 rnacos.env，恢复取独立静态模板，默认日志与错误日志在同一页切换。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。"
+      }
+    ],
+    "assertions": {
+      "rnacos.files-write": "PASSED",
+      "rnacos.files-collision": "PASSED",
+      "rnacos.panels-native": "PASSED",
+      "rnacos.config-persist": "PASSED",
+      "rnacos.config-effective": "PASSED",
+      "rnacos.logs-rotate": "PASSED",
+      "rnacos.files.forward": "PASSED",
+      "rnacos.files.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "配置页按语言创建 rnacos.env，恢复取独立静态模板，默认日志与错误日志在同一页切换。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "rnacos.files.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "首装正式页读回 server/rnacos/rnacos.env 的 RNACOS_DATA_DIR。按语言初始化，恢复读独立模板。日志输出和错误分两路。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        },
+        "rnacos.files.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "另存至两处不改原文，用户取消覆盖留下 existing=old。保持配置不变时 PID 10831 未重启，实际改 RNACOS_HTTP_PORT 后换成 10976，新监听为 [59930, 59641, 59642]。日志轮转后只操作新文件。",
+          "artifact": "docs/v1/evidence/macos/service-governance/rnacos/parity.md"
+        }
+      }
+    }
+  }
+]

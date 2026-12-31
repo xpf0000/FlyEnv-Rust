@@ -220,7 +220,20 @@ expect(app.texts().join("").includes("runtime-only")).toBe(false)
 expect(Math.abs(group.x-panel.x-12)).toBeLessThan(2)
 expect(Math.abs(group.y-panel.y-16)).toBeLessThan(2)
 expect(group.height).toBe(32)
-expect(app.layout("id:log-overview").width).toBe(120)
+function checkRail() {
+  const editor = app.layout("id:frankenphp-out-log")
+  const rail = app.layout("id:log-overview")
+  expect(Math.abs(rail.x - editor.x - editor.width)).toBeLessThan(2)
+  const expected = 8 + Math.max(40, Math.min(120, Math.floor((rail.x + rail.width - editor.x - 96) / (16 * .56 + 1))))
+  expect(Math.abs(rail.width - expected)).toBeLessThan(2)
+  return rail.width
+}
+const wide = checkRail()
+await app.setViewport(1100,800)
+await app.waitUntil(()=>app.layout("id:log-overview").width < wide)
+expect(checkRail()).toBeLessThan(wide)
+await app.setViewport(1440,948)
+await app.waitUntil(()=>app.layout("id:log-overview").width === wide)
 ''' + shot("out") + press("tab-error") + wait("frankenphp-error-log")
          + 'await app.waitUntil(()=>app.texts().join("").includes("error-only"))\n'
          + 'expect(app.texts().join("").includes("session.sid_length")).toBe(false)\n'

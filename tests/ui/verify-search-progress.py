@@ -25,8 +25,10 @@ def measure(path, regions, expected):
             assert min(blue) <= scale and abs(fill - w / scale * expected / 100) <= 1 + w / scale / 100
 
 
-def verify(out):
+def verify(out, governance=False):
     versions = {"elasticsearch": "8.19.27", "meilisearch": "1.24.0", "typesense": "30.2", "zincsearch": "0.4.10"}
+    if governance:
+        versions = {"consul": "2.1.1", "etcd": "3.7.5", "rnacos": "0.8.10", "temporal": "1.33.0", "temporal-cli": "1.11.0"}
     with tempfile.TemporaryDirectory(prefix="flyenv-progress-") as temp:
         with live_window("tests/ui/SearchStaticProbe.tsx", Path(temp), startup_timeout=1200) as step:
             body = 'await app.setViewport(1200,800)\n'
@@ -36,12 +38,12 @@ def verify(out):
                                          ("partial", "known-total", "25%"), ("complete", "published", "Uninstall")):
                 if action:
                     body += f'await app.press("id:{action}")\n'
-                body += (f'await app.waitUntil(()=>app.count("text:{label}")===4)\nawait app.wait(420)\n'
+                body += (f'await app.waitUntil(()=>app.count("text:{label}")==={len(versions)})\nawait app.wait(420)\n'
                          f'await app.screenshot({json.dumps(str(out / (state + ".png")))})\n')
                 if state == "partial":
                     body += 'const frames = {}\n'
                     for name, version in versions.items():
-                        body += f'frames.{name}=app.layout("id:transfer-track-{version}")\n'
+                        body += f'frames["{name}"]=app.layout("id:transfer-track-{version}")\n'
                     # A screenshot owned by this isolated runner records the measured
                     # frames in its name. The Python side reads the untouched PNG.
                     body += ('const data=Object.values(frames).map(v=>[v.x,v.y,v.width,v.height].join("_")).join("-")\n'
@@ -60,6 +62,8 @@ def verify(out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots-dir", type=Path, required=True)
-    shots = parser.parse_args().screenshots_dir.resolve()
+    parser.add_argument("--governance", action="store_true", help="Measure all five Service Governance rows")
+    args = parser.parse_args()
+    shots = args.screenshots_dir.resolve()
     shots.mkdir(exist_ok=True, parents=True)
-    verify(shots)
+    verify(shots, args.governance)

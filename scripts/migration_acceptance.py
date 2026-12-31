@@ -346,6 +346,10 @@ def check_target(root, entry, items, artifact, fresh=False):
         if (not isinstance(reason, str) or not reason.strip()
                 or not any(f"{group} N/A {reason}" in body.splitlines() for body in reviews.values())):
             raise ValueError(f"{name}: missing reviewed reason for {group}")
+    check_cases(root, name, checks, verified, related, reviews, risks, artifact)
+
+
+def check_cases(root, name, checks, verified, related, reviews, risks, artifact):
     used = set()
     for key, case in checks.items():
         try:

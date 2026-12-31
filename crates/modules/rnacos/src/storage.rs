@@ -1,10 +1,13 @@
 //! Verify the shared Raft store before retiring an active version or reopening it.
+mod original;
 use super::*;
-use flyenv_core::files;
-use std::{
-    io::{Read, Write},
-    os::unix::fs::MetadataExt,
-};
+use flyenv_core::service_files as files;
+#[cfg(windows)]
+use flyenv_platform::windows_private;
+pub(crate) use original::Original;
+use std::io::{Read, Write};
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 
 fn invalid() -> Error {
     Error::new(
@@ -12,12 +15,23 @@ fn invalid() -> Error {
         "R-Nacos data identity or Raft files changed. Restore the original data before restarting.",
     )
 }
+#[cfg(unix)]
 fn identity(path: &Path) -> Result<String> {
     let m = fs::symlink_metadata(path)?;
     if m.is_symlink() || (!m.is_dir() && (!m.is_file() || m.nlink() != 1)) {
         return Err(invalid());
     }
     Ok(format!("{}:{}", m.dev(), m.ino()))
+}
+#[cfg(windows)]
+fn identity(path: &Path) -> Result<String> {
+    let (volume, index) = if fs::symlink_metadata(path)?.is_dir() {
+        windows_private::directory_index(path)
+    } else {
+        windows_private::shared_file_index(path)
+    }
+    .map_err(|_| invalid())?;
+    Ok(format!("{volume}:{index}"))
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Check {
@@ -30,6 +44,8 @@ struct Store {
     directory: String,
     index: String,
     segments: BTreeMap<u64, (String, u64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    original_lock: Option<String>,
 }
 impl Store {
     fn accepts(&self, current: &Self, mode: Check) -> bool {
@@ -39,6 +55,7 @@ impl Store {
         if mode == Check::Stopped
             || self.directory != current.directory
             || self.index != current.index
+            || self.original_lock != current.original_lock
         {
             return false;
         }
@@ -110,6 +127,7 @@ fn inspect(data: &Path) -> Result<Store> {
         directory,
         index: index_id,
         segments,
+        original_lock: None,
     })
 }
 impl RnacosModule {
@@ -117,7 +135,9 @@ impl RnacosModule {
     // before its last listener becomes ready, even on a failed first start.
     pub(super) fn begin_data(&self, data: &Path) -> Result<()> {
         let marker = self.owner.path.join("data.identity");
-        self.check_directory()?;
+        if self.check_directory()? != data {
+            return Err(invalid());
+        }
         if !marker.try_exists()? {
             let mut record = tempfile::NamedTempFile::new_in(&self.owner.path)?;
             write!(record, "initializing {}", identity(data)?)?;
@@ -137,12 +157,33 @@ impl RnacosModule {
     }
     fn verify_data(&self, mode: Check) -> Result<PathBuf> {
         let marker = self.owner.path.join("data.identity");
-        let data = self.owner.path.join("data");
+        // Keep pre-migration private stores in place. New desktop stores live
+        // alongside the env file, with the original receipt kept in our profile.
+        let private = self.owner.path.join("data");
+        let data = if private.is_symlink() || private.try_exists()? {
+            private
+        } else {
+            self.prepare_root()?.join("data")
+        };
         if !marker.is_symlink() && !marker.try_exists()? {
             if mode != Check::Stopped {
                 return Err(invalid());
             }
-            self.owner.create_subdirectory(Path::new("data"))?;
+            if data.starts_with(&self.owner.path) {
+                self.owner.create_subdirectory(Path::new("data"))?;
+            } else {
+                if !data.is_symlink() && !data.try_exists()? {
+                    #[cfg(windows)]
+                    fs::create_dir(&data)?;
+                    #[cfg(unix)]
+                    use std::os::unix::fs::DirBuilderExt;
+                    #[cfg(unix)]
+                    fs::DirBuilder::new().mode(0o700).create(&data)?;
+                }
+                if !flyenv_core::user_config::desktop_default(&self.owner.path, &data, "data")? {
+                    return Err(invalid());
+                }
+            }
             if fs::read_dir(&data)?.next().is_some() {
                 return Err(invalid());
             }
@@ -159,12 +200,21 @@ impl RnacosModule {
                 return Ok(data);
             }
         }
-        let current = inspect(&data)?;
-        if initial.is_none() {
-            let previous: Store = serde_json::from_str(&saved.text).map_err(|_| invalid())?;
-            if !previous.accepts(&current, mode) {
-                return Err(invalid());
+        let previous = if initial.is_none() {
+            Some(serde_json::from_str::<Store>(&saved.text).map_err(|_| invalid())?)
+        } else {
+            None
+        };
+        let current = if previous.as_ref().is_some_and(|s| s.original_lock.is_some()) {
+            if mode == Check::Stopped {
+                original::available(&data)?;
             }
+            original::raft(&data)?
+        } else {
+            inspect(&data)?
+        };
+        if previous.is_some_and(|prior| !prior.accepts(&current, mode)) {
+            return Err(invalid());
         }
         if mode == Check::Checkpoint || initial.is_some() {
             let value = serde_json::to_string(&current).map_err(|_| invalid())?;
@@ -182,6 +232,7 @@ mod tests {
     fn segment(number: u64, id: &str, size: u64) -> Store {
         Store {
             directory: "directory".into(),
+            original_lock: None,
             index: "index".into(),
             segments: BTreeMap::from([(number, (id.into(), size))]),
         }

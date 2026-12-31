@@ -13,7 +13,8 @@ import time
 from urllib.parse import quote
 
 from native_window import live_window, root as repo
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from search_window import show_search_navigation
 
 
 _helpers = runpy.run_path(str(repo / "tests/ui/verify-bun-deno.py"))
@@ -64,9 +65,10 @@ def capture(output, name, settle=True):
     return delay + f"await app.screenshot({json.dumps(str(output / (name + '.png')))})\n"
 
 
-def contains(text, timeout=30000):
+def error_contains(text, timeout=25000):
     quoted = json.dumps(text)
-    return f"await app.waitUntil(() => app.texts().some(s => s.includes({quoted})), {{timeout:{timeout}}})\n"
+    return (f'await app.waitUntil(() => app.accessibility("id:message-error")?.label.includes({quoted}), '
+            f'{{timeout:{timeout}}})\n')
 
 
 def selected(tab):
@@ -92,10 +94,10 @@ def appearance(home, locale, theme):
 
 def catalogs(home):
     home.mkdir(parents=True)
-    show_node_navigation(home)
+    show_search_navigation(home, "temporal")
     visibility = home / "module-visibility.json"
     settings = json.loads(visibility.read_text())
-    settings["showItem"].update({"node": False, "temporal": True, "temporal-cli": True})
+    settings["showItem"]["temporal-cli"] = True
     visibility.write_text(json.dumps(settings))
     arch = subprocess.check_output(["/usr/bin/uname", "-m"], text=True).strip()
     cache_name = "versions-mac-arm64.json" if arch == "arm64" else "versions-mac-amd64.json"
@@ -136,8 +138,8 @@ def save_config(module, value):
         'await app.keyboard.press("mod+a")\n'
         f'await app.paste({target},{{text:{json.dumps(value)}}})\n'
         'await app.keyboard.press("mod+s")\n'
-        + contains("Saved")
-        + press("notice-close")
+        + wait("message-success")
+        + press("message-close")
     )
 
 
@@ -286,8 +288,8 @@ def exercise_panel(step, home, ports, output, language):
                  + 'if (!app.enabled("id:temporal-web")) {\n'
                  + capture(output, "en-temporal-ui-opening", settle=False)
                  + "}\n}\n")
-            step(contains(f"Temporal UI port {ports.ui}", 24000)
-                 + capture(output, "en-temporal-ui-error") + press("notice-close"))
+            step(error_contains(f"Temporal UI port {ports.ui}", 24000)
+                 + capture(output, "en-temporal-ui-error") + press("message-close"))
     else:
         step(enter(SERVER) + press("tab-service"))
     step(press("temporal-web"))
@@ -399,11 +401,12 @@ def verify_product(base, options, env, output):
                     occupant.bind(("127.0.0.1", dev.grpc))
                     occupant.listen()
                     step(enter(CLI) + press("tab-service") + press(CLI.row("service-start", binaries[CLI]))
-                         + contains(f"Temporal CLI port {dev.grpc}") + press("notice-close"))
+                         + error_contains(f"Temporal CLI port {dev.grpc}") + press("message-close"))
             dev_pid, dev_listeners = run_module(
                 step, CLI, binaries[CLI], dev, output, language, options.cli, probe_home, False,
             )
-            step(press("temporal-cli-web"))
+            if not options.skip_cli_browser:
+                step(press("temporal-cli-web"))
             wait_local("Temporal CLI integrated UI", lambda: verify_ui_api(dev.ui))
             server_pid, server_listeners = run_module(
                 step, SERVER, binaries[SERVER], service, output, language, options.cli, probe_home,
@@ -456,6 +459,8 @@ if __name__ == "__main__":
         parser.add_argument("--" + flag, type=Path)
     parser.add_argument("--online-install", choices=("server", "cli", "both"),
                         help="download these versions through the normal Static tab instead of seeding their archives")
+    parser.add_argument("--skip-cli-browser", action="store_true",
+                        help="check the built-in CLI web API without opening a browser tab")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--empty-only", action="store_true")
     modes.add_argument("--skip-empty", action="store_true")

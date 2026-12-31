@@ -1,6 +1,7 @@
 //! Temporal Server and the CLI dev server have separate installations, data and processes.
-#![cfg(target_os = "macos")]
+#![cfg(any(unix, windows))]
 
+mod bootstrap;
 mod discovery;
 mod document;
 mod panel;
@@ -32,10 +33,12 @@ use flyenv_platform::{
     version_cache::{Fingerprint, VersionCache},
 };
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+#[cfg(any(unix, test))]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::{
     collections::BTreeMap,
-    fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Duration,
@@ -103,7 +106,10 @@ impl<D: Distribution> TemporalModule<D> {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, D::MANIFEST.type_flag)?;
+        #[cfg(unix)]
         fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
+        #[cfg(windows)]
+        flyenv_platform::paths::check_profile(&owner.path)?;
         let panel = if D::DEV_SERVER {
             None
         } else {
@@ -116,7 +122,7 @@ impl<D: Distribution> TemporalModule<D> {
             environment,
             panel,
             scans: Default::default(),
-            packages: Default::default(),
+            packages: Packages::per_version(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -124,6 +130,11 @@ impl<D: Distribution> TemporalModule<D> {
             runtime: Default::default(),
             namespace: Default::default(),
         })
+    }
+
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
     }
 
     fn verified_installation(&self, bin: &Path) -> Result<discovery::InstallationIdentity> {
@@ -197,7 +208,7 @@ impl<D: Distribution> SoftwareModule for TemporalModule<D> {
         _bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
-        let root = &self.owner.path;
+        let root = self.file_root()?;
         let Some(version) =
             version.filter(|v| !v.trim().is_empty() && !v.contains(['/', '\\', '\0']))
         else {
@@ -206,10 +217,13 @@ impl<D: Distribution> SoftwareModule for TemporalModule<D> {
         if logs {
             let version = version.trim().replace(' ', "");
             let mut files = vec![
-                ("start-out".into(), self.service_log_path(&version, "out")),
+                (
+                    "start-out".into(),
+                    self.service_log_path(&root, &version, "out"),
+                ),
                 (
                     "start-error".into(),
-                    self.service_log_path(&version, "error"),
+                    self.service_log_path(&root, &version, "error"),
                 ),
             ];
             if !D::DEV_SERVER {
@@ -271,7 +285,7 @@ impl<D: Distribution> SoftwareModule for TemporalModule<D> {
         #[derive(serde::Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Empty {}
-        if D::DEV_SERVER {
+        let mut operations = if D::DEV_SERVER {
             vec![ModuleOperation::new("webUrl", |_: Empty| {
                 self.dev_web_url()
             })]
@@ -279,11 +293,13 @@ impl<D: Distribution> SoftwareModule for TemporalModule<D> {
             vec![ModuleOperation::new("openPanel", |_: Empty| {
                 self.open_panel()
             })]
-        }
+        };
+        operations.extend(self.packages.transfer_operations(&self.owner));
+        operations
     }
 
     fn shutdown(&self) -> Result<()> {
-        let package = self.packages.transfer.shutdown(Duration::from_secs(5));
+        let package = self.packages.shutdown_transfers(Duration::from_secs(5));
         let _operation = lock(&self.operation)?;
         self.stop_panel()?;
         self.stop_service(ServiceAction::Stop)?;
@@ -298,14 +314,20 @@ impl<D: Distribution> Drop for TemporalModule<D> {
 }
 
 impl<D: Distribution> VersionPreferencesProvider for TemporalModule<D> {
+    fn versioned_notes(&self) -> bool {
+        true
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
 
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_installation(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_installation(path)?.version,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -314,14 +336,20 @@ impl<D: Distribution> VersionProvider for TemporalModule<D> {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         self.packages.catalog(&self.owner)
     }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        self.packages.removal_identity(&self.owner, version)
+    }
     fn install(&self, version: &str) -> Result<Progress> {
         self.packages.install(&self.owner, version)
     }
     fn progress(&self) -> Result<Progress> {
-        self.packages.transfer.snapshot()
+        self.packages.transfer_for(None)?.snapshot()
+    }
+    fn progress_for(&self, version: &str) -> Result<Progress> {
+        self.packages.transfer_for(Some(version))?.snapshot()
     }
     fn cancel(&self) -> Result<Progress> {
-        self.packages.transfer.cancel()
+        self.packages.transfer_for(None)?.cancel()
     }
     fn requires_delete_phrase(&self) -> bool {
         true

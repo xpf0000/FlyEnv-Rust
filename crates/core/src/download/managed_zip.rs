@@ -1,10 +1,10 @@
-//! Transfer lifecycle for module-owned macOS release archives.
+//! Transfer lifecycle for module-owned release archives.
 //! A module supplies the release URL, archive layout and stop policy.
 mod catalog;
 mod flyenv;
 mod rows;
 use super::{InstallContext, Progress, Transfer, client, http::write_archive, network, runtime};
-use crate::files::{checked_private_file, import_config};
+use crate::{files::import_config, service_files::checked_private_file};
 use flyenv_module_api::download::ReleaseInfo;
 use flyenv_platform::{command::check_active, version_cache::Fingerprint};
 use flyenv_shared::{
@@ -15,11 +15,12 @@ use flyenv_shared::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
     io::{Read, Write},
-    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -32,6 +33,9 @@ pub trait Publisher: Default + Send + Sync + 'static {
     /// The original Static installer reports 100% before trying a cached
     /// archive. Other providers, including Node's default source, do not.
     const CACHED_ARCHIVE_PROGRESS: bool = false;
+    /// A service row can offer local removal before the online feed was opened.
+    /// This grants no installation rights and never admits an extra release URL.
+    const INSTALLED_ROW_REMOVAL: bool = false;
     const EXECUTABLE: &'static str = Self::BIN;
     /// An additional executable needed for a complete installation. The primary
     /// executable and receipt remain the identity for removing incomplete installs.
@@ -121,6 +125,20 @@ pub trait Publisher: Default + Send + Sync + 'static {
     /// Explicit test profiles still use the lease's private package directory.
     fn desktop_layout(_version: &str) -> Option<(PathBuf, String)> {
         None
+    }
+    /// Only publishers with a verified layout on each supported platform opt in.
+    const NATIVE_DESKTOP_LAYOUT: bool = false;
+    fn desktop_paths(profile: &Path) -> Result<Option<flyenv_platform::paths::ServerPaths>> {
+        use flyenv_platform::paths::ServerPaths;
+        if Self::NATIVE_DESKTOP_LAYOUT {
+            return Ok(ServerPaths::for_service_profile(profile)?);
+        }
+        Ok(ServerPaths::for_profile(profile)?.cloned())
+    }
+    /// Nested helper packages can share their parent module's desktop profile
+    /// without sharing its package lease, cache, or set of admitted versions.
+    fn desktop_profile(module: &Path) -> Option<&Path> {
+        module.parent()
     }
     fn flyenv_dirs(_version: &str) -> Vec<PathBuf> {
         Vec::new()
@@ -250,7 +268,25 @@ fn directory_id(dir: &Path) -> Result<(u64, u64)> {
     if !meta.is_dir() || dir.canonicalize()? != dir {
         return Err(Error::new("ownership", dir.display()));
     }
-    Ok((meta.dev(), meta.ino()))
+    #[cfg(unix)]
+    return Ok((meta.dev(), meta.ino()));
+    #[cfg(windows)]
+    {
+        flyenv_platform::paths::check_profile(dir)?;
+        Ok(flyenv_platform::windows_private::directory_index(dir)?)
+    }
+}
+
+fn is_executable(path: &Path) -> Result<bool> {
+    #[cfg(unix)]
+    return Ok(path.metadata()?.mode() & 0o111 != 0);
+    #[cfg(windows)]
+    {
+        flyenv_platform::windows_private::file_index(path)?;
+        Ok(path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("exe")))
+    }
 }
 
 fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snapshot> {
@@ -278,7 +314,7 @@ fn snapshot<P: Publisher>(root: &Path, dir: &Path, version: &str) -> Result<Snap
     }
     checked_private_file(&bin, dir)?;
     if Fingerprint::read(&bin)? != data.executable
-        || bin.metadata()?.mode() & 0o111 == 0
+        || !is_executable(&bin)?
         || Fingerprint::read(&receipt)? != before
     {
         return Err(Error::new("ownership", "Executable or receipt changed"));
@@ -314,6 +350,23 @@ impl<P: Publisher> Packages<P> {
         Ok(lock(&self.catalog)?.contains_key(version))
     }
 
+    fn installed_snapshot(owner: &ManagedDirectory, version: &str) -> Result<Option<Snapshot>> {
+        if !P::valid(version) {
+            return Ok(None);
+        }
+        let root = owner.path.join(P::DIRECTORY);
+        let dir = root.join(P::dirname(version));
+        if dir.is_symlink() || dir.try_exists()? {
+            return snapshot::<P>(&root, &dir, version).map(Some);
+        }
+        if let Some(paths) = flyenv::layout::<P>(owner, version)?
+            && paths.directory.try_exists()?
+        {
+            return paths.snapshot::<P>(version).map(Some);
+        }
+        Ok(None)
+    }
+
     /// Prompt verification is read-only and independent of feed availability.
     /// An absent or replaced tree cannot become a new selection here.
     pub fn removal_identity(
@@ -322,6 +375,12 @@ impl<P: Publisher> Packages<P> {
         version: &str,
     ) -> Result<Option<String>> {
         let catalog = lock(&self.catalog)?;
+        if P::INSTALLED_ROW_REMOVAL {
+            return Self::installed_snapshot(owner, version)?
+                .as_ref()
+                .map(Snapshot::identity)
+                .transpose();
+        }
         let Some(expected) = catalog.get(version).and_then(|entry| entry.state.as_ref()) else {
             return Ok(None);
         };
@@ -338,6 +397,16 @@ impl<P: Publisher> Packages<P> {
             Ok(row) if row == *expected => Ok(Some(row.identity()?)),
             _ => Ok(None),
         }
+    }
+
+    /// Re-verify a published receipt at a module-selected path. Does not
+    /// admit a release, grant deletion rights, or accept a missing receipt.
+    pub fn verify_receipt(directory: &Path, version: &str) -> Result<()> {
+        let root = directory
+            .parent()
+            .filter(|_| P::valid(version))
+            .ok_or_else(|| Error::new("ownership", directory.display()))?;
+        snapshot::<P>(root, directory, version).map(drop)
     }
 
     pub fn owned_bin(packages: &Path, bin: &Path) -> bool {
@@ -417,10 +486,16 @@ impl<P: Publisher> Packages<P> {
     ) -> Result<Option<String>> {
         let mut catalog = lock(&self.catalog)?;
         let _op = lock(operation)?;
-        let expected = catalog
-            .get(version)
-            .and_then(|entry| entry.state.as_ref())
-            .ok_or_else(|| Error::new("ownership", "Select a managed version"))?;
+        // Inline removal binds the exact offline selection to its submitted
+        // token. A legacy request without a token still requires a catalog row.
+        let selected;
+        let expected = if P::INSTALLED_ROW_REMOVAL && identity.is_some() {
+            selected = Self::installed_snapshot(owner, version)?;
+            selected.as_ref()
+        } else {
+            catalog.get(version).and_then(|entry| entry.state.as_ref())
+        }
+        .ok_or_else(|| Error::new("ownership", "Select a managed version"))?;
         let changed = || Error::new("ownership", "Installation changed since confirmation");
         if let Some(token) = identity
             && token != expected.identity()?
@@ -477,7 +552,9 @@ impl<P: Publisher> Packages<P> {
                 .err()
                 .map(|e| format!("{}: {e}", recovery.display())))
         })?;
-        self::record_state::<P>(&mut catalog, version, None);
+        if let Some(entry) = catalog.get_mut(version) {
+            entry.state = None;
+        }
         Ok(warning)
     }
 }
@@ -505,9 +582,17 @@ pub fn cached_archive(ctx: &InstallContext, cache: &Path, archive: &Path) -> Res
 }
 
 pub fn directory_entry_matches(path: &Path, file: &File) -> Result<bool> {
-    let old = file.metadata()?;
-    let new = path.symlink_metadata()?;
-    Ok(old.ino() == new.ino() && old.dev() == new.dev())
+    #[cfg(unix)]
+    {
+        let old = file.metadata()?;
+        let new = path.symlink_metadata()?;
+        Ok(old.ino() == new.ino() && old.dev() == new.dev())
+    }
+    #[cfg(windows)]
+    {
+        let id = flyenv_platform::windows_private::file_identity(file)?;
+        Ok(id == crate::files::windows::selected_id(path)?)
+    }
 }
 
 fn fetch(ctx: &InstallContext, urls: Vec<String>, archive: &Path) -> Result<()> {
@@ -621,7 +706,12 @@ fn install_file<P: Publisher>(
         let tree = P::extract_source(ctx, &archive, &staging, version, url)?;
         let root = P::root(tree.path(), version);
         let bin = checked_private_file(&root.join(P::EXECUTABLE), &root)?;
+        #[cfg(unix)]
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
+        #[cfg(windows)]
+        if !is_executable(&bin)? {
+            return Err(Error::new("archive", "Expected a Windows application"));
+        }
         P::verify(ctx, &root, version)?;
         Ok((tree, root))
     };
@@ -702,5 +792,5 @@ fn install_file<P: Publisher>(
     ctx.publish(staging, &root)
 }
 
-#[cfg(test)]
+#[cfg(all(unix, test))]
 mod tests;

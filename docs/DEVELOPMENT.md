@@ -8,6 +8,7 @@
 |---|---|---|
 | 旧数据首启 | [路径选择](../crates/platform/src/paths.rs)、[应用初始化](../crates/application/src/lib.rs) | [浏览器数据读取与分发](../crates/application/src/desktop_storage/mod.rs)、[user.json](../crates/core/src/user_config.rs)、[键与消费端](v1/modules/desktop-storage.md) |
 | 窗口、导航、退出 | [应用组装](../src/app/Composition.ts)、[AppShell](../src/app/AppShell.tsx) | [注册表](../src/core/AppModules.ts)、[退出流程](../src/app/Lifecycle.ts)、[应用资源关闭](../crates/application/src/lib.rs) |
+| 服务治理 | [五个入口](FEATURE-MAPPING.md#服务治理)、[服务表](../src/components/VersionManager/ManagedService.tsx) | [桌面目录选择](../crates/core/src/user_config/server.rs)、[服务监管](../crates/core/src/service.rs)、[正式入口测试](../crates/application/tests/service_governance.rs) |
 | 服务列表、所选版本、侧栏开关 | [模块状态](../src/modules/Nginx/Store.ts)、[服务项](../src/core/Module/ModuleInstalledItem.ts) | [Nginx 扫描](../crates/modules/nginx/src/scan.rs)、[软件参数](../crates/modules/nginx/src/service.rs)、[公共进程状态](../crates/core/src/service.rs) |
 | 目录、下载、取消、卸载 | [版本 provider](../src/modules/Nginx/VersionProvider.ts)、[静态包任务](../src/core/Module/ModuleStaticItem.ts) | [Nginx 包策略](../crates/modules/nginx/src/download.rs)、[下载任务](../crates/core/src/download/task.rs)、[安全解包](../crates/shared/src/archive.rs) |
 | 配置与日志 | [模块文件入口](../src/modules/Nginx/Files.tsx)、[文档 controller](../src/core/Module/DocumentController.ts) | [模块路径](../crates/modules/nginx/src/files.rs)、[文件修订与游标](../crates/core/src/files.rs)、[macOS 初始配置](../crates/modules/nginx/src/macos/nginx.conf) |
@@ -77,7 +78,7 @@ Nginx 版本页使用 [CatalogOperations](../src/components/VersionManager/Catal
 
 ClickHouse 正常入口的验证使用 `tests/ui/verify-clickhouse.py`，需要两套官方 macOS 可执行文件。可提供原始预编译资产以覆盖 Static 安装，并提供 CH-UI 官方资产以覆盖真实面板打开、端口失败与重试。测试使用独立的数据根和回环端口。[验收命令与资产](v1/evidence/macos/clickhouse.md)
 
-Temporal 和 Temporal CLI 的普通 macOS 窗口验证使用 `tests/ui/verify-temporal.py`。输入官方 Server 和 CLI 可执行文件，以及适用的官方压缩包。可指定 `--online-install cli` 验证无归档缓存的下载。测试使用独立数据根、私有回环端口、实际 gRPC 工作流、Web UI 及 SQLite 重开。
+服务治理的五个入口统一按[服务治理验证](#验证服务治理)准备，包含原版对照、真实安装、进程、配置、日志、跨应用重开与外部调用。
 
 独立发行预检可把源码解包、构建目录和测试数据根放在一次性工作目录，完成后回收。旧预检被新包替换时，可在同一轮记录 SHA-256 和实际回执后删除重复归档。性能对照所需的基线、仍待比较的产物和用户数据按各自用途保留。
 
@@ -139,6 +140,54 @@ nsh test tests/core/DesktopNotes.test.tsx --target macos
 
 从 [MySQL 验收入口](v1/modules/mysql.md) 定位断言与冻结版本。使用已装的 mysqld 和同目录客户端，按 [管理测试](v1/evidence/macos/mysql-management.md) 设置 FLYENV_TEST_MYSQL_BIN。窗口使用 python3 -B tests/ui/verify-mysql.py /tmp/mysql-checks，按需加 --scenario reset、packages、install、switch 或 site。packages 对应验收日的四个真实公式和更新按钮，目录变动后需对照可用版本检查预期。install 使用隔离 brew 和实际 Homebrew mysql，switch 另需 MacPorts mysql57。versions 用 --mysql 指向服务端，检查 9.6.0、8.4.13、可选的 8.0.46 和 5.7.44 各行及所选服务的真实 SQL，附带 --php 时检查 phpMyAdmin 弹窗，site 还需 --php 指向 php-fpm。toast 验证服务页和抽屉的启动失败提示，transition 验证抽屉启停进度，优先指定 MacPorts mysql57，其他系列会短暂暂停已校验归属的测试子进程以采集停止截图。toast、transition、management、reset 和 site 通过常用面板设置含空格的独立 socket，其余启动场景和 two_series 需要 /tmp/mysql.sock 及其 .lock 空闲。遇到占用时保留对方文件。脚本新建临时根、端口和测试账号，输出目录放在仓库外。site 会下载校验过的 phpMyAdmin，仅在测试根建站，不改系统 hosts。
 
+### 验证服务治理
+
+[版本与目录表](v1/evidence/macos/service-governance/README.md)列出 macOS arm64 所需的二进制、客户端、官方包、窗口截图和复现命令。桌面用例会创建一次性 HOME 和原版数据目录。不要把真实用户目录、已有成员库或系统包管理前缀交给测试。窗口脚本串行运行，选取文件、剪贴板和 Finder 测试会与桌面交互。
+
+```sh
+python3 -B tests/ui/verify-governance.py --screenshots-dir "$SHOTS" --full --actions
+python3 -B tests/ui/verify-governance-running.py --releases "$RELEASES" --screenshots-dir "$SHOTS" --restart
+python3 -B tests/ui/verify-governance-persistence.py --releases "$RELEASES"
+python3 -B tests/ui/verify-governance-persistence.py --releases "$RELEASES" --relative-sqlite
+python3 -B tests/ui/verify-governance-web.py --releases "$RELEASES" --screenshots-dir "$SHOTS"
+python3 -B tests/parity/original-renderer/governance-probe.py --screenshots-dir "$SHOTS/legacy" --temporal-failure
+python3 -B tests/ui/verify-etcd-legacy.py --releases "$RELEASES" --negative --screenshots-dir "$SHOTS/legacy"
+python3 -B tests/ui/verify-etcd-legacy.py --releases "$RELEASES" --older --screenshots-dir "$SHOTS/legacy"
+python3 -B tests/ui/verify-etcd-legacy.py --releases "$RELEASES" --swap
+python3 -B tests/ui/verify-governance-isolation.py --releases "$RELEASES"
+python3 -B tests/ui/verify-governance-existing.py --releases "$RELEASES" --module consul --negative --expired --screenshots-dir "$SHOTS/existing"
+python3 -B tests/ui/verify-governance-existing.py --releases "$RELEASES" --module rnacos --negative --screenshots-dir "$SHOTS/existing"
+python3 -B tests/ui/verify-governance-existing.py --releases "$RELEASES" --module rnacos --switch --negative --screenshots-dir "$SHOTS/switch"
+python3 -B tests/ui/verify-governance-overview.py --sizes --screenshots-dir "$SHOTS/overview"
+python3 -B tests/ui/verify-governance-overview.py --failures --screenshots-dir "$SHOTS/overview"
+nsh test tests/ui/TemporalPanel.test.tsx
+for lang in zh en; do
+  python3 -B tests/ui/verify-temporal-local-ui.py --releases "$RELEASES" --lang "$lang" --screenshots-dir "$SHOTS/legacy"
+done
+for name in consul etcd rnacos temporal temporal-cli; do
+  python3 -B scripts/check-migration.py --target "module.$name" --self-test
+done
+```
+
+[旧成员与本地面板复测](v1/evidence/macos/service-governance/legacy.md)使用 etcd 3.7.1、3.6.14 和同包的 etcdctl，Temporal Server 1.31.2、1.30.6，CLI 1.8.1、1.7.3，以及 `$RELEASES/temporal-ui/{ui-server,version.txt}`。脚本只复制发行文件，在临时桌面根另建成员和数据库。面板成功用例会调用默认浏览器。复现完整桌面行为时用独立 HOME 和一整套配对的运行根，清除 `FLYENV_POC_HOME`。设置该变量用于隔离验证，即使能扫描同一程序也不沿用桌面成员或面板。
+
+[旧版 Consul 和 R-Nacos](v1/evidence/macos/service-governance/existing.md)另需 `$RELEASES/consul/2.0.3/consul` 和 `$RELEASES/rnacos/{0.8.6,0.7.10,0.8.9}/rnacos`。省略 `--negative --expired` 可直接测首次点击。脚本用一次性旧版目录写入业务值，分两次启动 App 读回。`--negative` 会破坏并还原测试库，`--expired` 在测试库模拟离线过期和人工备份。产品不移除 Consul 元数据。仅对所有者、路径、安装、模板、配置及内部文件均经核实的旧版 Consul 首次接入，将最末一级 0777 目录收紧到 0755。其他可写路径仍拒绝。编辑器检查使用独立样本，比较同一窗口内的坐标和宽度。
+
+[Linux arm64 离线复测](v1/evidence/linux/service-governance-legacy.md)使用同版本的官方 Linux 归档。按记录准备三个测试二进制和 Debian 来宾，执行 `tests/parity/verify-governance-legacy-linux.py`，同时检查已占用 WAL、清日志后重开以及 UI 2.52.1 复用和工作流 API。另按[旧库实测](v1/evidence/linux/service-governance-existing.md)执行 `tests/parity/verify-governance-existing-linux.py`。R-Nacos 0.7.10 的旧程序可能监听通配地址，本测试在只有回环的来宾中运行它。
+
+首次进入按模块复用原版安装和既有私有资料。正式桌面配置通常在 `server/<模块>`，可执行文件在 `app/<模块>/<版本>`，独立面板使用 `app/temporal-ui`。保留起点已有的目录、成员和进程身份检查。Temporal 相对 SQLite 文件与关联文件按实际校验过的数据根解析。卸载用例只清理测试安装。旧 `verify-consul.py`、`verify-etcd.py`、`verify-rnacos.py` 和 `verify-temporal.py` 使用隔离验证根，正式桌面验收还需上表的验证脚本。
+
+复测历史私有目录时，在 macOS arm64 串行运行以下命令。前两项使用上表的官方二进制，etcd 每一版都需同目录下的 etcdctl。`RNACOS_ARCHIVE` 使用官方 0.8.9 包，Homebrew 交互由沙箱内的替身处理。[Temporal 历史样本](v1/evidence/macos/temporal.md)使用已核摘要的 Server 1.32.3 与 CLI 1.10.4 归档及其可执行文件。本组只检查内置 Web API，省略 `--skip-cli-browser` 会打开系统浏览器。
+
+```sh
+python3 -B tests/ui/verify-consul.py --bin "$RELEASES/consul/2.1.1/consul" --screenshots-dir "$SHOTS/private-consul"
+python3 -B tests/ui/verify-etcd.py --bins "$RELEASES/etcd/3.6.14/etcd" "$RELEASES/etcd/3.7.1/etcd" --screenshots-dir "$SHOTS/private-etcd"
+python3 -B tests/ui/verify-rnacos.py --bin "$RELEASES/rnacos/0.8.6/rnacos" --archive "$RNACOS_ARCHIVE" --screenshots-dir "$SHOTS/private-rnacos"
+python3 -B tests/ui/verify-temporal.py --server "$SERVER" --cli "$CLI" --server-archive "$SERVER_ARCHIVE" --cli-archive "$CLI_ARCHIVE" --skip-cli-browser --screenshots-dir "$SHOTS/private-temporal"
+```
+
+Linux 使用[离线来宾与 GTK 桌面](v1/evidence/linux/service-governance.md)。[Windows 验证](v1/evidence/windows/service-governance.md)列出交叉检查、归档检查和实际系统待验操作。
+
 ### 验证 Unix 定时任务
 
 安装行的 PATH 和别名由 Rust 复核最近一次有效扫描，默认数据根需明确确认才写 .bashrc 与 .zshrc。设置独立 FLYENV_POC_HOME 时只写其 command-env/profiles。用 `python3 -B tests/ui/verify-command-env.py <临时截图目录>` 测临时 HOME 的两份文件和真实 Ruby；另跑 `nsh test tests/ui/InstalledAlias.test.tsx --target macos`、`node --experimental-transform-types tests/architecture/command-environment.mjs`，详见[测试条件](v1/evidence/macos/path-alias.md)。
@@ -149,10 +198,6 @@ Bun 与 Deno 使用 `python3 tests/ui/verify-bun-deno.py --bun <1.3.14/bun> <1.2
 
 Qdrant 使用 `python3 tests/ui/verify-qdrant.py --releases <同时含 1.17.1/qdrant 和 1.18.3/qdrant 的目录> --dashboard <v0.2.13 的 dist-qdrant.zip> --archive <1.18.3 arm64 官方 tar.gz> --screenshots-dir <临时目录>`。仅复制程序。完整测试访问线上版本目录，使用系统剪贴板。`--service-only` 可单验离线服务，省略 --archive。见[窗口回放](v1/evidence/macos/qdrant-window.md)。
 旧库登记、启动组、托盘、真实文件面板和浏览器按 [Qdrant 增量验收](v1/evidence/macos/qdrant-delta.md) 使用隔离副本。仅登记已停服、已备份的完整本地单节点安装，拒绝自定义存储和复合路径键。
-
-R-Nacos 使用 `python3 tests/ui/verify-rnacos.py --bin <0.8.6/rnacos> --screenshots-dir <临时目录>`。附加 `--archive <rnacos-0.8.9.tgz>` 验证预置完整包的安装和删除。真实版本目录需要联网。Homebrew 命令在临时前缀执行。服务配置和数据随测试根隔离，故障重试另见[回归记录](v1/evidence/macos/rnacos-window.md)。
-
-Consul 在 macOS 的普通入口使用 `python3 tests/ui/verify-consul.py --bin <consul> --screenshots-dir <临时目录>`。先复制二进制到私有目录，再运行 Web、DNS 和 KV 回归。版本页使用[官方 ZIP 与隔离管理器](v1/evidence/macos/consul-sources.md)，测试不会替换原版安装目录或系统命令。数据目录按程序选择，共享日志独立于版本选择。
 
 Cron 的系统调度回归使用 `cargo test --locked -p flyenv-cron --lib`。它注入私有 crontab 命令并实际执行任务 wrapper；正式按钮和取消恢复使用 `nsh test tests/ui/CronSystem.test.tsx --target macos`。[系统任务边界与许可范围](v1/modules/cron-unix-scheduler.md)
 

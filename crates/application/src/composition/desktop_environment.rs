@@ -8,7 +8,15 @@ use std::{
 };
 
 pub(crate) fn paths(root: &Path, managed: &[String]) -> Vec<PathBuf> {
-    let Ok(Some(paths)) = ServerPaths::for_profile(root) else {
+    #[cfg(target_os = "linux")]
+    let desktop = if flyenv_platform::paths::is_desktop_profile(root) {
+        ServerPaths::current().map(Some)
+    } else {
+        Ok(None)
+    };
+    #[cfg(not(target_os = "linux"))]
+    let desktop = ServerPaths::for_profile(root);
+    let Ok(Some(paths)) = desktop else {
         return Vec::new();
     };
     collect(&paths.run.join("env"), managed)
@@ -35,6 +43,7 @@ fn collect(dir: &Path, managed: &[String]) -> Vec<PathBuf> {
         if !path.is_dir() {
             continue;
         }
+        #[cfg(target_os = "macos")]
         if flag == flyenv_python::MANIFEST.type_flag {
             for name in flyenv_python::DESKTOP_SHIMS {
                 if let Ok(bin) = path.join("bin").join(name).canonicalize()
@@ -77,11 +86,13 @@ mod tests {
         symlink(&bin, dir.join("file"))?;
         symlink(&bin, python.join("bin/python3"))?;
         symlink("python3", python.join("bin/python"))?;
-        let mut expected = vec![bun, python, bin];
+        let mut expected = vec![bun, python];
+        #[cfg(target_os = "macos")]
+        expected.push(bin);
         expected.sort();
         assert_eq!(collect(&dir, &[]), expected);
         fs::remove_file(dir.join("another"))?;
-        assert_eq!(collect(&dir, &["bun".into()]).len(), 2);
+        assert_eq!(collect(&dir, &["bun".into()]).len(), expected.len() - 1);
         assert_eq!(collect(&dir, &["python".into()]), vec![root.join("bun 1")]);
         assert_eq!(fs::read_link(dir.join("bun"))?, Path::new("../bun 1"));
         assert_eq!(collect(&dir, &[]), expected);

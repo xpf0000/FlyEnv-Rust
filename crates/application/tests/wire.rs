@@ -69,6 +69,32 @@ use flyenv_terminal::{Opened, TerminalBatch};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::PathBuf};
 
+#[cfg(unix)]
+fn transfer_samples(app: &AppContext, modules: &mut Value, flag: &str) {
+    let stopped = cancelled_transfer();
+    let local = format!("{flag}.ext.localReleases");
+    assert_eq!(app.request(&local, "{}").unwrap(), "[]");
+    assert!(
+        app.request(&local, r#"{"url":"file:///unlisted"}"#)
+            .is_err()
+    );
+    modules[flag]["localReleases"] = json!({"args":{},"result":[
+        {"version":"1.24.0","url":"https://example.com/asset","installed":false,"managed":false},
+        {"version":"1.24.1","url":"https://example.com/other","installed":true,"managed":true,"removalIdentity":"snapshot"}
+    ]});
+    let route = format!("{flag}.ext.transfers");
+    let cancel = format!("{flag}.ext.cancelTransfer");
+    assert_eq!(app.request(&route, "{}").unwrap(), "[]");
+    assert!(app.request(&route, r#"{"unknown":true}"#).is_err());
+    assert!(
+        app.request(&cancel, r#"{"version":"1.0","unknown":true}"#)
+            .is_err()
+    );
+    assert!(app.request(&cancel, r#"{"version":"1.0"}"#).is_err());
+    modules[flag]["transfers"] = json!({"args":{},"result":[stopped]});
+    modules[flag]["cancelTransfer"] = json!({"args":{"version":"0.0.3"},"result":stopped});
+}
+
 fn cancelled_transfer() -> Progress {
     Progress {
         state: TransferState::Cancelled,
@@ -802,6 +828,9 @@ fn serialize_bridge_contracts() {
             samples["modules"]["neo4j"] = neo4j_samples(&app, root.path());
             samples["modules"]["qdrant"] = qdrant::samples(&app, root.path());
             samples["modules"]["rnacos"] = rnacos::samples(&app, root.path());
+            for flag in ["consul", "etcd", "rnacos", "temporal", "temporal-cli"] {
+                transfer_samples(&app, &mut samples["modules"], flag);
+            }
             samples["modules"]["rustfs"] = rustfs::samples(&app, root.path());
             samples["modules"]["httpserver"] = http_serve::samples(&app, root.path());
             assert!(

@@ -12,13 +12,13 @@ review_shared 核准下列各项的前审处置并独立核对交付候选。固
 
 对照 project_shell.rs 及 test13/api.log，在隔离 macOS HOME 中复装只留一条 .zshrc 接入，zsh 进入获准目录、子目录、同级再返回只留下两次精确命中。核过 Bun 和 Deno 共享路径的独立撤销、迁移失败、损坏列表及硬链接保护，未写真实用户的 shell 配置。
 
-PARITY module.node language.project-shell review_shared APPROVED f2f282116636ad63a31b1cc3a483ce6eb3bd5803ef79a56a28829bee9a276d02
+PARITY module.node language.project-shell review_shared APPROVED f7eb968b703f49841eb4785229282e3ef6233294810f55179589f9a3816e6a92
 
 ### node.project-registration
 
 ProjectStore 合并初读并在失败后释放请求。旧登记恢复时补身份，不以旧运行标记断言进程存在。核 focused/node-projects 和 language-editor 的真实插首行操作，api.log 中两实例修订竞争与删除保留项目文件及未知字段通过。运行中先经停止回执，停失败不删除登记。
 
-PARITY module.node node.project-registration review_shared APPROVED f4572dc22d70f6369a44ec8754db9e0c5058bc3107807520a6c3dcc417456d8c
+PARITY module.node node.project-registration review_shared APPROVED 0ccdcc210ef72dedaf8784fde256191f7fd2a59bd2a6260f9f2c43aa8575641b
 
 ### node.project-foreground
 
@@ -31,7 +31,7 @@ project.runtime node.mac.project.runtime verify-node-running 以独立响应核�
 tasks.owner node.mac.tasks.owner 主开关重启覆盖被过滤的项目，改成缺失启动文件时两个原 PID 均保留。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session node.mac.terminal.session Node 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.node node.project-foreground review_shared APPROVED 6fc85931b4d63fc8b8f3e1637900d8d9e7f2bc9a2839588c4dd57b313934d219
+PARITY module.node node.project-foreground review_shared APPROVED dc792df6ebc3e5e6701b4f357cc181e169867f0495069b44b7c4564d3fc66f75
 
 ### node.project-documents
 
@@ -39,7 +39,7 @@ PARITY module.node node.project-foreground review_shared APPROVED 6fc85931b4d63f
 
 logs.rotate node.mac.logs.rotate docs-node 的空输出不能清空，stderr 可读。Audit 取消后原字节在，确认后为零。追加再换成超过 100 KiB 的多字节新文件，只显示新尾行，另一项目、旧文件与 stderr 无变化。
 
-PARITY module.node node.project-documents review_shared APPROVED adba4f6d51f813d9af1b767a3dbb4f65436eb17c980edbfbd60f07933d91b6a8
+PARITY module.node node.project-documents review_shared APPROVED 4e7d8a14cae3d5b6eb0d94422857e2daf8661df3bd07056529a0a29c7cad499f
 
 ### golang.bound-foreground-projects
 
@@ -52,7 +52,7 @@ project.runtime golang.mac.project.runtime 按工具链选择及环境文件标�
 tasks.owner golang.mac.tasks.owner 两条并行服务分用私有工作目录和日志。命令启动的后代也按实际进程和端口回收。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session golang.mac.terminal.session Go 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.golang golang.bound-foreground-projects review_shared APPROVED 9786c85857221143aaad57a464eb2ef65e9751b55af4b4284e0a1f212f4fe00d
+PARITY module.golang golang.bound-foreground-projects review_shared APPROVED 92e61b4dc3b26285c3d1583af5d6424bef78e7c6c0400be2f95e8ee49ad7ac64
 
 ### java.bound-foreground-projects
 
@@ -65,7 +65,7 @@ project.runtime java.mac.project.runtime 独立回读两个 JAVA_HOME、目录�
 tasks.owner java.mac.tasks.owner 两个命令或文件启动的进程在各自项目落日志，未见一行替代另一行。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session java.mac.terminal.session Java 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.java java.bound-foreground-projects review_shared APPROVED 14193a59b34250c763a65df2028dad3f7320ef7a77d2b1c1ff5c386a958221cf
+PARITY module.java java.bound-foreground-projects review_shared APPROVED 620e0690782bd3c9e0c422a15fbe1ff03553e107600ddadfab43a01eb46bb112
 
 ### python.foreground-projects
 
@@ -78,7 +78,7 @@ project.runtime python.mac.project.runtime 命令 exec python3 service.py 以私
 tasks.owner python.mac.tasks.owner test13/real-venv.log 另证两个绑定的虚拟环境可并行并释放私有启动器。 挂载与销毁复核共用控制器，已销毁实例不再提交迟到结果。
 terminal.session python.mac.terminal.session Python 探针日志有独立提供者同号与隐藏退出通过记录。pty.log 的同键异主真会话隔离、控制字符与退出场景通过。
 
-PARITY module.python python.foreground-projects review_shared APPROVED 3b5494056010007514cd3e52fb9b9119bf40b5a8b4b6fcd18ef6b49f6eec72f6
+PARITY module.python python.foreground-projects review_shared APPROVED b6846298bb7ee3b221c173483cd560b0103eb8eaa9053be4b2d0c7ec0351d8bc
 
 ### node.project-config-files
 
@@ -91,43 +91,43 @@ drawer.overlay node.mac.drawer.overlay docs-node 从第一次配置关到第二�
 config.persist node.mac.config.persist 未改导入文本即保存不覆盖，编辑保存后项目 0 只在 second.ini 读到 active=1，First 与项目 1 均保持原文。
 config.effective node.mac.config.effective 环境读写确实命中所选项目 .flyenv。另由启动探针回读工作目录和显式环境标记。配置文件是否被消费取决于项目命令，未添加强制重启。
 
-PARITY module.node node.project-config-files review_shared APPROVED b7217e9853513f15551dd3031d212fc62ad28f2b4c87e44fb8f4eee8a8c74397
+PARITY module.node node.project-config-files review_shared APPROVED 579da6bed25b26bfabe5e1140cf7be2a2a01753e80a596de01c745d9f3afef18
 
 ### node.project-environment-drawer
 
 环境模式保留 .flyenv 路径和关闭导航，fileOnly 不展示默认恢复。核原版环境图、Node loaded 图及 filesfinal 中导入、取消、另存和明确保存。js-node-project-documents 分离环境文档草稿与修订，api 的跨语言环境文件和伪路径、链接、过期修订反例通过。
 
-PARITY module.node node.project-environment-drawer review_shared APPROVED 02e46463e90edcc5643debb0eca7052d309422a8d15c9b68b7be979d02a6d927
+PARITY module.node node.project-environment-drawer review_shared APPROVED 64eb7cbca30bb9b50271276b56f5f4507653e57d646d0b58f15e8f81f8c18fde
 
 ### node.project-interactive-sudo
 
 核 run.rs:340–407 和 Module.tsx:214–231。交互编辑先检查原来在运行、服务标记、权限意图及脚本，再停、保存并按新修订发一次终端请求。libs 的 sudo_edit、api 的交互组限定和 js-node-project-runs 的回执反例相符。无受管 PID 只认已派发，后台启动不能继承许可。未实测系统密码交互。
 
-PARITY module.node node.project-interactive-sudo review_shared APPROVED e59a2b34c0fa11fff1f234d1200c6b33c8f94d141c1b616d1daffb735036fafa
+PARITY module.node node.project-interactive-sudo review_shared APPROVED 1092de8f435dcb43bbc142fc3776a3319cb6a3f8fb39c4f88c8eef0d1a5845c5
 
 ### node.project-pid-file
 
 核 run/pid_file.rs 与 terminal.rs。临时真实 shell 将自身 PID 写入受控路径，终端测试再把文件改成测试进程 PID，停止仍针对原受管对象。api 的快编和完整编辑对比、过期或不支持的登记反例通过。保护限定为本次创建或验证的进程。等待周期与复用防护核自代码，未强造内核 PID 复用。
 
-PARITY module.node node.project-pid-file review_shared APPROVED 868697f80473665dcf91f4d71c5adc130754a9281bd04f39a851bf03ff02b077
+PARITY module.node node.project-pid-file review_shared APPROVED 42a45a827fe0228a5458bd8c81fb09184eff5ebf9a8e877365ed43e4132aec1d
 
 ### node.project-startup-identity
 
 启动组按模块、ID、路径及服务资格重取，跳过过期登记。test13/groups.log 和 startup-0-active、stale 两图对照真实同名五项，替换 ID、移动和改非服务后只保留有效成员。js-startup-groups 对晚到、部分失败和重试未完成项另有断言。交互许可由用户动作提供，托盘重放单独核验。
 
-PARITY module.node node.project-startup-identity review_shared APPROVED 53848f69cd7f5453e3c6fa072f7b53ae4b5ea5e97f4885257ee5b801b6010526
+PARITY module.node node.project-startup-identity review_shared APPROVED f106bbdebaf67836c76d1d8f5bb4b55dab00eb3e4581d3d96a399415c2093a2f
 
 ### node.project-cold-runtime
 
 检查 scan.rs 的模块内锁及绑定首次探测后复查缓存，等待者不提前占全局探测槽。interpreter_projects.rs 冷启屏障和刷新竞争在 api.log 通过。libs.log 的失效请求及探测缓存失败重试通过。版本夹具是受控可执行文件，不能据此推定十二种真实发行包均已下载。
 
-PARITY module.node node.project-cold-runtime review_shared APPROVED 359e8cb6da4d945634ca546080bfc10c47bd8a590faf90dec51c76d244f5b2f3
+PARITY module.node node.project-cold-runtime review_shared APPROVED 53ec159300aa1375f77bdb1bff0349b2493472d5f22ecae5c352da6b6f8945f1
 
 ### language.runtime-table
 
 对照 16 个模块三档窗口，分别核未设置与已纳管 PATH 的配对图。版本 140 为纯文本，路径伸展，备注 140、环境 100、别名 120、操作 100，路径按可用性打开。核首扫、无记录、移动二进制后的诊断、重试和悬停菜单，不引入服务开关或版本选择。Maven 另表。少数主机额外候选与 Native 窗口外壳已区分。
 
-PARITY module.node language.runtime-table review_shared APPROVED a35b6ea09970407f1b9017470435d4bb8bfea22fd8627f6ce81ca0145f3e1eac
+PARITY module.node language.runtime-table review_shared APPROVED dfadb5486d9f91dca135add98ce21863ed0ee5a64f066b064f136d4d3cc9b748
 
 ## 2026-12-30 增量后审
 
@@ -165,3 +165,11 @@ node.project-config-files 的历史引文记录旧窗口没有搜索或重载。
 `language.runtime-table` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 4 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `review_shared`。适用项为`language.runtime-table`、`node.project-config-files`、`node.project-documents`、`node.project-environment-drawer`。六列运行时表仍不提供独立启停。Node 按登记身份打开配置、日志和 .flyenv，扩展中的别名显示条件不参与文件选择。详见[公共改动增量后审](../governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `review_shared`。直接引用编辑器的记录为 `node.project-config-files`、`node.project-documents`、`node.project-environment-drawer`。核对 Node 项目按选择项绑定配置、环境和日志的入口。抽屉内搜索、轮转及清空仍以发起文件为准。本次其余更新只涉及共享测试回执。详见[共享编辑器增量后审](../governance-shared-editor-post.md)。

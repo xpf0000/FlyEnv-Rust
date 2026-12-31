@@ -118,7 +118,10 @@ export default function VersionManager(p: { provider: VersionManagerProvider; he
           loadingMessage={p.provider.queryMessages?.loading} manager="brew" catalog={p.provider.catalogs!.brew} operations={p.provider.operations} />
       </If>
       <If when={source() === "port" && !!p.provider.catalogs}>
-        <ManagerContent spacious={p.provider.spacious} manager="port" catalog={p.provider.catalogs!.port} operations={p.provider.operations} />
+        <ManagerContent insetLibrary={p.provider.insetPortLibrary} spacious={p.provider.spacious}
+          copyMessage={p.provider.insetPortLibrary ? p.provider.copyMessage : undefined}
+          loadingMessage={p.provider.insetPortLibrary ? p.provider.queryMessages?.loading : undefined}
+          manager="port" catalog={p.provider.catalogs!.port} operations={p.provider.operations} />
       </If>
       <If when={!source() && !extra()}>
         <Empty label={t(options().length ? "loading" : "unavailable")} />

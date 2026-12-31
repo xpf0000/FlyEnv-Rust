@@ -34,7 +34,7 @@ sql N/A Zig 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A Zig 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.zig ZIG1 runtime_scan_review APPROVED 4d64166361bfc1a330ee1b231c8ed0df80ac61f3093a2b8c069432b606fd16b4
+PARITY module.zig ZIG1 runtime_scan_review APPROVED 0f3ef9a209f7348f646d8c997b4e973f871e07e040435004ef4da12758823f88
 
 ## zig.runtime-installations
 
@@ -56,7 +56,7 @@ installations.path zig.mac.installations.path 核实 command-env/env/zig 位于�
 
 installations.rows zig.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.zig zig.runtime-installations runtime_scan_review APPROVED 1934fc5fc5b72168a90724965f50305aed3687d7216ab129770651c49273526b
+PARITY module.zig zig.runtime-installations runtime_scan_review APPROVED 4beff07983b851f646964c55134afe8bf4b3adf50fd8e54cd8b1bbe4220b3f31
 
 ## ZIG2
 
@@ -66,7 +66,7 @@ installations.coexist zig.mac.installations.coexist 用同一安装表中的两�
 
 cache.restart zig.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.zig ZIG2 runtime_scan_review APPROVED f3b8b768f3e1c574e501e335b482282671eb10104737628a880dbd053712ee31
+PARITY module.zig ZIG2 runtime_scan_review APPROVED e85b9834546c52ff3cda12b8471c678e74f1b626632df9ba9e2a64386aed3dd1
 
 ## ZIG3
 
@@ -84,7 +84,7 @@ tasks.owner zig.mac.tasks.owner 核所属模块的任务保留与会话回收，
 
 terminal.session zig.mac.terminal.session 复核 TerminalProviders 的双所有者、一个退出和另一个继续、同键复挂。项目的一次性系统终端另按 project_terminal 审查，未视作可复挂后台服务。
 
-PARITY module.zig ZIG3 runtime_scan_review APPROVED ae1f00acc6aac12f42738367e12fd99a061d0791ff3a358a74483582da916ec5
+PARITY module.zig ZIG3 runtime_scan_review APPROVED 603f0599a2647a17ba2c1f56089671309da961a2ccdb079b3566d27868a51d2c
 
 ## ZIG4
 
@@ -100,7 +100,7 @@ static.partial zig.mac.static.partial 25% 读数对应 44.5/179pt，完成后才
 
 static.cancel zig.mac.static.cancel 公共归档控制器核取消、失败重试与跨页恢复。Zig 真实解包中止后缓存保留，坏缓存仅重取一次。此项只外推共用阶段，模块本体另验。
 
-PARITY module.zig ZIG4 runtime_scan_review APPROVED ae3723aaac1fbbca6e8a603bbb6119a7a9195e62d5d46e5ec9747af99f46b805
+PARITY module.zig ZIG4 runtime_scan_review APPROVED ecc8df9b54e4a4f40f5cf2d645d8730cbcf388d404d715f154b363bbdf4e0644
 
 ## ZIG5
 
@@ -114,7 +114,7 @@ upgrade.preview zig.mac.upgrade.preview 公共 Homebrew 测试核 stable、revis
 
 tasks.partial zig.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.zig ZIG5 runtime_scan_review APPROVED 6838e662fab9ff8d78f2de9aa12114cb5eae0146146031cd79a0006562144319
+PARITY module.zig ZIG5 runtime_scan_review APPROVED da5dcf7775ad162b154eab96c74cae917cb1426ffd04d6ee563ad2efd221b1a1
 
 ## 2026-12-30 macOS 增量后审
 
@@ -151,3 +151,7 @@ PARITY module.zig ZIG5 runtime_scan_review APPROVED 6838e662fab9ff8d78f2de9aa121
 `zig.runtime-installations` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`ZIG1`、`ZIG2`、`ZIG4`、`ZIG5`、`zig.runtime-installations`。开发版后缀和完整下载身份仍区分于稳定版。安装列、备注、Brew 数字版本和精确 Port 过滤保留。详见[公共改动增量后审](../governance-shared-post.md)。

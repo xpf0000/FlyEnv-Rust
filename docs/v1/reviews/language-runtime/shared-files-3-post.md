@@ -18,7 +18,7 @@ config.persist swoole-cli.mac.config.persist 导入即保存未改原件，编�
 config.effective swoole-cli.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 swoole-cli 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate swoole-cli.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.swoole-cli swoole-cli.project-file-bindings review_shared APPROVED 4e789da6a2b12baabdb57843f99aadd56a66cd22c0a45a385b75b66df988a9e5
+PARITY module.swoole-cli swoole-cli.project-file-bindings review_shared APPROVED 414405ecec6a68e9cbd07949ea1e163ef45145d52905299ec1776eb8b1cd3996
 
 ### flutter.project-file-bindings
 
@@ -32,7 +32,7 @@ config.persist flutter.mac.config.persist 导入即保存未改原件，编辑�
 config.effective flutter.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 flutter 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate flutter.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.flutter flutter.project-file-bindings review_shared APPROVED 6617b0ef562c5cdb6c7a4b8dd3f3f2635a312a20c9fa5969345ed63ee6ee66a5
+PARITY module.flutter flutter.project-file-bindings review_shared APPROVED b24c1beda2bf2ba9e23a5ef5c26da7db4613fe924ac85c074f1c6bcb8f5ac6b1
 
 ### gradle.scan-directory-preferences
 
@@ -40,25 +40,25 @@ Directories 的选择、即时保存和关闭清理经 Gradle 注册回到本模
 
 panels.native gradle.mac.panels.native 核 AppKit 两次取消后完整偏好字节不变。添加、替换的路径各自回读，关闭后旧行不再可见。
 
-PARITY module.gradle gradle.scan-directory-preferences review_shared APPROVED 40f7df0ad16b949a92a3974c60f766e0b4b5c850d7b86ec211800c30cc9856a4
+PARITY module.gradle gradle.scan-directory-preferences review_shared APPROVED fb45e4a0d9f7b071bad7fcdad84724a93f1bcf25872d5c02b3aa28f81c4b2301
 
 ### java.maven-scan-directory-preferences
 
 核 Java 内部 Maven 的 Combined 标题目录入口、Maven 独立身份及可见源。test10/pick-java-2.log 和 maven-static-retained 图对应 Local 新增、Static 改目录及回 Local 的新行。校验 Maven 增改删和 Java 偏好前后字节。首轮 pick-java 失败只作失败记录，未拿来支持通过。
 
-PARITY module.java java.maven-scan-directory-preferences review_shared APPROVED c4dcc8a5800129ec6f4e010916a0a5d7911820b2dae93d1ee181b0d4f6f09148
+PARITY module.java java.maven-scan-directory-preferences review_shared APPROVED 86311f5998e6d9aa29a87345f1506230173fa905669148bf893c4c45ccaac51d
 
 ### language.project-env-picker
 
 ProjectEditor.choose 的 envFile 目录判定限 macOS 普通表单。test10/pick-node、pick-java-2 读到目录，pick-roadrunner、pick-swoole-cli 读到 Runtime-Input.ini，两次取消不改变已有值及项目目录。对照文件输入与 variables.rs，不能读取的可选项按空环境，选择不触发启动或项目授权。未外推给 SDK 专用表单和 Gradle。
 
-PARITY module.node language.project-env-picker review_shared APPROVED 24384a623435cbef721ebaff0a463b1f3f3aad6ded1db32763f6814d8ba33c41
+PARITY module.node language.project-env-picker review_shared APPROVED 948c50b45e0a27746dffb38bf57a4af5c303b3beb42e1a471d1d9f0219e151b7
 
 ### language.project-save-panel
 
 ProjectFiles 和 panels.rs 保留建议名与后缀过滤的分离，实测后缀由 AppKit 追加。test10/filesfinal 的私有项目目录和另一目录均写出 apache-custom.ini、apache-custom.ps1，拒绝替换后旧字节仍在，确认后才写草稿。再次打开核上次目录，原件及导入源另读。项目路径、修订及既有写入保护继续适用，实测后缀限以上两种。
 
-PARITY module.node language.project-save-panel review_shared APPROVED b82bea4e07a8a4a71b052db9ec29871397f6c54a1d72a8397b5d5b2b4fbd1c31
+PARITY module.node language.project-save-panel review_shared APPROVED 4d6bc0f014d70f5a0dba235c117801574e9fe90bc1fe69e88842d20323238376
 
 ## 2026-12-30 增量后审
 
@@ -91,3 +91,11 @@ Flutter 和 Swoole CLI 仍由当前登记选取配置、环境和日志。新工
 `gradle.scan-directory-preferences` 仅涉及普通安装表。该项未更新文件探针。
 
 已对照本页涉及的 4 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `review_shared`。适用项为`flutter.project-file-bindings`、`gradle.scan-directory-preferences`、`language.project-env-picker`、`language.project-save-panel`、`swoole-cli.project-file-bindings`。原生扩展中仅别名定位的编译条件扩大。环境、另存与项目文件仍按发起者授权，Gradle 选择器仍逐次保存并在关闭后按变化重扫。详见[公共改动增量后审](../governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `review_shared`。直接引用编辑器的记录为 `flutter.project-file-bindings`、`language.project-save-panel`、`swoole-cli.project-file-bindings`。Flutter、Swoole CLI 的项目文档和另存面板仍区分原文件与环境扩展名，日志按选项切换。Gradle 原记录未变。本次其余更新只涉及共享测试回执。详见[共享编辑器增量后审](../governance-shared-editor-post.md)。

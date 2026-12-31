@@ -44,8 +44,6 @@ pub(super) fn add_samples(app: &AppContext, root: &Path, modules: &mut Value) {
     }
 
     #[cfg(unix)]
-    let stopped = super::cancelled_transfer();
-    #[cfg(unix)]
     for flag in [
         "elasticsearch",
         "meilisearch",
@@ -53,27 +51,7 @@ pub(super) fn add_samples(app: &AppContext, root: &Path, modules: &mut Value) {
         #[cfg(target_os = "macos")]
         "zincsearch",
     ] {
-        let local = format!("{flag}.ext.localReleases");
-        assert_eq!(app.request(&local, "{}").unwrap(), "[]");
-        assert!(
-            app.request(&local, r#"{"url":"file:///unlisted"}"#)
-                .is_err()
-        );
-        modules[flag]["localReleases"] = json!({"args":{},"result":[
-            {"version":"1.24.0","url":"https://example.com/asset","installed":false,"managed":false},
-            {"version":"1.24.1","url":"https://example.com/other","installed":true,"managed":true,"removalIdentity":"snapshot"}
-        ]});
-        let route = format!("{flag}.ext.transfers");
-        let cancel = format!("{flag}.ext.cancelTransfer");
-        assert_eq!(app.request(&route, "{}").unwrap(), "[]");
-        assert!(app.request(&route, r#"{"unknown":true}"#).is_err());
-        assert!(
-            app.request(&cancel, r#"{"version":"1.0","unknown":true}"#)
-                .is_err()
-        );
-        assert!(app.request(&cancel, r#"{"version":"1.0"}"#).is_err());
-        modules[flag]["transfers"] = json!({"args":{},"result":[stopped]});
-        modules[flag]["cancelTransfer"] = json!({"args":{"version":"0.0.3"},"result":stopped});
+        super::transfer_samples(app, modules, flag);
     }
 }
 

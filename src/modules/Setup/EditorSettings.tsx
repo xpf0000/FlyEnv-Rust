@@ -94,6 +94,7 @@ export default function EditorSettings() {
     if (mounted) families.set(result.families)
   }).catch(error => { if (mounted) fail(error) })
   const text = signal(example)
+  const editorWidth = signal(0)
   const scroll = signal({ top: 0, viewport: 0, total: 0 })
   let left = 0
   let editor!: EditorRef
@@ -118,7 +119,10 @@ export default function EditorSettings() {
           <NumberField field="fontSize" />
           <NumberField field="lineHeight" />
         </View>
-        <View class="mt-5 h-[240px] flex-row overflow-hidden" onLayout={() => void readVisible()}>
+        <View class="mt-5 h-[240px] flex-row overflow-hidden" onLayout={({ bounds }) => {
+          editorWidth.set(bounds.size.width)
+          void readVisible()
+        }}>
           <Editor testID="settings-editor-preview" accessibilityLabel={t("setup.editorSettings")}
             {...editorLook} fontFamily={editorFamily()} fontSize={editorSize().fontSize}
             lineHeight={editorSize().lineHeight} value={text()} onChange={({ value }) => text.set(value)}
@@ -128,7 +132,8 @@ export default function EditorSettings() {
               scroll.set({ top: offset.y, viewport: size.height, total: contentSize.height })
               void readVisible()
             }} />
-          <LogOverview lines={lines()} first={visible().start.line} scroll={scroll()}
+          <LogOverview editorWidth={editorWidth()} fontSize={editorSize().fontSize}
+            lines={lines()} first={visible().start.line} scroll={scroll()}
             scrollTo={top => editor?.setScrollOffset({ x: left, y: top })}
             jump={line => editor?.revealPosition({ line, column: 0 }, true)} />
         </View>

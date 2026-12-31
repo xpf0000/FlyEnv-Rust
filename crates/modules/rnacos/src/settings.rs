@@ -43,6 +43,7 @@ pub(super) fn parse(text: String) -> Result<Settings> {
         }
         // The supervisor also sees these variables. Do not load code into it from the env file.
         if k.starts_with("DYLD_")
+            || (cfg!(target_os = "linux") && k.starts_with("LD_"))
             || matches!(k, "ENV" | "BASH_ENV" | "SHELLOPTS" | "BASHOPTS" | "PS4")
         {
             return Err(Error::new(

@@ -100,8 +100,15 @@ impl Alias {
         } else {
             format!("exec {command}")
         };
+        // Plain executable aliases only need POSIX argument forwarding.
+        // The macOS interpreter binding also uses zsh's path expansion.
+        let shell = if cfg!(target_os = "linux") && self.interpreter.is_none() {
+            "/bin/sh"
+        } else {
+            "/bin/zsh"
+        };
         format!(
-            "#!/bin/zsh -f\n# FlyEnv alias {} {inode}\n{exec} \"$@\"\n",
+            "#!{shell} -f\n# FlyEnv alias {} {inode}\n{exec} \"$@\"\n",
             self.id
         )
     }

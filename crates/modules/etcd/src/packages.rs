@@ -1,7 +1,8 @@
 use super::*;
+use flyenv_core::download::managed_zip::Publisher as _;
 use flyenv_core::{
     download::{InstallContext, Progress, managed_zip},
-    files::checked_private_file,
+    service_files::checked_private_file,
 };
 use flyenv_module_api::{download::ReleaseInfo, module::VersionProvider, service::Phase};
 
@@ -14,14 +15,20 @@ impl VersionProvider for EtcdModule {
     fn catalog(&self) -> Result<Vec<ReleaseInfo>> {
         self.packages.catalog(&self.owner)
     }
+    fn removal_identity(&self, version: &str) -> Result<Option<String>> {
+        self.packages.removal_identity(&self.owner, version)
+    }
     fn install(&self, version: &str) -> Result<Progress> {
         self.packages.install(&self.owner, version)
     }
     fn progress(&self) -> Result<Progress> {
-        self.packages.transfer.snapshot()
+        self.packages.transfer_for(None)?.snapshot()
+    }
+    fn progress_for(&self, version: &str) -> Result<Progress> {
+        self.packages.transfer_for(Some(version))?.snapshot()
     }
     fn cancel(&self) -> Result<Progress> {
-        self.packages.transfer.cancel()
+        self.packages.transfer_for(None)?.cancel()
     }
     fn requires_delete_phrase(&self) -> bool {
         true
@@ -54,7 +61,7 @@ impl EtcdModule {
                     Phase::Starting | Phase::Running | Phase::Stopping
                 ) || lock(&self.service)?.has_child();
                 if active && status.bin.as_ref().is_none_or(|b| b.starts_with(dir)) {
-                    let bin = dir.join("etcd");
+                    let bin = dir.join(releases::Publisher::EXECUTABLE);
                     if identity.is_none()
                         || status.bin.as_ref() != Some(&bin)
                         || status.state != Phase::Running
@@ -79,6 +86,22 @@ impl EtcdModule {
 
 impl managed_zip::Publisher for releases::Publisher {
     const BIN: &'static str = "etcd";
+    #[cfg(windows)]
+    const EXECUTABLE: &'static str = "etcd.exe";
+    // The desktop cache name ends in .zip even for the upstream Linux tarball.
+    #[cfg(target_os = "linux")]
+    const ARCHIVE: (flyenv_shared::archive::Format, &'static str) =
+        (flyenv_shared::archive::Format::TarGz, "zip");
+    const CACHED_ARCHIVE_PROGRESS: bool = true;
+    const NATIVE_DESKTOP_LAYOUT: bool = true;
+    const INSTALLED_ROW_REMOVAL: bool = cfg!(windows);
+
+    fn desktop_layout(version: &str) -> Option<(PathBuf, String)> {
+        Some((
+            Path::new("etcd").join(version),
+            format!("etcd-{version}.zip"),
+        ))
+    }
 
     fn url(version: &str) -> String {
         releases::url(version)
@@ -93,6 +116,21 @@ impl managed_zip::Publisher for releases::Publisher {
     fn root(tree: &Path, version: &str) -> PathBuf {
         tree.join(releases::folder(version))
     }
+    fn check_removal(root: &Path) -> Result<()> {
+        // Existing desktop installations can contain a member database next to etcd.
+        for entry in fs::read_dir(root)? {
+            let entry = entry?;
+            if entry.path().extension().is_some_and(|ext| ext == "etcd")
+                || entry.path().join("member/snap").exists()
+            {
+                return Err(Error::new(
+                    "ownership",
+                    format!("Preserve etcd member data at {}", entry.path().display()),
+                ));
+            }
+        }
+        Ok(())
+    }
     fn verify(_ctx: &InstallContext, root: &Path, _version: &str) -> Result<()> {
         prepare_executables(root).map(|_| ())
     }
@@ -101,12 +139,14 @@ impl managed_zip::Publisher for releases::Publisher {
 // The shared ZIP decoder deliberately drops executable bits. Restore them
 // only for the official server and its sibling command-line tools.
 fn prepare_executables(root: &Path) -> Result<PathBuf> {
-    let bin = checked_private_file(&root.join("etcd"), root)?;
+    let bin = checked_private_file(&root.join(releases::Publisher::EXECUTABLE), root)?;
+    #[cfg(unix)]
     fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
     for name in ["etcdctl", "etcdutl"] {
-        let file = root.join(name);
+        let file = root.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
         if file.try_exists()? || file.is_symlink() {
             checked_private_file(&file, root)?;
+            #[cfg(unix)]
             fs::set_permissions(file, fs::Permissions::from_mode(0o755))?;
         }
     }
@@ -116,6 +156,7 @@ fn prepare_executables(root: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
 
     fn fixture(home: &Path) -> (EtcdModule, PathBuf) {
@@ -135,15 +176,23 @@ mod tests {
     }
 
     fn write_receipt(dir: &Path) {
-        let bin = dir.join("etcd");
+        let bin = dir.join(releases::Publisher::EXECUTABLE);
         fs::write(&bin, b"sample file identity").unwrap();
+        #[cfg(unix)]
         fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
+        #[cfg(unix)]
         use std::os::unix::fs::MetadataExt;
-        let meta = dir.metadata().unwrap();
+        #[cfg(unix)]
+        let directory = {
+            let meta = dir.metadata().unwrap();
+            (meta.dev(), meta.ino())
+        };
+        #[cfg(windows)]
+        let directory = flyenv_platform::windows_private::directory_index(&dir).unwrap();
         let receipt = serde_json::json!({
             "url": releases::url("3.7.1"),
             "sha256": "11".repeat(32),
-            "directory": (meta.dev(),meta.ino()),
+            "directory": directory,
             "executable": Fingerprint::read(&bin).unwrap(),
         });
         fs::write(
@@ -157,9 +206,13 @@ mod tests {
     fn tools_only_or_linked_server_cannot_be_published() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().canonicalize().unwrap();
-        fs::write(root.join("etcdctl"), b"tool").unwrap();
+        let tool = root.join(format!("etcdctl{}", std::env::consts::EXE_SUFFIX));
+        fs::write(&tool, b"tool").unwrap();
         assert!(prepare_executables(&root).is_err());
-        symlink("etcdctl", root.join("etcd")).unwrap();
+        #[cfg(unix)]
+        symlink("etcdctl", root.join(releases::Publisher::EXECUTABLE)).unwrap();
+        #[cfg(windows)]
+        fs::hard_link(&tool, root.join(releases::Publisher::EXECUTABLE)).unwrap();
         assert!(prepare_executables(&root).is_err());
     }
 
@@ -167,10 +220,13 @@ mod tests {
     fn foreign_installs_changed_identity_and_links_cannot_be_deleted() {
         let temp = tempfile::tempdir().unwrap();
         let (app, dir) = fixture(temp.path());
-        let bin = dir.join("etcd");
+        let bin = dir.join(releases::Publisher::EXECUTABLE);
         let foreign = temp.path().join("other");
         fs::write(&foreign, b"preserve").unwrap();
+        #[cfg(unix)]
         symlink(&foreign, &bin).unwrap();
+        #[cfg(windows)]
+        fs::hard_link(&foreign, &bin).unwrap();
         let row = app.catalog().unwrap().pop().unwrap();
         assert!(!row.installed && !row.managed);
         assert!(app.install("3.7.1").is_err());
@@ -184,12 +240,16 @@ mod tests {
         assert!(app.uninstall("3.7.1").is_err());
         assert!(app.catalog().unwrap()[0].installed);
         fs::remove_file(&bin).unwrap();
+        #[cfg(unix)]
         symlink(&foreign, &bin).unwrap();
+        #[cfg(windows)]
+        fs::hard_link(&foreign, &bin).unwrap();
         assert!(app.uninstall("3.7.1").is_err());
         assert!(!app.catalog().unwrap()[0].managed);
         assert_eq!(fs::read(&foreign).unwrap(), b"preserve");
     }
 
+    #[cfg(unix)]
     #[test]
     fn one_unreadable_directory_does_not_clear_or_block_other_rows() {
         let temp = tempfile::tempdir().unwrap();
@@ -211,7 +271,7 @@ mod tests {
         let rows = result.unwrap();
         assert!(!rows[0].installed && rows[1].installed);
         assert!(rows[1].removal_identity.is_none());
-        assert!(dir.join("etcd").exists());
+        assert!(dir.join(releases::Publisher::EXECUTABLE).exists());
     }
 
     #[test]
@@ -225,7 +285,7 @@ mod tests {
         fs::write(profile.join("member-data"), b"saved").unwrap();
         write_receipt(&dir);
         assert!(app.catalog().unwrap()[0].installed);
-        fs::remove_file(dir.join("etcd")).unwrap();
+        fs::remove_file(dir.join(releases::Publisher::EXECUTABLE)).unwrap();
         assert!(app.uninstall("3.7.1").is_err());
         let row = app.catalog().unwrap().pop().unwrap();
         assert!(!row.installed && !row.managed && row.removal_identity.is_none());
@@ -249,7 +309,7 @@ mod tests {
         assert!(app.uninstall_confirmed("3.7.1", Some(&token)).is_err());
         assert!(app.catalog().unwrap()[0].installed);
         assert!(app.uninstall_confirmed("3.7.1", Some(&token)).is_err());
-        assert!(dir.join("etcd").exists());
+        assert!(dir.join(releases::Publisher::EXECUTABLE).exists());
     }
 
     #[test]
@@ -268,13 +328,19 @@ mod tests {
                 app.uninstall_confirmed("3.7.1", stale).unwrap_err().code,
                 "ownership"
             );
-            assert!(dir.join("etcd").exists());
+            assert!(dir.join(releases::Publisher::EXECUTABLE).exists());
         }
         assert_eq!(app.uninstall_confirmed("3.7.1", Some(&next)).unwrap(), None);
         assert!(!dir.exists());
-        assert!(temp.path().join("original/etcd").exists());
+        assert!(
+            temp.path()
+                .join("original")
+                .join(releases::Publisher::EXECUTABLE)
+                .exists()
+        );
     }
 
+    #[cfg(unix)]
     #[test]
     fn failed_cleanup_reports_the_remaining_directory_without_replaying_delete() {
         let temp = tempfile::tempdir().unwrap();

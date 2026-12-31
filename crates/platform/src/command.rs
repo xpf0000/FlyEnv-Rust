@@ -73,7 +73,23 @@ pub(crate) fn finished(child: &mut Child) -> io::Result<bool> {
         return Err(io::Error::last_os_error());
     }
     // SAFETY: waitid succeeded and zero initialization covers a no-change return.
-    Ok(unsafe { info.assume_init().si_pid() } != 0)
+    let info = unsafe { info.assume_init() };
+    // SAFETY: waitid fills the child event fields for this P_PID request.
+    let pid = unsafe { info.si_pid() };
+    // Darwin can return CLD_STOPPED even with WEXITED alone. Keep the
+    // live process group and its stop deadline intact until actual exit.
+    #[cfg(target_os = "macos")]
+    {
+        Ok(pid == child.id() as libc::pid_t
+            && matches!(
+                info.si_code,
+                libc::CLD_EXITED | libc::CLD_KILLED | libc::CLD_DUMPED
+            ))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok(pid != 0)
+    }
 }
 #[cfg(not(unix))]
 pub(crate) fn finished(child: &mut Child) -> io::Result<bool> {

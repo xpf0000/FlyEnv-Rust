@@ -3,7 +3,6 @@ use super::{
     BTreeMap, Error, ManagedDirectory, Packages, Path, Publisher, ReleaseInfo, Result, Selection,
     Snapshot, checked_private_file, flyenv, lock, record_state, snapshot,
 };
-use std::os::unix::fs::MetadataExt;
 
 impl<P: Publisher> Packages<P> {
     pub fn catalog(&self, owner: &ManagedDirectory) -> Result<Vec<ReleaseInfo>> {
@@ -67,7 +66,7 @@ impl<P: Publisher> Packages<P> {
                 installed: state.is_some()
                     && P::INSTALL_MARKER.is_none_or(|name| {
                         checked_private_file(&dir.join(name), &dir)
-                            .and_then(|path| Ok(path.metadata()?.mode() & 0o111 != 0))
+                            .and_then(|path| super::is_executable(&path))
                             .unwrap_or(false)
                     }),
                 removal_identity,

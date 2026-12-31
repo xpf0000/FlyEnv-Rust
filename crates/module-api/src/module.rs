@@ -36,8 +36,14 @@ pub trait InstallationProvider: Send + Sync {
 
     /// Called again inside the command environment transaction, so that a
     /// pending removal cannot race the creation of a PATH entry or alias.
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, unix))]
     fn check_command_target(&self, _bin: &Path) -> Result<()> {
+        #[cfg(target_os = "linux")]
+        return Err(flyenv_shared::Error::new(
+            "unsupported_capability",
+            "commandEnvironment",
+        ));
+        #[cfg(not(target_os = "linux"))]
         Ok(())
     }
 

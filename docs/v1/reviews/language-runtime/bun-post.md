@@ -30,7 +30,7 @@ ui.extras bun.mac.ui.extras Bun Projects 之后是 Service、Version，来源按
 
 wire.contract bun.mac.wire.contract 核对 bun 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.bun BD1 runtime_scan_review APPROVED a7fa418a1380d030da86f37dc3b6cae864e42c74d9fe64613cdf45631a5773c2
+PARITY module.bun BD1 runtime_scan_review APPROVED 30c2d6a0227ac770322d2cd825519b8dcd89f3959bcfffb25a5b42a660c9dbad
 
 ### BD2 Bun 发现、探测和缓存及服务表
 
@@ -56,7 +56,7 @@ installations.rows bun.mac.installations.rows Version、Path、Remark、Env、Al
 
 cache.restart bun.mac.cache.restart test13/cache.log 的 bun 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.bun BD2 runtime_scan_review APPROVED 40ded0a63f55a42a52d3ce1bf42bae33baa37e46b71648fe2389b6b7e881c23b
+PARITY module.bun BD2 runtime_scan_review APPROVED 50e387789e737775b2c9ae18ca2dda6e687584ef22b0ffdd0ab2854bd78ac2ee
 
 ### BD3 Bun 版本来源、下载和受管清理
 
@@ -76,7 +76,7 @@ static.cancel bun.mac.static.cancel 共享 managed_zip 的坏缓存仅重取一�
 
 tasks.partial bun.mac.tasks.partial 补全只作用于已取到的 Bun，非零退出不撤销可用安装。错误收据拒绝删除，不重放补全。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.bun BD3 runtime_scan_review APPROVED a8c5d8bcef55711632bf6153177f7e812df6b33344c52534709fb3c8ae5bdb41
+PARITY module.bun BD3 runtime_scan_review APPROVED b8e7aa843ad90d2e0adc1571bd8646f6b38426a7ab8c991fbe150f1909b39de1
 
 ### BD4 Bun 普通项目、启动、终端和环境
 
@@ -94,13 +94,13 @@ tasks.owner bun.mac.tasks.owner 切页后任务仍归原项目或包管理器。
 
 terminal.session bun.mac.terminal.session TerminalProviders 的同号句柄分别绑定 alpha、beta，隐藏的 alpha 退出 17 后仍可恢复状态。同键隔离由 test13/pty 的真实 PTY 分开核对，不推断系统提权已执行。
 
-PARITY module.bun BD4 runtime_scan_review APPROVED 67afd9fd4feda7335c4ccf9bf1fc70802831e44dd99ed3fb7802ad8380ee85ed
+PARITY module.bun BD4 runtime_scan_review APPROVED fc412e7e7ab443c2b7cc033183dcb896c258c6c0ffde503b90d1172f1e8f7969
 
 ### BD5 Bun 工具、启动组和模块消费者
 
 原 JS/TS 的 Node 优先、缺 Node 再经 bun run 的消费端按 GOAL.md 第 11 行的用户决定从 V1 移出。保留历史盘点，未向项目新增代码执行器。test13/runtimes-mcp 由真实客户端列 Bun、取消安装、批准尝试启动后收到非生命周期错误，状态仍为未运行。托盘与组控选择项目身份，冷启动无需先访问服务页。
 
-PARITY module.bun BD5 runtime_scan_review APPROVED 186f270904c93e4855bb9c997e8d31a297366c1e61056f1aab6c74603f76427d
+PARITY module.bun BD5 runtime_scan_review APPROVED a077eee55b1826941d963582f3aaa1b83f934f3e4623c929adea14eaa295fa4e
 
 ## 条件组核对
 
@@ -157,3 +157,7 @@ Bun 项目仍使用已绑定运行时。工具组不涉及 zip 发布、卸载�
 `BD2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`BD1`、`BD2`、`BD3`、`BD5`。项目首开与 MCP 授权沿用原配置。私有 ZIP、补全和 bunx 检查仍只由 Bun 发起，错误行不提供受管环境写入。详见[公共改动增量后审](../governance-shared-post.md)。

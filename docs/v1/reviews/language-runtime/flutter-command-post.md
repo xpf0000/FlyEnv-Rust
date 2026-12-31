@@ -22,7 +22,7 @@ tasks.owner flutter.mac.tasks.owner 核所属模块的任务保留与会话回�
 
 terminal.session flutter.mac.terminal.session 复核 TerminalProviders 的双所有者、一个退出和另一个继续、同键复挂。项目的一次性系统终端另按 project_terminal 审查，未视作可复挂后台服务。
 
-PARITY module.flutter flutter.bound-project-commands runtime_scan_review APPROVED e90e73ff4c74d2f34cbe38cad24aed89693d9efee17ba35de78d627ce5747abb
+PARITY module.flutter flutter.bound-project-commands runtime_scan_review APPROVED b69f6b9b27eab383ca7ee36cd9c361ef24c32158cf23efc1a152ab532e399507
 
 ## 2026-12-30 macOS 增量后审
 

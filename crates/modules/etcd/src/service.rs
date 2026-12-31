@@ -45,6 +45,9 @@ impl EtcdModule {
         {
             let mut service = lock(&self.service)?;
             service.check_before_stop(action)?;
+            #[cfg(windows)]
+            service.stop_owned_job()?;
+            #[cfg(unix)]
             if !service.begin_graceful_stop()? {
                 service.request_stop(|_| {
                     Err(Error::new("platform", "Etcd requires Unix supervision"))
@@ -58,10 +61,9 @@ impl EtcdModule {
                 return Ok(status);
             }
             if Instant::now() >= until {
-                return Err(Error::new(
-                    "stopping",
-                    "Waiting for the Etcd server to exit",
-                ));
+                return Err(
+                    lock(&self.service)?.stop_timeout("Waiting for the Etcd server to exit")
+                );
             }
             thread::sleep(Duration::from_millis(35));
         }
@@ -84,15 +86,17 @@ impl EtcdModule {
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let work = plan.work.path();
         let receipt = work.join("launched.pid");
+        let records = flyenv_core::service::DesktopPidFiles::service(&self.owner.path)?;
         if receipt.try_exists()? {
             fs::remove_file(&receipt)?;
         }
         let mut cmd = Command::new(&plan.bin);
-        cmd.env_clear()
-            .current_dir(&self.owner.path)
-            .env("HOME", home)
-            .env("TMPDIR", work)
-            .env("PATH", "/usr/bin:/bin")
+        cmd.env_clear().current_dir(
+            plan.bin
+                .parent()
+                .ok_or_else(|| Error::new("selection", "Missing etcd bin directory"))?,
+        );
+        flyenv_platform::process::service_environment(&mut cmd, &home, work)
             .arg("--config-file")
             .arg(work.join("etcd.yaml"));
         let (out, err) = self.open_logs(&plan.version)?;
@@ -104,16 +108,18 @@ impl EtcdModule {
             let mut service = lock(&self.service)?;
             service.require_intent(*action)?;
             check_active()?;
+            plan.before_spawn()?;
             plan.require_current(self)?;
             let child = OwnedProcess::start_group(cmd, out, err, &receipt)?;
             service.starting(&plan.bin);
             if let ServiceAction::RestartSaved { generation } = action {
                 *generation = service.observe("Etcd")?.generation;
             }
-            service.attach(child);
+            service.attach_with_pid_files(child, records);
             *lock(&self.runtime)? = Some(plan.clone());
         }
-        let until = Instant::now() + Duration::from_secs(30);
+        let launched = Instant::now();
+        let until = launched + Duration::from_secs(30);
         loop {
             check_active()?;
             lock(&self.service)?.require_intent(*action)?;
@@ -121,7 +127,8 @@ impl EtcdModule {
             if status.state != Phase::Starting {
                 return Err(startup_error(&current_output, &status));
             }
-            if let Ok(raw) = fs::read_to_string(&receipt)
+            if launched.elapsed() >= Duration::from_millis(2000)
+                && let Ok(raw) = fs::read_to_string(&receipt)
                 && let Ok(pid) = raw.trim().parse::<u32>()
                 && pid > 1
                 && lock(&self.service)?.owns_group_member(pid)
@@ -132,6 +139,8 @@ impl EtcdModule {
                 let mut owner = lock(&self.service)?;
                 owner.require_intent(*action)?;
                 if owner.observe("Etcd")?.state == Phase::Starting && owner.owns_group_member(pid) {
+                    check_active()?;
+                    plan.bind(self)?;
                     owner.ready(pid);
                     return Ok(owner.observe("Etcd")?);
                 }
@@ -267,7 +276,7 @@ impl ServiceProvider for EtcdModule {
 }
 
 fn startup_error(streams: &[(fs::File, u64)], state: &ServiceStatus) -> Error {
-    use std::os::unix::fs::FileExt;
+    use flyenv_platform::process::read_log_at;
     let mut message = state
         .error
         .clone()
@@ -275,8 +284,11 @@ fn startup_error(streams: &[(fs::File, u64)], state: &ServiceStatus) -> Error {
     for (file, start) in streams {
         if let Ok(meta) = file.metadata() {
             let mut bytes = [0u8; 2048];
-            if let Ok(len) = file.read_at(&mut bytes, (*start).max(meta.len().saturating_sub(2048)))
-            {
+            if let Ok(len) = read_log_at(
+                file,
+                &mut bytes,
+                (*start).max(meta.len().saturating_sub(2048)),
+            ) {
                 let text = String::from_utf8_lossy(&bytes[..len]);
                 if !text.trim().is_empty() {
                     message.push('\n');

@@ -52,7 +52,7 @@ fn official_zip_install_scan_uninstall_reopen_and_retry() {
             // One real download covers both bad cache recovery and fresh publication.
             fs::write(&zip, b"invalidated cache").unwrap();
         }
-        let config = fs::read(home.join("etcd/etcd.yaml")).unwrap();
+        let config = module.config().unwrap().read().unwrap().text.into_bytes();
         versions.install(&version).unwrap();
         assert!(versions.install(&version).is_err());
         let until = Instant::now() + Duration::from_secs(1200);

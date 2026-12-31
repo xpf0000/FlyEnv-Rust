@@ -20,7 +20,7 @@ type NavRow = {
   service?: ModuleDefinition["service"]
 }
 const label = (row: NavRow) => localizedLabel(row.label)
-const makeRow = (item: ModuleDefinition): NavRow => ({ ...item, id: item.typeFlag })
+const makeRow = (item: ModuleDefinition): NavRow => ({ ...item, id: item.typeFlag, label: item.asideLabel ?? item.label })
 export default function Aside(p: {
   modules: AppModules
   folded: boolean

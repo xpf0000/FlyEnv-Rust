@@ -40,6 +40,7 @@ export class VersionDocuments {
     configId: string
     fileCard?: boolean
     sourceOnly?: boolean
+    showLoadDefault?: boolean
     missingFile?(): string
     monacoLogLayout?: boolean
     logOpenHint?(): string
@@ -78,13 +79,16 @@ export class VersionDocuments {
   }
   config = () => this.page()
   log = () => {
-    const { logId, logLabel, logName, sharedLog } = this.display
+    const display = this.display
+    const { logId, logLabel, logName, sharedLog } = display
     if (!sharedLog) return this.logPage(logId, logLabel, logName)
     const owner = this.owner
-    return <LogView monacoLayout={this.display.monacoLogLayout} revealHint={this.display.logOpenHint} editorId={logId} label={logLabel()}
+    return <LogView presentation={display.sourceOnly ? "file" : undefined} fileCard={display.fileCard}
+      monacoLayout={display.monacoLogLayout} revealHint={display.logOpenHint} editorId={logId} label={logLabel()}
       read={cursor => owner.log(sharedLog, cursor)}
       reveal={() => owner.reveal(sharedLog)}
-      clear={cursor => owner.clearConfirmed ? owner.clearConfirmed(sharedLog, cursor) : owner.clear(sharedLog)} fail={fail} />
+      clear={cursor => owner.clearConfirmed ? owner.clearConfirmed(sharedLog, cursor) : owner.clear(sharedLog)}
+      fail={display.sourceOnly ? messageError : fail} />
   }
   logPage = (id: string, label: () => string, name?: string) => this.page({ id, label, name })
 }
@@ -109,7 +113,7 @@ function FilePage(p: PageProps) {
     const { configId, language, fileCard, sourceOnly } = p.files.display
     return <Configuration editorId={configId} language={language} fileCard={fileCard} monacoLayout={sourceOnly}
       onError={sourceOnly ? messageError : undefined}
-      userFile={sourceOnly ? {reloadNeeded: () => false} : undefined}
+      userFile={sourceOnly && !p.files.display.showLoadDefault ? {reloadNeeded: () => false} : undefined}
       missingFile={message} document={p.files.document({ kind: "" })} tools={p.owner.tools("")} />
   }
   return <If when={rows().length} else={<NoSelection />}>
@@ -166,7 +170,7 @@ function BoundFile(p: PageProps & {target: Target}) {
   return <Configuration drawer={p.files.display.drawer} fileCard={p.files.display.fileCard}
     onError={sourceOnly ? messageError : undefined}
     onExported={sourceOnly ? () => messageSuccess("success") : undefined}
-    userFile={sourceOnly ? {reloadNeeded: document.dirty} : undefined} monacoLayout={sourceOnly}
+    userFile={sourceOnly && !p.files.display.showLoadDefault ? {reloadNeeded: document.dirty} : undefined} monacoLayout={sourceOnly}
     reloadNeeded={p.files.display.fileCard ? document.dirty : undefined} tools={p.owner.tools(target.kind)} editorId={p.files.display.configId}
     document={document} check={p.owner.check} language={p.files.display.language} documentation={p.files.display.documentation}
     common={common ? setValid => common(document, setValid) : undefined} />

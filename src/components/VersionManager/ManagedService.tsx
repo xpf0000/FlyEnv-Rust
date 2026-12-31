@@ -14,6 +14,8 @@ import { CatalogOperations } from "./CatalogOperations"
 import VersionManager, { versionQueryMessages } from "./Index"
 import { parallelArchiveSource } from "./ParallelArchiveSource"
 import { versionTabs } from "./Navigation"
+import { installedReleaseActions } from "./InstalledReleaseActions"
+import { windowsReleaseLayout } from "./RemovalIdentity"
 import { PackageSources } from "./PackageSources"
 
 registerMessages("managedService", {
@@ -24,14 +26,19 @@ registerMessages("managedService", {
 interface Definition {
   module: string
   label: string
-  homepage: string
+  homepage?: string
   executable?: string
+  windowsExecutable?: string
+  packagePrefix?: string
   releaseLabel?: string
   unrecognizedCandidate: boolean
+  silentExitName?: string
   brew?: {
     sessions: TerminalSessions
+    macPorts?: boolean
     tap?: string
     tapCommand?: string
+    requireTap?: boolean
     tapAttempted?(record: boolean): Promise<boolean>
   }
 }
@@ -39,7 +46,10 @@ interface Definition {
 // Opt-in for a single owned service with Static releases. Module-specific
 // documents, tools, archives and supported package sources stay with the caller.
 export function managedServicePages(client: ModuleClient<Installation, Transfers>, current: () => boolean, definition: Definition) {
-  const { module, label, brew } = definition
+  const { module, label } = definition
+  const windows = platform.os === "windows" && definition.windowsExecutable
+    ? windowsReleaseLayout(module, definition.packagePrefix ?? module, definition.windowsExecutable) : undefined
+  const brew = windows ? undefined : definition.brew
   const navigation = versionTabs(true, "pageEntry")
   const table = serviceInstallationTable(module, label, client, current, {
     onSelectionLoaded: navigation.scanned,
@@ -48,8 +58,20 @@ export function managedServicePages(client: ModuleClient<Installation, Transfers
     switchVersion: (bin, interactive) => client.control("start", bin, interactive),
   })
   const { list, provider } = table
+  // ServiceStart detaches its early-exit listener when startup succeeds.
+  // Keep the supervisor result for callers and show command failures as usual.
+  if (definition.silentExitName && provider.service) {
+    const status = provider.service.status
+    const prefix = definition.silentExitName + " exited ("
+    provider.service.status = () => {
+      const state = status()
+      const message = state?.error
+      return state?.state === "error" && !state.pid && message?.startsWith(prefix) &&
+        message.endsWith(")") && !message.includes("\n") ? { ...state, error: null } : state
+    }
+  }
   provider.keepColumns = true
-  provider.issueDetails = { neutralPath: false }
+  provider.issueDetails = { neutralPath: false, rawError: !!windows }
   provider.pathOverflow = true
   provider.commandsFirst = true
   provider.versionLabelOnly = true
@@ -59,17 +81,28 @@ export function managedServicePages(client: ModuleClient<Installation, Transfers
     localReleases: () => client.specific("localReleases", {}),
     query: { clear: true, emptyOnError: error => error instanceof BackendError && error.code === "network" },
     module, label: definition.releaseLabel ?? label,
+    matches: windows?.matches ?? (definition.packagePrefix ? (directory, bin, version) =>
+      directory.endsWith("/" + module + "/packages/" + definition.packagePrefix + "-" + version) &&
+      bin === directory + "/" + definition.executable : undefined),
     current, executable: definition.executable, localRemoval: client.removalIdentity, onError: messageError,
     refreshOnTransferEnd: true,
   })
+  if (windows) {
+    const actions = installedReleaseActions(table, client.removalIdentity, source, removal, windows, current)
+    provider.rowActions = actions
+    provider.issueActions = actions
+  }
   const RemovalPrompt = removal.view
-  const catalogs = brew ? new PackageSources(platform.os, true, client, ["brew"], "availableVersion", !!brew.tapCommand) : undefined
+  const catalogs = brew ? new PackageSources(platform.os, true, client, brew.macPorts ? ["brew", "port"] : ["brew"], "availableVersion", !!brew.tapCommand) : undefined
   const operations = brew && catalogs ? new CatalogOperations(brew.sessions, catalogs, {
-    module, label, inlineBrew: platform.os === "macos", tap: brew.tap, tapCommand: brew.tapCommand, tapAttempted: brew.tapAttempted, installed: list.refreshAfterChange,
+    module, label, inlineBrew: platform.os === "macos", tap: brew.tap, tapCommand: brew.tapCommand,
+    requireTap: brew.requireTap, tapAttempted: brew.tapAttempted, installed: list.refreshAfterChange,
+    portPresenceOnly: brew.macPorts,
   }) : undefined
   const versions = {
-    static: source, catalogs, operations, homepage: { label, url: definition.homepage },
-    insetLibrary: true, insetBrewLibrary: true, inlineProgress: true,
+    title: windows ? label : undefined,
+    static: source, catalogs, operations, homepage: definition.homepage ? { label, url: definition.homepage } : undefined,
+    insetLibrary: true, insetBrewLibrary: true, insetPortLibrary: brew?.macPorts, inlineProgress: true,
     queryMessages: versionQueryMessages, copyMessage: "versionTable.copySuccess",
   }
   const scan = () => list.scan(false)
@@ -87,10 +120,10 @@ export function managedServicePages(client: ModuleClient<Installation, Transfers
     },
     serviceTab: (tools?: () => JSX.Element) => ({
       id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} headerHeight={59} inlineMenu showServiceStatus={false} onNavigate={navigation.choose} tools={tools}
+        <><ServiceManager provider={provider} headerHeight={59} inlineMenu showServiceStatus={false} onNavigate={navigation.choose} tools={tools}
           emptyState={() => <View class="h-[60px] items-center justify-center">
             <Text class="text-sm text-muted-foreground">{t("managedService.empty")}</Text>
-          </View>} />,
+          </View>} />{windows && <RemovalPrompt />}</>,
     }),
     versionTab: {
       id: "versions", title: () => t("versions"), page: () => <><VersionManager provider={versions} headerHeight={59} /><RemovalPrompt /></>,

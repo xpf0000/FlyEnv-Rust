@@ -30,7 +30,7 @@ ui.extras deno.mac.ui.extras Deno Projects 之后是 Service、Version，来源�
 
 wire.contract deno.mac.wire.contract 核对 deno 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.deno DENO1 runtime_scan_review APPROVED eec8323a5d8c0f2b05bc78c83a63af4c6672d0ed48141adde1a743acba8793c7
+PARITY module.deno DENO1 runtime_scan_review APPROVED ee63c65631a60c5c5b703f35c60cf14129438e905cc7fcbbc0a9af17ece27f63
 
 ### DENO2 Deno 发现、探测和缓存及服务表
 
@@ -56,7 +56,7 @@ installations.rows deno.mac.installations.rows Version、Path、Remark、Env、A
 
 cache.restart deno.mac.cache.restart test13/cache.log 的 deno 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.deno DENO2 runtime_scan_review APPROVED a5c52b99c9c241bddba7d6099dfce5136086726c10fa4d60c7aca8dddfa91d5f
+PARITY module.deno DENO2 runtime_scan_review APPROVED 35c83294ae7bd794624ff9c9ce23fb6fdae21648fc757d82419265814947630c
 
 ### DENO3 Deno 版本来源、下载和受管清理
 
@@ -82,7 +82,7 @@ upgrade.preview deno.mac.upgrade.preview 公共 Homebrew 预览覆盖 stable、r
 
 tasks.partial deno.mac.tasks.partial Brew 的目标由确切公式绑定，结束后重读动作和标记。Static 独立保留，管理器失败不能改变已装归档。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.deno DENO3 runtime_scan_review APPROVED 5c683958977d0f4959ad2552c2f721db32de7d89354226bce6ef268e05d0b288
+PARITY module.deno DENO3 runtime_scan_review APPROVED ae34be40ef309bd2c026c5be7c61c8fcb82d5deda70f18d9c12c973ea72c9e6c
 
 ### DENO4 Deno 普通项目、启动、终端和环境
 
@@ -100,13 +100,13 @@ tasks.owner deno.mac.tasks.owner 切页后任务仍归原项目或包管理器�
 
 terminal.session deno.mac.terminal.session TerminalProviders 的同号句柄分别绑定 alpha、beta，隐藏的 alpha 退出 17 后仍可恢复状态。同键隔离由 test13/pty 的真实 PTY 分开核对，不推断系统提权已执行。
 
-PARITY module.deno DENO4 runtime_scan_review APPROVED 30e7acf42854e4f883ced19aed0289807a1fbef33035b7454f216c0ecd8d9fe2
+PARITY module.deno DENO4 runtime_scan_review APPROVED 4795dd89d6c90e01ce95b31aa61dd8c8ea1ddd65afe076f5b8708e3e5ab37610
 
 ### DENO5 Deno 工具、启动组和模块消费者
 
 原 JS/TS 只在同时没有 Node 和 Bun 时选择 deno run。GOAL.md 第 11 行已明确撤去 CodePlay，保留版本查询、审批和项目组。test13/runtimes-mcp 对 Deno 的安装先取消再批准独立启动尝试，后者拒绝，查询仍未运行。项目启动组和托盘的服务登记不会变成守护进程权限。
 
-PARITY module.deno DENO5 runtime_scan_review APPROVED d37b7b45c1ceeef26d33c62b163a8f7af93946635ed2ddc4b7e38355f84b4526
+PARITY module.deno DENO5 runtime_scan_review APPROVED d6c6ec01b1149b451c6cd78376c45bd85f403f25cf63b99dee518915010c2239
 
 ## 条件组核对
 
@@ -159,3 +159,7 @@ dependency N/A Deno 没有要求先在另一服务页选实例、再建立关联
 `DENO2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`DENO1`、`DENO2`、`DENO3`、`DENO5`。安装行仍按 deno 版本输出识别。Static 和精确 Homebrew 搜索未取得 MacPorts、tap、Bun 补全或额外后台服务。详见[公共改动增量后审](../governance-shared-post.md)。

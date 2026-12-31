@@ -38,7 +38,7 @@ sql N/A NodeJS 未提供 SQL 连接档案、数据库备份或恢复操作。
 
 dependency N/A NodeJS 没有要求先在另一服务页选实例、再建立关联服务连接的入口。解释器和命令依赖按本模块的实际查找路径验证。
 
-PARITY module.node node.runtime-entry node_review APPROVED ac16369f09d4242ab22b90f77dc3117bb8858e7d305c83213e26e4f9318ed917
+PARITY module.node node.runtime-entry node_review APPROVED a8d88bd255d9c87b43fd9c44ff76f8bf1975e9861380e3805b5b31c2295b3db8
 
 ## node.runtime-installations
 
@@ -52,7 +52,7 @@ installations.path node.mac.installations.path 核实 command-env/env/node 位�
 
 installations.rows node.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.node node.runtime-installations node_review APPROVED 432e5856ce647786ce41467e62b60f0380495e7dbcc35b64dc536b480c6bc951
+PARITY module.node node.runtime-installations node_review APPROVED 5f9a6768013b4eb699eee84eb2b9683c5ecaded797f1125e2e2ecdd2628a20d3
 
 ## node.installed-runtimes
 
@@ -62,31 +62,31 @@ installations.coexist node.mac.installations.coexist 用同一安装表中的两
 
 cache.restart node.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.node node.installed-runtimes node_review APPROVED 7db5780bd7e8dff0660d3b6cfb8da40ba69986f3366fc321905e3c977b1fdb4a
+PARITY module.node node.installed-runtimes node_review APPROVED 9abafd23dc33d1ac42003bc0c738eb42d11c833638f5395b9b4fa39e71441f2f
 
 ## node.package-manifest
 
 前审处置核可。在项目行进入 package.json，核对实际路径、脚本先于依赖的顺序和混合字段。node-package 丢失及损坏后分别可重读，恢复不涉及项目外的清单。
 
-PARITY module.node node.package-manifest node_review APPROVED b1d0308fcea011139a35e1fe18dbc6b0aded4a982b9e90d591272156ab6a58aa
+PARITY module.node node.package-manifest node_review APPROVED 2a3ea649c29f60ec5c6d0ea2d54a8857f91faad8ec9985b336ab49f7c8a52b84
 
 ## node.package-scripts
 
 前审处置核可。核 Scripts.tsx、受管 PTY 和 verify-node-scripts.py。两个 Node 分别跑 npm 11.9.0、10.9.0，并核 Yarn 1.22.22 和 pnpm 10.28.1 的目录、回报和结束状态。后两者使用 run，实测同名 add 命中声明且不产生安装副作用。保留参数隔离、旧清单拦截、复挂同 PID 与清理，区别于原版系统终端拼接。
 
-PARITY module.node node.package-scripts node_review APPROVED 3ceeb98386993fc1c98c1f4866670eb254a9594339737f86c54ea3e1e62cb5eb
+PARITY module.node node.package-scripts node_review APPROVED d605efdb3f0695a8180c5a1d66a9a0f2860eb9b518a572102097b9f86f8f9f43
 
 ## NPD1
 
 前审处置核可。核 Package.tsx 抽屉宽度约四分之三，标题和关闭由项目身份驱动。node-updates 在请求被阻塞时关掉并换行，旧结果未进入下一份文件。
 
-PARITY module.node NPD1 node_review APPROVED 74b7e3eaf3c8555218c6354c0007874f94508f2b0d8f33b3d00d349bca2df4ef
+PARITY module.node NPD1 node_review APPROVED b5175919a23ebc3e2e686704bbff0f94d2a7c1e5effa549e253d0b23650057e9
 
 ## NPD2
 
 前审处置核可。对照脚本顺序、npm、yarn、pnpm 三个行操作及命令文本。系统剪贴板读回 node fixtures/check.js，复制不写文件。运行结果另由两个真实绑定目录验证。
 
-PARITY module.node NPD2 node_review APPROVED ad7d7fa25d9deadaaea4a2407d60836fd6d4eb958e93eb6aca3a11d31258eee0
+PARITY module.node NPD2 node_review APPROVED d1cec3c62aa28acd353aeee427e6c3e12b004483a2bf82cb41957bd6781d89a4
 
 ## NPD3
 
@@ -96,49 +96,49 @@ ui.controls node.mac.ui.controls 核 dependency 与 devDependency 两行的名�
 
 EFFECT labels node.mac.ui.controls 复看两态实窗，express 和 typescript 顺序、Dev 标志及列标题清楚。常用设置另核八个复选和来源选择，末项与原版均省略尾字，按控制名称确认归属。
 
-PARITY module.node NPD3 node_review APPROVED 4140ba6c642172e69b275569daf854e68d71f9b7d6130b530a114df85a531784
+PARITY module.node NPD3 node_review APPROVED 40a2a560eb4d336538c4f43c9785a7dc27410e89b88c0b59ec28506f593b87ec
 
 ## NPD4
 
 前审处置核可。原版隔离的 npm-check-updates 18.3.1 探针并发峰值为 8，缺包收到 8 次请求。核 registry.rs 的范围、项目及 scope 配置、重试和取消。窗口初开和手动重查分轮，各对两目标发请求。等价范围限当前已覆盖的依赖建议和失败处理。
 
-PARITY module.node NPD4 node_review APPROVED b3f0f685214fd228bc152f671d6c78116c293b4f665d4f5c92368f51cd3f3256
+PARITY module.node NPD4 node_review APPROVED dfe9fa194fe7540f18f71c0b15ac668ad8217cddec082888b171f3f15958a080
 
 ## NPD5
 
 前审处置核可。原版按包名优先写普通组的歧义已列为差异。保留选中组、键和文件修订同时匹配的保护。核取消、确认后两空格 JSON、并发外改拒绝和锁文件原字节，没有触发安装。
 
-PARITY module.node NPD5 node_review APPROVED f97fe18dc97393c808d94af5e6382ecfa352b56bd84a6d59564736f0128971ef
+PARITY module.node NPD5 node_review APPROVED 0a463cd1bbe970e1bbc4c7e650bb9beabdb11d4d73c9d55e6f73124b5623fc8e
 
 ## NPD6
 
 前审处置核可。对照 State.ts 的当前请求身份与 node-updates 阻塞回放。检查时不可重复，手动刷新仅多一轮。错误和迟到响应未覆盖另一项目，写入后剩余建议仍在。
 
-PARITY module.node NPD6 node_review APPROVED 895014e9c18a7ed6c52ad5d61372547d7efdd32450c7a6b81fad10d5a1bb2f73
+PARITY module.node NPD6 node_review APPROVED 71a99e55917cef9efe4d2e3b7731b6adc8d5a5bedf5a844ac600e904f79a9b51
 
 ## NCM1
 
 前审处置核可。核用户根内的 .npmrc 原文与常用设置往返。空与不存在各有入口，未改的保存保持 inode 与修改时间。保留账户目录、符号链接和文件身份约束，不添加还原模板。
 
-PARITY module.node NCM1 node_review APPROVED d989f41c4447c6173021310d1709f44e9066abf1138113b971e1e94d52c621b3
+PARITY module.node NCM1 node_review APPROVED 9a9a03575d26a55ed0fd5082bc0ef77bf4637fac918045ca57e08fc6c33f7cfd
 
 ## NCM2
 
 前审处置核可。核原文保存、Cmd+S 及 npmrc2 的真实 AppKit 文件面板。导入、另存的取消不改原文，同名覆盖在同意后才替换，另存名 apache-custom.conf。对外改、越界和链接保护按原有写入边界保留。
 
-PARITY module.node NCM2 node_review APPROVED af8979775bd2ef165e21dfe1926b394be3dc80473ca33a8ddfa1f66f06089d56
+PARITY module.node NCM2 node_review APPROVED d66b7943bd8714ff0df5f0ce3d8672e2d89e84d6ccd6e289fb8a1f9d55a8d176
 
 ## NCM3
 
 前审处置核可。对照 NpmMirrors.ts、node-npmrc 的八类七源共 56 个组合及实窗选项。禁用项、注释的 phantomjs、重复键和未知行按原有规则保留，编辑一项不清洗其他内容。
 
-PARITY module.node NCM3 node_review APPROVED 8ff302cec623cfff535744ef2857e845ed8f3afff910330ee08b4ad5423f17d8
+PARITY module.node NCM3 node_review APPROVED fc26646b9c68b6f0294b767718df593cc449962bbcd15be0e6ea0cfda1b9f569
 
 ## NCM4
 
 前审处置核可。核 500ms 合并与显式保存先冲刷待处理编辑。registry 选择 taobao 后五项同步，切回原文时磁盘未改。立即保存也能移除 electron_mirror，重新启用可恢复选项。
 
-PARITY module.node NCM4 node_review APPROVED e6dd70d542722543da7bdfb1e00d4c7af18324972290526e21ec48222d255f99
+PARITY module.node NCM4 node_review APPROVED 7b544ad49df576d4038911e9f13e2dd26eee37f89d291a0be79f57155660f70d
 
 ## NV1
 
@@ -146,13 +146,13 @@ PARITY module.node NCM4 node_review APPROVED e6dd70d542722543da7bdfb1e00d4c7af18
 
 versions.catalog node.mac.versions.catalog 对照来源切换与默认来源，核本条的实际候选及控制器边界。受控目录和联网发行分开记录。
 
-PARITY module.node NV1 node_review APPROVED 60fae751475fcdf82ce182e755fe40491dcf90a9b53d675ce308b7d6ccf36c32
+PARITY module.node NV1 node_review APPROVED f2a2c3ba34a0d9a00243c23edd1f0300e995df1d1ade9b851b8ba2834acf9a0f
 
 ## NV2
 
 前审处置核可。核 59pt 虚拟行、安装排序和双向查询。arm64 官方远端不含 14.21.3，管理器仍可显示。v20.18.1 搜索跨页保留，带空格的导出命令和 fnm use、nvm use 的复制未执行切换。
 
-PARITY module.node NV2 node_review APPROVED bf2ad2405f305d8a7db7e33a6e8cd6449e7f50e972841eedbc2b43326e8d6913
+PARITY module.node NV2 node_review APPROVED c08a51623aff915a6bc91f12ff1031d09e66cbd1c43c1d080c6e20a6c8931975
 
 ## NV3
 
@@ -170,55 +170,55 @@ static.cancel node.mac.static.cancel 公共归档控制器核取消、失败重�
 
 tasks.partial node.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.node NV3 node_review APPROVED 89cbc64cca154f91ac231f4f72044c3216f5fa9ad190e822ef9b41a148b70f6a
+PARITY module.node NV3 node_review APPROVED 3a027b22a38bb01f52f93d54c84e821bcbd0f2939360e2ed44934192598ce9e5
 
 ## NV4
 
 前审处置核可。核 24.14.0 首装链接、后装 22.14.0 不抢占，以及切至 22、清空、恢复 24 的目标。取消卸载保留备注和目录，删除另一行不清除持有人的链接，保留原有身份限制。
 
-PARITY module.node NV4 node_review APPROVED 15b5c7d32235b862295c2d30628db776b1e98de25d38a6167f5a52c1478be005
+PARITY module.node NV4 node_review APPROVED 3048c22fb94db04f005ea3296ae82e1f7e0236771ca7314f5fd5a6b9adae7e94
 
 ## NV5
 
 前审处置核可。核两个工具检测及官方、Homebrew、MacPorts 的缺失入口与禁用条件。原版直接发起，Native 继承执行前确认，Port 明示停用 libuuid。官方脚本参数在私有替身核验，另在隔离目录读取真实管理器，切页未改宿主工具。
 
-PARITY module.node NV5 node_review APPROVED f8a67387cb69b1e38e1ffa22de9d4e86ef8ba2ef9d7138af0ed39034294fab81
+PARITY module.node NV5 node_review APPROVED e39273ee5a6f8f0fe834d91360a84817fa2987d8051a79a095c07bf57d3aff9a
 
 ## NV6
 
 前审处置核可。核装卸环境、PREFIX、nvm 初始化、默认命令和受管 PTY。沿用执行前确认与身份限制，另核复挂和终态确认。真实 fnm 1.39 与 nvm 0.40.4 核 22.14.0。切默认未带装卸代理，复挂计数不变，取消可释放。
 
-PARITY module.node NV6 node_review APPROVED 8b6b2244cdfc0c988185b4cf349e5cadbe1d2b810407233303fa965f60be639e
+PARITY module.node NV6 node_review APPROVED 922b6b57658e3c62bc3717382323e43950e1718ca7e2ad0888c8cc1747dcc10b
 
 ## LCR1
 
 前审处置核可。核语言页与站点入口共用查询和表单。creation2 的分段返回和取消未增加项目。终端按语言归属，换语言不会派发另一套命令。
 
-PARITY module.node LCR1 node_review APPROVED 37e954b92ceca2dc4fdea2698e381b70a4074edd8facdcb0e972167fdc81d042
+PARITY module.node LCR1 node_review APPROVED c6cc04c3be09d3952a2bc13010ded71ed4877c5b99aad66a97604d68cd537cc2
 
 ## LCR2
 
 前审处置核可。核三份模板契约与 language-templates 回放。Node 13、Go 10、Python 13，按首字母展开为两列。大小写、反向子串及清空查询分别验证，* 显示 latest。
 
-PARITY module.node LCR2 node_review APPROVED 4805e5ee7ac80bfcf6f9ac5ebf7643afe04d502cd3f4f772fca81c4c4d4310d9
+PARITY module.node LCR2 node_review APPROVED 119ff5b3d61b15a98873b01d2a488e2ba79e8b8b7129dcbdb5bf34feda97c474
 
 ## LCR3
 
 前审处置核可。核首个运行时和系统命令两分支、目录面板创建与隐藏项、模板版本与再次访问保留。沿用选中目录身份校验，拒绝替换后的路径，未改全局运行时。
 
-PARITY module.node LCR3 node_review APPROVED e685bed1255f5c94f05894fb05c1b0eaaa2ed77efc737fcc54737a381922ed06
+PARITY module.node LCR3 node_review APPROVED b125533d01fc47aaa29f6a1aa3998ce5f99046bff827646b9856bdbd38712913
 
 ## LCR4
 
 前审处置核可。核 language_create 的真实 PTY 与计数程序，同语言可重取，未结束时没有打开权限。结束后仅本次目录获准，过期会话与无关终端不会抢占归属。
 
-PARITY module.node LCR4 node_review APPROVED d8167577649edea45a9c877f4625e14e4fb5073d6167e0acd964f684aafbe7ed
+PARITY module.node LCR4 node_review APPROVED 459957e3072b0627ef59232bdb74dfde0abb84cecbfec5bb309b3516d443d0d4
 
 ## LCR5
 
 前审处置核可。按 Node 13 个模板逐个核受控 npm 或 npx 参数，指定运行时时前置 PATH、prefix 与 cache。系统分支保留原有值，代理用 3999 而非父进程 3128。未向真实项目下载依赖。
 
-PARITY module.node LCR5 node_review APPROVED 7df1dfb9af21718e79b4a6479c73bd35ac3eb9bcce654b5e0e74afc64a644942
+PARITY module.node LCR5 node_review APPROVED 327006d07f7e7bc7e5a9f3a13f7ead1d229c5d97936a6d451ff9e2d35f006e1a
 
 ## 2026-12-30 增量后审
 
@@ -276,3 +276,11 @@ NCM1–4 使用既有 .npmrc 文档，未传 flushCommon。复核本轮英文私
 本轮由 `shared_post` 独立复核通过，保留历史登记键 `node_review`。对照原版 `c39c72df` 的 Nodejs/Config.vue 和 Rust 起点 `f5d163d0`，NCM1 唯一变化的引用是 application/src/lib.rs。仅将 command_env 模块纳入单元测试构建，macOS 和 Windows 正式条件不变。Linux 正式入口未注册命令环境操作。
 
 已核 [Node 用户配置](../../../../crates/modules/node/src/npmrc.rs) 仍从校验后的用户家目录取得 .npmrc，私有文件与保存修订检查未动。macOS 应用单元测试 204 例通过、16 例忽略，桥接检查匹配 104 个 DTO 或枚举和 666 个模块方法。沿用[原双向实测](../../evidence/macos/language-runtime/node/releases.md#ncm1)中原样保存、缺失与空文件、跨账户隔离和旧修订拒绝的结论。未重跑 .npmrc 窗口，未扩大平台验收。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `node_review`。适用项为`NCM1`、`NCM2`、`NCM3`、`NCM4`、`NV1`、`NV3`、`NV4`、`LCR4`、`node.installed-runtimes`、`node.runtime-installations`。用户 .npmrc、镜像联动、项目终端和三来源入口仍由 Node 持有。默认下载不提前报告缓存 100%，同版路径和偏好各自校验。详见[公共改动增量后审](../governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `node_review`。直接引用编辑器的记录为 `NCM1`、`NCM2`、`NCM3`、`NCM4`。`.npmrc` 的缺失提示、原文与常用设置切换、镜像联动、导入比较及显式保存仍使用原控制器。本次其余更新只涉及共享测试回执。详见[共享编辑器增量后审](../governance-shared-editor-post.md)。

@@ -42,7 +42,7 @@ terminal.session perl.mac.terminal.session TerminalProviders 的同号句柄分�
 
 wire.contract perl.mac.wire.contract 核对 perl 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.perl PERL1 runtime_scan_review APPROVED e7cbc85a3285fc9d781ff92fa9308e662dbb3c2e25c87225040d3bf8272336ef
+PARITY module.perl PERL1 runtime_scan_review APPROVED 3321691645acbba969793c79ec64b329d1173e8ddcc0c6da135fdf920536e8c3
 
 ### PERL2 Perl 发现、探测和缓存及服务表
 
@@ -68,7 +68,7 @@ installations.rows perl.mac.installations.rows Version、Path、Remark、Env、A
 
 cache.restart perl.mac.cache.restart test13/cache.log 的 perl 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.perl PERL2 runtime_scan_review APPROVED 4cc88a0e0429abef97a4bfc5407fe8339816127653d836779aceb0592c6fbf8e
+PARITY module.perl PERL2 runtime_scan_review APPROVED b8b46f075b676e9912b462fe627d1a99730905270e1a3213d8e69e0f0aa2dcae
 
 ### PERL3 Perl 包管理菜单、装态和执行动作
 
@@ -86,13 +86,13 @@ upgrade.preview perl.mac.upgrade.preview 公共 Homebrew 预览覆盖 stable、r
 
 tasks.partial perl.mac.tasks.partial Perl 逐名取启动程序的存在性，读取某一库的状态不要求先刷新底层所有已安装端口。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.perl PERL3 runtime_scan_review APPROVED f9968df8b23460ba58ca206832d35b84de13603e1b5f11ec98a761e58f9e503c
+PARITY module.perl PERL3 runtime_scan_review APPROVED ac17378b853a2d3181e18dc09bae3eda1edaedcd12832a9cc1253448db697e5d
 
 ### PERL4 Perl 工具、启动组和模块消费者
 
 GOAL.md 第 11 行撤去 CodePlay。原 perl 的文件执行与引号规则仍为盘点事实，不另注册执行工具。test13/runtimes-mcp 逐个确认可查询 Perl、安装必须获准、批准的独立服务调用仍被拒绝。冷启和组控只针对有效项目。
 
-PARITY module.perl PERL4 runtime_scan_review APPROVED 98319f95bdcfff03f2359da2a95409772fe1994c01caa00343d73e77b650ae6f
+PARITY module.perl PERL4 runtime_scan_review APPROVED 459065ffeda96a27e21f94daec9991987ef95234324159f0b59bbce4402f389c
 
 ## 条件组核对
 
@@ -145,3 +145,7 @@ Perl 项目继续按绑定的路径和运行时启动。版本来源、Homebrew 
 `PERL2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`PERL2`、`PERL3`、`PERL4`。Perl 保留 perl5 候选、直接查询公式、按端口判定和项目服务权限，未加入必选 tap 或独立守护服务。详见[公共改动增量后审](../governance-shared-post.md)。

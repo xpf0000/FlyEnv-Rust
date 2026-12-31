@@ -1,6 +1,6 @@
 import { Canvas, cleanup, computed, effect, keymap, PanResponder, signal, View, type Point, type ViewRef } from "nsh"
 import { registerMessages, t } from "../../lang"
-import { drawOverviewRows, previewLineHeight } from "../UI/OverviewCanvas"
+import { drawOverviewRows, overviewWidth, previewGutter, previewLineHeight, previewMaxColumns } from "../UI/OverviewCanvas"
 import type { EditorFoldRange } from "nsh/base"
 
 registerMessages("configOverview", {
@@ -14,8 +14,6 @@ export interface OverviewScroll {
   contentSize: { width: number; height: number }
 }
 
-const gutter = 8
-const maxColumns = 120
 const limit = (value: number, end: number) => Math.max(0, Math.min(value, end))
 
 export function visibleRows(lineCount: number, folds: EditorFoldRange[]) {
@@ -83,13 +81,6 @@ export function ConfigurationOverview(p: {
       Math.max(0, rows().count - capacity))
     return { sliderTop, sliderHeight, top, travel, maxTop, first, capacity }
   })
-  const width = () => {
-    // Reserve space for the line-number gutter, overview and scrollbar in the
-    // estimate of the full-width columns. The rail draws those at mini scale.
-    const contentWidth = Math.max(0, p.editorWidth - 96)
-    const visibleColumns = Math.floor(contentWidth / (p.fontSize * 0.56 + 1))
-    return gutter + Math.max(40, Math.min(maxColumns, visibleColumns))
-  }
   const move = (top: number) => p.scrollTo(limit(top, geometry().maxTop))
   const step = (delta: number) => move(geometry().top + delta)
   const withinSlider = (y: number) => {
@@ -131,7 +122,7 @@ export function ConfigurationOverview(p: {
     ref={rail}
     testID="config-overview"
     class="relative shrink-0 overflow-hidden bg-editor border-l border-log-text/10 focus-visible:ring-2 focus-visible:ring-ring"
-    style={{ width: width() }}
+    style={{ width: overviewWidth(p.editorWidth, p.fontSize) }}
     onLayout={({ bounds }) => railHeight.set(bounds.size.height)}
     accessible
     focusable={geometry().maxTop > 0}
@@ -163,8 +154,8 @@ export function ConfigurationOverview(p: {
       draw={(ctx, size) => {
         const { first, capacity } = geometry()
         const end = Math.min(rows().count, first + capacity)
-        const columns = Math.min(maxColumns, Math.max(1, Math.floor(size.width - gutter)))
-        drawOverviewRows(ctx, end - first, row => p.lines[rows().toModel(first + row)].slice(0, columns), gutter)
+        const columns = Math.min(previewMaxColumns, Math.max(1, Math.floor(size.width - previewGutter)))
+        drawOverviewRows(ctx, end - first, row => p.lines[rows().toModel(first + row)].slice(0, columns), previewGutter)
       }} />
     <If when={geometry().travel > 0 && geometry().maxTop > 0 && (hover() || focus() || dragging())}>
       <View testID="config-overview-thumb" accessible={false}

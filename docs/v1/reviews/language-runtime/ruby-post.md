@@ -42,7 +42,7 @@ terminal.session ruby.mac.terminal.session TerminalProviders 的同号句柄分�
 
 wire.contract ruby.mac.wire.contract 核对 ruby 注册、公开请求和项目扩展。test13/wire 的 102 个类型与 652 个方法是全表总数，错误枚举和偏移被拒绝。旧客户端与失效代次另据公共层断言。
 
-PARITY module.ruby R1 runtime_scan_review APPROVED 166141b7d37b777254db81e736970effd3587db4974bc1ed346caa86acf8ebdf
+PARITY module.ruby R1 runtime_scan_review APPROVED 6a79ff48184644ca0c1097dce52c95d6ad4b7eb91e62040c878c72cf45d43233
 
 ### R2 Ruby 发现、探测和缓存及服务表
 
@@ -68,7 +68,7 @@ installations.rows ruby.mac.installations.rows Version、Path、Remark、Env、A
 
 cache.restart ruby.mac.cache.restart test13/cache.log 的 ruby 在三个独立进程各枚举两条受控记录，冷、暖、替换后累计调用依次为 [1,1]、[1,1]、[2,1]。
 
-PARITY module.ruby R2 runtime_scan_review APPROVED 86ff46eeebc25ca52002ffc66cf928f8cd2452ae30bad79e9e1817cbae2b719d
+PARITY module.ruby R2 runtime_scan_review APPROVED d4cc62d8734dfb6c23b1f2da46a4a2f57b0037e838558af3a392e55ab66893b7
 
 ### R3 Ruby 包管理菜单、装态和执行动作
 
@@ -86,13 +86,13 @@ upgrade.preview ruby.mac.upgrade.preview 公共 Homebrew 预览覆盖 stable、r
 
 tasks.partial ruby.mac.tasks.partial 私有端口查询一次拿到两个可用名称的登记结果，未知行不能沿用另一个包的授权。公共控制器在退出后刷新失败时保留已完成步骤。
 
-PARITY module.ruby R3 runtime_scan_review APPROVED b7d507a3d1ca0c20a5bebe417524cb93c9f07ba910fe3b3efc11002c78123f59
+PARITY module.ruby R3 runtime_scan_review APPROVED 07e0f09398b684dafb0c2650c8a289433b448200c116dd034ef70135911f3212
 
 ### R4 Ruby 工具、启动组和模块消费者
 
 原 CodePlay 的带空格 Ruby 源文件执行按 GOAL.md 第 11 行的用户决定撤出，保留项目目录与真实命令调用。test13/runtimes-mcp 查到 Ruby 版本，取消安装后不授予启动能力。拒绝作为服务启动和托盘按项目启动是两个入口。
 
-PARITY module.ruby R4 runtime_scan_review APPROVED 95a3c75dd7ec51c7b9c937144ef6b580e1c2f4fc98bdbd86158ab3221ac12f82
+PARITY module.ruby R4 runtime_scan_review APPROVED 1979e25502c68b60efdd4c57dee2f4e4f72aaeaf525d35cc4dff5cdc9be6eb6d
 
 ## 条件组核对
 
@@ -145,3 +145,7 @@ Ruby 的项目控制、RubyMine 菜单和版本来源没有改动。文件工具
 `R2` 同时关联新文件回执和普通安装表。已比对起点，普通表路径及 InstallationsController 内容未变，不进入服务错误处理。
 
 已对照本页涉及的 1 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`R2`、`R3`、`R4`。版本解析和别名转发仍取实际 Ruby，Port 依各自安装身份判断，项目不成为独立守护进程。详见[公共改动增量后审](../governance-shared-post.md)。

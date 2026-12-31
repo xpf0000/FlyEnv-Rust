@@ -11,6 +11,11 @@ use std::{
     },
 };
 
+#[cfg(any(unix, windows))]
+mod pid_files;
+#[cfg(any(unix, windows))]
+pub use pid_files::DesktopPidFiles;
+
 fn next_generation() -> u64 {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     NEXT.fetch_add(1, Ordering::Relaxed)
@@ -21,6 +26,8 @@ pub use flyenv_module_api::service::{Phase, ServiceStatus};
 #[derive(Default)]
 pub struct OwnedService {
     child: Option<OwnedProcess>,
+    #[cfg(any(unix, windows))]
+    desktop_pids: DesktopPidFiles,
     status: ServiceStatus,
     applying_config: bool,
     stop_timed_out: bool,
@@ -39,6 +46,8 @@ impl OwnedService {
             && let Some(exit) = child.try_wait()?
         {
             self.child = None;
+            #[cfg(any(unix, windows))]
+            self.desktop_pids.reaped();
             self.stop_timed_out = false;
             self.status.pid = None;
             if self.status.state == Phase::Stopping {
@@ -49,7 +58,7 @@ impl OwnedService {
         }
         // A failed stop restores the live row, but a delayed exit still belongs
         // to that stop. Keep the underlying phase until the child is reaped.
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if self.stop_timed_out
             && self.status.state == Phase::Stopping
             && self
@@ -161,7 +170,7 @@ impl OwnedService {
         self.child.as_ref()?.supervised_loopback_listener(pid, port)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn owns_group_member(&self, pid: u32) -> bool {
         self.child
             .as_ref()
@@ -183,9 +192,32 @@ impl OwnedService {
         self.begin_signal_stop(OwnedProcess::interrupt_member, false)
     }
 
+    /// A provider can interrupt a supervised service before it is ready.
+    /// The private launch receipt is never published as a running service PID.
+    #[cfg(unix)]
+    pub fn begin_startup_interrupt(&mut self, pid: u32) -> io::Result<bool> {
+        let Some(child) = self.child.as_ref() else {
+            return Ok(false);
+        };
+        if self.status.pid.is_some()
+            || !matches!(self.status.state, Phase::Starting | Phase::Stopping)
+            || pid <= 1
+            || child.group_id() == Some(pid)
+            || !child.owns_group_member(pid)
+        {
+            return Ok(false);
+        }
+        if self.status.state == Phase::Starting || self.stop_timed_out {
+            child.interrupt_member(pid)?;
+            self.status.state = Phase::Stopping;
+            self.stop_timed_out = false;
+        }
+        Ok(true)
+    }
+
     /// A provider opts in only after its stop deadline expires. Polling never
     /// resends a signal. A new command has to prove group membership again.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn stop_timeout(&mut self, message: &'static str) -> Error {
         self.stop_timed_out = self.status.state == Phase::Stopping;
         Error::new("stopping", message)
@@ -260,6 +292,12 @@ impl OwnedService {
         };
     }
 
+    #[cfg(any(unix, windows))]
+    pub fn attach_with_pid_files(&mut self, child: OwnedProcess, records: DesktopPidFiles) {
+        self.attach(child);
+        self.desktop_pids = records;
+    }
+
     pub fn attach(&mut self, child: OwnedProcess) {
         self.child = Some(child);
     }
@@ -277,6 +315,8 @@ impl OwnedService {
     }
 
     pub fn ready(&mut self, pid: u32) {
+        #[cfg(any(unix, windows))]
+        self.desktop_pids.publish(pid);
         self.status.state = Phase::Running;
         self.status.pid = Some(pid);
     }
@@ -360,10 +400,73 @@ while ! test -f finish; do sleep 0.05; done"#,
             .parse()
             .map_err(io::Error::other)?;
         service.ready(pid);
+        assert!(!service.begin_startup_interrupt(pid)?);
+        assert_eq!(service.observe("fixture")?.state, Phase::Running);
         assert!(service.begin_graceful_stop()?);
         wait(|| root.join("first").try_exists())?;
         assert_eq!(service.observe("fixture")?.state, Phase::Stopping);
         Ok(service)
+    }
+
+    #[test]
+    fn startup_interrupt_never_publishes_the_unready_pid() -> io::Result<()> {
+        for retry in [true, false] {
+            let temp = tempfile::tempdir()?;
+            let root = temp.path();
+            let receipt = root.join("launch.pid");
+            let mut cmd = Command::new("/usr/bin/python3");
+            cmd.current_dir(root).env_clear().env("HOME", root).args([
+                "-B",
+                "-c",
+                r#"
+import pathlib, signal, sys, time
+p = pathlib.Path('signals')
+def stop(*_):
+    if p.is_file():
+        sys.exit(1)
+    p.write_text('one')
+signal.signal(signal.SIGINT, stop)
+pathlib.Path('ready').touch()
+until = time.monotonic() + 10
+while not pathlib.Path('finish').exists() and time.monotonic() < until:
+    time.sleep(.025)
+"#,
+            ]);
+            let mut service = OwnedService::default();
+            service.starting(Path::new("/usr/bin/python3"));
+            service.attach(OwnedProcess::start_group(
+                cmd,
+                fs::File::create(root.join("out"))?,
+                fs::File::create(root.join("err"))?,
+                &receipt,
+            )?);
+            wait(|| Ok(root.join("ready").try_exists()? && receipt.try_exists()?))?;
+            let pid = fs::read_to_string(&receipt)?
+                .trim()
+                .parse()
+                .map_err(io::Error::other)?;
+            for foreign in [0, 1, std::process::id(), service.process_group().unwrap()] {
+                assert!(!service.begin_startup_interrupt(foreign)?);
+            }
+            assert_eq!(service.observe("fixture")?.state, Phase::Starting);
+            assert!(service.begin_startup_interrupt(pid)?);
+            wait(|| root.join("signals").try_exists())?;
+            assert!(service.begin_startup_interrupt(pid)?);
+            service.stop_timeout("timed out");
+            for _ in 0..3 {
+                let status = service.observe("fixture")?;
+                assert_eq!(status.state, Phase::Stopping);
+                assert_eq!(status.pid, None);
+            }
+            if retry {
+                assert!(service.begin_startup_interrupt(pid)?);
+            } else {
+                fs::write(root.join("finish"), "")?;
+            }
+            wait(|| Ok(service.observe("fixture")?.state == Phase::Stopped))?;
+            assert!(!service.begin_startup_interrupt(pid)?);
+        }
+        Ok(())
     }
 
     #[test]

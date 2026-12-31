@@ -60,6 +60,7 @@ export interface VersionManagerProvider {
   static?: StaticSource
   insetLibrary?: boolean
   insetBrewLibrary?: boolean
+  insetPortLibrary?: boolean
   inlineProgress?: boolean
   queryMessages?: { loading: string; empty: string }
   copyMessage?: string

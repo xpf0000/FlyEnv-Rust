@@ -41,5 +41,20 @@ pub(super) fn samples(app: &AppContext, root: &Path) -> Value {
         )
         .is_err()
     );
-    json!({"pendingStorage":read("pendingStorage",selected.clone()),"consoleUrl":read("consoleUrl",selected),"storage":storage})
+    let query = json!({"attempted":false});
+    let state = read("brewInitiated", query.clone());
+    assert_eq!(state["result"], false);
+    assert!(
+        app.request(
+            "consul.ext.brewInitiated",
+            r#"{"attempted":true,"tap":"other"}"#
+        )
+        .is_err()
+    );
+    assert_eq!(
+        read("brewInitiated", json!({"attempted":true}))["result"],
+        true
+    );
+    assert_eq!(read("brewInitiated", query)["result"], true);
+    json!({"brewInitiated":state, "pendingStorage":read("pendingStorage",selected.clone()),"consoleUrl":read("consoleUrl",selected),"storage":storage})
 }

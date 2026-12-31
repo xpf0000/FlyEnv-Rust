@@ -29,6 +29,10 @@ pub(super) fn validated(text: &str) -> Result<Settings> {
         .ok_or_else(|| invalid("expected a JSON object"))?;
     // Never import executable checks, remote joins, file locations or templated addresses.
     for key in object.keys() {
+        #[cfg(windows)]
+        if key == "raft_logstore" && doc[key] == json!({"backend": "boltdb"}) {
+            continue;
+        }
         if !matches!(
             key.as_str(),
             "server"

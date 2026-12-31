@@ -1,402 +1,370 @@
 [
   {
-    "id": "TM1",
-    "owner": "两套 Temporal 四页与侧栏",
+    "id": "TM5",
+    "owner": "Temporal / server-lifecycle",
+    "acceptanceTarget": "module.temporal",
     "source": [
-      "src/render/components/Temporal/Index.vue",
-      "src/render/components/TemporalCli/Index.vue",
-      "src/render/components/Temporal/aside.vue",
-      "src/render/components/TemporalCli/aside.vue"
+      "src/render/components/Temporal/Module.ts",
+      "src/fork/module/Temporal/index.ts",
+      "src/fork/util/ServiceStart.ts",
+      "src/fork/module/Base/index.ts",
+      "src/render/core/Module/ModuleInstalledItem.ts",
+      "src/fork/module/Temporal/util.ts"
     ],
     "implementation": [
       "src/modules/Temporal/Module.tsx",
-      "src/modules/TemporalCli/Module.tsx",
-      "src/app/Composition.ts"
-    ],
-    "acceptance": "docs/v1/modules/temporal.md",
-    "depends": [],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/temporal-pre.md",
-      "post": "docs/v1/reviews/temporal-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "独立前审已与主清单 TM1 核对，处置及待验路径见 temporal.md。"
-      },
-      {
-        "stage": "post",
-        "resolution": "双语正常窗口已实拍，原版父级 locale 与等待图标均复验。共享配置缩略图、偏移与中文故障同态待验。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/original/temporal/README.md",
-      "docs/v1/evidence/macos/temporal.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/temporal.md"
-      }
-    }
-  },
-  {
-    "id": "TM2",
-    "owner": "Temporal 官方资产与已安装发现",
-    "source": [
-      "src/fork/module/Temporal/index.ts",
-      "src/fork/module/TemporalCli/index.ts"
-    ],
-    "implementation": [
-      "crates/modules/temporal/src/releases.rs",
-      "crates/modules/temporal/src/discovery.rs",
-      "crates/shared/src/archive.rs"
-    ],
-    "acceptance": "docs/v1/modules/temporal.md",
-    "depends": [
-      "原版 FlyEnv 版本目录",
-      "GitHub 精确资产"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/temporal-pre.md",
-      "post": "docs/v1/reviews/temporal-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "独立前审已与主清单 TM2 核对，处置及待验路径见 temporal.md。"
-      },
-      {
-        "stage": "post",
-        "resolution": "修复官方归档配置别名物化，通用归档拒绝仍生效。真实 CLI 冷网、Server 缓存安装与双包活动卸载已验，Intel Mac 和软件源实装发现待验。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/original/temporal/README.md",
-      "docs/v1/evidence/macos/temporal.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/temporal.md"
-      }
-    }
-  },
-  {
-    "id": "TM3",
-    "owner": "Temporal YAML、CLI conf 与原版日志",
-    "source": [
-      "src/render/components/Temporal/Config.vue",
-      "src/render/components/Temporal/Logs.vue",
-      "src/render/components/TemporalCli/Config.vue",
-      "src/render/components/TemporalCli/Logs.vue"
-    ],
-    "implementation": [
-      "crates/modules/temporal/src/document.rs",
-      "src/modules/Temporal/Documents.tsx",
-      "src/modules/TemporalCli/Documents.tsx"
-    ],
-    "acceptance": "docs/v1/modules/temporal.md",
-    "depends": [
-      "TM1"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/temporal-pre.md",
-      "post": "docs/v1/reviews/temporal-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "独立前审已与主清单 TM3 核对，处置及待验路径见 temporal.md。"
-      },
-      {
-        "stage": "post",
-        "resolution": "实际窗口完成保存、切换、零字节、缺文件及重开读取。系统文件面板及旧配置导入待验。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/original/temporal/README.md",
-      "docs/v1/evidence/macos/temporal.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/temporal.md"
-      }
-    }
-  },
-  {
-    "id": "TM4",
-    "owner": "Temporal CLI 本地 dev 服务与内置 Web UI",
-    "source": [
-      "src/fork/module/TemporalCli/util.ts",
-      "src/fork/module/TemporalCli/index.ts",
-      "src/render/components/TemporalCli/Index.vue"
-    ],
-    "implementation": [
-      "crates/modules/temporal/src/runtime_config.rs",
+      "crates/modules/temporal/src/lib.rs",
       "crates/modules/temporal/src/service.rs",
-      "src/modules/TemporalCli/Module.tsx"
-    ],
-    "acceptance": "docs/v1/modules/temporal.md",
-    "depends": [
-      "TM2",
-      "TM3"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/temporal-pre.md",
-      "post": "docs/v1/reviews/temporal-post.md"
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "rustup_page",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "独立前审已与主清单 TM4 核对，处置及待验路径见 temporal.md。"
-      },
-      {
-        "stage": "post",
-        "resolution": "真实内置 UI、CLI 工作流和 SQLite、端口占用与回收通过，部分可选参数组合待验。"
-      }
-    ],
-    "evidence": [
-      "docs/v1/evidence/macos/original/temporal/README.md",
-      "docs/v1/evidence/macos/temporal.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/temporal.md"
-      }
-    }
-  },
-  {
-    "id": "TM5",
-    "owner": "Temporal Server SQLite 和 namespace",
-    "source": [
-      "src/fork/module/Temporal/util.ts",
-      "src/fork/module/Temporal/index.ts"
-    ],
-    "implementation": [
+      "crates/modules/temporal/src/document.rs",
+      "crates/core/src/service.rs",
+      "crates/core/src/service/pid_files.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/web_panel.rs",
+      "crates/platform/src/process.rs",
+      "crates/platform/src/process/windows_service.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/windows_private.rs",
+      "crates/platform/src/windows_private/desktop.rs",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
       "crates/modules/temporal/src/runtime_config.rs",
-      "crates/modules/temporal/src/service.rs"
+      "crates/modules/temporal/src/bootstrap.rs"
     ],
     "acceptance": "docs/v1/modules/temporal.md",
     "depends": [
-      "TM2",
+      "temporal.discovery",
       "TM3"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/temporal-pre.md",
-      "post": "docs/v1/reviews/temporal-post.md"
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "governance_review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-stop.py --releases \"$RELEASES\" --module temporal --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module temporal --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
       }
     },
     "findings": [
       {
         "stage": "pre",
-        "resolution": "独立前审已与主清单 TM5 核对，处置及待验路径见 temporal.md。"
-      },
-      {
-        "stage": "post",
-        "resolution": "Server 安装、自动 namespace、双进程、重开和两库证据已核。多版本升级、旧数据与失败回滚待验。"
+        "status": "RESOLVED",
+        "resolution": "G8、T2–T3 主服务和命名空间。绝对路径 --config-file 后接 start，default.db 和 visibility.db 落盘。任一 SQLite 使用相对 databaseName 时，进程工作目录与两库的校验根一致。隐藏的 CLI 以自己的 operator 进程初始化 default，没启动开发服务器。CLI 逆字典序只在可验证的程序中选择。三次延时重试不阻塞服务，按本实例 gRPC 地址及代次执行，不向其他 7233 端口写数据。"
       }
     ],
-    "evidence": [
-      "docs/v1/evidence/macos/original/temporal/README.md",
-      "docs/v1/evidence/macos/temporal.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/temporal.md"
+    "assertions": {
+      "temporal.core-failure": "PASSED",
+      "temporal.service-direct": "PASSED",
+      "temporal.service-transition": "PASSED",
+      "temporal.messages-error": "PASSED",
+      "temporal.messages-lifetime": "PASSED",
+      "temporal.dependency-cold": "PASSED",
+      "TM5.forward": "PASSED",
+      "TM5.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "绝对路径 --config-file 后接 start，default.db 和 visibility.db 落盘。任一 SQLite 使用相对 databaseName 时，进程工作目录与两库的校验根一致。隐藏的 CLI 以自己的 operator 进程初始化 default，没启动开发服务器。CLI 逆字典序只在可验证的程序中选择。三次延时重试不阻塞服务，按本实例 gRPC 地址及代次执行，不向其他 7233 端口写数据。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "TM5.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "绝对路径 --config-file 后接 start，default.db 和 visibility.db 落盘。隐藏的 CLI 以自己的 operator 进程初始化 default，没启动开发服务器。 以同一桌面根重开，79945 → 80665，客户端读回结果见 service.direct。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        },
+        "TM5.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "暂停私有进程 94756 达到 10 秒时，旧开关、端口 [57544, 57545] 与两份登记仍保留。恢复后重试才释放。另以外部占位触发两次失败，未终止占位进程。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        }
       }
     }
   },
   {
     "id": "TM6",
-    "owner": "Temporal 独立 Web UI 和退出回收",
+    "owner": "Temporal / web",
+    "acceptanceTarget": "module.temporal",
     "source": [
-      "src/render/components/Temporal/Index.vue",
-      "src/fork/module/Temporal/index.ts"
+      "src/render/components/Temporal/Module.ts",
+      "src/fork/module/Temporal/index.ts",
+      "src/render/components/Temporal/Index.vue"
     ],
     "implementation": [
+      "src/modules/Temporal/Module.tsx",
+      "crates/modules/temporal/src/lib.rs",
+      "src/modules/Temporal/Wire.ts",
+      "src/modules/Temporal/contract.json",
+      "crates/modules/temporal/src/document.rs",
       "crates/modules/temporal/src/panel.rs",
-      "crates/modules/temporal/src/panel_release.rs"
+      "crates/modules/temporal/src/panel_release.rs",
+      "crates/modules/temporal/src/runtime_config.rs",
+      "crates/modules/temporal/src/service.rs"
     ],
     "acceptance": "docs/v1/modules/temporal.md",
     "depends": [
-      "TM3",
       "TM5"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/temporal-pre.md",
-      "post": "docs/v1/reviews/temporal-post.md"
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "governance_review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "dotnet_review",
-        "result": "PARTIAL"
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/temporal/native-running.png",
+      "docs/v1/evidence/macos/service-governance/temporal/native-tab2-1.png",
+      "docs/v1/evidence/macos/service-governance/temporal/native.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original-running.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original-tab2-1.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original.png",
+      "docs/v1/evidence/macos/service-governance/legacy.md",
+      "docs/v1/evidence/linux/service-governance-legacy.md",
+      "docs/v1/evidence/macos/service-governance/legacy/en-failed.png",
+      "docs/v1/evidence/macos/service-governance/legacy/en-opened.png",
+      "docs/v1/evidence/macos/service-governance/legacy/original-temporal-en-failed.png",
+      "docs/v1/evidence/macos/service-governance/legacy/original-temporal-zh-failed.png",
+      "docs/v1/evidence/macos/service-governance/legacy/zh-failed.png",
+      "docs/v1/evidence/macos/service-governance/legacy/zh-opened.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_GOVERNANCE_RELEASES=\"$RELEASES\" cargo test --offline --locked -p flyenv-application --test service_governance temporal_legacy_panel_and_hidden_cli -- --ignored --nocapture",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module temporal --language en --web",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
       }
     },
     "findings": [
       {
         "stage": "pre",
-        "resolution": "独立前审已与主清单 TM6 核对，处置及待验路径见 temporal.md。"
-      },
-      {
-        "stage": "post",
-        "resolution": "修复开面板与父停止的并发、端口读取竞态。实际伴随占用、跨页、重试、同 PID 复用及回收通过。"
+        "status": "RESOLVED",
+        "resolution": "T4 按需安装、启动与打开 UI。点击后查本地，缺失才查 GitHub latest 并取精确平台包，确认终态和启动后按 UI YAML 端口打开。保留既有包来源、安装身份、就绪监听和父服务代次检查。正式桌面已安装 UI 在断网时仍直接启动。仅 latest 查询的网络失败显示原版下载失败文案，保留原桥接错误、面板红态与再次点击重试。"
       }
     ],
-    "evidence": [
-      "docs/v1/evidence/macos/original/temporal/README.md",
-      "docs/v1/evidence/macos/temporal.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 -B tests/ui/verify-temporal.py --skip-empty --server SERVER --cli CLI --server-archive SERVER_ARCHIVE --cli-archive CLI_ARCHIVE --ui-archive UI_ARCHIVE --screenshots-dir OUTPUT",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/temporal.md"
+    "assertions": {
+      "TM6.forward": "PASSED",
+      "TM6.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "点击后查本地，缺失才查 GitHub latest 并取精确平台包，确认终态和启动后按 UI YAML 端口打开。保留既有包来源、安装身份、就绪监听和父服务代次检查。正式桌面已安装 UI 在断网时仍直接启动。仅 latest 查询的网络失败显示原版下载失败文案，保留原桥接错误、面板红态与再次点击重试。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "TM6.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "Temporal 1.31.2 和原桌面 UI 2.52.1 在拒绝出网时两次打开均复用同一进程。Safari 已显示 default 工作流列表。没有再次请求 GitHub。",
+          "artifact": "docs/v1/evidence/macos/service-governance/legacy.md"
+        },
+        "TM6.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "缺包重试每次只发起一次查询，父进程保留。中英文提示与固定原版一致。归档 403、来源或身份错误和端口占用保持各自信息，隔离根没有借用桌面 UI。",
+          "artifact": "docs/v1/evidence/macos/service-governance/legacy.md"
+        }
       }
     }
   },
   {
     "id": "TM7",
-    "owner": "Temporal 通用 MCP 与原版数据联验",
+    "owner": "Temporal / consumers",
+    "acceptanceTarget": "module.temporal",
     "source": [
+      "src/render/components/Temporal/Module.ts",
       "src/fork/module/Temporal/index.ts",
-      "src/fork/module/TemporalCli/index.ts"
+      "src/render/components/Temporal/Index.vue",
+      "src/main/core/MCPTools.ts",
+      "src/fork/BaseManager.ts",
+      "src/render/components/Aside/ServiceSwitch.vue",
+      "src/render/core/Module/Module.ts"
     ],
-    "implementation": [],
+    "implementation": [
+      "src/modules/Temporal/Module.tsx",
+      "crates/modules/temporal/src/lib.rs",
+      "src/modules/Temporal/Wire.ts",
+      "src/modules/Temporal/contract.json",
+      "crates/application/src/registry.rs",
+      "crates/application/src/composition.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/composition/mcp/services/governance.rs",
+      "crates/application/src/lib.rs",
+      "crates/modules/temporal/src/service.rs",
+      "crates/module-api/src/module.rs",
+      "crates/core/src/service/pid_files.rs",
+      "src/app/layout/Aside.tsx",
+      "ext/flyenv-native/src/lib.rs",
+      "crates/modules/temporal/src/panel.rs",
+      "crates/platform/src/process.rs",
+      "crates/platform/src/command.rs",
+      "crates/core/src/service.rs"
+    ],
     "acceptance": "docs/v1/modules/temporal.md",
     "depends": [
-      "TM4",
-      "TM5",
-      "TM6",
-      "W8 MCP"
+      "TM5"
     ],
     "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
+    "status": "VERIFIED",
     "platforms": {
-      "macos": "NOT_RUN",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/temporal-pre.md"
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "rustup_page",
+        "reviewer": "governance_review",
         "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "FLYENV_GOVERNANCE_RELEASES=\"$RELEASES\" cargo test --offline --locked -p flyenv-application --test service_governance temporal_legacy_panel_and_hidden_cli -- --ignored --nocapture",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module temporal --language en --web",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
       }
     },
     "findings": [
       {
         "stage": "pre",
-        "resolution": "独立前审已与主清单 TM7 核对，处置及待验路径见 temporal.md。"
+        "status": "RESOLVED",
+        "resolution": "G8、G11、T4–T5 父子进程与消费者。已确认 UI 可复用并单独登记，停父先停 UI，失败保留父服务，内部 retire 和 stop_panel 回收 UI 时保留父登记，uiOnly 无单独按钮，退出回收归属树。原版隐藏已有安装项会尝试停服。新版保留已监管进程、终端及任务，显隐只改变导航。"
       }
     ],
-    "evidence": [
-      "docs/v1/evidence/macos/original/temporal/README.md"
-    ]
+    "assertions": {
+      "temporal.service-consumers": "PASSED",
+      "temporal.wire-contract": "PASSED",
+      "TM7.forward": "PASSED",
+      "TM7.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "已确认 UI 可复用并单独登记，停父先停 UI，失败保留父服务，内部 retire 和 stop_panel 回收 UI 时保留父登记，uiOnly 无单独按钮，退出回收归属树。原版隐藏已有安装项会尝试停服。新版保留已监管进程、终端及任务，显隐只改变导航。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/modules/module-visibility.md",
+        "quote": "新版刻意保留已受监管的普通服务、进行中任务及终端，显隐仅改变导航"
+      },
+      "proof": {
+        "TM7.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "独立面板重复打开时仅一个 PID。暂停 UI 47869 后停止超时保留三份登记，重开 UI 49105 仍是父进程 47834。组控按目标从进程 14559 切至 15191，托盘停止 16073。MCP 按 1.30.6 启动 10316 并重启为 10419，没有改写页面偏好。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        },
+        "TM7.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "未将 UI 当成父进程。主服务退出后父服务与伴随登记、三个监听均消失。隐藏模块、还原及隐藏分组期间仍为同一进程 28077。实际退出负责释放，未给显隐开关增加停服副作用。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        }
+      }
+    }
   }
 ]

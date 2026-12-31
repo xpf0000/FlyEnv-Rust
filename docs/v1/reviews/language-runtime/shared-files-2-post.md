@@ -18,7 +18,7 @@ config.persist perl.mac.config.persist 导入即保存未改原件，编辑后�
 config.effective perl.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 perl 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate perl.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.perl perl.project-file-bindings review_shared APPROVED 1a7189e0af004699ca43b11e110a034f0deb326bc1a647b9c27ecededaa369b3
+PARITY module.perl perl.project-file-bindings review_shared APPROVED 58676ae143c8256a1b75fc3eb6d84b51238edd2795d78312564610835a8dc96f
 
 ### python.project-file-bindings
 
@@ -32,7 +32,7 @@ config.persist python.mac.config.persist 导入即保存未改原件，编辑后
 config.effective python.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 python 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate python.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.python python.project-file-bindings review_shared APPROVED 06eddfb16cb8d662b453b82efb1227d7110d420fb07a526bdfc32f90afa8b407
+PARITY module.python python.project-file-bindings review_shared APPROVED 2fe66d668c5032ca8002d23d06ffe7da4cf314600a12db7cedd879512da53536
 
 ### ruby.project-file-bindings
 
@@ -46,7 +46,7 @@ config.persist ruby.mac.config.persist 导入即保存未改原件，编辑后�
 config.effective ruby.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 ruby 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate ruby.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.ruby ruby.project-file-bindings review_shared APPROVED 007c03e4c289f003de215b1d312c74440e1c46f5965a62f7195601d1fa050e12
+PARITY module.ruby ruby.project-file-bindings review_shared APPROVED 662b564946b20d54d63c6baaa805dca2e1c404f2b3a1f175c93a69e0f4e70026
 
 ### rust.project-file-bindings
 
@@ -60,7 +60,7 @@ config.persist rust.mac.config.persist 导入即保存未改原件，编辑后�
 config.effective rust.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 rust 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate rust.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.rust rust.project-file-bindings review_shared APPROVED 39a7ea0b1040f5f58e3cb71985a03ed9a77a59379b2d4eb6bfe407d435240c18
+PARITY module.rust rust.project-file-bindings review_shared APPROVED 49b94e29fd37fbda8604ebcf0fa798ba73d9dc4492f4c0de01866196d2bdcaa7
 
 ### zig.project-file-bindings
 
@@ -74,7 +74,7 @@ config.persist zig.mac.config.persist 导入即保存未改原件，编辑后显
 config.effective zig.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 zig 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate zig.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.zig zig.project-file-bindings review_shared APPROVED 1061e9f2a6df8876ca736547f7fbdf479a4ca01b1ff9e3dbfd954d9576d0d472
+PARITY module.zig zig.project-file-bindings review_shared APPROVED 1779027e57d2573147d8d30ba345d581c96044bba03121c10253c63bd44cddaf
 
 ### roadrunner.project-file-bindings
 
@@ -88,7 +88,7 @@ config.persist roadrunner.mac.config.persist 导入即保存未改原件，编�
 config.effective roadrunner.mac.config.effective 环境抽屉读到 project 0 .flyenv。另核 roadrunner 的隐窗托盘调用及启动组监听，工作目录和显式环境标记均归本项目。
 logs.rotate roadrunner.mac.logs.rotate 缺少输出禁清空，标准错误和 Audit 分开。取消清空保持原值，确认后为零字节。追加、重命名和多字节新文件刷新后只见新尾行，另一登记及旧代文件保留。
 
-PARITY module.roadrunner roadrunner.project-file-bindings review_shared APPROVED 5230e9ee5f0468631062886d1e5e81b55e5b6ab843e333b10db278e798ee18f7
+PARITY module.roadrunner roadrunner.project-file-bindings review_shared APPROVED b94e95f14b3ba75e6e0825be1f273e215550de3f668b021ab7ce7394b6b2a33e
 
 ## 2026-12-30 增量后审
 
@@ -115,3 +115,11 @@ PARITY module.roadrunner roadrunner.project-file-bindings review_shared APPROVED
 直接引用文件组件的记录为 `perl.project-file-bindings`、`python.project-file-bindings`、`roadrunner.project-file-bindings`、`ruby.project-file-bindings`、`rust.project-file-bindings`、`zig.project-file-bindings`。
 
 已对照本页涉及的 6 个目标的命令、输入摘要、回执和运行日志。每个目标的 ConfigActionsReview、ConfigScrollbar、LogReader 分别通过 2、1、6 例。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `review_shared`。适用项为`perl.project-file-bindings`、`python.project-file-bindings`、`roadrunner.project-file-bindings`、`ruby.project-file-bindings`、`rust.project-file-bindings`、`zig.project-file-bindings`。六项仅共用原生扩展文件。项目及日志身份校验保留，RoadRunner 的 .rr.yaml 首项没有被独立服务配置取代。详见[公共改动增量后审](../governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `review_shared`。直接引用编辑器的记录为 `perl.project-file-bindings`、`python.project-file-bindings`、`roadrunner.project-file-bindings`、`ruby.project-file-bindings`、`rust.project-file-bindings`、`zig.project-file-bindings`。抽屉日志仍按项目与文件键消费。RoadRunner 的 .rr.yaml 首项、轮转后回读及取消清空均沿用原路径。详见[共享编辑器增量后审](../governance-shared-editor-post.md)。

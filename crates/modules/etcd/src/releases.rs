@@ -1,4 +1,4 @@
-//! The FlyEnv list selects versions and their upstream macOS ZIPs.
+//! The FlyEnv list selects versions and their matching upstream archives.
 use super::*;
 use flyenv_core::download::{client, network, read_bounded, request_io};
 use flyenv_platform::discovery::version_components;
@@ -7,19 +7,11 @@ use serde::Deserialize;
 use std::time::{Duration, SystemTime};
 
 const CATALOG: &str = "https://api.one-env.com/api/version/fetch";
-pub(super) const CACHE: &str = if cfg!(target_arch = "aarch64") {
-    "versions-mac-arm64.json"
-} else {
-    "versions-mac-amd64.json"
-};
+pub(super) use flyenv_core::download::github_release::CACHE;
+use flyenv_core::download::github_release::{GOARCH as ARCH, GOOS, catalog_parameters};
 const LIMIT: usize = 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
 const CACHE_AGE: Duration = Duration::from_secs(3600);
-const ARCH: &str = if cfg!(target_arch = "aarch64") {
-    "arm64"
-} else {
-    "amd64"
-};
 
 #[derive(Default)]
 pub(super) struct Publisher;
@@ -28,12 +20,17 @@ pub(super) fn valid(version: &str) -> bool {
     version_components(version).is_some_and(|v| v.len() == 3)
 }
 pub(super) fn folder(version: &str) -> String {
-    format!("etcd-v{version}-darwin-{ARCH}")
+    format!("etcd-v{version}-{GOOS}-{ARCH}")
 }
 pub(super) fn url(version: &str) -> String {
     format!(
-        "https://github.com/etcd-io/etcd/releases/download/v{version}/{}.zip",
-        folder(version)
+        "https://github.com/etcd-io/etcd/releases/download/v{version}/{}.{}",
+        folder(version),
+        if cfg!(target_os = "linux") {
+            "tar.gz"
+        } else {
+            "zip"
+        }
     )
 }
 
@@ -75,12 +72,12 @@ async fn bounded(response: Response) -> Result<Vec<u8>> {
 
 pub(super) fn catalog(root: &Path) -> Result<Vec<String>> {
     let path = root.join(CACHE);
-    if let Ok(file) = flyenv_core::files::checked_private_file(&path, root)
+    if let Ok(file) = flyenv_core::service_files::checked_private_file(&path, root)
         && let Ok(modified) = file.metadata().and_then(|meta| meta.modified())
         && SystemTime::now()
             .duration_since(modified)
             .is_ok_and(|age| age < CACHE_AGE)
-        && let Ok(json) = flyenv_core::files::import_config(&file)
+        && let Ok(json) = flyenv_core::service_files::import_config(&file)
         && let Ok(versions) = serde_json::from_str::<Vec<String>>(&json)
         && !versions.is_empty()
         && versions.iter().all(|v| valid(v))
@@ -88,8 +85,7 @@ pub(super) fn catalog(root: &Path) -> Result<Vec<String>> {
         return Ok(versions);
     }
     let bytes = request_io(async {
-        let arch = if ARCH == "arm64" { "arm" } else { "x86" };
-        let body = serde_json::json!({"app":"etcd","os":"mac","arch":arch});
+        let body = catalog_parameters("etcd");
         let response = client()?
             .post(CATALOG)
             .json(&body)

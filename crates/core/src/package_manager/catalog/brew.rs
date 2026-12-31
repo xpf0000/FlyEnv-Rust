@@ -92,7 +92,10 @@ fn refused_formula<'a>(line: &'a str, spec: &CatalogSpec, requested: &[&str]) ->
     // identify the exact qualified formula before we can offer a repair.
     (refused_tap.strip_suffix('.') == Some(tap)
         && (requested.contains(&formula)
-            || (spec.brew_lookup == BrewLookup::Direct && requested.contains(&short)))
+            || (matches!(
+                spec.brew_lookup,
+                BrewLookup::Direct | BrewLookup::DirectWithTap
+            ) && requested.contains(&short)))
         && repairable(formula, spec))
     .then_some(formula)
 }

@@ -60,7 +60,14 @@ with tempfile.TemporaryDirectory(prefix="flyenv-settings-ui-") as temp:
         steps(choose_font("codeFont", "Monaco") + press("tab-hc-light")
               + replace("settings-fontSize", "18") + replace("settings-lineHeight", "1.5")
               + 'await app.keyboard.press("enter")\n' + shot("dark")
-              + 'await app.scroll("id:settings-ui",600)\n' + shot("preview"))
+              + 'await app.scroll("id:settings-ui",600)\n' + shot("preview")
+              + '''await app.waitFor("id:log-overview")
+const preview = app.layout("id:settings-editor-preview")
+const rail = app.layout("id:log-overview")
+const expected = 8 + Math.max(40, Math.min(120, Math.floor((preview.width + rail.width - 96) / (18 * .56 + 1))))
+expect(Math.abs(rail.width - expected)).toBeLessThan(2)
+expect(Math.abs(rail.x - preview.x - preview.width)).toBeLessThan(2)
+''')
         saved = json.loads(file.read_text())
         assert saved["locale"] == "zh-CN" and saved["theme"] == "dark", saved
         assert saved["editorConfig"] == {"fontSize":18,"lineHeight":1.5,"theme":"hc-light"}, saved

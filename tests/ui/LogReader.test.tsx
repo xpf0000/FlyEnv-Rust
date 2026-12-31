@@ -8,6 +8,11 @@ test("an empty file keeps its editor and file actions, then follows new content"
   await app.waitFor("text:No Logs")
   await app.waitFor("id:fixture-log")
   await app.waitFor("id:log-overview")
+  const rail = app.layout("id:log-overview")!
+  const editor = app.layout("id:fixture-log")!
+  const expected = 8 + Math.floor((editor.width + rail.width - 96) / (16 * .56 + 1))
+  expect(Math.abs(rail.width - expected)).toBeLessThan(2)
+  expect(Math.abs(rail.x - editor.x - editor.width)).toBeLessThan(2)
   await app.paste("id:fixture-log", { text: "attempted edit" })
   expect(app.texts()).toContain("No Logs")
   for (const id of ["log-reveal", "log-refresh", "log-clear"])

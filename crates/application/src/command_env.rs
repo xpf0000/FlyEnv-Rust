@@ -1,19 +1,19 @@
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 use super::{AppContext, installed::CommandSelection, routes};
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 use flyenv_core::command_env::{self, AliasInterpreter, Change, ProfileApproval};
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 use flyenv_module_api::{module::InstallationProvider, service::Installation};
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 use flyenv_shared::{Error, Result};
 use serde::{Deserialize, Serialize};
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 use std::path::Path;
 use std::path::PathBuf;
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
@@ -48,7 +48,7 @@ pub struct ProfileRequest {
     pub confirmed: bool,
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 struct Binding {
     module: &'static str,
     selection: CommandSelection,
@@ -56,7 +56,7 @@ struct Binding {
     command: PathBuf,
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 fn checked_command<'a>(
     provider: &dyn InstallationProvider,
     item: &'a Installation,
@@ -69,11 +69,11 @@ fn checked_command<'a>(
         return Err(Error::new("ownership", "Command outside installation"));
     }
     if path != item.bin {
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         let row = item.bin.metadata()?;
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         let cli = resolved.metadata()?;
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         let same = (row.dev(), row.ino()) == (cli.dev(), cli.ino());
         #[cfg(windows)]
         let same = flyenv_platform::version_cache::Fingerprint::read(&item.bin)?
@@ -88,7 +88,7 @@ fn checked_command<'a>(
     Ok((path, resolved))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 impl AppContext {
     pub fn alias_for_reveal(&self, id: &str) -> Result<PathBuf> {
         self.admission

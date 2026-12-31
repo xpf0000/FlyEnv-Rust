@@ -1,6 +1,6 @@
 //! Release catalog entries and their direct GitHub download URLs.
 use super::{client, network, read_bounded, request_io};
-use crate::files::{checked_private_file, import_config};
+use crate::{files::import_config, service_files::checked_private_file};
 use flyenv_platform::discovery::version_components;
 use flyenv_shared::{Error, Result};
 use reqwest::RequestBuilder;
@@ -18,11 +18,27 @@ pub const CACHE: &str = if cfg!(target_arch = "aarch64") {
 } else {
     "versions-linux-amd64.json"
 };
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+pub const CACHE: &str = "versions-win-amd64.json";
+#[cfg(not(any(windows, target_os = "linux")))]
 pub const CACHE: &str = if cfg!(target_arch = "aarch64") {
     "versions-mac-arm64.json"
 } else {
     "versions-mac-amd64.json"
+};
+
+/// The Go release assets use different platform names from the FlyEnv API.
+pub const GOOS: &str = if cfg!(windows) {
+    "windows"
+} else if cfg!(target_os = "linux") {
+    "linux"
+} else {
+    "darwin"
+};
+pub const GOARCH: &str = if cfg!(all(not(windows), target_arch = "aarch64")) {
+    "arm64"
+} else {
+    "amd64"
 };
 
 pub struct Source {
@@ -92,7 +108,16 @@ fn parse_versions(
         if key(&entry.version).is_none() || !url_matches(&entry.version, &entry.url) {
             return Err(Error::new(
                 "source",
-                format!("Unexpected {app} macOS release URL or architecture"),
+                format!(
+                    "Unexpected {app} {} release URL or architecture",
+                    if cfg!(windows) {
+                        "Windows"
+                    } else if cfg!(target_os = "linux") {
+                        "Linux"
+                    } else {
+                        "macOS"
+                    }
+                ),
             ));
         }
         list.push(entry.version);
@@ -137,19 +162,25 @@ pub fn catalog_matching(
     Ok(list)
 }
 
-fn fetch(app: &str) -> Result<Vec<u8>> {
-    let arch = if cfg!(target_arch = "aarch64") {
+pub fn catalog_parameters(app: &str) -> serde_json::Value {
+    let arch = if cfg!(all(not(windows), target_arch = "aarch64")) {
         "arm"
     } else {
         "x86"
     };
     // Base._fetchOnlineVersion sends the platform and architecture separately.
-    let os = if cfg!(target_os = "linux") {
+    let os = if cfg!(windows) {
+        "win"
+    } else if cfg!(target_os = "linux") {
         "linux"
     } else {
         "mac"
     };
-    let body = serde_json::json!({"app":app,"os":os,"arch":arch});
+    serde_json::json!({"app":app,"os":os,"arch":arch})
+}
+
+fn fetch(app: &str) -> Result<Vec<u8>> {
+    let body = catalog_parameters(app);
     let request = client()?
         .post(CATALOG)
         .header("Content-Type", "application/json")

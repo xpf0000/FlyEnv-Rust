@@ -1,6 +1,16 @@
 import { token, type CanvasRenderingContext2D } from "nsh"
 
 export const previewLineHeight = 2
+export const previewGutter = 8
+export const previewMaxColumns = 120
+
+// Measure the whole editor row, before allocating the overview. Using the
+// remaining text width here would feed each resize back into the calculation.
+export function overviewWidth(editorWidth: number, fontSize: number) {
+  const contentWidth = Math.max(0, editorWidth - 96)
+  const columns = Math.floor(contentWidth / (fontSize * 0.56 + 1))
+  return previewGutter + Math.max(40, Math.min(previewMaxColumns, columns))
+}
 
 export function drawOverviewRows(
   ctx: CanvasRenderingContext2D,

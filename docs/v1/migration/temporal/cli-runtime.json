@@ -1,0 +1,244 @@
+[
+  {
+    "id": "TM4",
+    "owner": "TemporalCli / server-lifecycle",
+    "acceptanceTarget": "module.temporal-cli",
+    "source": [
+      "src/render/components/TemporalCli/Module.ts",
+      "src/fork/module/TemporalCli/index.ts",
+      "src/fork/util/ServiceStart.ts",
+      "src/fork/module/Base/index.ts",
+      "src/render/core/Module/ModuleInstalledItem.ts",
+      "src/fork/module/TemporalCli/util.ts"
+    ],
+    "implementation": [
+      "src/modules/TemporalCli/Module.tsx",
+      "crates/modules/temporal/src/lib.rs",
+      "crates/modules/temporal/src/service.rs",
+      "crates/modules/temporal/src/document.rs",
+      "crates/core/src/service.rs",
+      "crates/core/src/service/pid_files.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/web_panel.rs",
+      "crates/platform/src/process.rs",
+      "crates/platform/src/process/windows_service.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/windows_private.rs",
+      "crates/platform/src/windows_private/desktop.rs",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "crates/modules/temporal/src/runtime_config.rs"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "temporal-cli.discovery",
+      "temporal-cli.files"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal-cli/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal-cli/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-cli-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-stop.py --releases \"$RELEASES\" --module temporal-cli --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal-cli/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module temporal-cli --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G8、L2–L3 开发服务与控制台。以 server start-dev 运行。首等号、不传空值、原参数顺序和布尔值由解析测试核对。真实程序读写同一份 SQLite。相对 db-filename 按校验过的模块数据根解析，卸载后保留原库。运行前沿用参数、目录与监听边界。点击依首个 ui-port 读取并回退 8233，端口与当前进程不符时采用本次有效监听，headless 不提供虚假 URL。"
+      }
+    ],
+    "assertions": {
+      "temporal-cli.core-failure": "PASSED",
+      "temporal-cli.service-direct": "PASSED",
+      "temporal-cli.service-transition": "PASSED",
+      "temporal-cli.messages-error": "PASSED",
+      "temporal-cli.messages-lifetime": "PASSED",
+      "TM4.forward": "PASSED",
+      "TM4.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "以 server start-dev 运行。首等号、不传空值、原参数顺序和布尔值由解析测试核对。真实程序读写同一份 SQLite。相对 db-filename 按校验过的模块数据根解析，卸载后保留原库。运行前沿用参数、目录与监听边界。点击依首个 ui-port 读取并回退 8233，端口与当前进程不符时采用本次有效监听，headless 不提供虚假 URL。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "TM4.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "以 server start-dev 运行。首等号、不传空值、原参数顺序和布尔值由解析测试核对。真实程序读写同一份 SQLite。 以同一桌面根重开，79199 → 79465，客户端读回结果见 service.direct。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal-cli/parity.md"
+        },
+        "TM4.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "暂停私有进程 94268 达到 10 秒时，旧开关、端口 [57436, 57437, 57438] 与两份登记仍保留。恢复后重试才释放。另以外部占位触发两次失败，未终止占位进程。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal-cli/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "temporal-cli.consumers",
+    "owner": "TemporalCli / consumers",
+    "acceptanceTarget": "module.temporal-cli",
+    "source": [
+      "src/render/components/TemporalCli/Module.ts",
+      "src/render/components/TemporalCli/aside.vue",
+      "src/render/components/TemporalCli/Index.vue",
+      "src/fork/module/TemporalCli/index.ts",
+      "src/main/core/MCPTools.ts",
+      "src/fork/BaseManager.ts",
+      "src/render/components/Aside/ServiceSwitch.vue",
+      "src/render/core/Module/Module.ts"
+    ],
+    "implementation": [
+      "src/modules/TemporalCli/Module.tsx",
+      "crates/modules/temporal/src/lib.rs",
+      "src/modules/TemporalCli/Wire.ts",
+      "src/modules/TemporalCli/contract.json",
+      "crates/application/src/registry.rs",
+      "crates/application/src/composition.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/composition/mcp/services/governance.rs",
+      "crates/application/src/lib.rs",
+      "crates/modules/temporal/src/service.rs",
+      "crates/module-api/src/module.rs",
+      "crates/core/src/service/pid_files.rs",
+      "src/app/layout/Aside.tsx",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "TM4"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "COMPILED_ONLY",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-cli-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal-cli/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal-cli/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-cli-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-consumers.py --releases \"$RELEASES\" --module temporal-cli --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal-cli/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "cargo test --locked --offline --no-run --message-format json --target aarch64-unknown-linux-gnu -p flyenv-application --test service_governance",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G1、G8、G11、L3 服务消费者与依赖。自有 PID、托盘及组控，外部仍返回两路日志，供主服务引导的 CLI 调用不启动开发服务。原版隐藏已有安装项会尝试停服。新版保留已监管进程、终端及任务，显隐只改变导航。"
+      }
+    ],
+    "assertions": {
+      "temporal-cli.service-consumers": "PASSED",
+      "temporal-cli.wire-contract": "PASSED",
+      "temporal-cli.consumers.forward": "PASSED",
+      "temporal-cli.consumers.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "自有 PID、托盘及组控，外部仍返回两路日志，供主服务引导的 CLI 调用不启动开发服务。原版隐藏已有安装项会尝试停服。新版保留已监管进程、终端及任务，显隐只改变导航。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/modules/module-visibility.md",
+        "quote": "新版刻意保留已受监管的普通服务、进行中任务及终端，显隐仅改变导航"
+      },
+      "proof": {
+        "temporal-cli.consumers.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "组控按目标从进程 16670 切至 16776，托盘停止 16926。MCP 按 1.7.3 启动 10551 并重启为 10581，没有改写页面偏好。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal-cli/parity.md"
+        },
+        "temporal-cli.consumers.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "日志桥仍列出 start-out 和 start-error，MCP 与主服务引导不占用对方的 PID。隐藏模块、还原及隐藏分组期间仍为同一进程 28438。实际退出负责释放，未给显隐开关增加停服副作用。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal-cli/parity.md"
+        }
+      }
+    }
+  }
+]

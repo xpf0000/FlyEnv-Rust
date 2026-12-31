@@ -265,6 +265,33 @@ impl ServerPaths {
         Ok(PATHS.get_or_init(|| paths))
     }
 
+    /// Opt-in for publishers with native AppDir and server/cache layouts.
+    /// A private context must never inherit the account's service directories.
+    pub fn for_service_profile(profile: &std::path::Path) -> std::io::Result<Option<Self>> {
+        if !is_desktop_profile(profile) {
+            return Ok(None);
+        }
+        let paths = Self::current()?;
+        #[cfg(windows)]
+        {
+            // Match canonical directory receipts even on a fresh installation,
+            // without creating the run directory during a read-only query.
+            check_profile(&paths.run)?;
+            let base = paths
+                .run
+                .ancestors()
+                .find(|p| p.exists())
+                .ok_or_else(|| std::io::Error::other("Missing FlyEnv volume"))?;
+            let pending = paths
+                .run
+                .strip_prefix(base)
+                .map_err(std::io::Error::other)?;
+            Ok(Some(Self::from_run(base.canonicalize()?.join(pending))))
+        }
+        #[cfg(not(windows))]
+        Ok(Some(paths.clone()))
+    }
+
     /// Explicit profiles and embedded contexts must never acquire the user's
     /// server directory. Only the normal desktop profile shares it with FlyEnv.
     pub fn for_profile(profile: &std::path::Path) -> std::io::Result<Option<&'static Self>> {

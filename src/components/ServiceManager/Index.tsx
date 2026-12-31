@@ -501,7 +501,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                 })
                 const suffix = () => encodeURIComponent(issue().bin)
                 const message = () =>
-                  issue().error.causeCode === "unrecognizedVersion" ? t("serviceTable.versionErrorTips") :
+                  !p.provider.issueDetails?.rawError && issue().error.causeCode === "unrecognizedVersion" ? t("serviceTable.versionErrorTips") :
                     issue().error.message || issue().error.code || t("serviceTable.invalid")
                 return (
                   <TableRow class={installedRow}>
@@ -557,7 +557,7 @@ export default function ServiceManager<Item extends InstalledVersion>(p: {
                       {fixedEdge(!p.provider.service)}
                       <If when={!!p.provider.issueDetails}>
                         <CommandMenu readOnly inlineBaseline={p.inlineMenu} inAppEnvironment={inAppEnvironment} module={moduleId} item={display()} suffix={suffix()} active={activeMenu}
-                          commandsFirst actions={[]} details={() => {}} alias={() => {}} />
+                          commandsFirst actions={p.provider.issueActions?.(issue()) ?? []} details={() => {}} alias={() => {}} />
                       </If>
                     </TableCell>
                   </TableRow>

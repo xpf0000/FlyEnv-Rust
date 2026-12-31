@@ -1,0 +1,374 @@
+[
+  {
+    "id": "etcd.navigation",
+    "owner": "Etcd / navigation",
+    "acceptanceTarget": "module.etcd",
+    "source": [
+      "src/render/components/Etcd/Module.ts",
+      "src/render/components/Etcd/Index.vue",
+      "src/render/components/Etcd/aside.vue",
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/ServiceManager/EXT/index.vue",
+      "src/render/core/AppModules.ts"
+    ],
+    "implementation": [
+      "src/modules/Etcd/Module.tsx",
+      "src/core/AppModules.ts",
+      "src/app/layout/Aside.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/VersionManager/ManagedService.tsx"
+    ],
+    "acceptance": "docs/v1/modules/etcd.md",
+    "depends": [
+      "AppModules",
+      "ServiceManager"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-etcd-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/etcd/parity.md",
+      "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.etcd-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/etcd/native-running.png",
+      "docs/v1/evidence/macos/service-governance/etcd/native-tab4.png",
+      "docs/v1/evidence/macos/service-governance/etcd/native.png",
+      "docs/v1/evidence/macos/service-governance/etcd/original-running.png",
+      "docs/v1/evidence/macos/service-governance/etcd/original-tab4.png",
+      "docs/v1/evidence/macos/service-governance/etcd/original.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance.py --full --actions --module etcd --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module etcd --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G1–G3、E1 侧栏与服务页。侧栏与标题为 etcd，日志和错误日志分成两个一级页，无运行网页按钮，七列和两项菜单"
+      }
+    ],
+    "assertions": {
+      "etcd.core-entry": "PASSED",
+      "etcd.core-scope": "PASSED",
+      "etcd.ui-frame": "PASSED",
+      "etcd.ui-controls": "PASSED",
+      "etcd.ui-extras": "PASSED",
+      "etcd.installations-rows": "PASSED",
+      "etcd.navigation.forward": "PASSED",
+      "etcd.navigation.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "侧栏与标题为 etcd，日志和错误日志分成两个一级页，无运行网页按钮，七列和两项菜单",
+      "open": [],
+      "origin": "ORIGINAL",
+      "change": "SAME",
+      "proof": {
+        "etcd.navigation.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "etcd 的 27 对整窗包含服务、空表、运行、来源、配置和日志。七列表和两项菜单逐一对照。错误日志为独立第 5 页。运行和停止的工具栏均无网页入口。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        },
+        "etcd.navigation.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "检查服务表头、首行和错误行，再从运行回到停止。版本文字无选择动作，行菜单没有额外删除或克隆项。959 点收起，960 点展开并保留组内距，961 点取消内距。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "etcd.discovery",
+    "owner": "Etcd / discovery",
+    "acceptanceTarget": "module.etcd",
+    "source": [
+      "src/render/components/Etcd/Module.ts",
+      "src/fork/module/ETCD/index.ts",
+      "src/render/components/Etcd/Index.vue",
+      "src/fork/module/Version/index.ts",
+      "src/fork/util/Version.ts",
+      "src/fork/util/BinVersionCache.ts",
+      "src/render/components/ServiceManager/customPath.vue",
+      "src/render/components/ServiceManager/EXT/store.ts"
+    ],
+    "implementation": [
+      "src/modules/Etcd/Module.tsx",
+      "crates/modules/etcd/src/lib.rs",
+      "crates/modules/etcd/src/discovery.rs",
+      "src/components/ServiceManager/Directories.tsx",
+      "src/components/ServiceManager/Commands.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/windows.rs",
+      "crates/platform/src/version_cache.rs",
+      "crates/core/src/command_env/mod.rs",
+      "crates/core/src/command_env/slots.rs",
+      "crates/core/src/command_env/aliases.rs",
+      "crates/core/src/user_config.rs",
+      "crates/application/src/command_env.rs",
+      "crates/application/src/installed.rs",
+      "crates/application/src/composition/desktop_environment.rs"
+    ],
+    "acceptance": "docs/v1/modules/etcd.md",
+    "depends": [
+      "VersionCache",
+      "CommandEnvironment"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-etcd-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/etcd/parity.md",
+      "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.etcd-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-discovery.py --module etcd --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module etcd --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G2、G4、E1 已装与缓存。etcd --version 取 etcd Version 后的数字，按真实 bin 去重、降序，保留错误行和有效选择。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。"
+      }
+    ],
+    "assertions": {
+      "etcd.interaction-nested": "PASSED",
+      "etcd.installations-first": "PASSED",
+      "etcd.installations-coexist": "PASSED",
+      "etcd.installations-path": "PASSED",
+      "etcd.cache-restart": "PASSED",
+      "etcd.discovery.forward": "PASSED",
+      "etcd.discovery.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "etcd --version 取 etcd Version 后的数字，按真实 bin 去重、降序，保留错误行和有效选择。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "equivalence": "复用平台扫描、持久化探测缓存与独立命令绑定。实路径、排序、重扫失效项及偏好均从实际行和磁盘核对。",
+      "proof": {
+        "etcd.discovery.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "同一安装根的 etcd --version 首扫只探测两个有效程序和一个异常程序各一次。重开只重试异常程序，修好并再重开后三个均命中缓存。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        },
+        "etcd.discovery.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "移除过期偏好后首个可用版本为 3.7.1，没有选中 3.6.14 或失效副本。备注及 localetcd 经重开保留，可从 Bash 和 Zsh 解析并独立撤销。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "etcd.files",
+    "owner": "Etcd / files",
+    "acceptanceTarget": "module.etcd",
+    "source": [
+      "src/render/components/Etcd/Module.ts",
+      "src/render/components/Etcd/Config.vue",
+      "src/render/components/Etcd/Index.vue",
+      "src/fork/module/ETCD/index.ts",
+      "src/render/components/Etcd/Logs.vue",
+      "src/render/components/Conf/setup.ts",
+      "src/render/components/Log/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Etcd/Module.tsx",
+      "crates/modules/etcd/src/lib.rs",
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "crates/modules/etcd/src/document.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/files/service_windows.rs",
+      "crates/modules/etcd/src/settings.rs",
+      "src/components/UI/OverviewCanvas.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Conf/Overview.tsx",
+      "src/components/Log/index.tsx",
+      "src/components/Log/Overview.tsx"
+    ],
+    "acceptance": "docs/v1/modules/etcd.md",
+    "depends": [
+      "VersionDocuments",
+      "revision"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-etcd-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/etcd/parity.md",
+      "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.etcd-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/etcd/native-running.png",
+      "docs/v1/evidence/macos/service-governance/etcd/native-tab4.png",
+      "docs/v1/evidence/macos/service-governance/etcd/native.png",
+      "docs/v1/evidence/macos/service-governance/etcd/original-running.png",
+      "docs/v1/evidence/macos/service-governance/etcd/original-tab4.png",
+      "docs/v1/evidence/macos/service-governance/etcd/original.png",
+      "docs/v1/evidence/macos/service-governance/existing.md",
+      "docs/v1/evidence/macos/service-governance/existing/before-etcd-log.png",
+      "docs/v1/evidence/macos/service-governance/existing/before-etcd-config.png",
+      "docs/v1/evidence/macos/service-governance/existing/after-etcd-log.png",
+      "docs/v1/evidence/macos/service-governance/existing/after-etcd-config.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-panels.py --documents --paths --module etcd --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module etcd --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G9–G10、E2 配置和两个日志页。无版本也可初始化共享 etcd.yaml 及 .default，按版本区分 start-out、start-error。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。"
+      }
+    ],
+    "assertions": {
+      "etcd.files-write": "PASSED",
+      "etcd.files-collision": "PASSED",
+      "etcd.panels-native": "PASSED",
+      "etcd.config-persist": "PASSED",
+      "etcd.config-effective": "PASSED",
+      "etcd.logs-rotate": "PASSED",
+      "etcd.files.forward": "PASSED",
+      "etcd.files.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "无版本也可初始化共享 etcd.yaml 及 .default，按版本区分 start-out、start-error。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "etcd.files.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "首装正式页读回 server/etcd/etcd.yaml 的 etcd-flyenv-test。无选择仍能初始化共享 YAML。相邻版本各自的两路日志与配置分开。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        },
+        "etcd.files.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "另存至两处不改原文，用户取消覆盖留下 existing=old。保持配置不变时 PID 3555 未重启，实际改 listen-client-urls 后换成 3698，新监听为 [58945, 58863]。日志轮转后只操作新文件。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        }
+      }
+    }
+  }
+]

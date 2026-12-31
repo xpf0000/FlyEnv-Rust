@@ -11,9 +11,11 @@ mod file_copies;
 #[cfg(unix)]
 pub use file_copies::unpack_targz_with_file_copies;
 mod prefixed;
+mod zip_entries;
 pub use prefixed::{
     ArchiveLimits, unpack_prefixed_toolchain_xz, unpack_prefixed_xz, unpack_toolchain_xz,
 };
+use zip_entries::decode_zip;
 
 const UNPACK_LIMIT: u64 = 512 * 1024 * 1024;
 const ENTRY_LIMIT: usize = 10_000;
@@ -178,15 +180,17 @@ pub fn unpack_targz_with_repeated_directory(
 /// Extract an archive that includes one known symbolic alias to a sibling file.
 /// The alias is materialized as a regular file after all archive entries pass
 /// validation. The extraction tree never contains a symbolic link.
-pub fn unpack_targz_with_file_alias(
+pub fn unpack_with_file_alias(
     input: &Path,
     staging: &tempfile::TempDir,
+    format: Format,
     max_bytes: u64,
     alias: &Path,
     sibling: &Path,
     mut check: impl FnMut() -> Result<()>,
 ) -> Result<tempfile::TempDir> {
-    let alias = relative(alias)?;
+    let raw_alias = alias;
+    let alias = relative(raw_alias)?;
     let sibling = relative(sibling)?;
     if alias.file_name().is_none() || sibling.components().count() != 1 {
         return Err(Error::new(
@@ -201,21 +205,34 @@ pub fn unpack_targz_with_file_alias(
         remaining: max_bytes,
         entry_limit: 32_768,
     };
-    let decoder = flate2::read::GzDecoder::new(File::open(input)?);
     let mut found = false;
-    visit_tar(decoder, max_bytes, |entry| {
-        check()?;
-        if !found
-            && entry.header().entry_type().is_symlink()
-            && entry.size() == 0
-            && entry.path()?.as_ref() == alias
-            && entry.link_name()?.as_deref() == Some(sibling.as_path())
-        {
-            found = true;
-            return Ok(());
+    match format {
+        Format::TarGz => {
+            let decoder = flate2::read::GzDecoder::new(File::open(input)?);
+            visit_tar(decoder, max_bytes, |entry| {
+                check()?;
+                if !found
+                    && entry.header().entry_type().is_symlink()
+                    && entry.size() == 0
+                    && entry.path()?.as_ref() == alias
+                    && entry.link_name()?.as_deref() == Some(sibling.as_path())
+                {
+                    found = true;
+                    return Ok(());
+                }
+                regular_tar_entry(&mut extract, entry, true, &mut check)
+            })?;
         }
-        regular_tar_entry(&mut extract, entry, true, &mut check)
-    })?;
+        Format::Zip => {
+            found = decode_zip(
+                File::open(input)?,
+                &mut extract,
+                Some((raw_alias, &sibling)),
+                &mut check,
+            )?;
+        }
+        Format::TarXz => return Err(Error::new("archive", "Unsupported alias format")),
+    }
     if found {
         check()?;
         let target = tree.path().join(alias.with_file_name(&sibling));
@@ -228,7 +245,7 @@ pub fn unpack_targz_with_file_alias(
             ));
         }
         extract.entry(
-            &alias,
+            raw_alias,
             tar::EntryType::Regular,
             metadata.len(),
             source,
@@ -409,6 +426,8 @@ pub fn unpack_toolchain_zip(
     Ok(tree)
 }
 
+/// Ordinary ZIP callers reject every link. A distributor can declare one
+/// exact sibling alias. Never create a symlink or follow a path from its payload.
 fn decode(
     input: &Path,
     dest: &Path,
@@ -428,28 +447,7 @@ fn decode(
     };
     let file = File::open(input)?;
     match format {
-        Format::Zip => {
-            let mut archive = zip::ZipArchive::new(file).map_err(|e| Error::new("archive", e))?;
-            for i in 0..archive.len() {
-                check()?;
-                let e = archive.by_index(i).map_err(|e| Error::new("archive", e))?;
-                let path = PathBuf::from(
-                    e.name()
-                        .map_err(|err| Error::new("archivePath", err))?
-                        .as_ref(),
-                );
-                if e.is_symlink() || (!e.is_dir() && !e.is_file()) {
-                    return Err(Error::new("archive", "Unsupported zip entry"));
-                }
-                let kind = if e.is_dir() {
-                    tar::EntryType::Directory
-                } else {
-                    tar::EntryType::Regular
-                };
-                extract.entry(&path, kind, e.size(), e, false, &mut check)?;
-            }
-            Ok(())
-        }
+        Format::Zip => decode_zip(file, &mut extract, None, &mut check).map(drop),
         Format::TarXz => decode_tar(&mut extract, xz(file)?, false, check),
         Format::TarGz => decode_tar(
             &mut extract,
@@ -602,9 +600,10 @@ mod tests {
                 .unwrap();
             tar.into_inner().unwrap().finish().unwrap();
             assert!(unpack(&archive, &scratch, Format::TarGz).is_err());
-            let result = unpack_targz_with_file_alias(
+            let result = unpack_with_file_alias(
                 &archive,
                 &scratch,
+                Format::TarGz,
                 1024,
                 Path::new("config/default.yaml"),
                 Path::new("base.yaml"),

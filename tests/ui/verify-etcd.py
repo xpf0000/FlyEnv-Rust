@@ -9,7 +9,8 @@ import tempfile
 from urllib.parse import quote
 
 from native_window import live_window
-from node_window import application_environment, show_node_navigation
+from node_window import application_environment
+from search_window import show_search_navigation
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--bins", nargs=2, type=Path, required=True)
@@ -42,11 +43,7 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-window-") as temp:
     root = Path(temp).resolve()
     home = root / "app"
     home.mkdir()
-    show_node_navigation(home)
-    visibility = home / "module-visibility.json"
-    settings = json.loads(visibility.read_text())
-    settings["showItem"].update(etcd=True, node=False)
-    visibility.write_text(json.dumps(settings))
+    show_search_navigation(home, "etcd")
     env = application_environment(root, root / "fnm", root / "nvm")
     releases = []
     for original in args.bins:
@@ -72,17 +69,20 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-window-") as temp:
         steps(enter + 'await app.waitFor("id:tab-static")\n' + tab("service"))
         for i, (version, binary, client) in enumerate(releases):
             choose, start, stop = (row(action, binary) for action in ("select", "service-start", "service-stop"))
-            steps(press(choose) + f'await app.waitUntil(()=>app.accessibility({json.dumps(choose)})?.selected===true)')
+            # The version is a label. Starting a row makes it current.
+            steps(f'await app.waitFor({json.dumps(choose)})\nexpect(app.enabled({json.dumps(choose)})).toBe(false)')
             if i == 0:
                 steps(tab("config") + 'await app.waitFor("id:etcd-config-editor")')
                 config = home / "etcd" / "etcd.yaml"
                 text = config.read_text().replace("2379", str(api_port)).replace("2380", str(peer_port)) + "# window proof\n"
                 steps('await app.paste("id:etcd-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n' +
                       f'await app.paste("id:etcd-config-editor",{{text:{json.dumps(text)}}})\n' +
-                      'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n' +
-                      press("id:notice-close") + tab("service"))
+                      'await app.keyboard.press("mod+s")\nawait app.waitFor("id:message-success")\n' +
+                      press("id:message-close") + tab("service"))
                 assert config.read_text() == text
-            steps(press(start) + f'await app.waitFor({json.dumps(stop)},{{timeout:20000}})\n' + (shot("service") if i == 0 else ""))
+            steps(press(start) + f'await app.waitFor({json.dumps(stop)},{{timeout:20000}})\n'
+                  + f'await app.waitUntil(()=>app.accessibility({json.dumps(choose)})?.selected===true)\n'
+                  + (shot("service") if i == 0 else ""))
             if i == 0 and args.screenshots_dir:
                 # The reference renderer loads the running row. Match that state on every tab.
                 steps(tab("config") + 'await app.waitFor("id:etcd-config-editor")\n' +
@@ -106,9 +106,9 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-window-") as temp:
                 for name in ["etcd.yaml", "etcd.yaml.default", f"etcd-{version}-start-out.log", f"etcd-{version}-start-error.log"]:
                     shutil.copy2(home / "etcd" / name, fixtures / name)
             steps(tab("out") + 'await app.waitFor("id:etcd-out-log")\n' +
-                  f'await app.waitUntil(()=>app.texts().join("").includes({json.dumps(marker)}), {{timeout:10000}})\n' +
+                  f'await app.waitUntil(()=>app.value("id:etcd-out-log").includes({json.dumps(marker)}), {{timeout:10000}})\n' +
                   (shot("stdout") if i == 0 else "") + tab("error") + 'await app.waitFor("id:etcd-error-log")\n' +
-                  f'await app.waitUntil(()=>app.enabled("id:log-clear") && app.enabled("id:log-reveal") && !app.texts().includes("No Logs") && !app.texts().join("").includes({json.dumps(marker)}))\n' +
+                  'await app.waitUntil(()=>app.enabled("id:log-clear") && app.enabled("id:log-reveal") && !app.texts().includes("No Logs") && app.value("id:etcd-error-log")==="")\n' +
                   (shot("stderr") if i == 0 else "") + tab("service") + press(stop) +
                   f'await app.waitFor({json.dumps(start)})')
             print("first window", version, "leader", status["leader"], "put OK", flush=True)
@@ -118,24 +118,22 @@ with tempfile.TemporaryDirectory(prefix="flyenv-etcd-window-") as temp:
             choose, start, stop = (row(action, binary) for action in ("select", "service-start", "service-stop"))
             if binary == releases[-1][1]:
                 steps(f'await app.waitUntil(()=>app.accessibility({json.dumps(choose)})?.selected===true)')
-            else:
-                steps(press(choose))
-            steps(press(start) + f'await app.waitFor({json.dumps(stop)},{{timeout:20000}})')
+            steps(press(start) + f'await app.waitFor({json.dumps(stop)},{{timeout:20000}})\n'
+                  + f'await app.waitUntil(()=>app.accessibility({json.dumps(choose)})?.selected===true)')
             assert ctl(client, "get", "/native", "--print-value-only") == version
             if binary == releases[0][1]:
-                # The existing button still refers to the old installation. Its strict stop
-                # must fail even before the table learns about the replacement.
                 binary.rename(binary.with_name("previous-etcd"))
                 shutil.copy2(releases[1][1], binary)
-                steps(press(stop) +
-                      'await app.waitUntil(()=>app.texts().join("").includes("installation changed"))\n' +
-                      press("id:notice-close"))
+                # Before the next scan the old row must still refuse the replacement.
+                steps(press(stop)
+                      + 'await app.waitUntil(()=>app.accessibility("id:message-error")?.label.includes("installation changed"))\n'
+                      + press("id:message-close"))
                 assert ctl(client, "get", "/native", "--print-value-only") == version
                 steps(press("id:service-refresh") +
                       f'await app.waitUntil(()=>app.texts().join("").includes("running etcd {version} member no longer matches"))\n' +
                       f'await app.waitFor({json.dumps(start)})\n' +
                       shot("replaced-owner") + press("text:Stop"))
-                print("replaced row refused to stop the prior owner; separate owner Stop used", flush=True)
+                print("replaced row did not stop the prior owner; separate owner Stop used", flush=True)
             else:
                 steps(press(stop) + f'await app.waitFor({json.dumps(start)})')
             print("second window", version, "KV retained", flush=True)

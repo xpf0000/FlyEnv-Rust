@@ -1,0 +1,452 @@
+{
+  "target": "module.rnacos",
+  "excluded": {
+    "tool": "正式入口在服务治理侧栏。没有工具箱卡片或收藏。",
+    "dynamic": "页面为固定高度页签、表格及独立滚动编辑器。无按业务字段增减的嵌套表单。窗口断点和长内容另测。",
+    "batch": "每条版本任务有独立安装目标，文件工具一次只编辑一个文档。没有多输入合并导出。",
+    "database": "R-Nacos 固定使用服务数据目录。无数据库注册或接管界面，配置跨进程保存单独实测。",
+    "sql": "没有 SQL 服务器配置节、维护连接或逻辑备份流程。",
+    "project": "不创建、运行或选择项目解释器。",
+    "dependency": "该服务可独立启动，不从另一服务的已装列表选取启动依赖。",
+    "drawer": "R-Nacos 使用系统浏览器打开本地控制台，没有内嵌抽屉。"
+  },
+  "checks": {
+    "core.entry": {
+      "result": "PASSED",
+      "behavior": "rnacos.navigation",
+      "assertion": "rnacos.core-entry",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "首次使用 R-Nacos 的原始桌面偏好中没有 current。正式版本页安装 0.8.10 后未点任何版本行即见已选项，配置页与 server/rnacos/rnacos.env 同时读到 RNACOS_DATA_DIR，无错误提示。",
+      "effects": {
+        "init": {
+          "expected": "RNACOS_DATA_DIR",
+          "readBack": "RNACOS_DATA_DIR",
+          "settled": true,
+          "newErrors": []
+        }
+      }
+    },
+    "core.failure": {
+      "result": "PASSED",
+      "behavior": "rnacos.server-lifecycle",
+      "assertion": "rnacos.core-failure",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "用另一个套接字占住 [51266, 51267, 51268] 的第一个端口。两次启动均退回未运行状态，旧监听仍可接收连接。释放后同一行启动得到 PID 86302。"
+    },
+    "core.scope": {
+      "result": "PASSED",
+      "behavior": "rnacos.navigation",
+      "assertion": "rnacos.core-scope",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "Rnacos/Module.ts 与 Index.vue 冻结在 c39c72df。由 App.tsx 经 Rnacos/Module.tsx 进入。服务表、文件栏和版本任务共享原有组件，Static 和 Homebrew。独立 HOME 和运行根隔离测试，分界见总表。"
+    },
+    "ui.frame": {
+      "result": "PASSED",
+      "behavior": "rnacos.navigation",
+      "assertion": "rnacos.ui-frame",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "27 组 R-Nacos 等状态整窗测量覆盖 800、960、961、1200、1480 点，侧栏分别在 959 与 960 点检查折叠。1200 点英文浅色时图形实际宽高为 28×5 点。框线偏差不超过半点。",
+      "observed": {
+        "widths": [
+          800,
+          960,
+          961,
+          1200,
+          1480
+        ],
+        "fullWindow": true,
+        "sameState": true
+      },
+      "effects": {
+        "icon": {
+          "reference": {
+            "path": "docs/v1/evidence/macos/service-governance/rnacos/original.png",
+            "sha256": "15ef28b1c264d30cd3b9878ecb92da7c23c442618b78f1081dc61fd46da4d61f",
+            "box": [
+              48,
+              296,
+              68,
+              68
+            ],
+            "density": 2
+          },
+          "actual": {
+            "path": "docs/v1/evidence/macos/service-governance/rnacos/native.png",
+            "sha256": "350d7f800e8d0c5f6cff33762cea60e71163efb8a8e27f30d53817cdf1b917b4",
+            "box": [
+              48,
+              296,
+              68,
+              68
+            ],
+            "density": 2
+          }
+        }
+      }
+    },
+    "ui.controls": {
+      "result": "PASSED",
+      "behavior": "rnacos.navigation",
+      "assertion": "rnacos.ui-controls",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 空表、两条可用行和故障行都检查了动作。主版本文字不可点，失效程序没有启动入口，悬停路径可看诊断。只在有效运行行显示网页按钮。"
+    },
+    "ui.extras": {
+      "result": "PASSED",
+      "behavior": "rnacos.navigation",
+      "assertion": "rnacos.ui-extras",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "一级依次为 Service、Version、Configuration、Log。R-Nacos 的 macOS 行菜单只有 Add To PATH、Set Alias，空表无行菜单。正常运行和外部退出后均无多余状态栏。",
+      "observed": {
+        "expected": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log",
+          "Add To PATH",
+          "Set Alias"
+        ],
+        "actual": [
+          "Service",
+          "Version",
+          "Configuration",
+          "Log",
+          "Add To PATH",
+          "Set Alias"
+        ],
+        "extraEntrances": []
+      },
+      "effects": {
+        "menu": {
+          "expected": {
+            "empty": [],
+            "row": [
+              "Add To PATH",
+              "Set Alias"
+            ]
+          },
+          "actual": {
+            "empty": [],
+            "row": [
+              "Add To PATH",
+              "Set Alias"
+            ]
+          }
+        }
+      }
+    },
+    "interaction.nested": {
+      "result": "PASSED",
+      "behavior": "rnacos.discovery",
+      "assertion": "rnacos.interaction-nested",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "首行进入备注编辑，Esc 退出再刷新。以隔离的 rnacos 测试程序验证绑定，建立 localrnacos，重开仍能解析，确认删除后启动器消失。"
+    },
+    "files.write": {
+      "result": "PASSED",
+      "behavior": "rnacos.files",
+      "assertion": "rnacos.files-write",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "AppKit 将 R-Nacos 编辑内容中的 edited=中文=2 分别另存到原目录与另一目录。两份均按原文读回，导入源和受管文件字节未变，点击保存后才写回受管文件。",
+      "observed": {
+        "outputReadable": true,
+        "protectedUnchanged": true
+      }
+    },
+    "files.collision": {
+      "result": "PASSED",
+      "behavior": "rnacos.files",
+      "assertion": "rnacos.files-collision",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 同名另存第一次在系统提示点取消，existing=old 留在磁盘。再次选择 Replace 后只替换目标。对过期修订的配置写入另有拒绝断言。"
+    },
+    "panels.native": {
+      "result": "PASSED",
+      "behavior": "rnacos.files",
+      "assertion": "rnacos.panels-native",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 的打开与另存原生面板分别连续取消两次。选入隐藏文件后重开仍在上次目录。Finder 通过前台选中项确认配置和日志目标，驱动只操作本次临时根。"
+    },
+    "service.direct": {
+      "result": "PASSED",
+      "behavior": "rnacos.server-lifecycle",
+      "assertion": "rnacos.service-direct",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "服务行直接启动官方 rnacos 0.8.6，从应用退出后重新打开，进程 84883 更换为 85029。两次都核对 [50938, 50939, 50940] 和两份 PID 文件，停止后释放。客户端向 DEFAULT_GROUP 写入配置，重开读回 retained。"
+    },
+    "service.transition": {
+      "result": "PASSED",
+      "behavior": "rnacos.server-lifecycle",
+      "assertion": "rnacos.service-transition",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "仅暂停临时根内核准的 rnacos 进程 89420。10 秒超时后启动时间、[56777, 56778, 56779]、开关与选中版本都保持原值。离页回来仍可重试，恢复后全部释放。",
+      "effects": {
+        "lifecycle": {
+          "owner": "89420 @ Thu Dec 31 09:35:20 2026 +0800",
+          "resources": [
+            "TCP 56777",
+            "TCP 56778",
+            "TCP 56779"
+          ],
+          "started": {
+            "process": "89420 @ Thu Dec 31 09:35:20 2026 +0800",
+            "visibleOwner": "89420 @ Thu Dec 31 09:35:20 2026 +0800",
+            "held": [
+              "TCP 56777",
+              "TCP 56778",
+              "TCP 56779"
+            ]
+          },
+          "afterFailure": {
+            "process": "89420 @ Thu Dec 31 09:35:20 2026 +0800",
+            "visibleOwner": "89420 @ Thu Dec 31 09:35:20 2026 +0800",
+            "held": [
+              "TCP 56777",
+              "TCP 56778",
+              "TCP 56779"
+            ]
+          },
+          "stopped": {
+            "process": null,
+            "visibleOwner": null,
+            "held": []
+          }
+        }
+      }
+    },
+    "service.consumers": {
+      "result": "PASSED",
+      "behavior": "rnacos.consumers",
+      "assertion": "rnacos.service-consumers",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "启动组将 R-Nacos 从进程 10748 切到 10831，修改配置后由托盘停止 10976。独立 MCP 适配层按 0.8.6 启动和重启 10081 → 10111，不改另一条页面偏好。"
+    },
+    "messages.error": {
+      "result": "PASSED",
+      "behavior": "rnacos.server-lifecycle",
+      "assertion": "rnacos.messages-error",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 中英文端口冲突各触发两次。1200 点窗口顶部只出现一个 Operation failed 或操作失败提示，手动关闭后仍停在当前页，底部无重复错误。",
+      "observed": {
+        "visible": 1,
+        "duplicates": 0,
+        "localized": true,
+        "positionChecked": true
+      }
+    },
+    "messages.lifetime": {
+      "result": "PASSED",
+      "behavior": "rnacos.server-lifecycle",
+      "assertion": "rnacos.messages-lifetime",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "悬停 3.3 秒仍可手动关闭，第二次移出后自动消失。已就绪的 R-Nacos 被外部终止时不复现启动错误或退出码页脚，英文 86302 → 86388，中文 93310 → 93380 均能重新启动。"
+    },
+    "installations.first": {
+      "result": "PASSED",
+      "behavior": "rnacos.discovery",
+      "assertion": "rnacos.installations-first",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "无预选的 rnacos 0.8.10 安装后自动绑定 app/rnacos/0.8.10/rnacos，磁盘 current.bin、版本和选中标记一致。另放两个版本与失效偏好，首行回落到 0.8.6。",
+      "observed": {
+        "preselected": false,
+        "clickedBeforeCheck": false
+      },
+      "effects": {
+        "install": {
+          "required": [
+            "rnacos"
+          ],
+          "found": [
+            "rnacos"
+          ],
+          "selected": "app/rnacos/0.8.10/rnacos",
+          "resolved": "app/rnacos/0.8.10/rnacos",
+          "preparedByTest": false
+        }
+      }
+    },
+    "installations.coexist": {
+      "result": "PASSED",
+      "behavior": "rnacos.discovery",
+      "assertion": "rnacos.installations-coexist",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "桌面树中 0.8.6 位于 0.7.10 上方。对 rnacos --version 计数，同一真实路径的符号链接不重复执行。无法识别的独立文件仍可诊断，修复后变成普通行。"
+    },
+    "installations.path": {
+      "result": "PASSED",
+      "behavior": "rnacos.discovery",
+      "assertion": "rnacos.installations-path",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "在临时 HOME 重开验证 .bashrc 和 .zshrc。两种 shell 都能解析 rnacos 与别名，删除管理项后保留程序本身。真实服务进程另用 89420 核查。"
+    },
+    "installations.rows": {
+      "result": "PASSED",
+      "behavior": "rnacos.navigation",
+      "assertion": "rnacos.installations-rows",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 的版本、路径、备注、环境、别名、服务、操作七列从表头到末行对应。两条普通行间距 53 点，窄窗操作仍可达，异常行环境操作禁用。"
+    },
+    "versions.catalog": {
+      "result": "PASSED",
+      "behavior": "rnacos.sources",
+      "assertion": "rnacos.versions-catalog",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "真实 rnacos 版本源返回 4 行，首版 0.8.10。重查获得同一结果且缓存时间不变。只用受支持的平台归档，复制的 URL 与安装回执逐字比对。"
+    },
+    "versions.change": {
+      "result": "PASSED",
+      "behavior": "rnacos.sources",
+      "assertion": "rnacos.versions-change",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "直接下载和缓存安装均发布 app/rnacos/0.8.10/rnacos。卸载取消和错误大小写均保留原 inode，正确输入 Force Delete 后受管目录消失，keep.txt 和压缩包保留。"
+    },
+    "static.initial": {
+      "result": "PASSED",
+      "behavior": "rnacos.sources",
+      "assertion": "rnacos.static-initial",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 在受控进度窗口中轨道为 281 点。收到零字节及已收到数据但总量未知时填充均为零，安装操作仍留在原列。",
+      "observed": {
+        "received": 0,
+        "fill": 0
+      }
+    },
+    "static.partial": {
+      "result": "PASSED",
+      "behavior": "rnacos.sources",
+      "assertion": "rnacos.static-partial",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 的同一行显示 25% 时在 281 点轨道上实测 70.5 点填充，另测完成态。分块数值由夹具提供，正式下载以文件和回执判定。",
+      "observed": {
+        "percent": 25,
+        "fill": 70.5,
+        "width": 281
+      }
+    },
+    "static.cancel": {
+      "result": "PASSED",
+      "behavior": "rnacos.sources",
+      "assertion": "rnacos.static-cancel",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "rnacos-0.8.10.tgz 通过按版本取消接口终止，旧状态路由读到 cancelled，无安装目录或 .transfer- 残留，原包仍可重试。版本页离开再返回后，损坏的缓存由真实源修复。"
+    },
+    "packages.partial": {
+      "result": "PASSED",
+      "behavior": "rnacos.packages",
+      "assertion": "rnacos.packages-partial",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 使用公共包表。共享解析反例保留可核实的行，缺失条目与待信任配方分列，未知安装状态的动作禁用。单配方界面的顺序和实际调用另查。",
+      "observed": {
+        "usableRetained": true,
+        "unknownInstallEnabled": false,
+        "failedSeparated": true
+      }
+    },
+    "packages.trust": {
+      "result": "PASSED",
+      "behavior": "rnacos.packages",
+      "assertion": "rnacos.packages-trust",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "拒绝 r-nacos/r-nacos 后没有 tap 写入。确认时只补一次，重新读取 r-nacos 的元数据，随后才可安装。取消卸载时保留已装标记。"
+    },
+    "upgrade.preview": {
+      "result": "PASSED",
+      "behavior": "rnacos.packages",
+      "assertion": "rnacos.upgrade-preview",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 暴露 Brew 升级能力。共享预览测试覆盖 stable 同版但 revision 变更、未链接同版、依赖冲突和不确定身份，重采样不复用已失效的操作确认。"
+    },
+    "config.persist": {
+      "result": "PASSED",
+      "behavior": "rnacos.files",
+      "assertion": "rnacos.config-persist",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "首次 server/rnacos/rnacos.env 按模板落盘。切换目标、读默认、导入未编辑文本不覆盖原件，过期修订写回被拒。重开 R-Nacos 后读取与磁盘一致。"
+    },
+    "config.effective": {
+      "result": "PASSED",
+      "behavior": "rnacos.files",
+      "assertion": "rnacos.config-effective",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "保持原文保存时进程 10831 不变。编辑 RNACOS_HTTP_PORT 后实际进程换成 10976，监听由 [59640, 59641, 59642] 变为 [59930, 59641, 59642]，托盘停止后原端口和新端口都不再占用。"
+    },
+    "logs.rotate": {
+      "result": "PASSED",
+      "behavior": "rnacos.files",
+      "assertion": "rnacos.logs-rotate",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "日志页的 out 和 error 两路。实窗追加 new-line-追加，重命名并创建 log-rotated 后刷新只见新行，取消清空保留原值，确认仅清目标。后端另验旧文件身份。"
+    },
+    "tasks.owner": {
+      "result": "PASSED",
+      "behavior": "rnacos.sources",
+      "assertion": "rnacos.tasks-owner",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "rnacos-0.8.10.tgz 的安装任务按版本持有。离页重入继续观察，重复确认只能作用于原安装身份。共享任务测试检查两行独立、旧请求与取消后释放。"
+    },
+    "tasks.partial": {
+      "result": "PASSED",
+      "behavior": "rnacos.sources",
+      "assertion": "rnacos.tasks-partial",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 缓存版本表在外部移走程序后恢复 Install，放回并刷新又为 Uninstall。测试中磁盘上的版本列表已换为 0.0.1，重读本地状态没有重发安装或替换当前表。"
+    },
+    "terminal.session": {
+      "result": "PASSED",
+      "behavior": "rnacos.packages",
+      "assertion": "rnacos.terminal-session",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "R-Nacos 私有管理器经实际 PTY 执行，隐藏后回到任务并重读目标行。TerminalProviders 的同号句柄夹具另验退出 17 与另一终端退出 0 互不覆盖。"
+    },
+    "cache.restart": {
+      "result": "PASSED",
+      "behavior": "rnacos.discovery",
+      "assertion": "rnacos.cache-restart",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "同根五次进程分别对 rnacos 的主版本、次版本、异常文件计数。冷扫 1/1/1，重开 0/0/1，只换次版本 0/1/1，修复异常文件 0/0/1，再开 0/0/0。"
+    },
+    "wire.contract": {
+      "result": "PASSED",
+      "behavior": "rnacos.consumers",
+      "assertion": "rnacos.wire-contract",
+      "artifact": "docs/v1/evidence/macos/service-governance/rnacos/checks.md",
+      "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+      "quote": "rnacos 的正式扫描、服务、配置、日志和版本路由均走真实序列化。ext.localReleases 与旧 downloadStatus 交叉核对。非法版本和跨目录请求被拒，架构注册及旧代排空由公共检查覆盖。"
+    }
+  },
+  "probes": "docs/v1/evidence/macos/module.rnacos-probes.json"
+}

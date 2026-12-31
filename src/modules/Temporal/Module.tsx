@@ -1,64 +1,52 @@
 import { PanelButton } from "../../components/UI/PanelButton"
-import { openUrl, signal, Text, View } from "nsh"
-import type { Installation } from "../../bridge"
+import { openUrl, platform, signal } from "nsh"
+import { BackendError, type Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import ModulePage from "../../components/ModulePage/Index"
-import ServiceManager from "../../components/ServiceManager/Index"
-import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { icon } from "../../components/UI/icons"
-import VersionManager from "../../components/VersionManager/Index"
-import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
-import { versionTabs } from "../../components/VersionManager/Navigation"
+import { managedServicePages } from "../../components/VersionManager/ManagedService"
 import { lazyService } from "../../core/Module/LazyService"
-import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail } from "../../core/Notification"
+import { messageError as fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import { createDocuments } from "./Documents"
 import type { Operations } from "./Wire"
 
 registerMessages("temporal", {
-  configNotFound: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],
-  empty: ["No Data", "暂无数据"],
-  log: ["Log", "日志"],
   openWeb: ["Open Temporal Web UI", "打开 Temporal Web UI"],
+  downloadFileFail: ["Download file failed!", "文件下载失败"],
+  cleanup: ["Temporal was removed. Some files remain.", "已移除 Temporal，仍有部分文件需要清理。"],
 })
 
 export function createTemporalModule() {
   return lazyService({
+    loadingReason: "sidebarSwitch.loading", sidebarColors: true,
     typeFlag: "temporal", moduleType: "serviceGovernance",
     label: { en: "Temporal", zh: "Temporal" }, icon: "temporal",
-    asideIcon: { size: 18 }, asideIndex: 50, isService: true, isTray: true, platforms: ["macOS"],
+    asideIcon: { size: 18, contain: true, expandedEndPadding: 10 }, asideIndex: 50, isService: true, isTray: true, platforms: ["macOS", "Linux", "Windows"],
     capabilities: ["installations", "service", "config", "logs", "versions"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("temporal")
-    const table = serviceInstallationTable("temporal", "Temporal", client, current, {
-      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
+    const pages = managedServicePages(client, current, {
+      silentExitName: "Temporal",
+      module: "temporal", label: "Temporal", unrecognizedCandidate: true,
+      executable: "temporal-server", packagePrefix: "temporal-server",
+      windowsExecutable: "temporal-server.exe",
+      homepage: platform.os === "linux" ? undefined : "https://github.com/temporalio/temporal/releases",
     })
-    const { list, provider } = table
-    provider.keepColumns = true
-    const navigation = versionTabs(true)
-    const { source, removal } = managedArchiveSource("temporal", "Temporal", client, table, {
-      prefix: "temporal-server", executable: "temporal-server",
-    })
-    const RemovalPrompt = removal.view
-    const versions = {
-      static: source,
-      homepage: { label: "Temporal", url: "https://github.com/temporalio/temporal/releases" },
-    }
+    const { list, lifecycle } = pages
     const selected = () => list.current()
     const files = createDocuments(client, selected, list.saveWithRestart(client.saveConfig))
 
     // The module owns this request while its service page may be unmounted.
     const uiState = signal<"idle" | "loading" | "error">("idle")
     const opening = () => uiState() === "loading"
-    const hasRunningRow = () => list.running() &&
+    const hasRunningRow = () => !list.changingService() && list.running() &&
       list.installations().some(item => item.bin === list.service()?.bin)
     const openWeb = async () => {
       const before = list.service()
       if (opening() || list.serviceBusy() || !before?.pid || before.state !== "running") return
       uiState.set("loading")
+      let url: string | undefined
       try {
-        const url = await client.specific("openPanel", {})
+        url = await client.specific("openPanel", {})
         if (current() && await list.refreshStatus()) {
           const after = list.service()
           if (current() && after?.state === "running" && after.pid === before.pid &&
@@ -67,50 +55,32 @@ export function createTemporalModule() {
         uiState.set("idle")
       } catch (error) {
         uiState.set("error")
-        if (current()) fail(error)
+        if (!current()) return
+        // Only the missing UI's latest-release lookup returns network here.
+        // Installation, local validation and browser failures keep their details.
+        if (!url && error instanceof BackendError && error.code === "network")
+          fail("", "temporal.downloadFileFail")
+        else fail(error)
       }
     }
     const tabs = [
-      { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose}
-          emptyState={() => <View class="h-[60px] items-center justify-center">
-            <Text class="text-sm text-muted-foreground">{t("temporal.empty")}</Text>
-          </View>}
-          tools={() => <If when={hasRunningRow()}>
-            <View class="ml-0.5 h-11 justify-center">
-              <PanelButton id="temporal-web" label={t("temporal.openWeb")}
-                opening={opening()} failed={uiState() === "error"} disabled={list.serviceBusy()}
-                onPress={() => void openWeb()} />
-            </View>
-          </If>} /> },
-      { id: "versions", title: () => t("versions"), page: () =>
-        <><VersionManager provider={versions} /><RemovalPrompt /></> },
-      { id: "config", title: () => t("config"), page: files.Config },
-      { id: "logs", title: () => t("temporal.log"), page: files.Logs },
+      pages.serviceTab(() => <If when={hasRunningRow()}>
+        <PanelButton id="temporal-web" class="ml-2" label={t("temporal.openWeb")}
+          opening={opening()} failed={uiState() === "error"} disabled={list.serviceBusy()}
+          onPress={() => void openWeb()} />
+      </If>),
+      pages.versionTab,
+      { id: "config", title: () => t("config"), clipShadow: true, page: () => {
+        list.beginConfigEditor()
+        return <files.Config />
+      } },
+      { id: "logs", title: () => t("managedService.log"), page: files.Logs },
     ]
-    const scan = async () => {
-      const ok = await list.scan(false)
-      if (ok && current()) navigation.scanned(list.selected())
-      return ok
-    }
     return {
-      page: () => <ModulePage id="temporal-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
-      service: {
-        fetching: list.serviceBusy,
-        running: list.running,
-        disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
-        disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
-        toggle: list.toggleService,
-      },
-      groupControl: list.groupControl,
-      startupTargets: serviceTargets(list, scan),
-      initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      monitor: list.serviceInUse,
-      tick: () => { void list.refreshStatus() },
-      inUse: () => list.serviceInUse() || files.busy() || opening() || source.busy() || source.active(),
+      ...lifecycle,
+      page: pages.page(tabs),
+      inUse: () => lifecycle.inUse() || files.busy() || opening(),
       dirty: files.dirty,
-      refreshInstalled: () => { void list.refreshAfterChange() },
-      dispose: () => { removal.close(); source.dispose(); list.invalidate() },
     }
   })
 }

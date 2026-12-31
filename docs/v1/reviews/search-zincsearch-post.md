@@ -149,14 +149,22 @@ terminal N/A 仅 Static，原版无包管理器终端。
 
 ## 双向核对摘要
 
-PARITY module.zincsearch ZNS1 search_post APPROVED a5490008b24110238074e8e10c4f098fb8dcd6eccb9e464b8d89f8de15ae6e2c
+PARITY module.zincsearch ZNS1 search_post APPROVED 9f9e62723ed101a6d57993dc0a18f5319af994aee5e4da8aa66edff11cbb03ef
 
-PARITY module.zincsearch ZNS2 search_post APPROVED 782ba831930a5091f544f8cbf39513ba02a20bf75130f98ff75f365777222c3c
+PARITY module.zincsearch ZNS2 search_post APPROVED 2592b7e0e5d018c53b2e1ad1db908d260ad3be8e274cd2701bcfea0212aa31e3
 
-PARITY module.zincsearch ZNS3 search_post APPROVED c163c93c6a0ddaa84219aedf00f2cf64df448e2c91d771a098367867ee175042
+PARITY module.zincsearch ZNS3 search_post APPROVED 530028dad7254e5256940d56e7ae63333fb132d86878c74f2b25688ed294fda5
 
-PARITY module.zincsearch ZNS4 search_post APPROVED 28e4f6faea1511309388ca058c4b232e7aead1c5f598ed32b94c98094ce1f711
+PARITY module.zincsearch ZNS4 search_post APPROVED 6c0205065ff090938880afc8d51459c0229a285ecf71461a689298de48e9990a
 
-PARITY module.zincsearch ZNS5 search_post APPROVED dc26a2bd02b9dcd1399593025ef8180bd8c6313f5c67d60486964adf6a54a438
+PARITY module.zincsearch ZNS5 search_post APPROVED 4bcfa9577271f2d2e1841905388620f63e75994876db37926abba8fc9b61d3ed
 
-PARITY module.zincsearch ZNS6 search_post APPROVED 4639b127c0a40b42636ecee270dde5b19ce56fc083bbe05f204f73d31321b16b
+PARITY module.zincsearch ZNS6 search_post APPROVED 170cf8efec0b85d66354fb426693c0a7c6782e4ef7a52ea732ac90ec1b3e9726
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `search_post`。适用项为`ZNS1`、`ZNS2`、`ZNS3`、`ZNS4`、`ZNS5`、`ZNS6`。五页仍只提供 Static，原版目录按回执绑定。共享环境文件、双日志、运行中地球按钮与 MCP 按原入口分别执行。详见[公共改动增量后审](governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器和服务入口增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `search_post`。直接引用编辑器的记录为 `ZNS1`、`ZNS3`、`ZNS5`。共享环境配置与双日志的目标身份不变。五个页签、地球入口和运行判断保持原样。另核公共服务入口涉及的 `ZNS4`，现有服务未启用该启动清理入口。本次其余更新只涉及共享测试回执。详见[共享编辑器增量后审](governance-shared-editor-post.md)。

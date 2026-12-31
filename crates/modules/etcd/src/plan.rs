@@ -1,7 +1,7 @@
 use super::*;
 use flyenv_core::{
-    files,
     release_claim::{MARKER, ReleaseClaim},
+    service_files as files,
     web_panel::owned_connection,
 };
 use std::io::{Read, Write};
@@ -16,6 +16,7 @@ pub(super) struct Plan {
     pub version: String,
     identity: Fingerprint,
     member: std::sync::OnceLock<super::storage::MemberIdentity>,
+    legacy: Option<legacy::Member>,
     pub settings: settings::Settings,
     pub work: tempfile::TempDir,
 }
@@ -24,7 +25,24 @@ impl Plan {
         let install = module.verified_installation(bin)?;
         let version = install.version;
         let profile = module.owner.path.join("profiles").join(&version);
-        let settings = settings::effective(&module.raw()?.text, bin, &profile)?;
+        let raw = module.raw()?;
+        let desktop = legacy::desktop_bin(&module.owner, &raw.path, &version)?;
+        let settings = settings::effective(&raw.text, bin, &profile, desktop.as_deref())?;
+        let legacy = if let Some(data) = &settings.legacy {
+            module
+                .owner
+                .create_subdirectory(&Path::new("profiles").join(&version))?;
+            let member = legacy::Member::open(&profile, data, bin, &raw.path, &version, &settings)?;
+            let running_here = lock(&module.runtime)?
+                .as_ref()
+                .is_some_and(|active| active.settings.legacy.as_ref() == Some(data));
+            if !running_here {
+                member.available()?;
+            }
+            Some(member)
+        } else {
+            None
+        };
         let work = tempfile::Builder::new()
             .prefix("etcd-")
             .tempdir_in(module.owner.create_subdirectory(Path::new("runtime"))?)?;
@@ -34,6 +52,7 @@ impl Plan {
             version,
             identity: install.identity,
             member: Default::default(),
+            legacy,
             settings,
             work,
         };
@@ -59,11 +78,31 @@ impl Plan {
             ),
         ))
     }
+    pub fn before_spawn(&self) -> Result<()> {
+        if let Some(legacy) = &self.legacy {
+            legacy.before_spawn()?;
+        }
+        Ok(())
+    }
+    pub fn bind(&self, module: &EtcdModule) -> Result<()> {
+        if let Some(legacy) = &self.legacy {
+            legacy.bind(|| self.require_current(module))?;
+        }
+        Ok(())
+    }
     pub fn paths(
         &self,
         owner: &ManagedDirectory,
         access: ProfileAccess,
     ) -> Result<Option<ReleaseClaim>> {
+        if let Some(legacy) = &self.legacy {
+            // open() already checked the candidate. Check again at the last
+            // point before spawning, and before retiring a running member.
+            if matches!(access, ProfileAccess::Reopen) {
+                legacy.check()?;
+            }
+            return Ok(None);
+        }
         let existing = matches!(access, ProfileAccess::Reopen) || self.member.get().is_some();
         if existing
             && !owner
@@ -79,7 +118,16 @@ impl Plan {
             ));
         }
         let profile = owner.create_subdirectory(&Path::new("profiles").join(&self.version))?;
-        super::storage::reopenable(&profile, &owner.path)?;
+        let receipt = profile.join(legacy::RECEIPT);
+        if receipt.is_symlink() || receipt.try_exists()? {
+            return Err(Error::new(
+                "ownership",
+                "Restore the original etcd member before starting this release",
+            ));
+        }
+        let data = profile.join("data");
+        let wal = profile.join("wal");
+        super::storage::reopenable(&profile, &data, &wal, &owner.path)?;
         let marker = profile.join(MARKER);
         if marker.try_exists()? {
             files::checked_private_file(&marker, &owner.path)?;
@@ -89,7 +137,7 @@ impl Plan {
                     "The etcd member belongs to a different release",
                 ));
             }
-            let identity = super::storage::MemberIdentity::read(&profile)?;
+            let identity = super::storage::MemberIdentity::read(&data, &wal)?;
             if self.member.get().is_some_and(|old| *old != identity) {
                 return Err(Error::new(
                     "ownership",

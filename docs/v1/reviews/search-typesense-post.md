@@ -148,8 +148,16 @@ drawer N/A 无独立抽屉业务。目录、别名、文件与确认弹窗分别
 
 ## 双向核对摘要
 
-PARITY module.typesense typesense.installed-service search_post APPROVED 2e2697f6bee62cb46f414c9060edc098dbc2306189c38a791b0caa0ad4485e47
+PARITY module.typesense typesense.installed-service search_post APPROVED 1757ecc8d96945110ddfcfe5637d160b3c4db5725a5c760373b242df69b20229
 
-PARITY module.typesense TS-UI search_post APPROVED ac48859462e5e8124aae5c7d465fac21c60308edefa94bc66f13bb16b3c9540b
+PARITY module.typesense TS-UI search_post APPROVED 348eba6f118aadc58e7b977952880b71a8d53c8dfd946ca29edd55160f27868f
 
-PARITY module.typesense TS-REL search_post APPROVED 479eee7e56ce9a788e62d00dc8ca420f6f6355bb9595087a7c7746c760038b52
+PARITY module.typesense TS-REL search_post APPROVED ae5b2ef49ba62a571c37b830e8b216e8e38b2bc4362132d354393a9cd7234831
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `search_post`。适用项为`TS-REL`、`TS-UI`、`typesense.installed-service`。独立 tap 和公式请求、拒绝后的记录及命名空间仍走 TappedVersions。共享 INI、日志和双监听归属继续沿用原保护。详见[公共改动增量后审](governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器和服务入口增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `search_post`。直接引用编辑器的记录为 `TS-UI`。共享 INI、typesense.log 及文件操作路径不变，缩略宽度不改变日志来源。另核公共服务入口涉及的 `typesense.installed-service`，现有服务未启用该启动清理入口。本次其余更新只涉及共享测试回执。详见[共享编辑器增量后审](governance-shared-editor-post.md)。

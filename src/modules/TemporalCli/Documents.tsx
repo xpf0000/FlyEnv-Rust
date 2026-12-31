@@ -1,10 +1,11 @@
 import type { ConfigFile, Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { Configuration } from "../../components/Conf"
+import { configDialogTools, logOpenHint, missingConfigMessage } from "../../components/Conf/FileTools"
 import { LogView } from "../../components/Log"
 import { confirm } from "../../components/UI"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { fail, notify } from "../../core/Notification"
+import { messageError as fail, messageSuccess } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Operations } from "./Wire"
 
@@ -21,8 +22,9 @@ export function createDocuments(client: ModuleClient<Installation, Operations>,
     // A clean remount reads from the newly confirmed selection and owns its reply.
     const document = new DocumentController({
       read: client.readConfig, save, fail,
+      missingMessage: missingConfigMessage,
       discard: () => confirm(t("reload"), t("discard")),
-      saved: file => notify("saved", file.path),
+      saved: () => messageSuccess("success"),
     })
     documents.set(key, document)
     return document
@@ -30,14 +32,15 @@ export function createDocuments(client: ModuleClient<Installation, Operations>,
   function Config() {
     return <Each of={[selection()]} key={key => key}>{key => {
       const document = documentFor(key())
-      return <Configuration editorId="temporal-cli-config-editor" fileCard language="conf"
+      return <Configuration onError={fail} monacoLayout onExported={() => messageSuccess("success")}
+        editorId="temporal-cli-config-editor" fileCard language="ini"
         documentation="https://docs.temporal.io/cli" document={document}
-        missingFile={key() ? undefined : t("temporalCli.configNotFound")} tools={client.configTools} />
+        missingFile={key() ? undefined : t("configNotFound")} tools={configDialogTools(client, "conf")} />
     }}</Each>
   }
   function Logs() {
     return <Each of={[selection()]} key={key => key}>{key =>
-      <LogView editorId="temporal-cli-log-editor" label="start-out" fileCard missingFile={!key()}
+      <LogView presentation="file" monacoLayout revealHint={logOpenHint} editorId="temporal-cli-log-editor" label="start-out" fileCard missingFile={!key()}
         read={cursor => client.readLog("start-out", cursor)}
         clear={cursor => client.clearConfirmedLog("start-out", cursor)}
         reveal={() => client.revealLog("start-out")} fail={fail} />

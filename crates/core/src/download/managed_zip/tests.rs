@@ -12,6 +12,7 @@ struct Fixture<const PROGRESS: bool>;
 
 impl<const PROGRESS: bool> Publisher for Fixture<PROGRESS> {
     const CACHED_ARCHIVE_PROGRESS: bool = PROGRESS;
+    const INSTALLED_ROW_REMOVAL: bool = PROGRESS;
     const BIN: &'static str = "fixture";
 
     fn url(_version: &str) -> String {
@@ -302,5 +303,57 @@ fn failed_cache_retries_one_stream_and_publishes_only_a_verified_tree() -> Resul
             assert_eq!(fs::read(destination.join("fixture"))?, body);
         }
     }
+    Ok(())
+}
+
+#[test]
+fn installed_row_deletion_preserves_replacements_and_never_admits_a_download() -> Result<()> {
+    let temp = tempfile::tempdir()?;
+    let owner = ManagedDirectory::open(temp.path(), "service")?;
+    let releases = Packages::<Fixture<true>>::per_version();
+    let version = "1.0";
+    assert_eq!(releases.removal_identity(&owner, version)?, None);
+    assert!(!owner.path.join("packages").exists());
+    let dir = owner.create_subdirectory(Path::new("packages/fixture-1.0"))?;
+    let bin = dir.join("fixture");
+    let publish = || -> Result<()> {
+        fs::write(&bin, "test")?;
+        fs::set_permissions(&bin, fs::Permissions::from_mode(0o755))?;
+        let receipt = Receipt {
+            url: Fixture::<true>::url(version),
+            directory: directory_id(&dir)?,
+            executable: Fingerprint::read(&bin)?,
+            bundled_config: None,
+            resources: None,
+        };
+        fs::write(dir.join(RECEIPT), serde_json::to_vec(&receipt).unwrap())?;
+        Ok(())
+    };
+    publish()?;
+    let op = Mutex::new(());
+    let first = releases.removal_identity(&owner, version)?.unwrap();
+    assert!(releases.install(&owner, version).is_err());
+    assert!(
+        releases
+            .remove(&owner, &op, version, None, |_, _| panic!())
+            .is_err()
+    );
+    fs::rename(&dir, temp.path().join("previous"))?;
+    fs::create_dir(&dir)?;
+    publish()?;
+    assert!(
+        releases
+            .remove(&owner, &op, version, Some(&first), |_, _| panic!())
+            .is_err()
+    );
+    let current = releases.removal_identity(&owner, version)?.unwrap();
+    assert_ne!(first, current);
+    assert_eq!(
+        releases.remove(&owner, &op, version, Some(&current), |_, verify| verify())?,
+        None
+    );
+    assert!(!dir.exists());
+    assert!(temp.path().join("previous/fixture").is_file());
+    assert!(releases.install(&owner, version).is_err());
     Ok(())
 }

@@ -3,6 +3,7 @@ import { StaticController, type StaticOperations } from "../../core/Module/Modul
 import { fail, notify } from "../../core/Notification"
 import { t } from "../../lang"
 import type { installationTable, serviceInstallationTable } from "../ServiceManager/Installations"
+import { confirmedDirectory } from "./RemovalIdentity"
 import { managedRemoval } from "../ServiceManager/ManagedRemoval"
 
 type Client = Pick<ModuleClient, "openInstallation" | "catalog" | "watchDownload" | "download" | "cancel" | "uninstall">
@@ -27,10 +28,11 @@ export function managedArchiveSource(name: string, label: string, client: Client
   const managed = (version: string, identity?: string) => {
     // Original FlyEnv snapshots include the exact directory next to the digest.
     // Use only a scanned entry. Rust revalidates the entire token on deletion.
-    if (identity && /^\["[a-f0-9]{64}","\//.test(identity)) {
-      const [digest, directory] = JSON.parse(identity)
-      if (typeof digest !== "string" || typeof directory !== "string") return
-      return list.installations().find(item => item.installDir === directory && item.version === version)
+    const directory = confirmedDirectory(identity)
+    if (directory) {
+      return list.installations().find(item => item.installDir === directory && item.version === version) ??
+        (layout?.matches ? list.issues().find(item => item.installDir === directory &&
+          layout.matches?.(directory, item.bin, version)) : undefined)
     }
     const matches = (item: { source: string; bin: string; installDir: string }) =>
       item.source === "PoC" && (layout?.matches?.(item.installDir, item.bin, version) ??

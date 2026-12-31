@@ -11,10 +11,8 @@ pub use http::{
 };
 pub use task::{InstallContext, Transfer};
 
-// Unix service modules also use these receipt types during discovery.
-// The macOS release catalog itself remains unavailable on other systems.
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub mod managed_zip;
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub mod github_release;

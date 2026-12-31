@@ -148,8 +148,16 @@ drawer N/A 无独立抽屉业务。目录、别名、文件与确认弹窗分别
 
 ## 双向核对摘要
 
-PARITY module.meilisearch meilisearch.installed-service search_post APPROVED e96927327c73e15a69780e10096ad7541304375a089378e65469df3b7fc8d612
+PARITY module.meilisearch meilisearch.installed-service search_post APPROVED ab8beee8c0a0e6a87968798778d25c2fc9fb6b09b72a672967da43efb970119c
 
-PARITY module.meilisearch ME-UI search_post APPROVED 8c5609d09aba37a57a7b0df842311af3124ec600f8cf9121d0fa3fa440ce7cd4
+PARITY module.meilisearch ME-UI search_post APPROVED 808029d1964fa31687bd078945db9f51456fdfdd539f9a8799b18509b9b20980
 
-PARITY module.meilisearch ME-REL search_post APPROVED d8e4ca19262914827351b0fc2c8774c17b7b6b8f6d4466b2d1e7bf837a28ee51
+PARITY module.meilisearch ME-REL search_post APPROVED 0975ceba5705abe6400e9aa7ee104c9c31473c8a764af48b1fe09aa1c36b98ee
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `search_post`。适用项为`ME-REL`、`ME-UI`、`meilisearch.installed-service`。按 bin 的目录、单文件发行、Homebrew 和共享 TOML 保持原样。错误配置不建索引，日志仍取所选版本的 stderr。详见[公共改动增量后审](governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器和服务入口增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `search_post`。直接引用编辑器的记录为 `ME-UI`。配置按原有 TOML 与常用项操作，日志仍只读所选版本的 stderr。另核公共服务入口涉及的 `meilisearch.installed-service`，现有服务未启用该启动清理入口。本次其余更新只涉及共享测试回执。详见[共享编辑器增量后审](governance-shared-editor-post.md)。

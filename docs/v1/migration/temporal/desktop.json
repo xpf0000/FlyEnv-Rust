@@ -1,0 +1,374 @@
+[
+  {
+    "id": "TM1",
+    "owner": "Temporal / navigation",
+    "acceptanceTarget": "module.temporal",
+    "source": [
+      "src/render/components/Temporal/Module.ts",
+      "src/render/components/Temporal/Index.vue",
+      "src/render/components/Temporal/aside.vue",
+      "src/render/components/Aside/Index.vue",
+      "src/render/components/ServiceManager/index.vue",
+      "src/render/components/ServiceManager/EXT/index.vue",
+      "src/render/core/AppModules.ts"
+    ],
+    "implementation": [
+      "src/modules/Temporal/Module.tsx",
+      "src/core/AppModules.ts",
+      "src/app/layout/Aside.tsx",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
+      "src/components/ServiceManager/CommandMenu.tsx",
+      "src/components/VersionManager/ManagedService.tsx"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "AppModules",
+      "ServiceManager"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/temporal/native-running.png",
+      "docs/v1/evidence/macos/service-governance/temporal/native-tab2-1.png",
+      "docs/v1/evidence/macos/service-governance/temporal/native.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original-running.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original-tab2-1.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance.py --full --actions --module temporal --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module temporal --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G1–G3、T1 正式导航与行操作。Temporal 四页，服务七列，运行时网页按钮，配置和日志另有二级选择，更多仅 PATH 与别名。沿用项目统一的居中 20 点图标和 32 点点击框。"
+      }
+    ],
+    "assertions": {
+      "temporal.core-entry": "PASSED",
+      "temporal.core-scope": "PASSED",
+      "temporal.ui-frame": "PASSED",
+      "temporal.ui-controls": "PASSED",
+      "temporal.ui-extras": "PASSED",
+      "temporal.installations-rows": "PASSED",
+      "TM1.forward": "PASSED",
+      "TM1.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "Temporal 四页，服务七列，运行时网页按钮，配置和日志另有二级选择，更多仅 PATH 与别名。沿用项目统一的居中 20 点图标和 32 点点击框。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/evidence/macos/file-tools-and-panels.md",
+        "quote": "PanelButton 固定 32×32，图标为居中的 20×20，开启中占同一位置。"
+      },
+      "proof": {
+        "TM1.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "Temporal 的 33 对整窗包含服务、空表、运行、来源、配置和日志。七列表和两项菜单逐一对照。网页入口、两路 YAML 和四路日志在原层级。网页按钮加载与失败占用同一位置。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        },
+        "TM1.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "检查服务表头、首行和错误行，再从运行回到停止。版本文字无选择动作，行菜单没有额外删除或克隆项。959 点收起，960 点展开并保留组内距，961 点取消内距。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "temporal.discovery",
+    "owner": "Temporal / discovery",
+    "acceptanceTarget": "module.temporal",
+    "source": [
+      "src/render/components/Temporal/Module.ts",
+      "src/fork/module/Temporal/index.ts",
+      "src/render/components/Temporal/Index.vue",
+      "src/fork/module/Version/index.ts",
+      "src/fork/util/Version.ts",
+      "src/fork/util/BinVersionCache.ts",
+      "src/render/components/ServiceManager/customPath.vue",
+      "src/render/components/ServiceManager/EXT/store.ts"
+    ],
+    "implementation": [
+      "src/modules/Temporal/Module.tsx",
+      "crates/modules/temporal/src/lib.rs",
+      "crates/modules/temporal/src/discovery.rs",
+      "src/components/ServiceManager/Directories.tsx",
+      "src/components/ServiceManager/Commands.ts",
+      "src/components/ServiceManager/Installations.ts",
+      "crates/platform/src/discovery.rs",
+      "crates/platform/src/discovery/windows.rs",
+      "crates/platform/src/version_cache.rs",
+      "crates/core/src/command_env/mod.rs",
+      "crates/core/src/command_env/slots.rs",
+      "crates/core/src/command_env/aliases.rs",
+      "crates/core/src/user_config.rs",
+      "crates/application/src/command_env.rs",
+      "crates/application/src/installed.rs",
+      "crates/application/src/composition/desktop_environment.rs"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "VersionCache",
+      "CommandEnvironment"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-discovery.py --module temporal --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module temporal --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G2、G4、T1 已装与缓存。扫描 temporal-server，Cellar 查 temporal，--version 取 version 后数字，保留多版本与有效偏好。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。"
+      }
+    ],
+    "assertions": {
+      "temporal.interaction-nested": "PASSED",
+      "temporal.installations-first": "PASSED",
+      "temporal.installations-coexist": "PASSED",
+      "temporal.installations-path": "PASSED",
+      "temporal.cache-restart": "PASSED",
+      "temporal.discovery.forward": "PASSED",
+      "temporal.discovery.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "扫描 temporal-server，Cellar 查 temporal，--version 取 version 后数字，保留多版本与有效偏好。正式扫描将程序身份与缓存关联，别名与 PATH 使用原生受管文件。",
+      "open": [],
+      "origin": "EQUIVALENT",
+      "change": "INTERNAL",
+      "equivalence": "复用平台扫描、持久化探测缓存与独立命令绑定。实路径、排序、重扫失效项及偏好均从实际行和磁盘核对。",
+      "proof": {
+        "temporal.discovery.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "同一安装根的 temporal-server --version 首扫只探测两个有效程序和一个异常程序各一次。重开只重试异常程序，修好并再重开后三个均命中缓存。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        },
+        "temporal.discovery.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "移除过期偏好后首个可用版本为 1.31.2，没有选中 1.30.6 或失效副本。备注及 localtemporal 经重开保留，可从 Bash 和 Zsh 解析并独立撤销。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "TM3",
+    "owner": "Temporal / files",
+    "acceptanceTarget": "module.temporal",
+    "source": [
+      "src/render/components/Temporal/Module.ts",
+      "src/render/components/Temporal/Config.vue",
+      "src/render/components/Temporal/Index.vue",
+      "src/fork/module/Temporal/index.ts",
+      "src/render/components/Temporal/Logs.vue",
+      "src/render/components/Conf/setup.ts",
+      "src/render/components/Log/setup.ts"
+    ],
+    "implementation": [
+      "src/modules/Temporal/Module.tsx",
+      "crates/modules/temporal/src/lib.rs",
+      "src/components/ModulePage/VersionDocuments.tsx",
+      "crates/modules/temporal/src/document.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/files/service_windows.rs",
+      "src/modules/Temporal/Documents.tsx",
+      "src/components/UI/OverviewCanvas.ts",
+      "src/components/Conf/index.tsx",
+      "src/components/Conf/Overview.tsx",
+      "src/components/Log/index.tsx",
+      "src/components/Log/Overview.tsx"
+    ],
+    "acceptance": "docs/v1/modules/temporal.md",
+    "depends": [
+      "VersionDocuments",
+      "revision"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-temporal-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/temporal/parity.md",
+      "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.temporal-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/temporal/native-running.png",
+      "docs/v1/evidence/macos/service-governance/temporal/native-tab2-1.png",
+      "docs/v1/evidence/macos/service-governance/temporal/native.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original-running.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original-tab2-1.png",
+      "docs/v1/evidence/macos/service-governance/temporal/original.png",
+      "docs/v1/evidence/macos/service-governance/existing.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-panels.py --documents --paths --module temporal --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/temporal/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module temporal --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G9–G10、T2 Server、UI 配置与日志。Server 按完整版本，UI 共享，两者分别初始化 YAML 与默认副本，四路日志，未选仅 UI 两路。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。"
+      }
+    ],
+    "assertions": {
+      "temporal.files-write": "PASSED",
+      "temporal.files-collision": "PASSED",
+      "temporal.panels-native": "PASSED",
+      "temporal.config-persist": "PASSED",
+      "temporal.config-effective": "PASSED",
+      "temporal.logs-rotate": "PASSED",
+      "TM3.forward": "PASSED",
+      "TM3.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "Server 按完整版本，UI 共享，两者分别初始化 YAML 与默认副本，四路日志，未选仅 UI 两路。沿用文件身份、可访问目录及过期修订检查，越界或旧文档不落盘。配置与日志共用按编辑区宽度和字号计算的缩略图宽度，保留各自折行策略。加载、拒读与重试底栏不移位。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "BLOCK",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "TM3.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "首装正式页读回 server/temporal/config/temporal-v1.33.0.yaml 的 visibility.db。完整版本隔离 Server，共用 UI。没有选择时仅枚举 UI 的两路日志。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        },
+        "TM3.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "另存至两处不改原文，用户取消覆盖留下 existing=old。保持配置不变时 PID 15191 未重启，实际改 HTTP 监听端口 后换成 16073，新监听为 [59984, 60171]。日志轮转后只操作新文件。",
+          "artifact": "docs/v1/evidence/macos/service-governance/temporal/parity.md"
+        }
+      }
+    }
+  }
+]

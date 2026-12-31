@@ -1,5 +1,7 @@
 //! Adapters for MCPTools.ts at c39c72d. Inventory, service ownership and
 //! transfers stay with the module providers shared with the desktop.
+#[cfg(all(test, target_os = "macos"))]
+mod governance;
 mod lifecycle;
 #[cfg(all(test, target_os = "macos"))]
 mod search_engines;

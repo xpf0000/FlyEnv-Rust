@@ -90,6 +90,9 @@ esac"#,
             ("dotnet", "port"),
             ("erlang", "brew"),
             ("typesense", "port"),
+            ("consul", "port"),
+            ("rnacos", "brew"),
+            ("etcd", "brew"),
         ] {
             let body = json!({"source": source, "part": part});
             assert_eq!(
@@ -100,6 +103,15 @@ esac"#,
                 "{module} {body}"
             );
         }
+    }
+    for part in ["tap", "formulae"] {
+        let body = json!({"source":"brew", "part":part});
+        assert_eq!(
+            app.request("consul.packageCatalog", &body.to_string())
+                .unwrap_err()
+                .code,
+            "managerMissing"
+        );
     }
     let legacy: Value = serde_json::from_str(
         &app.request("dotnet.packageCatalog", r#"{"source":"port"}"#)

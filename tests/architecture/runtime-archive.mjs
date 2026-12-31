@@ -11,7 +11,8 @@ const stubs = {
 }
 registerHooks({resolve(name, context, next) {
   if (Object.hasOwn(stubs, name)) return {url:"data:text/javascript," + encodeURIComponent(stubs[name]), shortCircuit:true}
-  return next(name.endsWith("/ModuleStaticItem") ? name + ".ts" : name, context)
+  const source = name.endsWith("/ModuleStaticItem") || name === "./RemovalIdentity"
+  return next(source ? name + ".ts" : name, context)
 }})
 const { managedArchiveSource } = await import("../../src/components/VersionManager/ManagedArchiveSource.ts")
 const tick = () => new Promise(resolve => setImmediate(resolve))

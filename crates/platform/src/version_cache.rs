@@ -24,10 +24,10 @@ pub struct Fingerprint {
     windows_identity: (u32, u32, u32),
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 type Observed = BTreeMap<PathBuf, Fingerprint>;
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 thread_local! {
     static OBSERVED: std::cell::RefCell<Option<Observed>> = const { std::cell::RefCell::new(None) };
 }
@@ -35,7 +35,7 @@ thread_local! {
 /// Collect the first identity seen for each file on the synchronous scan
 /// thread, including cache hits and separately verified companion programs.
 /// Never re-stat an earlier row after a later probe or outside the scan budget.
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 pub fn observe_scan<T>(scan: impl FnOnce() -> T) -> (T, Observed) {
     struct Restore(Option<Observed>);
     impl Drop for Restore {
@@ -92,7 +92,7 @@ impl Fingerprint {
                 )
             },
         };
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, unix))]
         OBSERVED.with_borrow_mut(|scope| {
             if let Some(files) = scope
                 && !files.contains_key(path)

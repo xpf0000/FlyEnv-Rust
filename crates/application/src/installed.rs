@@ -92,17 +92,17 @@ struct Flight {
     cancel: flyenv_platform::command::Cancellation,
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 pub(crate) type Identities =
     Arc<std::collections::BTreeMap<PathBuf, flyenv_platform::version_cache::Fingerprint>>;
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 pub(crate) struct CommandSelection {
     pub item: Installation,
     scan: Identities,
 }
 
-#[cfg(any(windows, target_os = "macos"))]
+#[cfg(any(windows, unix))]
 impl CommandSelection {
     pub fn check_scan(&self, latest: Self) -> Result<()> {
         if !Arc::ptr_eq(&self.scan, &latest.scan) || self.item.bin != latest.item.bin {
@@ -117,7 +117,7 @@ struct State {
     executing: bool,
     inputs: Option<ScanInputs>,
     last: InstalledList,
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, unix))]
     identities: Identities,
     flight: Option<Arc<Flight>>,
 }
@@ -160,7 +160,7 @@ impl ListCache {
         Ok(())
     }
 
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, unix))]
     pub(crate) fn command_item(
         &self,
         bin: &std::path::Path,
@@ -311,10 +311,10 @@ impl ListCache {
             self.changed.notify_all();
             flight
         };
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(any(windows, unix))]
         let (result, identities) =
             flyenv_platform::version_cache::observe_scan(|| self.execute(&flight, deadline, scan));
-        #[cfg(not(any(windows, target_os = "macos")))]
+        #[cfg(not(any(windows, unix)))]
         let result = self.execute(&flight, deadline, scan);
         let mut state = lock(&self.state)?;
         let result = if state
@@ -330,7 +330,7 @@ impl ListCache {
                     if state.last.error.is_some() {
                         state.last.state = ListStatus::Failed;
                     } else {
-                        #[cfg(any(windows, target_os = "macos"))]
+                        #[cfg(any(windows, unix))]
                         {
                             state.identities = Arc::new(identities);
                         }

@@ -1,7 +1,7 @@
 //! The original installer had no receipt. Only publishers that specify an
 //! AppDir layout can supply a confirmation for that exact directory.
 use super::*;
-use flyenv_platform::paths::{ServerPaths, check_profile};
+use flyenv_platform::paths::check_profile;
 
 pub(super) struct Desktop {
     pub directory: PathBuf,
@@ -16,10 +16,10 @@ pub(super) fn layout<P: Publisher>(
     let Some((path, archive)) = P::desktop_layout(version) else {
         return Ok(None);
     };
-    let Some(profile) = owner.path.parent() else {
+    let Some(profile) = P::desktop_profile(&owner.path) else {
         return Ok(None);
     };
-    let Some(paths) = ServerPaths::for_profile(profile)? else {
+    let Some(paths) = P::desktop_paths(profile)? else {
         return Ok(None);
     };
     if !P::valid(version)
@@ -48,7 +48,11 @@ impl Desktop {
             check_profile(dir)?;
             fs::create_dir_all(dir)?;
             directory_id(dir)?;
+            #[cfg(windows)]
+            let _ = owner;
+            #[cfg(unix)]
             let meta = dir.metadata()?;
+            #[cfg(unix)]
             if meta.uid() != owner.path.metadata()?.uid() || meta.mode() & 0o022 != 0 {
                 return Err(Error::new("ownership", dir.display()));
             }
@@ -83,7 +87,7 @@ pub(super) fn snapshot_at<P: Publisher>(
     }
     let directory = directory_id(dir)?;
     let bin = checked_private_file(&dir.join(P::EXECUTABLE), dir)?;
-    if bin.metadata()?.mode() & 0o111 == 0 {
+    if !is_executable(&bin)? {
         return Err(invalid());
     }
     let resources = P::flyenv_resources(dir, version)?;
@@ -106,7 +110,7 @@ impl<P: Publisher> Packages<P> {
         owner: &ManagedDirectory,
         version: &str,
     ) -> Result<Option<String>> {
-        let Some(profile) = owner.path.parent() else {
+        let Some(profile) = P::desktop_profile(&owner.path) else {
             return Ok(None);
         };
         if P::valid(version)
@@ -114,7 +118,7 @@ impl<P: Publisher> Packages<P> {
         {
             return Ok(Some(id));
         }
-        let Some(paths) = ServerPaths::for_profile(profile)? else {
+        let Some(paths) = P::desktop_paths(profile)? else {
             return Ok(None);
         };
         let mut catalog = lock(&self.catalog)?;

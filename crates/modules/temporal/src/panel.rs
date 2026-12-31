@@ -1,8 +1,8 @@
 use super::{panel_release::PanelRelease, runtime_config::ui_port};
 use flyenv_core::{
     download::managed_zip::{Packages, Publisher},
-    files,
     service::{OwnedService, Phase},
+    service_files as files,
     web_panel::owned_connection,
 };
 use flyenv_module_api::download::TransferState;
@@ -68,6 +68,7 @@ impl Panel {
     pub(super) fn open(
         &self,
         base: &Path,
+        init: impl FnOnce() -> Result<()>,
         parent_ready: impl Fn() -> Result<()>,
     ) -> Result<String> {
         let _opening = self
@@ -75,9 +76,17 @@ impl Panel {
             .try_lock()
             .map_err(|_| Error::new("busy", "Opening Temporal UI"))?;
         check_active()?;
+        parent_ready()?;
+        let before = lock(&self.state)?.epoch;
+        let bin = self.package(before)?;
+        let fingerprint = Fingerprint::read(&bin)?;
+        lock(&self.state)?.require(before)?;
+        parent_ready()?;
+        init()?;
         let target = self.target(base)?;
         let (epoch, pid) = {
             let mut state = lock(&self.state)?;
+            state.require(before)?;
             parent_ready()?;
             let status = state.service.observe("Temporal UI")?;
             let pid = status.pid.filter(|&pid| {
@@ -108,7 +117,7 @@ impl Panel {
             }
         }
         let epoch = self.retire(Some(epoch))?;
-        let result = self.launch(target, epoch, &parent_ready);
+        let result = self.launch(target, epoch, &parent_ready, bin, fingerprint);
         if let Err(error) = result {
             return match self.retire(Some(epoch)) {
                 Ok(_) => Err(error),
@@ -130,15 +139,18 @@ impl Panel {
     }
 
     fn target(&self, base: &Path) -> Result<Target> {
-        if !base.starts_with(&self.parent) || base.canonicalize()? != base {
+        if (base != self.parent
+            && base != flyenv_core::user_config::server_directory(&self.parent)?)
+            || base.canonicalize()? != base
+        {
             return Err(Error::new(
                 "ownership",
                 "Temporal UI work directory changed",
             ));
         }
-        let path = files::checked_private_file(&base.join(CONFIG), &self.parent)?;
+        let path = files::checked_private_file(&base.join(CONFIG), base)?;
         let config = Fingerprint::read(&path)?;
-        let file = files::read_config(&path, &self.parent)?;
+        let file = files::read_config(&path, base)?;
         let port = ui_port(&file.text)?;
         if Fingerprint::read(&path)? != config {
             return Err(Error::new(
@@ -153,7 +165,30 @@ impl Panel {
         })
     }
 
+    fn desktop_bin(&self) -> Result<Option<PathBuf>> {
+        let Some(profile) = PanelRelease::desktop_profile(&self.owner.path) else {
+            return Ok(None);
+        };
+        let Some(paths) = PanelRelease::desktop_paths(profile)? else {
+            return Ok(None);
+        };
+        let dir = paths.app.join("temporal-ui");
+        let binary = dir.join(PanelRelease::EXECUTABLE);
+        if !binary.is_symlink() && !binary.try_exists()? {
+            return Ok(None);
+        }
+        let version = files::checked_private_file(&dir.join("version.txt"), &dir)
+            .and_then(|p| files::read_config(&p, &dir))
+            .map(|doc| doc.text)
+            .unwrap_or_default();
+        super::releases::desktop_helper::<PanelRelease>(&self.parent, &dir, version.trim())
+            .map(Some)
+    }
+
     fn package(&self, epoch: u64) -> Result<PathBuf> {
+        if let Some(bin) = self.desktop_bin()? {
+            return Ok(bin);
+        }
         let selection = self.owner.path.join(SELECTION);
         if selection.try_exists()? || selection.is_symlink() {
             files::checked_private_file(&selection, &self.owner.path)?;
@@ -202,6 +237,9 @@ impl Panel {
             }
         }
         lock(&self.state)?.require(epoch)?;
+        if let Some(bin) = self.desktop_bin()? {
+            return Ok(bin);
+        }
         if self
             .packages
             .inspect_release(&self.owner, &release.version)?
@@ -230,23 +268,26 @@ impl Panel {
         target: Target,
         epoch: u64,
         parent_ready: &impl Fn() -> Result<()>,
+        bin: PathBuf,
+        fingerprint: Fingerprint,
     ) -> Result<String> {
-        let bin = self.package(epoch)?;
         let home = self.owner.create_subdirectory(Path::new("home"))?;
         let work = tempfile::tempdir_in(&self.owner.path)?;
         let receipt = work.path().join(RECEIPT);
         let mut command = Command::new(&bin);
         command
-            .current_dir(&target.base)
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin")
-            .env("HOME", home)
-            .env("TMPDIR", work.path())
+            .current_dir(
+                bin.parent()
+                    .ok_or_else(|| Error::new("selection", "Missing Temporal UI directory"))?,
+            )
+            .env_clear();
+        flyenv_platform::process::service_environment(&mut command, &home, work.path())
             .arg("-r")
             .arg(&target.base)
             .args(["-c", "config", "-e", "temporal-ui", "start"]);
 
         let port = target.port;
+        let stderr;
         {
             let mut state = lock(&self.state)?;
             state.require(epoch)?;
@@ -258,18 +299,34 @@ impl Panel {
             }
             TcpListener::bind((Ipv4Addr::LOCALHOST, port))
                 .map_err(|err| Error::new("port", format!("Temporal UI port {port}: {err}")))?;
+            let records =
+                flyenv_core::service::DesktopPidFiles::companion(&self.parent, "temporal-ui")?;
             let out = self.open_log(&target.base, OUT)?;
             let err = self.open_log(&target.base, ERROR)?;
+            stderr = super::document::StartupStderr::capture(&err);
             // Parent Stop and version changes can retire the panel while a
             // download is in flight. Recheck the parent under the panel lock
             // just before publishing a child that Stop can then take over.
             parent_ready()?;
-            let child = OwnedProcess::start_group(command, out, err, &receipt)?;
+            if Fingerprint::read(&bin)? != fingerprint || bin.canonicalize()? != bin {
+                return Err(Error::new("ownership", "Temporal UI executable changed"));
+            }
+            // A background shell job inherits ignored SIGINT. Keep the
+            // panel in the foreground so that its original stop signal works.
+            let child = {
+                let child = OwnedProcess::start_foreground_group(command, out, err)?;
+                let pid = child
+                    .group_id()
+                    .ok_or_else(|| Error::new("ownership", "Missing Temporal UI group"))?;
+                fs::write(&receipt, format!("{pid}\n"))?;
+                child
+            };
             state.service.starting(&bin);
-            state.service.attach(child);
+            state.service.attach_with_pid_files(child, records);
             state.instance = Some(Instance { target, work });
         }
         self.wait_ready(epoch, port, &receipt, parent_ready)
+            .map_err(|e| stderr.explain(e))
     }
 
     fn open_log(&self, base: &Path, name: &str) -> Result<File> {
@@ -282,7 +339,7 @@ impl Panel {
                 return Err(err.error.into());
             }
         }
-        files::append_log_handle(&path, &self.parent)
+        files::append_log_handle(&path, base)
     }
 
     fn wait_ready(
@@ -292,7 +349,8 @@ impl Panel {
         receipt: &Path,
         parent_ready: &impl Fn() -> Result<()>,
     ) -> Result<String> {
-        let deadline = Instant::now() + Duration::from_secs(25);
+        let launched = Instant::now();
+        let deadline = launched + Duration::from_secs(25);
         while Instant::now() < deadline {
             let pid = {
                 let mut state = lock(&self.state)?;
@@ -309,7 +367,8 @@ impl Panel {
                 }
                 read_pid(receipt)?.filter(|&pid| state.service.owns_group_member(pid))
             };
-            if let Some(pid) = pid
+            if launched.elapsed() >= Duration::from_secs(2)
+                && let Some(pid) = pid
                 && probe(pid, port).is_ok()
             {
                 let mut state = lock(&self.state)?;
@@ -355,9 +414,10 @@ impl Panel {
             {
                 state.service.ready(pid);
             }
-            // start_group launches the foreground command as a shell background job.
-            // Standalone Temporal UI inherits ignored SIGINT from that wrapper.
-            if !state.service.begin_graceful_stop()? {
+            #[cfg(windows)]
+            state.service.stop_owned_job()?;
+            #[cfg(unix)]
+            if !state.service.begin_interrupt_stop()? {
                 state.service.request_stop::<std::io::Error>(|_| {
                     Err(std::io::Error::other("Temporal UI is not supervised"))
                 })?;
@@ -378,8 +438,7 @@ impl Panel {
             if Instant::now() >= deadline {
                 let mut state = lock(&self.state)?;
                 state.require_epoch(epoch)?;
-                state.service.failed("Temporal UI has not exited".into());
-                return Err(Error::new("stopping", "Temporal UI has not exited"));
+                return Err(state.service.stop_timeout("Temporal UI has not exited"));
             }
             thread::sleep(Duration::from_millis(50));
         }

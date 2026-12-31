@@ -3,17 +3,17 @@ import argparse
 import hashlib
 from contextlib import ExitStack
 import json
-import os
 from pathlib import Path
 import shutil
 import socket
 import subprocess
 import tempfile
-import time
 from urllib.parse import quote
 
-from native_window import live_window, root
-from node_window import application_environment, show_node_navigation
+from governance_window import catalog, controlled_managers, key, press, wait
+from native_window import live_window
+from node_window import application_environment
+from search_window import show_search_navigation, verify_system_copy
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--bin", type=Path, required=True)
@@ -28,32 +28,9 @@ def shot(name):
     return f'await app.screenshot({json.dumps(str(shots / ("rnacos-" + name + ".png")))})\n'
 
 
-def wait(name):
-    return f'await app.waitFor("id:{name}",{{timeout:25000}})\n'
-
-
-def press(name):
-    return wait(name) + f'await app.press("id:{name}")\n'
-
-
 def action(name, label):
     return (f'await app.waitUntil(()=>app.count("id:{name}")>0 && app.enabled("id:{name}") && '
             f'app.accessibility("id:{name}")?.label==="{label}",{{timeout:80000}})\n')
-
-
-def copied(expected):
-    deadline = time.monotonic() + 5
-    while subprocess.check_output(["/usr/bin/pbpaste"], text=True) != expected:
-        assert time.monotonic() < deadline, expected
-        time.sleep(0.05)
-
-
-def change(name, command, completed):
-    steps('app.onDialog(()=>"Confirm")\n' + press(name) + wait("brew-task-terminal")
-          + 'expect(app.dialogs().some(d=>Object.values(d).some(v=>typeof v==="string" && v.includes('
-          + json.dumps(command) + ')))).toBe(true)\n'
-          + 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:30000})\n'
-          + press("brew-task-end") + completed)
 
 
 def fetch(port, path, *extra):
@@ -65,21 +42,16 @@ with tempfile.TemporaryDirectory(prefix="rnacos-window-", dir="/tmp") as tmp:
     base = Path(tmp).resolve()
     home = base / "app"
     home.mkdir()
-    show_node_navigation(home)
-    visible = home / "module-visibility.json"
-    prefs = json.loads(visible.read_text())
-    prefs["showItem"].update(rnacos=True, node=False, consul=False)
-    visible.write_text(json.dumps(prefs))
+    show_search_navigation(home, "rnacos")
+    # The public index rolls forward. Keep the archive scenario tied to its original release.
+    catalog(home, "rnacos", ["0.8.9", "0.8.6"])
     env = application_environment(base, base / "fnm", base / "nvm")
-    managers = base / "managers"
-    managers.mkdir()
-    (managers / "isolated-test").touch()
-    (managers / "Cellar").mkdir()
-    (managers / "rnacos-tapped").touch()
-    shutil.copyfile(root / "tests/fixtures/server-catalog/manager.py", managers / "brew")
-    (managers / "brew").chmod(0o700)
-    env["PATH"] = str(managers) + os.pathsep + env["PATH"]
-    assert shutil.which("brew", path=env["PATH"]) == str(managers / "brew")
+    env.update(HOME=str(base), ZDOTDIR=str(base), CFFIXED_USER_HOME=str(base), HOMEBREW_NO_AUTO_UPDATE="1")
+    managers = controlled_managers(base, env)
+    (managers / "rnacos-tapped").write_text("official")
+    formula = "r-nacos/r-nacos/r-nacos"
+    copy = "copy-catalog-brew-" + key(formula) + "-0.8.6"
+    brew = "change-brew-" + key(formula)
     location = base / "legacy/app/rnacos/0.8.6"
     location.mkdir(parents=True)
     binary = location / "rnacos"
@@ -110,8 +82,8 @@ with tempfile.TemporaryDirectory(prefix="rnacos-window-", dir="/tmp") as tmp:
                 assert str(owner / "data") in document.read_text()
                 steps('await app.paste("id:rnacos-config-editor",{text:" "})\nawait app.keyboard.press("mod+a")\n'
                       + 'await app.paste("id:rnacos-config-editor",{text:' + json.dumps(config) + '})\n'
-                      + 'await app.keyboard.press("mod+s")\nawait app.waitUntil(()=>app.texts().some(s=>s.startsWith("Saved")))\n'
-                      + press("notice-close") + shot("config") + press("tab-service"))
+                      + 'await app.keyboard.press("mod+s")\nawait app.waitFor("id:message-success")\n'
+                      + press("message-close") + shot("config") + press("tab-service"))
             assert document.read_text() == config
             steps(press(start) + wait(stop) + wait("rnacos-web") + shot("running"))
             pid = int(pid_file.read_text())
@@ -141,19 +113,21 @@ with tempfile.TemporaryDirectory(prefix="rnacos-window-", dir="/tmp") as tmp:
             if not reopen:
                 steps(press("tab-versions") + wait("package-0.8.9")
                       + 'expect(app.count("id:tab-port")).toBe(0)\n' + shot("static")
-                      + press("tab-brew") + wait("copy-catalog-brew-r-nacos-0.8.6") + shot("brew")
-                      + press("copy-catalog-brew-r-nacos-0.8.6"))
-                copied("brew install r-nacos")
-                assert "brew info --json --formula r-nacos" in (managers / "calls").read_text()
+                      + press("tab-brew") + wait(copy) + shot("brew"))
+                verify_system_copy(steps, press(copy) + wait("message-success"), "brew install " + formula)
+                steps(press("message-close"))
+                assert "brew info --json --formula r-nacos" in (managers / "calls").read_text().splitlines()
                 (managers / "rnacos-tapped").unlink()
                 if args.archive:
                     package = "package-0.8.9"
                     install = action(package, "Install R-Nacos-0.8.9")
                     cache = owner / "cache/rnacos-0.8.9.tgz"
                     installed = owner / "packages/rnacos-0.8.9"
-                    steps(press("tab-static") + install + press("copy-package-0.8.9"))
-                    copied("https://github.com/nacos-group/r-nacos/releases/download/v0.8.9/"
-                           "rnacos-aarch64-apple-darwin-v0.8.9.tar.gz")
+                    steps(press("tab-static") + install)
+                    verify_system_copy(steps, press("copy-package-0.8.9") + wait("message-success"),
+                                       "https://github.com/nacos-group/r-nacos/releases/download/v0.8.9/"
+                                       "rnacos-aarch64-apple-darwin-v0.8.9.tar.gz")
+                    steps(press("message-close"))
                     shutil.copyfile(args.archive, cache)
                     steps(press(package) + action(package, "Uninstall R-Nacos-0.8.9") + shot("installed"))
                     assert (installed / ".env").is_file()
@@ -175,17 +149,24 @@ with tempfile.TemporaryDirectory(prefix="rnacos-window-", dir="/tmp") as tmp:
                     assert document.read_text() == config and binary.is_file()
                     print("R-Nacos real cached archive installed, confirmed deletion retained archive and configuration", flush=True)
             else:
-                brew = "change-brew-r-nacos%2Fr-nacos%2Fr-nacos"
-                steps(press("tab-versions") + press("tab-brew") + wait("catalog-add-tap")
-                      + 'app.onDialog(()=>"Cancel")\n' + press("catalog-add-tap"))
+                steps('app.onDialog(()=>"Cancel")\n' + press("tab-versions") + press("tab-brew")
+                      + wait("catalog-add-tap") + press("catalog-add-tap")
+                      + 'await app.waitUntil(()=>JSON.stringify(app.dialogs()).includes("brew tap r-nacos/r-nacos"))\n')
                 assert not (managers / "rnacos-tapped").exists()
-                change("catalog-add-tap", "brew tap r-nacos/r-nacos", wait(brew))
+                steps('app.onDialog(()=>"Confirm")\n' + press("catalog-add-tap") + press("terminal-hide")
+                      + action(brew, "Install"))
                 for verb, after in [("install", "Uninstall"), ("uninstall", "Install")]:
-                    command = f"{managers / 'brew'} {verb} --formula --verbose r-nacos/r-nacos/r-nacos"
-                    change(brew, command, action(brew, after))
+                    steps('app.onDialog(()=>"Confirm")\nconst count=app.dialogs().length\n'
+                          + press(brew) + wait("brew-task-terminal")
+                          + f'expect(app.dialogs().length - count).toBe({int(verb == "uninstall")})\n'
+                          + 'await app.waitUntil(()=>app.accessibility("id:brew-task-end")?.label==="OK",{timeout:25000})\n'
+                          + press("brew-task-end") + action(brew, after))
                     assert (managers / "brew-r-nacos").exists() == (verb == "install")
+                    assert (managers / "calls").read_text().splitlines().count(
+                        f"brew {verb} --formula --verbose {formula}") == 1
                 calls = (managers / "calls").read_text().splitlines()
                 assert calls.count("brew tap r-nacos/r-nacos") == 1
+                assert "brew info --json=v2 --formula " + formula in calls
                 assert not any(line.startswith("brew search") for line in calls)
                 print("R-Nacos isolated official tap cancel, add, install and uninstall passed")
     print("R-Nacos native stop, files, version sources, configuration persistence and reopen passed")

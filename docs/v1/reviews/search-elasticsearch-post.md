@@ -158,8 +158,16 @@ search_post 独立补审通过，仅覆盖 `elasticsearch.static-release-archive
 
 ## 双向核对摘要
 
-PARITY module.elasticsearch elasticsearch.installed-development-node search_post APPROVED 44edde7413ec73dba8c5634f7458a67c6b3cf6a875538b526f43b92a8be5e5b1
+PARITY module.elasticsearch elasticsearch.installed-development-node search_post APPROVED 1cb7fad18c5053f2ea43f6537efe3821e309fe91fca1af2e7101f798064394f2
 
-PARITY module.elasticsearch elasticsearch.static-release-archives search_post APPROVED 330fcb1af0fa0a3937d596f800aba6544f1277fb4144c5d427f009adb284991c
+PARITY module.elasticsearch elasticsearch.static-release-archives search_post APPROVED 217e4d4c64141b3109143ddbd83fb7c6bb5f8653ff82f21e97f3a3e4c8bea73a
 
-PARITY module.elasticsearch elasticsearch.protected-local-profile search_post APPROVED 8ba05eb25025daaa92544f6247506e754f748a9e19e5cfd3e5e775b20d3da462
+PARITY module.elasticsearch elasticsearch.protected-local-profile search_post APPROVED 102c0144cb95ee64c51e367a6d0cbc4c8388a13d8dc32fbd506352dd600cb210
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `search_post`。适用项为`elasticsearch.installed-development-node`、`elasticsearch.protected-local-profile`、`elasticsearch.static-release-archives`。六页仍绑定所选发行版。配置无默认恢复，日志按版本取文件，版本页仅 Static，保留 JDK、TLS 和数据保护。详见[公共改动增量后审](governance-shared-post.md)。
+
+## 2026-12-31 共享编辑器和服务入口增量后审
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，沿用原登记键 `search_post`。直接引用编辑器的记录为 `elasticsearch.installed-development-node`、`elasticsearch.protected-local-profile`。三份配置与单日志继续使用所选版本。缩略宽度和加载占位没有改变私有目录、认证、TLS 或启动路径。另核公共服务入口涉及的 `elasticsearch.installed-development-node`，现有服务未启用该启动清理入口。本次其余更新只涉及共享测试回执。详见[共享编辑器增量后审](governance-shared-editor-post.md)。

@@ -30,6 +30,9 @@ use windows_sys::Win32::{
     System::Threading::{GetCurrentProcess, OpenProcessToken},
 };
 
+mod desktop;
+pub use desktop::check_desktop_executable;
+
 const INFO: u32 = OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION;
 
 struct Local(*mut c_void);
@@ -71,6 +74,14 @@ fn owner_sid() -> io::Result<String> {
             return Err(io::Error::last_os_error());
         }
         let sid = (*data.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+        sid_string(sid)
+    }
+}
+
+fn sid_string(sid: windows_sys::Win32::Security::PSID) -> io::Result<String> {
+    // SAFETY: callers borrow a SID from a live Windows token or descriptor.
+    // The converted text has its own lifetime, released by Local.
+    unsafe {
         let mut string = null_mut();
         if ConvertSidToStringSidW(sid, &mut string) == 0 {
             return Err(io::Error::last_os_error());
@@ -268,12 +279,22 @@ pub fn file_index(path: &Path) -> io::Result<(u64, u64)> {
 }
 
 pub fn directory_index(path: &Path) -> io::Result<(u64, u64)> {
+    directory_access(path, 0)
+}
+
+/// Check the permissions needed to create new WAL segments without touching a live store.
+pub fn check_directory_write(path: &Path) -> io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::{FILE_ADD_FILE, FILE_TRAVERSE};
+    directory_access(path, FILE_ADD_FILE | FILE_TRAVERSE).map(drop)
+}
+
+fn directory_access(path: &Path, access: u32) -> io::Result<(u64, u64)> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_WRITE,
     };
     let file = File::options()
-        .access_mode(FILE_READ_ATTRIBUTES)
+        .access_mode(FILE_READ_ATTRIBUTES | access)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS)
         .open(path)?;
@@ -289,16 +310,39 @@ pub fn directory_index(path: &Path) -> io::Result<(u64, u64)> {
 /// Bind a picker selection even if opening the file for its data is denied.
 /// No contents are fetched with this handle.
 pub fn selected_stamp(path: &Path) -> io::Result<(String, u64)> {
+    file_stamp(&shared_handle(path)?)
+}
+
+/// Active services keep their databases open. Request attributes only and
+/// allow the owner to keep writing while pinning volume and file index.
+pub fn shared_file_index(path: &Path) -> io::Result<(u64, u64)> {
+    Ok(index(regular(&shared_handle(path)?)?))
+}
+
+pub fn check_file_write(path: &Path) -> io::Result<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let prior = shared_file_index(path)?;
+    let file = File::options()
+        .read(true)
+        .write(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    if index(regular(&file)?) != prior {
+        return Err(denied());
+    }
+    Ok(())
+}
+
+fn shared_handle(path: &Path) -> io::Result<File> {
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_WRITE,
     };
-    let file = File::options()
+    File::options()
         .access_mode(FILE_READ_ATTRIBUTES)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_DELETE | FILE_SHARE_WRITE)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(path)?;
-    file_stamp(&file)
+        .open(path)
 }
 
 /// Compare an opened reader with the metadata observed before data access.

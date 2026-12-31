@@ -178,7 +178,7 @@ impl FlyEnv {
     }
 
     /// The renderer supplies only the registered wrapper ID.
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, unix))]
     pub async fn reveal_alias(id: String) -> Result<(), String> {
         let path = blocking(move || {
             context()?

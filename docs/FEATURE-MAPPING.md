@@ -4,6 +4,22 @@
 
 ## 当前源码入口
 
+### 服务治理
+
+原版页面来自 `src/render/components/` 下的同名目录。五项通过[原生注册表](../src/core/AppModules.ts)进入[版本和服务页](../src/components/VersionManager/ManagedService.tsx)。[独立前审](v1/reviews/governance-pre.md)与[验收记录](v1/evidence/macos/service-governance/README.md)覆盖服务、版本、文件、日志及启动组、托盘和 MCP。
+
+| 原版 fork 目录 | 新版页面 | Rust 实现 | 关键行为 |
+|---|---|---|---|
+| `Consul` | [Consul](../src/modules/Consul/Module.tsx) | [consul](../crates/modules/consul/src/) | [主版本 JSON 和成员数据、共享日志、Web、三种安装来源](v1/modules/consul.md) |
+| `ETCD` | [Etcd](../src/modules/Etcd/Module.tsx) | [etcd](../crates/modules/etcd/src/) | [共享 YAML、单独的输出与错误页、成员身份和 KV](v1/modules/etcd.md) |
+| `Rnacos` | [R-Nacos](../src/modules/Rnacos/Module.tsx) | [rnacos](../crates/modules/rnacos/src/) | [env 启动、旧 conf 控制台端口、三组监听和分版日志](v1/modules/rnacos.md) |
+| `Temporal` | [Temporal](../src/modules/Temporal/Module.tsx) | [temporal](../crates/modules/temporal/src/) | [Server 与 UI 配置、四路日志、双库、命名空间和独立 UI](v1/modules/temporal.md) |
+| `TemporalCli` | [Temporal CLI](../src/modules/TemporalCli/Module.tsx) | [开发服务器参数](../crates/modules/temporal/src/runtime_config.rs) | [分版 conf、start-dev、CLI 私有库和内置 Web](v1/modules/temporal.md) |
+
+原版目录位于 `src/fork/module/`。两个 Temporal 入口可同时运行，各自保存所选程序。共用代码按发行类型分派。各平台的执行范围见 [macOS](v1/evidence/macos/service-governance/README.md)、[Linux](v1/evidence/linux/service-governance.md) 和 [Windows](v1/evidence/windows/service-governance.md)。
+
+### 其他入口
+
 [语言和运行时](v1/modules/language-runtime.md)按原版 language 组对照 16 个正式入口，PHP 与 PHP-FPM 由原工作包负责。共用 [LanguageProjects](../src/components/LanguageProjects/Module.tsx) 和 [Rust 项目实现](../crates/core/src/language_projects/mod.rs)，独立行为由各模块提供。Java 的 Maven 仍在第四页，Gradle 只有服务和版本。见[原版清单与补审](v1/reviews/language-runtime-parity-pre.md)及[实机复现](v1/evidence/macos/language-runtime/README.md)。
 
 原版 `src/render/components/Setup/{Index,Common}.vue` 对应 [通用设置](../src/modules/Setup/General/Index.tsx)、[页签布局](../src/modules/Setup/Layout.tsx)、[语言与偏好](../src/store/Preferences.ts)和 [Rust 设置](../crates/application/src/settings.rs)。启动自动检查见 [AutoUpdate](../src/app/AutoUpdate.ts)，启动隐藏与托盘见 [Tray](../src/app/Tray.ts)，工具、助手见[浮动按钮](../src/app/FloatingActions.tsx)。[18 个正反验收项](v1/modules/settings-base.md) 记录了发布源、平台和原生旧入口差异。

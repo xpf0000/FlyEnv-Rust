@@ -1,6 +1,6 @@
 use super::*;
 use flyenv_core::{
-    files,
+    service_files as files,
     web_panel::{owned_connection, require_ipv4_listener},
 };
 use std::io::{Read, Write};
@@ -9,16 +9,23 @@ pub(super) struct Plan {
     pub bin: PathBuf,
     pub install: discovery::Install,
     pub data: PathBuf,
+    pub original: Option<storage::Original>,
     pub settings: settings::Settings,
     pub work: tempfile::TempDir,
 }
 
 impl Plan {
-    pub fn prepare(m: &ConsulModule, bin: &Path) -> Result<Self> {
+    pub fn prepare(
+        m: &ConsulModule,
+        bin: &Path,
+        source: storage::DirectorySource<'_>,
+    ) -> Result<Self> {
         let install = m.verified_installation(bin)?;
         let settings = settings::validated(&m.raw(install.major())?.text)?;
-        let data = m.register_directory(bin, install.major(), None)?;
-        m.check_directory(&data, install.major())?;
+        let (data, original) = m.register_directory(bin, install.major(), source)?;
+        if original.is_none() {
+            m.check_directory(&data, install.major())?;
+        }
         m.current_log("consul")?;
         let work = tempfile::Builder::new()
             .prefix("consul-")
@@ -28,6 +35,7 @@ impl Plan {
             bin: bin.into(),
             install,
             data,
+            original,
             settings,
             work,
         })

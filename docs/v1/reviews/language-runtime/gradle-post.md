@@ -46,7 +46,7 @@ config N/A Gradle 不提供项目配置文件编辑器。版本偏好和环境�
 
 logs N/A Gradle 不提供日志抽屉。安装输出属于 SDKMAN 或包管理器终端。
 
-PARITY module.gradle GRD1 runtime_scan_review APPROVED 99852aaa017a30e0d0e806c2cbbec205ae1c360f4e53be88913e322af50e8e19
+PARITY module.gradle GRD1 runtime_scan_review APPROVED 1d9a421004754e9b782e04a25930ec05b55451fe36f132d98f677f8fd7d682dc
 
 ## gradle.runtime-installations
 
@@ -68,7 +68,7 @@ installations.path gradle.mac.installations.path 核实 command-env/env/gradle �
 
 installations.rows gradle.mac.installations.rows 版本、路径、备注、环境、别名和操作次序一致。按 2.10.0 与 2.9.1 两条公共数据核非交互版本与选中环境，不要求本机额外发现的行数相同。
 
-PARITY module.gradle gradle.runtime-installations runtime_scan_review APPROVED 67df225caade00d793e9be374b69e0a6baf3f957657b5a517c5a6fe5786ded81
+PARITY module.gradle gradle.runtime-installations runtime_scan_review APPROVED 85ce3a1969d277bf87d0e920ac641b670b17a8f9213a6bf36168b3a0eab49954
 
 ## GRD2
 
@@ -78,13 +78,13 @@ installations.coexist gradle.mac.installations.coexist 用同一安装表中的�
 
 cache.restart gradle.mac.cache.restart 独立进程访问同一数据根的计数依次是 [1,1]、[1,1]、[2,1]。替换首份候选不使另一份失效，记录来自 runtime_versions_across_processes。
 
-PARITY module.gradle GRD2 runtime_scan_review APPROVED 26d7272c14741aaff75eea0093a7277c25013d2ac5ee929fd08b7a890c193065
+PARITY module.gradle GRD2 runtime_scan_review APPROVED 5fad2306af39a38e10d946653fa18b792f6ab850c4edcc498df21519fc75acfc
 
 ## GRD3
 
 前审处置核可。verify-gradle.py 调用私有 gradletest 确认实际版本，检查两份私有 profile 各只有一个管理段且 GRADLE_HOME 指向所选根。重开不重复写管理段，不涉及真实用户文件。
 
-PARITY module.gradle GRD3 runtime_scan_review APPROVED d8429a889f1dec697938f88dda841672156f8ea4fa9301571a7dcf3333ab7c8b
+PARITY module.gradle GRD3 runtime_scan_review APPROVED 3f3c782fa1c609d8faca5ecdd0d95cb4a8d3f057695268cad8b9f08480f4bb2f
 
 ## GRD4
 
@@ -102,7 +102,7 @@ static.cancel gradle.mac.static.cancel 公共归档控制器核取消、失败�
 
 tasks.owner gradle.mac.tasks.owner 核所属模块的任务保留与会话回收，重入读取原任务。受控交错测试核同资源互斥，其他资源可单独完成。
 
-PARITY module.gradle GRD4 runtime_scan_review APPROVED df540392b32abc1009460af8c735b98d6f15df01e14c079f5669e332f40ebefe
+PARITY module.gradle GRD4 runtime_scan_review APPROVED 6e27ec570843fe80ace9c4cf92d964649d52a3af9281a3eca628c9a6dbb99788
 
 ## GRD5
 
@@ -116,7 +116,7 @@ upgrade.preview gradle.mac.upgrade.preview 公共 Homebrew 测试核 stable、re
 
 tasks.partial gradle.mac.tasks.partial 确认列表重查与已经提交的操作分别处理。共享测试在重查失败后仅重读，不重复安装或删除。
 
-PARITY module.gradle GRD5 runtime_scan_review APPROVED fee5f05baf63526c9c4914e35b4266156492b94de337be6e61a7c082e0ee48e4
+PARITY module.gradle GRD5 runtime_scan_review APPROVED 16cb2babe1d16e6f87e598a0f988d9ad2b948f4b6984e8b32f9ba77c90a27627
 
 ## GRD6
 
@@ -124,7 +124,7 @@ PARITY module.gradle GRD5 runtime_scan_review APPROVED fee5f05baf63526c9c4914e35
 
 terminal.session gradle.mac.terminal.session 复核 TerminalProviders 的双所有者、一个退出和另一个继续、同键复挂。项目的一次性系统终端另按 project_terminal 审查，未视作可复挂后台服务。
 
-PARITY module.gradle GRD6 runtime_scan_review APPROVED 261d772003a88189e500f11b34552c5625610fdddf42f79a6b3b01d2892bb2bb
+PARITY module.gradle GRD6 runtime_scan_review APPROVED 22d6a1e57b1c96962adfdfb7cd5b55c081508693757590c3f2889ccd18d7056b
 
 ## 2026-12-30 macOS 增量后审
 
@@ -157,3 +157,7 @@ SearchBrew 用同一 VersionManager 复现 Gradle 夹具从 55 pt 缩至 49 pt�
 Gradle 本轮没有文件工具回执变更。source_review 对照普通安装表和服务表两条路径，确认 Gradle 仍使用 InstallationsController，未引入服务启动、消息过滤或重试。保留原有版本发现与目录隔离的正反向证据。
 
 本次仅更新 `gradle.runtime-installations`。
+
+## 2026-12-31 服务治理公共改动复核
+
+本轮由 `governance_platform_pre` 独立复核 macOS arm64，保留原登记键 `runtime_scan_review`。适用项为`GRD1`、`GRD2`、`GRD3`、`GRD4`、`GRD5`、`GRD6`、`gradle.runtime-installations`。首开服务表，版本管理保留 Static、Homebrew、MacPorts、SDKMAN 顺序。紧凑行、回执复核、GRADLE_HOME 和 SDKMAN 失败后重试路径未改。详见[公共改动增量后审](../governance-shared-post.md)。

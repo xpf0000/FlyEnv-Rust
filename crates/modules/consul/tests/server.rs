@@ -734,3 +734,47 @@ fn named_consul_recovers_when_candidate_changes_during_stop() {
         }
     });
 }
+
+#[test]
+fn rejected_candidate_keeps_diagnostic_on_cleanup_failure() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let m = instance(&root);
+    let bin = fixture(&root, "2.0.3");
+    let data = root.join("empty");
+    fs::create_dir(&data).unwrap();
+    fs::write(
+        &bin,
+        r#"#!/bin/sh
+if [ "$1" = version ]; then echo 'Consul v2.0.3'; exit 0; fi
+for arg in "$@"; do
+  case "$arg" in -data-dir=*) /bin/chmod 0500 "${arg#-data-dir=}" || exit 12 ;; esac
+done
+echo candidate-refused-before-ready >&2
+exit 27
+"#,
+    )
+    .unwrap();
+    m.scan(&[bin.parent().unwrap().to_owned()]).unwrap();
+    select(&m, &bin);
+    m.set_storage(&bin, &data).unwrap();
+    let doc = m.read().unwrap();
+    let mut config: Value = serde_json::from_str(&doc.text).unwrap();
+    let mut sockets = Vec::new();
+    for key in ["http", "server", "serf_lan", "serf_wan", "dns"] {
+        let socket = TcpListener::bind("127.0.0.1:0").unwrap();
+        config["ports"][key] = json!(socket.local_addr().unwrap().port());
+        sockets.push(socket);
+    }
+    m.save(&config.to_string(), &doc.revision).unwrap();
+    drop(sockets);
+    let failed = m.control(ServiceAction::Start, Some(&bin)).unwrap_err();
+    fs::set_permissions(&data, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(
+        failed.message.contains("candidate-refused-before-ready"),
+        "{failed:?}"
+    );
+    assert!(failed.message.contains("os error 13"), "{failed:?}");
+    assert_eq!(m.status().unwrap().pid, None);
+    assert!(data.join(".flyenv-release").is_file());
+}

@@ -1,14 +1,28 @@
 use super::*;
-use flyenv_core::files;
+use flyenv_core::{service_files as files, user_config};
 use flyenv_module_api::files::{ConfigFile, LogChunk, LogCursor};
 use std::io::Write;
 
+#[cfg(unix)]
+pub(super) const DEFAULT: &str = r#"{
+  "server": true,
+  "bootstrap_expect": 1,
+  "client_addr": "127.0.0.1",
+  "ui_config": {
+    "enabled": true
+  }
+}"#;
+
+#[cfg(windows)]
 const DEFAULT: &str = r#"{
   "server": true,
   "bootstrap_expect": 1,
   "client_addr": "127.0.0.1",
   "ui_config": {
     "enabled": true
+  },
+  "raft_logstore": {
+    "backend": "boltdb"
   }
 }"#;
 
@@ -25,28 +39,29 @@ impl ConsulModule {
         Ok(install.major().to_owned())
     }
     pub(super) fn config_path(&self, major: &str) -> Result<PathBuf> {
-        flyenv_core::user_config::server_config_path(
-            &self.owner.path,
-            &format!("consul-{major}.json"),
-        )
+        #[cfg(unix)]
+        self.prepare_permissions(major)?;
+        let name = format!("consul-{major}.json");
+        Ok(user_config::server_file_root(&self.owner.path, &name)?.join(name))
     }
     pub(super) fn raw(&self, major: &str) -> Result<ConfigFile> {
-        let live = self.config_path(major)?;
-        if live.parent() == Some(&self.owner.path) && !live.try_exists()? && !live.is_symlink() {
+        #[cfg(unix)]
+        self.prepare_permissions(major)?;
+        let name = format!("consul-{major}.json");
+        let root = user_config::prepare_server_root(&self.owner.path, &name)?;
+        let live = root.join(&name);
+        if !live.try_exists()? && !live.is_symlink() {
             for path in [live.with_extension("default"), live.clone()] {
                 if path.try_exists()? || path.is_symlink() {
-                    files::checked_private_file(&path, &self.owner.path)?;
+                    files::checked_private_file(&path, &root)?;
                     continue;
                 }
-                let mut file = tempfile::NamedTempFile::new_in(&self.owner.path)?;
+                let mut file = tempfile::NamedTempFile::new_in(&root)?;
                 file.write_all(DEFAULT.as_bytes())?;
                 file.persist_noclobber(path).map_err(|e| e.error)?;
             }
         }
-        let mut doc = flyenv_core::user_config::read_server_config(
-            &self.owner.path,
-            &format!("consul-{major}.json"),
-        )?;
+        let mut doc = user_config::read_server_config(&self.owner.path, &name)?;
         doc.revision = format!("{major}:{}", doc.revision);
         Ok(doc)
     }
@@ -57,8 +72,7 @@ impl ConsulModule {
     fn default_major(&self, expected: Option<&str>) -> Result<Option<String>> {
         let _guard = lock(&self.files)?;
         let path = self
-            .raw(&self.selected_major(expected)?)?
-            .path
+            .config_path(&self.selected_major(expected)?)?
             .with_extension("default");
         if !path.try_exists()? && !path.is_symlink() {
             return Ok(None);
@@ -84,17 +98,37 @@ impl ConsulModule {
             .unwrap_or(8500);
         Ok(format!("http://127.0.0.1:{port}/ui/"))
     }
+    pub(super) fn log_root(&self) -> Result<PathBuf> {
+        let old = self.owner.path.join("consul.log");
+        if old.is_symlink() || old.try_exists()? {
+            return Ok(self.owner.path.clone());
+        }
+        let root = user_config::server_directory(&self.owner.path);
+        #[cfg(unix)]
+        if root.is_err()
+            && let Ok(major) = self.selected_major(None)
+        {
+            self.prepare_permissions(&major)?;
+            return user_config::server_directory(&self.owner.path);
+        }
+        root
+    }
+
     pub(super) fn open_logs(&self, version: &str) -> Result<(fs::File, fs::File)> {
+        let root = self.log_root()?;
+        if !root.try_exists()? {
+            fs::create_dir_all(&root)?;
+            if self.log_root()? != root {
+                return Err(Error::new("ownership", "Consul log directory changed"));
+            }
+        }
         let log = |channel| -> Result<fs::File> {
-            let p = self
-                .owner
-                .path
-                .join(format!("consul-{version}-start-{channel}.log"));
+            let p = root.join(format!("consul-{version}-start-{channel}.log"));
             if !p.try_exists()? {
-                let f = tempfile::NamedTempFile::new_in(&self.owner.path)?;
+                let f = tempfile::NamedTempFile::new_in(&root)?;
                 f.persist_noclobber(&p).map_err(|e| e.error)?;
             }
-            files::append_log_handle(&p, &self.owner.path)
+            files::append_log_handle(&p, &root)
         };
         Ok((log("out")?, log("error")?))
     }
@@ -103,10 +137,10 @@ impl ConsulModule {
         if kind != "consul" {
             return Err(Error::new("argument", "Unknown Consul log"));
         }
-        let root = &self.owner.path;
+        let root = self.log_root()?;
         let current = root.join("consul.log");
         if current.is_symlink() || current.try_exists()? {
-            files::checked_private_file(&current, root)?;
+            files::checked_private_file(&current, &root)?;
         }
         Ok(current)
     }
@@ -131,8 +165,9 @@ impl ConfigProvider for ConsulModule {
             .split_once(':')
             .filter(|(t, _)| *t == major)
             .ok_or_else(|| Error::new("conflict", "The Consul configuration target changed"))?;
-        settings::validated(text)?;
-        let mut doc = flyenv_core::user_config::save_server_config(
+        // Save the original document. Plan::prepare validates every field
+        // before producing a supervisor-safe configuration for the agent.
+        let mut doc = user_config::save_server_config(
             &self.owner.path,
             &self.config_path(&major)?,
             text,
@@ -145,14 +180,14 @@ impl ConfigProvider for ConsulModule {
 impl LogProvider for ConsulModule {
     fn read_log(&self, kind: &str, cursor: Option<&LogCursor>) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::read_log(&self.current_log(kind)?, &self.owner.path, kind, cursor)
+        files::read_log(&self.current_log(kind)?, &self.log_root()?, kind, cursor)
     }
     fn clear_confirmed(&self, kind: &str, id: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_module_log(&self.current_log(kind)?, &self.owner.path, kind, Some(id))
+        files::clear_module_log(&self.current_log(kind)?, &self.log_root()?, kind, Some(id))
     }
     fn clear(&self, kind: &str) -> Result<LogChunk> {
         let _guard = lock(&self.files)?;
-        files::clear_log(&self.current_log(kind)?, &self.owner.path, kind)
+        files::clear_log(&self.current_log(kind)?, &self.log_root()?, kind)
     }
 }

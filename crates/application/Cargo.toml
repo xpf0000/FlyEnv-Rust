@@ -31,6 +31,10 @@ flyenv-mysql-family = { path = "../modules/mysql-family" }
 flyenv-postgresql = { path = "../modules/postgresql" }
 flyenv-caddy = { path = "../modules/caddy" }
 flyenv-php = { path = "../modules/php" }
+flyenv-temporal = { path = "../modules/temporal" }
+flyenv-consul = { path = "../modules/consul" }
+flyenv-etcd = { path = "../modules/etcd" }
+flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-python = { path = "../modules/python" }
 flyenv-golang = { path = "../modules/golang" }
 flyenv-java = { path = "../modules/java" }
@@ -82,16 +86,12 @@ uuid = { version = "1", features = ["v4"] }
 reqwest = { version = "0.12", default-features = false, features = ["native-tls","stream"] }
 flyenv-clickhouse = { path = "../modules/clickhouse" }
 flyenv-neo4j = { path = "../modules/neo4j" }
-flyenv-temporal = { path = "../modules/temporal" }
-flyenv-consul = { path = "../modules/consul" }
-flyenv-etcd = { path = "../modules/etcd" }
 flyenv-qdrant = { path = "../modules/qdrant" }
 flyenv-ntp-server = { path = "../modules/ntp-server" }
 flyenv-frp = { path = "../modules/frp" }
 flyenv-opensearch = { path = "../modules/opensearch" }
 flyenv-llama-cpp = { path = "../../plugins/llama-cpp/fork" }
 flyenv-kafka = { path = "../modules/kafka" }
-flyenv-rnacos = { path = "../modules/rnacos" }
 flyenv-cliproxyapi = { path = "../modules/cliproxyapi" }
 flyenv-ollama = { path = "../modules/ollama" }
 flyenv-cloudflare-tunnel = { path = "../modules/cloudflare-tunnel" }

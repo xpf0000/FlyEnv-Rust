@@ -1,5 +1,5 @@
-//! A supervised foreground R-Nacos service for installed macOS releases.
-#![cfg(target_os = "macos")]
+//! A supervised foreground R-Nacos service for installed releases.
+#![cfg(any(unix, windows))]
 mod discovery;
 mod document;
 mod packages;
@@ -23,10 +23,11 @@ use flyenv_platform::{
     version_cache::{Fingerprint, VersionCache},
 };
 use flyenv_shared::{Error, Result, lock, managed::ManagedDirectory};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::{
     collections::BTreeMap,
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -39,7 +40,10 @@ pub const MANIFEST: ModuleManifest = ModuleManifest {
         "config",
         "logs",
         "versions",
+        #[cfg(unix)]
         "packageCatalog",
+        #[cfg(unix)]
+        "terminal",
     ],
 };
 pub struct RnacosModule {
@@ -62,7 +66,10 @@ impl RnacosModule {
         environment: Arc<DiscoveryEnvironment>,
     ) -> Result<Self> {
         let owner = ManagedDirectory::open(root, "rnacos")?;
+        #[cfg(unix)]
         fs::set_permissions(&owner.path, fs::Permissions::from_mode(0o700))?;
+        #[cfg(windows)]
+        flyenv_platform::paths::check_profile(&owner.path)?;
         for name in ["runtime", "home"] {
             owner.create_subdirectory(Path::new(name))?;
         }
@@ -72,7 +79,7 @@ impl RnacosModule {
             cache,
             environment,
             scans: Default::default(),
-            packages: Default::default(),
+            packages: packages::Packages::per_version(),
             verified: Default::default(),
             files: Default::default(),
             operation: Default::default(),
@@ -80,6 +87,11 @@ impl RnacosModule {
             runtime: Default::default(),
         })
     }
+    fn desktop_preferences(&self) -> version_preferences::Runtime<'_> {
+        version_preferences::runtime(&self.owner.path)
+            .with_versions(&self.verified, |row| &row.version)
+    }
+
     fn verified_installation(&self, bin: &Path) -> Result<discovery::Install> {
         let rows = lock(&self.verified)?;
         let install = rows
@@ -97,13 +109,19 @@ impl RnacosModule {
     }
 }
 impl VersionPreferencesProvider for RnacosModule {
+    fn versioned_notes(&self) -> bool {
+        true
+    }
     fn get_preferences(&self) -> Result<VersionPreferences> {
-        version_preferences::read(&self.owner.path)
+        self.desktop_preferences().read()
     }
     fn save_preferences(&self, value: VersionPreferences) -> Result<VersionPreferences> {
         let _files = lock(&self.files)?;
-        version_preferences::save(&self.owner.path, value, |path| {
-            self.verified_installation(path).map(|_| true)
+        self.desktop_preferences().save(value, |path| {
+            Ok((
+                self.verified_installation(path)?.version,
+                version_preferences::installation_directory(path).to_owned(),
+            ))
         })
     }
 }
@@ -114,9 +132,9 @@ impl SoftwareModule for RnacosModule {
         _bin: Option<&Path>,
         logs: bool,
     ) -> Result<Vec<(String, PathBuf)>> {
-        let root = &self.owner.path;
+        let root = self.file_root()?;
         if !logs {
-            return Ok(vec![("R-Nacos Env".into(), self.config_path())]);
+            return Ok(vec![("R-Nacos Env".into(), root.join(document::LIVE))]);
         }
         let mut rows = Vec::new();
         if let Ok(entries) = fs::read_dir(root) {
@@ -141,6 +159,7 @@ impl SoftwareModule for RnacosModule {
     fn versions(&self) -> Option<&dyn VersionProvider> {
         Some(self)
     }
+    #[cfg(unix)]
     fn package_catalog(&self) -> Option<flyenv_module_api::package_catalog::CatalogSpec> {
         use flyenv_module_api::package_catalog::{CatalogSpec, OfficialBrew};
         Some(CatalogSpec {
@@ -175,15 +194,17 @@ impl SoftwareModule for RnacosModule {
         struct Selected {
             bin: PathBuf,
         }
-        vec![ModuleOperation::new("consoleUrl", |p: Selected| {
+        let mut operations = vec![ModuleOperation::new("consoleUrl", |p: Selected| {
             self.console_url(&p.bin)
-        })]
+        })];
+        operations.extend(self.packages.transfer_operations(&self.owner));
+        operations
     }
+
     fn shutdown(&self) -> Result<()> {
         let transfer = self
             .packages
-            .transfer
-            .shutdown(std::time::Duration::from_secs(5));
+            .shutdown_transfers(std::time::Duration::from_secs(5));
         let _guard = lock(&self.operation)?;
         self.stop(flyenv_module_api::service::ServiceAction::Stop)
             .and(transfer)

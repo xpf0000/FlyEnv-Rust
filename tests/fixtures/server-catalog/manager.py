@@ -10,6 +10,7 @@ root = exe.parent
 manager = exe.name
 if manager not in {"brew", "port"} or not (root / "isolated-test").is_file():
     sys.exit(120)
+governance = (root / "governance").is_file()
 args = sys.argv[1:]
 if not args:
     sys.exit(2)
@@ -54,7 +55,25 @@ elif manager == "brew" and args == ["--cellar"]:
 elif manager == "brew" and args[:3] == ["search", "-q", "--formula"]:
     search = {"/^deno$/": "deno", "/^redis@[0-9.]+$/": "fixture/cache/redis@7", "/^postgresql@[0-9.]+$/": "postgresql@17"}
     print(search[args[3]])
+elif manager == "brew" and governance and args[:3] == ["info", "--json=v2", "--formula"]:
+    full = args[3]
+    target = full.removeprefix("homebrew/core/")
+    if target == "r-nacos/r-nacos/r-nacos":
+        formulae[target] = formulae["r-nacos"]
+    assert len(args) == 4 and marker(target).exists()
+    version = formulae[target]
+    assert (root / "Cellar" / full.split("/")[-1] / version / "INSTALL_RECEIPT.json").is_file()
+    row = dict(name=full.split("/")[-1], full_name=target, tap=full.rsplit("/", 1)[0],
+               versions=dict(stable=version), installed=[dict(version=version)], linked_keg=version, outdated=False)
+    print(json.dumps(dict(formulae=[row], casks=[])))
 elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
+    if governance and (root / "hold-info").exists():
+        (root / "reading-info").touch()
+        deadline = time.monotonic() + 20
+        while (root / "hold-info").exists() and time.monotonic() < deadline:
+            time.sleep(.05)
+    if governance and (root / "reject-info").exists():
+        sys.exit("private-governance-formula-failure")
     if args[3:] == ["nginx"] and (root / "nginx-query-fails").exists():
         print("private-query-failure", file=sys.stderr)
         sys.exit(22)
@@ -69,7 +88,7 @@ elif manager == "brew" and args[:3] == ["info", "--json", "--formula"]:
             sys.exit("Error: Refusing to load formula dunglas/frankenphp/frankenphp from untrusted tap dunglas/frankenphp.")
         args[3] = "dunglas/frankenphp/frankenphp"
     if args[3:] == ["consul"]:
-        assert (root / "tapped").is_file()
+        assert governance or (root / "tapped").is_file()
         args[3] = "hashicorp/tap/consul"
     print(json.dumps([{"full_name": name, "versions": {"stable": formulae[name]},
                        "installed": [{"version": formulae[name]}] if marker(name).exists() else [],
@@ -136,6 +155,14 @@ elif args[0] in {"install", "uninstall"}:
         deadline = time.monotonic() + 15
         while (root / "pause").exists() and time.monotonic() < deadline:
             time.sleep(0.05)
+    if governance and manager == "brew":
+        receipt = root / "Cellar" / name.split("/")[-1] / formulae[name] / "INSTALL_RECEIPT.json"
+        if action == "install":
+            receipt.parent.mkdir(parents=True, exist_ok=False)
+            receipt.write_text(json.dumps(dict(source=dict(tap=target.rsplit("/", 1)[0]))))
+        else:
+            receipt.unlink()
+            receipt.parent.rmdir()
     if action == "install":
         marker(name).touch(exist_ok=False)
     else:

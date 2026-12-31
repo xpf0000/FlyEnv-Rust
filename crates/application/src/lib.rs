@@ -1,7 +1,7 @@
 //! Resource ownership and composition for a single application data root.
 mod admission;
 mod app_log;
-#[cfg(any(test, windows, target_os = "macos"))]
+#[cfg(any(test, windows, unix))]
 pub mod command_env;
 mod composition;
 mod desktop_storage;
@@ -394,7 +394,7 @@ impl AppContext {
                 "application",
                 "commandEnvironment" | "setCommandPath" | "changeAlias" | "resumeWindowsCommand",
             ) => self.windows_commands(operation, body),
-            #[cfg(target_os = "macos")]
+            #[cfg(unix)]
             (
                 "application",
                 "commandEnvironment" | "setCommandPath" | "changeAlias" | "repairProfiles",

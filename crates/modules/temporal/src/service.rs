@@ -1,11 +1,10 @@
 use super::{
-    Cli, Distribution, TemporalModule,
+    Distribution, TemporalModule,
     runtime_config::{self, Listeners},
 };
 use flyenv_core::{
-    download::managed_zip::{Packages, Publisher},
-    files,
     service::OwnedService,
+    service_files as files,
     web_panel::{owned_connection, require_ipv4_listener},
 };
 use flyenv_module_api::{
@@ -14,12 +13,11 @@ use flyenv_module_api::{
 };
 use flyenv_platform::{
     command::{check_active, command_output},
-    discovery::version_components,
     process::OwnedProcess,
 };
 use flyenv_shared::{Error, Result, lock};
 use std::{
-    fs, io,
+    fs,
     net::{Ipv4Addr, TcpListener},
     path::{Path, PathBuf},
     process::Command,
@@ -33,6 +31,7 @@ use std::{
 
 struct Launch {
     bin: PathBuf,
+    cwd: PathBuf,
     version: String,
     config: PathBuf,
     revision: String,
@@ -62,21 +61,31 @@ impl<D: Distribution> TemporalModule<D> {
     fn launch_plan(&self, bin: &Path, current: &ServiceStatus) -> Result<Launch> {
         let selected = self.verified_installation(bin)?;
         let config = self.service_config(&selected.version)?;
-        let doc = files::read_config(&config, &self.owner.path)?;
-        let (args, listeners) = if D::DEV_SERVER {
-            let (args, listeners) = runtime_config::cli_arguments(&doc.text, &self.owner.path)?;
-            (args.into_iter().map(Into::into).collect(), listeners)
+        let root = self.file_root()?;
+        let doc = files::read_config(&config, &root)?;
+        let (args, settings) = if D::DEV_SERVER {
+            let (args, settings) = runtime_config::cli_arguments(&doc.text, &root)?;
+            (args.into_iter().map(Into::into).collect(), settings)
         } else {
-            let listeners = runtime_config::server_listeners(&doc.text, &self.owner.path)?;
             (
                 vec![
                     "--config-file".into(),
                     config.as_os_str().to_owned(),
                     "start".into(),
                 ],
-                listeners,
+                runtime_config::server_config(&doc.text, &root)?,
             )
         };
+        // Relative SQLite files and their journals must resolve exactly where
+        // validate_sqlite_file checked them, outside the removable installation.
+        let cwd = if settings.relative_sqlite {
+            root
+        } else {
+            bin.parent()
+                .ok_or_else(|| Error::new("selection", "Missing Temporal bin directory"))?
+                .to_owned()
+        };
+        let listeners = settings.listeners;
         let previous = lock(&self.runtime)?.as_ref().map(|r| r.listeners.clone());
         for port in listeners.assigned() {
             let belongs_to_current = current.pid.is_some_and(|pid| {
@@ -92,6 +101,7 @@ impl<D: Distribution> TemporalModule<D> {
         }
         Ok(Launch {
             bin: bin.into(),
+            cwd,
             version: selected.version,
             config,
             revision: doc.revision,
@@ -106,8 +116,9 @@ impl<D: Distribution> TemporalModule<D> {
         mut action: ServiceAction,
         files_guard: MutexGuard<'_, ()>,
     ) -> Result<ServiceStatus> {
-        files::checked_private_file(&plan.config, &self.owner.path)?;
-        if files::read_config(&plan.config, &self.owner.path)?.revision != plan.revision {
+        let root = self.file_root()?;
+        files::checked_private_file(&plan.config, &root)?;
+        if files::read_config(&plan.config, &root)?.revision != plan.revision {
             return Err(Error::new(
                 "conflict",
                 "Temporal configuration changed before launch",
@@ -120,15 +131,14 @@ impl<D: Distribution> TemporalModule<D> {
             .prefix("launch-")
             .tempdir_in(work_dir)?;
         let receipt = work.path().join("launched.pid");
+        let records = flyenv_core::service::DesktopPidFiles::service(&self.owner.path)?;
         let out = self.open_service_log(&plan.version, "out")?;
         let err = self.open_service_log(&plan.version, "error")?;
+        let stderr = super::document::StartupStderr::capture(&err);
         let mut command = Command::new(&plan.bin);
-        command
-            .env_clear()
-            .env("HOME", &home)
-            .env("TMPDIR", work.path())
-            .env("PATH", "/usr/bin:/bin")
-            .current_dir(&self.owner.path)
+        command.env_clear();
+        flyenv_platform::process::service_environment(&mut command, &home, work.path())
+            .current_dir(&plan.cwd)
             .args(&plan.args);
         {
             let mut service = lock(&self.service)?;
@@ -139,7 +149,7 @@ impl<D: Distribution> TemporalModule<D> {
             if let ServiceAction::RestartSaved { generation } = &mut action {
                 *generation = service.observe(D::NAME)?.generation;
             }
-            service.attach(child);
+            service.attach_with_pid_files(child, records);
             *lock(&self.runtime)? = Some(Runtime {
                 listeners: plan.listeners.clone(),
                 _work: work,
@@ -156,6 +166,7 @@ impl<D: Distribution> TemporalModule<D> {
             }
             Err(err) => {
                 self.stop_service(ServiceAction::Stop)?;
+                let err = stderr.explain(err);
                 lock(&self.service)?.failed(err.message.clone());
                 Err(err)
             }
@@ -168,7 +179,8 @@ impl<D: Distribution> TemporalModule<D> {
         listeners: &Listeners,
         action: ServiceAction,
     ) -> Result<ServiceStatus> {
-        let deadline = Instant::now() + Duration::from_secs(45);
+        let launched = Instant::now();
+        let deadline = launched + Duration::from_secs(45);
         while Instant::now() < deadline {
             check_active()?;
             let status = self.status()?;
@@ -182,7 +194,8 @@ impl<D: Distribution> TemporalModule<D> {
                         .unwrap_or("Temporal stopped before opening its ports"),
                 ));
             }
-            if let Ok(text) = fs::read_to_string(receipt)
+            if launched.elapsed() >= Duration::from_secs(2)
+                && let Ok(text) = fs::read_to_string(receipt)
                 && let Ok(pid) = text.trim().parse::<u32>()
                 && lock(&self.service)?.owns_group_member(pid)
                 && listeners
@@ -211,6 +224,9 @@ impl<D: Distribution> TemporalModule<D> {
         {
             let mut service = lock(&self.service)?;
             service.check_before_stop(action)?;
+            #[cfg(windows)]
+            service.stop_owned_job()?;
+            #[cfg(unix)]
             if !service.begin_interrupt_stop()? {
                 service.request_stop(|_| {
                     Err(Error::new(
@@ -220,14 +236,14 @@ impl<D: Distribution> TemporalModule<D> {
                 })?;
             }
         }
-        let deadline = Instant::now() + Duration::from_secs(45);
+        let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             let status = self.status()?;
             if status.state != Phase::Stopping {
                 return Ok(status);
             }
             if Instant::now() >= deadline {
-                return Err(Error::new("stopping", "Temporal is still shutting down"));
+                return Err(lock(&self.service)?.stop_timeout("Temporal is still shutting down"));
             }
             thread::sleep(Duration::from_millis(50));
         }
@@ -243,6 +259,23 @@ impl<D: Distribution> TemporalModule<D> {
             .and_then(|runtime| runtime.listeners.ui)
         else {
             return Ok(None);
+        };
+        // The original link reads the first ui-port line at click time. Never
+        // hand off a different listener after a failed or pending config restart.
+        let root = self.file_root()?;
+        let configured = self
+            .selected_installation()?
+            .and_then(|selected| {
+                let path = root.join(format!("temporal-cli-v{}.conf", selected.version));
+                files::checked_private_file(&path, &root)
+                    .and_then(|file| files::read_config(&file, &root))
+                    .ok()
+            })
+            .map_or(8233, |file| runtime_config::cli_web_port(&file.text));
+        let port = if configured != port && require_ipv4_listener(pid, configured).is_ok() {
+            configured
+        } else {
+            port
         };
         let _socket = owned_connection(pid, port)?;
         let current = self.status()?;
@@ -260,34 +293,37 @@ impl<D: Distribution> TemporalModule<D> {
                 "Start Temporal before opening its Web UI",
             ));
         };
-        {
-            let _files = lock(&self.files)?;
-            self.ui_config()?;
-        }
         let panel = self
             .panel
             .as_ref()
             .ok_or_else(|| Error::new("unsupported_capability", "Temporal Web UI"))?;
-        panel.open(&self.owner.path, || {
-            // The panel calls this under its own state lock. A parent control
-            // may already hold the operation guard and still be stopping it.
-            let _operation = self.operation.try_lock().map_err(|_| {
-                Error::new(
-                    "superseded",
-                    "Temporal is switching or stopping its service",
-                )
-            })?;
-            let current = self.status()?;
-            if current.state != Phase::Running
-                || (current.pid, current.generation) != (Some(pid), status.generation)
-            {
-                return Err(Error::new(
-                    "superseded",
-                    "Temporal stopped while opening its Web UI",
-                ));
-            }
-            Ok(())
-        })
+        panel.open(
+            &self.file_root()?,
+            || {
+                let _files = lock(&self.files)?;
+                self.ui_config().map(drop)
+            },
+            || {
+                // The panel calls this under its own state lock. A parent control
+                // may already hold the operation guard and still be stopping it.
+                let _operation = self.operation.try_lock().map_err(|_| {
+                    Error::new(
+                        "superseded",
+                        "Temporal is switching or stopping its service",
+                    )
+                })?;
+                let current = self.status()?;
+                if current.state != Phase::Running
+                    || (current.pid, current.generation) != (Some(pid), status.generation)
+                {
+                    return Err(Error::new(
+                        "superseded",
+                        "Temporal stopped while opening its Web UI",
+                    ));
+                }
+                Ok(())
+            },
+        )
     }
 
     fn bootstrap_namespace(&self, status: &ServiceStatus, plan: &Launch, home: PathBuf) {
@@ -295,9 +331,8 @@ impl<D: Distribution> TemporalModule<D> {
         let Some(parent) = self.owner.path.parent() else {
             return;
         };
-        let Ok(Some(bin)) = managed_cli(&parent.join("temporal-cli")) else {
-            return;
-        };
+        let profile = parent.to_owned();
+        let cache = self.cache.clone();
         let Ok(mut slot) = self.namespace.lock() else {
             return;
         };
@@ -307,10 +342,11 @@ impl<D: Distribution> TemporalModule<D> {
         let operation = self.operation.clone();
         let generation = status.generation;
         let grpc = plan.listeners.grpc;
-        let root = self.owner.path.clone();
-        let log = self.service_log_path(&plan.version, "out");
+        let Ok(root) = self.file_root() else { return };
+        let log = self.service_log_path(&root, &plan.version, "out");
         let address = format!("127.0.0.1:{grpc}");
         let launch = thread::Builder::new().name("temporal-namespace".into()).spawn(move || {
+            let Ok(Some(helper)) = super::bootstrap::Helper::find(&profile, &home, &cache) else { return };
             for _ in 0..3 {
                 thread::park_timeout(Duration::from_secs(3));
                 if abort.load(Ordering::Acquire) { return; }
@@ -320,17 +356,17 @@ impl<D: Distribution> TemporalModule<D> {
                     return;
                 }
                 if require_ipv4_listener(pid, grpc).is_err()
-                    || !Packages::<Cli>::owned_bin(&root.with_file_name("temporal-cli").join(Cli::DIRECTORY), &bin)
+                    || !helper.matches(&home)
                 {
                     continue;
                 }
-                let mut command = Command::new(&bin);
-                command.current_dir(&root).env_clear()
-                    .env("HOME", &home).env("TMPDIR", &home).env("PATH", "/usr/bin:/bin")
+                let mut command = Command::new(&helper.bin);
+                command.current_dir(&root).env_clear();
+                flyenv_platform::process::service_environment(&mut command, &home, &home)
                     .args(["operator", "namespace", "create", "--namespace", "default", "--address", &address]);
                 if command_output(&mut command, Duration::from_secs(4)).is_ok_and(|output| {
                     output.status.success()
-                        || String::from_utf8_lossy(&output.stderr).to_ascii_lowercase().contains("already exist")
+                        || [&output.stderr, &output.stdout].iter().any(|stream| String::from_utf8_lossy(stream).to_ascii_lowercase().contains("already exist"))
                 }) {
                     let _ = files::append_log_line(&log, &root, "Temporal default namespace is ready");
                     return;
@@ -345,26 +381,6 @@ impl<D: Distribution> TemporalModule<D> {
             *slot = Some(Bootstrap { cancelled, handle });
         }
     }
-}
-
-fn managed_cli(root: &Path) -> Result<Option<PathBuf>> {
-    let packages = root.join(Cli::DIRECTORY);
-    let entries = match fs::read_dir(&packages) {
-        Ok(entries) => entries,
-        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(err) => return Err(err.into()),
-    };
-    let mut installs: Vec<_> = entries
-        .filter_map(|entry| {
-            let entry = entry.ok()?;
-            let name = entry.file_name();
-            let version = version_components(name.to_str()?.strip_prefix("temporal-")?)?;
-            let bin = entry.path().join(Cli::BIN);
-            Packages::<Cli>::owned_bin(&packages, &bin).then_some((version, bin))
-        })
-        .collect();
-    installs.sort_unstable_by(|a, b| a.0.cmp(&b.0));
-    Ok(installs.pop().map(|(_, bin)| bin))
 }
 
 impl<D: Distribution> ServiceProvider for TemporalModule<D> {

@@ -2,10 +2,11 @@ import { effect, signal, View } from "nsh"
 import type { ConfigFile, Installation } from "../../bridge"
 import type { ModuleClient } from "../../bridge/ModuleClient"
 import { Configuration } from "../../components/Conf"
+import { configDialogTools, logOpenHint, missingConfigMessage } from "../../components/Conf/FileTools"
 import { LogView } from "../../components/Log"
 import { confirm, Segments } from "../../components/UI"
 import { DocumentController } from "../../core/Module/DocumentController"
-import { fail, notify } from "../../core/Notification"
+import { messageError as fail, messageSuccess } from "../../core/Notification"
 import { t } from "../../lang"
 import type { Operations } from "./Wire"
 
@@ -25,8 +26,9 @@ export function createDocuments(client: ModuleClient<Installation, Operations>,
     // A clean remount reads from the newly confirmed selection and owns its reply.
     const document = new DocumentController({
       read: () => client.readConfig(target), save, fail,
+      missingMessage: missingConfigMessage,
       discard: () => confirm(t("reload"), t("discard")),
-      saved: file => notify("saved", file.path),
+      saved: () => messageSuccess("success"),
     })
     documents.set(key, document)
     return document
@@ -40,10 +42,11 @@ export function createDocuments(client: ModuleClient<Installation, Operations>,
     }
     return <Each of={[entry()]} key={file => file.key}>{file => {
       const document = documentFor(file().key, file().target)
-      return <Configuration editorId="temporal-config-editor" fileCard
+      return <Configuration onError={fail} monacoLayout onExported={() => messageSuccess("success")}
+        editorId="temporal-config-editor" fileCard language="ini"
         documentation="https://docs.temporal.io/" document={document}
-        missingFile={file().missing ? t("temporal.configNotFound") : undefined}
-        tools={client.configToolsFor(file().target)}
+        missingFile={file().missing ? t("configNotFound") : undefined}
+        tools={configDialogTools(client, "yaml", file().target)}
         header={<View class={header}>
           <Segments id="temporal-config-files" joined onCard value={selectedTarget()} items={configs}
             onChange={target => { if (target === "server" || target === "ui") selectedTarget.set(target) }} />
@@ -71,7 +74,7 @@ export function createDocuments(client: ModuleClient<Installation, Operations>,
     })
     return <Each of={[entry()]} key={file => file.key}>{file => {
       const kind = file().kind
-      return <LogView editorId="temporal-log-editor" label={kind} fileCard
+      return <LogView presentation="file" monacoLayout revealHint={logOpenHint} editorId="temporal-log-editor" label={kind} fileCard
         header={<View class={header}>
           <Segments id="temporal-log-files" joined onCard value={entry().kind}
             items={entries().map(file => ({ value: file.kind, title: file.kind }))}

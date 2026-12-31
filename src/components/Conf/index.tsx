@@ -224,10 +224,12 @@ export function Configuration(p: {
       <If
         when={!!config() || !!p.document.missing() || !!p.missingFile}
         else={
-          <Empty
-            label={t(loading() ? "loading" : "unavailable")}
-            action={<Action label={t("retry")} onPress={() => void loadFile()} />}
-          />
+          <View class="flex-1 min-h-0 justify-center">
+            <Empty
+              label={t(loading() ? "loading" : "unavailable")}
+              action={<Action id="config-retry" label={t("retry")} onPress={() => void loadFile()} />}
+            />
+          </View>
         }
       >
         <View class="flex-1 min-h-0" style={{ display: mode() === "code" ? "flex" : "none" }}>

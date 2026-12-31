@@ -1,132 +1,256 @@
 [
   {
-    "id": "etcd.sources",
-    "owner": "EtcdModule, StaticController and CatalogOperations",
-    "source": [
-      "src/render/components/Etcd/Index.vue",
-      "src/fork/module/ETCD/index.ts",
-      "src/render/components/VersionManager/static/index.vue",
-      "src/render/components/ServiceManager/delDialog.vue",
-      "src/render/components/VersionManager/brew/index.vue"
-    ],
-    "implementation": [
-      "crates/modules/etcd/src/packages.rs",
-      "crates/modules/etcd/src/releases.rs",
-      "src/modules/Etcd/Module.tsx",
-      "src/components/ServiceManager/ManagedRemoval.tsx"
-    ],
-    "acceptance": "docs/v1/modules/etcd.md",
-    "depends": [
-      "verified published macOS archive",
-      "registered package manager",
-      "etcd.server-lifecycle"
-    ],
-    "strategy": "ADAPT",
-    "status": "IN_PROGRESS",
-    "platforms": {
-      "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
-    },
-    "reviews": {
-      "pre": "docs/v1/reviews/etcd-sources-pre.md",
-      "post": "docs/v1/reviews/etcd-sources-post.md"
-    },
-    "evidence": [
-      "docs/v1/evidence/macos/etcd-sources.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 tests/ui/verify-etcd-sources.py --archive <etcd-3.7.4.zip> --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/etcd-sources.md"
-      }
-    },
-    "reviewDecisions": {
-      "pre": {
-        "reviewer": "etcd_sources_pre",
-        "result": "APPROVED"
-      },
-      "post": {
-        "reviewer": "etcd_sources_post",
-        "result": "APPROVED"
-      }
-    },
-    "findings": [
-      {
-        "stage": "pre",
-        "resolution": "限定原版 Static 与 Homebrew。仅发布校验有效的预编译包。删除前核对受管身份并要求精确短语，目录以外的数据保留。"
-      },
-      {
-        "stage": "post",
-        "resolution": "确认绑定根、安装目录、程序和收据。过期确认保留 PID。缺程序时禁止强删，已移走的目录清理失败单独报告。已通过双版回退和空列表重入。"
-      }
-    ]
-  },
-  {
     "id": "etcd.server-lifecycle",
-    "owner": "etcd owned server, version-bound data and both listeners",
+    "owner": "Etcd / server-lifecycle",
+    "acceptanceTarget": "module.etcd",
     "source": [
+      "src/render/components/Etcd/Module.ts",
       "src/fork/module/ETCD/index.ts",
-      "src/render/components/Etcd/Index.vue",
-      "src/render/components/Etcd/Config.vue",
-      "src/render/components/Etcd/Logs.vue",
-      "src/render/components/Etcd/aside.vue"
+      "src/fork/util/ServiceStart.ts",
+      "src/fork/module/Base/index.ts",
+      "src/render/core/Module/ModuleInstalledItem.ts"
     ],
     "implementation": [
+      "src/modules/Etcd/Module.tsx",
       "crates/modules/etcd/src/lib.rs",
       "crates/modules/etcd/src/service.rs",
+      "crates/modules/etcd/src/document.rs",
+      "crates/core/src/service.rs",
+      "crates/core/src/service/pid_files.rs",
+      "crates/core/src/user_config/server.rs",
+      "crates/core/src/web_panel.rs",
+      "crates/platform/src/process.rs",
+      "crates/platform/src/process/windows_service.rs",
+      "crates/platform/src/paths.rs",
+      "crates/platform/src/windows_private.rs",
+      "crates/platform/src/windows_private/desktop.rs",
+      "src/components/ServiceManager/Index.tsx",
+      "src/components/ServiceManager/Provider.ts",
       "crates/modules/etcd/src/plan.rs",
       "crates/modules/etcd/src/storage.rs",
-      "src/modules/Etcd/Module.tsx"
+      "crates/modules/etcd/src/settings.rs",
+      "crates/modules/etcd/src/legacy.rs",
+      "crates/modules/etcd/src/legacy/history.rs",
+      "crates/modules/etcd/src/legacy/store.rs",
+      "crates/modules/etcd/src/legacy/tests.rs"
     ],
     "acceptance": "docs/v1/modules/etcd.md",
     "depends": [
-      "verified etcd release",
-      "client and peer owner",
-      "protected prior data and configuration"
+      "etcd.discovery",
+      "etcd.files"
     ],
     "strategy": "ADAPT",
     "status": "VERIFIED",
     "platforms": {
       "macos": "OS_VERIFIED",
-      "windows": "NOT_RUN",
-      "linux": "NOT_RUN"
+      "linux": "OS_VERIFIED",
+      "windows": "COMPILED_ONLY"
     },
     "reviews": {
-      "pre": "docs/v1/reviews/etcd-pre.md",
-      "post": "docs/v1/reviews/etcd-service-post.md"
-    },
-    "evidence": [
-      "docs/v1/evidence/macos/etcd-service.md",
-      "docs/v1/evidence/macos/release-preflight-6319a55.md"
-    ],
-    "platformRuns": {
-      "macos": {
-        "command": "python3 tests/ui/verify-etcd.py --bins <3.6.14/etcd> <3.7.1/etcd> --screenshots-dir <private-dir>",
-        "exitCode": 0,
-        "artifact": "docs/v1/evidence/macos/etcd-service.md"
-      }
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-etcd-post.md"
     },
     "reviewDecisions": {
       "pre": {
-        "reviewer": "audit/etcd-service-macos",
+        "reviewer": "governance_review",
         "result": "APPROVED"
       },
       "post": {
-        "reviewer": "etcd_post",
+        "reviewer": "governance_post",
         "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/etcd/parity.md",
+      "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.etcd-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md",
+      "docs/v1/evidence/macos/service-governance/legacy.md",
+      "docs/v1/evidence/linux/service-governance-legacy.md",
+      "docs/v1/evidence/macos/service-governance/legacy/3.6.14-reopened.png",
+      "docs/v1/evidence/macos/service-governance/legacy/3.7.1-reopened.png"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-stop.py --releases \"$RELEASES\" --module etcd --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "python3 -B tests/parity/verify-governance-linux-desktop.py --packages \"$GTK_DEBS\" --vfkit \"$VFKIT\" --kernel-deb \"$KERNEL\" --binaries \"$BUNDLE\" --dist \"$DIST\" --screenshots-dir \"$SHOTS\" --module etcd --language en",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
       }
     },
     "findings": [
       {
         "stage": "pre",
-        "resolution": "按运行 bin 所在目录解释原版相对路径，保留旧库并独立存放新成员。"
-      },
-      {
-        "stage": "post",
-        "resolution": "先核对成员文件和安装身份再切换或回滚。换包后旧 PID 可单独停止，原生同运行态窗口重拍通过。"
+        "status": "RESOLVED",
+        "resolution": "G8、E2 服务与成员数据。程序所在目录用 --config-file，客户端及节点端口归属同一进程。TERM 后旧成员仍可读。保留原文通配模板和回环通告，启动快照限回环，以端口归属及健康响应确认就绪。正式桌面同根的默认旧成员先核实原版启停证明、版本、存储和锁，按原址启动。就绪后才在宿主私有目录记录身份。非桌面根或已有别的成员时保留原有保护。"
       }
-    ]
+    ],
+    "assertions": {
+      "etcd.core-failure": "PASSED",
+      "etcd.service-direct": "PASSED",
+      "etcd.service-transition": "PASSED",
+      "etcd.messages-error": "PASSED",
+      "etcd.messages-lifetime": "PASSED",
+      "etcd.database-empty": "PASSED",
+      "etcd.database-existing": "PASSED",
+      "etcd.database-guard": "PASSED",
+      "etcd.server-lifecycle.forward": "PASSED",
+      "etcd.server-lifecycle.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "程序所在目录用 --config-file，客户端及节点端口归属同一进程。TERM 后旧成员仍可读。保留原文通配模板和回环通告，启动快照限回环，以端口归属及健康响应确认就绪。正式桌面同根的默认旧成员先核实原版启停证明、版本、存储和锁，按原址启动。就绪后才在宿主私有目录记录身份。非桌面根或已有别的成员时保留原有保护。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "AGENTS.md",
+        "quote": "涉及既有安全保护、数据保护或强制平台约束的冲突，\n保留相关保护，明确记录差异及影响，单独处理。"
+      },
+      "proof": {
+        "etcd.server-lifecycle.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "原版默认库 3.7.1 的 PID 567 → 1058，3.6.14 的 PID 3005 → 4279。清日志、退出重开后原键仍为 retained，库和 WAL 目录身份不变。",
+          "artifact": "docs/v1/evidence/macos/service-governance/legacy.md"
+        },
+        "etcd.server-lifecycle.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "独占数据库或 WAL、原地截断、换库、丢库和隔离根均拒绝启动。进程启动后换包未获回执，两份 PID 和监听均回收。运行时强制删除保留了原进程和成员。",
+          "artifact": "docs/v1/evidence/macos/service-governance/legacy.md"
+        }
+      }
+    }
+  },
+  {
+    "id": "etcd.consumers",
+    "owner": "Etcd / consumers",
+    "acceptanceTarget": "module.etcd",
+    "source": [
+      "src/render/components/Etcd/Module.ts",
+      "src/render/components/Etcd/aside.vue",
+      "src/render/components/Etcd/Index.vue",
+      "src/fork/module/ETCD/index.ts",
+      "src/main/core/MCPTools.ts",
+      "src/fork/BaseManager.ts",
+      "src/render/components/Aside/ServiceSwitch.vue",
+      "src/render/core/Module/Module.ts"
+    ],
+    "implementation": [
+      "src/modules/Etcd/Module.tsx",
+      "crates/modules/etcd/src/lib.rs",
+      "src/modules/Etcd/Wire.ts",
+      "src/modules/Etcd/contract.json",
+      "crates/application/src/registry.rs",
+      "crates/application/src/composition.rs",
+      "crates/application/src/composition/mcp/services.rs",
+      "crates/application/src/composition/mcp/services/governance.rs",
+      "crates/application/src/lib.rs",
+      "crates/modules/etcd/src/service.rs",
+      "crates/module-api/src/module.rs",
+      "crates/core/src/service/pid_files.rs",
+      "src/app/layout/Aside.tsx",
+      "ext/flyenv-native/src/lib.rs"
+    ],
+    "acceptance": "docs/v1/modules/etcd.md",
+    "depends": [
+      "etcd.server-lifecycle"
+    ],
+    "strategy": "ADAPT",
+    "status": "VERIFIED",
+    "platforms": {
+      "macos": "OS_VERIFIED",
+      "linux": "COMPILED_ONLY",
+      "windows": "COMPILED_ONLY"
+    },
+    "reviews": {
+      "pre": "docs/v1/reviews/governance-plans-pre.md",
+      "post": "docs/v1/reviews/governance-etcd-post.md"
+    },
+    "reviewDecisions": {
+      "pre": {
+        "reviewer": "governance_review",
+        "result": "APPROVED"
+      },
+      "post": {
+        "reviewer": "governance_post",
+        "result": "APPROVED"
+      }
+    },
+    "evidence": [
+      "docs/v1/evidence/macos/service-governance/etcd/parity.md",
+      "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+      "docs/v1/evidence/macos/service-governance/README.md",
+      "docs/v1/evidence/macos/service-governance/windows.csv",
+      "docs/v1/evidence/macos/module.etcd-probes.json",
+      "docs/v1/evidence/linux/service-governance.md",
+      "docs/v1/evidence/windows/service-governance.md"
+    ],
+    "platformRuns": {
+      "macos": {
+        "command": "python3 -B tests/ui/verify-governance-consumers.py --releases \"$RELEASES\" --module etcd --screenshots-dir \"$SHOTS\"",
+        "artifact": "docs/v1/evidence/macos/service-governance/etcd/checks.md",
+        "exitCode": 0
+      },
+      "linux": {
+        "command": "cargo test --locked --offline --no-run --message-format json --target aarch64-unknown-linux-gnu -p flyenv-application --test service_governance",
+        "artifact": "docs/v1/evidence/linux/service-governance.md",
+        "exitCode": 0
+      },
+      "windows": {
+        "command": "cargo check --target x86_64-pc-windows-gnu --offline --locked -p flyenv-consul -p flyenv-etcd -p flyenv-rnacos -p flyenv-temporal --all-targets --keep-going",
+        "artifact": "docs/v1/evidence/windows/service-governance.md",
+        "exitCode": 0
+      }
+    },
+    "findings": [
+      {
+        "stage": "pre",
+        "status": "RESOLVED",
+        "resolution": "G1、G8、G11、E2 组控与外部入口。侧栏、托盘、组按目标独占启停，外部返回两份共享配置及选中版本两个日志路径。原版隐藏已有安装项会尝试停服。新版保留已监管进程、终端及任务，显隐只改变导航。"
+      }
+    ],
+    "assertions": {
+      "etcd.service-consumers": "PASSED",
+      "etcd.wire-contract": "PASSED",
+      "etcd.consumers.forward": "PASSED",
+      "etcd.consumers.reverse": "PASSED"
+    },
+    "parity": {
+      "actual": "侧栏、托盘、组按目标独占启停，外部返回两份共享配置及选中版本两个日志路径。原版隐藏已有安装项会尝试停服。新版保留已监管进程、终端及任务，显隐只改变导航。",
+      "open": [],
+      "origin": "PROJECT_REQUIRED",
+      "change": "MODIFY",
+      "authority": {
+        "path": "docs/v1/modules/module-visibility.md",
+        "quote": "新版刻意保留已受监管的普通服务、进行中任务及终端，显隐仅改变导航"
+      },
+      "proof": {
+        "etcd.consumers.forward": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "组控按目标从进程 3442 切至 3555，托盘停止 3698。MCP 按 3.6.14 启动 9823 并重启为 9981，没有改写页面偏好。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        },
+        "etcd.consumers.reverse": {
+          "result": "PASSED",
+          "revision": "5bf84a767aa4e9e3c41f5f6b7d015cc54020235f",
+          "quote": "隐藏模块、还原及隐藏分组期间仍为同一进程 27168。实际退出负责释放，未给显隐开关增加停服副作用。",
+          "artifact": "docs/v1/evidence/macos/service-governance/etcd/parity.md"
+        }
+      }
+    }
   }
 ]

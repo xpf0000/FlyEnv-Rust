@@ -109,7 +109,12 @@ fn supervised_instances_keep_independent_sqlite_histories() -> Result<()> {
 
     let dev = cli.control(ServiceAction::Start, Some(&cli_bin))?;
     assert_eq!(dev.state, Phase::Running);
-    let web = cli.operations().pop().unwrap().invoke("{}")?;
+    let web = cli
+        .operations()
+        .into_iter()
+        .find(|op| op.name == "webUrl")
+        .unwrap()
+        .invoke("{}")?;
     assert_eq!(web, format!("\"http://127.0.0.1:{}/\"", ports[2]));
     println!("CLI running {:?}, owned Web UI {}", dev.pid, ports[2]);
 

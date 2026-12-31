@@ -1,53 +1,39 @@
 import { PanelButton } from "../../components/UI/PanelButton"
-import { openUrl, Text, View } from "nsh"
+import { openUrl, platform } from "nsh"
 import type { Installation } from "../../bridge"
 import { ModuleClient } from "../../bridge/ModuleClient"
-import ModulePage from "../../components/ModulePage/Index"
-import ServiceManager from "../../components/ServiceManager/Index"
-import { serviceInstallationTable } from "../../components/ServiceManager/Installations"
-import { icon } from "../../components/UI/icons"
-import VersionManager from "../../components/VersionManager/Index"
-import { managedArchiveSource } from "../../components/VersionManager/ManagedArchiveSource"
-import { versionTabs } from "../../components/VersionManager/Navigation"
+import { managedServicePages } from "../../components/VersionManager/ManagedService"
 import { lazyService } from "../../core/Module/LazyService"
-import { serviceTargets } from "../../core/Module/StartupTargets"
-import { fail } from "../../core/Notification"
+import { messageError as fail } from "../../core/Notification"
 import { registerMessages, t } from "../../lang"
 import { createDocuments } from "./Documents"
 import type { Operations } from "./Wire"
 
-registerMessages("temporalCli", {
-  configNotFound: ["No config file found, please reselect the version", "未找到配置文件, 请重新选择版本"],
-  empty: ["No Data", "暂无数据"],
-  log: ["Log", "日志"],
+registerMessages("temporal-cli", {
   openWeb: ["Open Temporal CLI Web UI", "打开 Temporal CLI Web UI"],
+  cleanup: ["Temporal CLI was removed. Some files remain.", "已移除 Temporal CLI，仍有部分文件需要清理。"],
 })
 
 export function createTemporalCliModule() {
   return lazyService({
+    loadingReason: "sidebarSwitch.loading", sidebarColors: true,
     typeFlag: "temporal-cli", moduleType: "serviceGovernance",
     label: { en: "Temporal CLI", zh: "Temporal CLI" }, icon: "temporal",
-    asideIcon: { size: 18 }, asideIndex: 51, isService: true, isTray: true, platforms: ["macOS"],
+    asideIcon: { size: 18, contain: true, expandedEndPadding: 10 }, asideIndex: 51, isService: true, isTray: true, platforms: ["macOS", "Linux", "Windows"],
     capabilities: ["installations", "service", "config", "logs", "versions"],
   }, current => {
     const client = new ModuleClient<Installation, Operations>("temporal-cli")
-    const table = serviceInstallationTable("temporal-cli", "Temporal CLI", client, current, {
-      switchVersion: (bin, interactive) => client.control("start", bin, interactive), bindRowStop: true, selectFirst: true,
+    const pages = managedServicePages(client, current, {
+      silentExitName: "Temporal CLI",
+      module: "temporal-cli", label: "Temporal CLI", unrecognizedCandidate: true,
+      executable: "temporal", packagePrefix: "temporal", releaseLabel: "Temporal-CLI",
+      windowsExecutable: "temporal.exe",
+      homepage: platform.os === "linux" ? undefined : "https://github.com/temporalio/cli/releases",
     })
-    const { list, provider } = table
-    provider.keepColumns = true
-    const navigation = versionTabs(true)
-    const { source, removal } = managedArchiveSource("temporal-cli", "Temporal-CLI", client, table, {
-      prefix: "temporal", executable: "temporal",
-    })
-    const RemovalPrompt = removal.view
-    const versions = {
-      static: source,
-      homepage: { label: "Temporal CLI", url: "https://github.com/temporalio/cli/releases" },
-    }
+    const { list, lifecycle } = pages
     const selected = () => list.current()
     const files = createDocuments(client, selected, list.saveWithRestart(client.saveConfig))
-    const hasRunningRow = () => list.running() &&
+    const hasRunningRow = () => !list.changingService() && list.running() &&
       list.installations().some(item => item.bin === list.service()?.bin)
     const openWeb = async () => {
       const before = list.service()
@@ -66,43 +52,22 @@ export function createTemporalCliModule() {
       }
     }
     const tabs = [
-      { id: "service", title: () => t("service"), page: () =>
-        <ServiceManager provider={provider} showServiceStatus={false} onNavigate={navigation.choose}
-          emptyState={() => <View class="h-[60px] items-center justify-center">
-            <Text class="text-sm text-muted-foreground">{t("temporalCli.empty")}</Text>
-          </View>}
-          tools={() => <If when={hasRunningRow()}>
-            <PanelButton id="temporal-cli-web" class="ml-0.5" label={t("temporalCli.openWeb")}
-              onPress={() => void openWeb()} />
-          </If>} /> },
-      { id: "versions", title: () => t("versions"), page: () =>
-        <><VersionManager provider={versions} /><RemovalPrompt /></> },
-      { id: "config", title: () => t("config"), page: files.Config },
-      { id: "logs", title: () => t("temporalCli.log"), page: files.Logs },
+      pages.serviceTab(() => <If when={hasRunningRow()}>
+        <PanelButton id="temporal-cli-web" class="ml-[11px]" label={t("temporal-cli.openWeb")}
+          onPress={() => void openWeb()} />
+      </If>),
+      pages.versionTab,
+      { id: "config", title: () => t("config"), page: () => {
+        list.beginConfigEditor()
+        return <files.Config />
+      } },
+      { id: "logs", title: () => t("managedService.log"), page: files.Logs },
     ]
-    const scan = async () => {
-      const ok = await list.scan(false)
-      if (ok && current()) navigation.scanned(list.selected())
-      return ok
-    }
     return {
-      page: () => <ModulePage id="temporal-cli-tabs" tabs={tabs} selected={navigation.tab()} onChange={navigation.choose} />,
-      service: {
-        fetching: list.serviceBusy,
-        running: list.running,
-        disabled: () => list.serviceBusy() || !list.service() || (!list.running() && !list.selected()),
-        disabledReason: () => list.serviceBusy() ? "busy" : !list.selected() ? "notSelected" : "serviceStatusUnavailable",
-        toggle: list.toggleService,
-      },
-      groupControl: list.groupControl,
-      startupTargets: serviceTargets(list, scan),
-      initialize: async () => (await Promise.all([scan(), list.refreshStatus()])).every(Boolean),
-      monitor: list.serviceInUse,
-      tick: () => { void list.refreshStatus() },
-      inUse: () => list.serviceInUse() || files.busy() || source.busy() || source.active(),
+      ...lifecycle,
+      page: pages.page(tabs),
+      inUse: () => lifecycle.inUse() || files.busy(),
       dirty: files.dirty,
-      refreshInstalled: () => { void list.refreshAfterChange() },
-      dispose: () => { removal.close(); source.dispose(); list.invalidate() },
     }
   })
 }

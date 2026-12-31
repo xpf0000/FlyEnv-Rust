@@ -7,7 +7,7 @@ use std::{path::Path, time::Duration};
 pub(super) const SPEC: CatalogSpec = CatalogSpec {
     package: "consul",
     port_package: None,
-    brew_lookup: flyenv_module_api::package_catalog::BrewLookup::Direct,
+    brew_lookup: flyenv_module_api::package_catalog::BrewLookup::DirectWithTap,
     row_actions: true,
     official_brew: Some(OfficialBrew {
         tap: "hashicorp/tap",
@@ -39,7 +39,31 @@ fn installed(directory: &Path, name: &str, timeout: Duration) -> Result<Option<S
                 _ => Error::new("managerFailed", error),
             },
         )?;
-    discovery::parse(out).map(Some)
+    discovery::parse(&out).map(Some)
+}
+
+pub(super) fn brew_initiated(module: &Path, state: super::TapState) -> Result<bool> {
+    use flyenv_core::user_config;
+    let attempted = state.attempted;
+    if let Some(root) = module.parent().filter(|p| user_config::supports(p)) {
+        let key = "consulBrewInitiated";
+        if attempted {
+            user_config::edit(root, |data| {
+                user_config::set(data, &["setup", key], true.into())
+            })?;
+            return Ok(true);
+        }
+        return Ok(
+            user_config::read(root)?.is_some_and(|data| data["setup"][key].as_bool() == Some(true))
+        );
+    }
+    let file = "brew-initiated.json";
+    if attempted {
+        flyenv_shared::preferences::write(module, file, true)
+    } else {
+        flyenv_shared::preferences::read(module, file)
+    }
+    .map_err(|e| Error::new("preferences", e))
 }
 
 #[cfg(test)]
